@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
+import { guardedTransition } from '@/lib/guarded-transition';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { RelationalChip } from '@/components/RelationalChip';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -159,8 +160,8 @@ export default function SubmittedCases() {
     }
     const caseReq = cases.find(c => c.id === id);
     const oldStatus = caseReq?.status;
-    const { error } = await supabase.from('case_requests').update({ status: newStatus }).eq('id', id);
-    if (!error) {
+    const t = await guardedTransition({ table: 'case_requests', id, from: oldStatus, to: newStatus });
+    if (t.ok) {
       setCases(prev => prev.map(c => c.id === id ? { ...c, status: newStatus } : c));
       toast.success(`Case ${newStatus.replace('_', ' ')}`);
       if (user && caseReq) {
@@ -174,7 +175,7 @@ export default function SubmittedCases() {
         });
       }
     } else {
-      toast.error('Failed to update status');
+      toast.error(t.message || 'Failed to update status');
     }
   };
 

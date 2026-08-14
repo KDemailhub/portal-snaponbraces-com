@@ -275,17 +275,34 @@ export async function adjustDueDate(treatment_id: string, aligner_number: number
   if (error) throw error;
 }
 
-export async function pauseTreatment(treatment_id: string) {
-  const { error } = await supabase.from('aligner_treatments').update({ status: 'paused' } as never).eq('id', treatment_id);
+/**
+ * Source-state guarded transitions: the expected `from` state is asserted in the
+ * WHERE clause, so a repeated or stale call matches zero rows and raises instead
+ * of silently clobbering a status another user set in between.
+ */
+async function transitionTreatment(treatment_id: string, from: string[], to: string) {
+  const { data, error } = await supabase
+    .from('aligner_treatments')
+    .update({ status: to } as never)
+    .eq('id', treatment_id)
+    .in('status', from)
+    .select('id')
+    .limit(1);
   if (error) throw error;
+  if (!data || data.length === 0) {
+    const { STALE_TRANSITION_MESSAGE } = await import('@/lib/guarded-transition');
+    throw new Error(STALE_TRANSITION_MESSAGE);
+  }
+}
+
+export async function pauseTreatment(treatment_id: string) {
+  await transitionTreatment(treatment_id, ['active'], 'paused');
 }
 export async function resumeTreatment(treatment_id: string) {
-  const { error } = await supabase.from('aligner_treatments').update({ status: 'active' } as never).eq('id', treatment_id);
-  if (error) throw error;
+  await transitionTreatment(treatment_id, ['paused'], 'active');
 }
 export async function cancelTreatment(treatment_id: string) {
-  const { error } = await supabase.from('aligner_treatments').update({ status: 'cancelled' } as never).eq('id', treatment_id);
-  if (error) throw error;
+  await transitionTreatment(treatment_id, ['active', 'paused'], 'cancelled');
 }
 
 /**

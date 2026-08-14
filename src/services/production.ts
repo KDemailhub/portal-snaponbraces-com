@@ -35,11 +35,19 @@ export async function updateCaseStatus(
   history: Array<Record<string, unknown>>,
   meta?: { patientId?: string | null; previousStatus?: string | null }
 ) {
-  const { error } = await supabase
+  // Source-state guarded: a repeated / stale transition must match zero rows so
+  // the domain event below cannot fire twice.
+  let q = supabase
     .from('case_requests')
     .update({ status: newStatus, history } as never)
     .eq('id', id);
+  if (meta?.previousStatus) q = q.eq('status', meta.previousStatus);
+  const { data, error } = await q.select('id').limit(1);
   if (error) return { saved: false as const, error: error.message };
+  if (!data || data.length === 0) {
+    const { STALE_TRANSITION_MESSAGE } = await import('@/lib/guarded-transition');
+    return { saved: false as const, error: STALE_TRANSITION_MESSAGE };
+  }
   await emit('case.status_changed', 'case_request', id, meta?.patientId ?? null, {
     new_status: newStatus,
     previous_status: meta?.previousStatus ?? null,

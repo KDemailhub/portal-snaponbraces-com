@@ -22,22 +22,29 @@ export function useSubmitGuard() {
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<string | null>(null);
 
   useEffect(() => () => { mounted.current = false; }, []);
 
-  const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+  /**
+   * `fn` optionally receives a `setStage` reporter. Long actions should call it
+   * ("Saving case…", "Attaching files…", "Notifying lab") so the button shows
+   * progress instead of an undifferentiated spinner — an unexplained spinner is
+   * the single most common reason people click twice.
+   */
+  const run = useCallback(async <T,>(fn: (setStage: (s: string | null) => void) => Promise<T>): Promise<T | undefined> => {
     if (inFlight.current) return undefined; // second click of a double-submit
     inFlight.current = true;
     setBusy(true);
     try {
-      return await fn();
+      return await fn((s) => { if (mounted.current) setStage(s); });
     } finally {
       inFlight.current = false;
-      if (mounted.current) setBusy(false);
+      if (mounted.current) { setBusy(false); setStage(null); }
     }
   }, []);
 
-  return { busy, run, isInFlight: () => inFlight.current };
+  return { busy, stage, run, isInFlight: () => inFlight.current };
 }
 
 /** Fresh idempotency key, rotated after each successful commit. */

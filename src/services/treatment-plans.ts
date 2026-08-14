@@ -23,8 +23,21 @@ export const insertPlanSections = (rows: any[]) =>
 export const setPlanShareToken = (planId: string, shareToken: string) =>
   supabase.from('treatment_plans').update({ share_token: shareToken }).eq('id', planId);
 
-export const setPlanStatus = (planId: string, status: string) =>
-  supabase.from('treatment_plans').update({ status }).eq('id', planId);
+/**
+ * Source-state guarded status write. Pass `expectedFrom` so a repeated or stale
+ * call matches zero rows instead of clobbering another user's change.
+ */
+export const setPlanStatus = async (planId: string, status: string, expectedFrom?: string | null) => {
+  let q = supabase.from('treatment_plans').update({ status }).eq('id', planId);
+  if (expectedFrom) q = q.eq('status', expectedFrom);
+  const { data, error } = await q.select('id').limit(1);
+  if (error) return { data: null, error };
+  if (!data || data.length === 0) {
+    const { STALE_TRANSITION_MESSAGE } = await import('@/lib/guarded-transition');
+    return { data: null, error: { message: STALE_TRANSITION_MESSAGE } as { message: string } };
+  }
+  return { data, error: null };
+};
 
 export const insertPlanPreset = (payload: any) =>
   supabase.from('presets').insert(payload as any);
