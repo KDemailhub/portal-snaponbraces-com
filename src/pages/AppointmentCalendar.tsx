@@ -320,10 +320,12 @@ export default function AppointmentCalendar() {
 
   const updateStatus = async (id: string, status: string, reason?: string) => {
     const appt = appointments.find(a => a.id === id);
-    const updates: any = { status, updated_at: new Date().toISOString() };
-    const { error: statusError } = await supabase.from('appointments').update(updates).eq('id', id);
-    if (statusError) {
-      toast.error(`Could not update the appointment: ${statusError.message}`);
+    // Source-state guarded: a repeated or stale click matches zero rows, so the
+    // state-change log / notification fan-out below cannot fire twice.
+    const t = await guardedTransition({ table: 'appointments', id, from: appt?.status, to: status });
+    if (!t.ok) {
+      toast.error(t.message || 'Could not update the appointment');
+      loadData();
       return;
     }
 
