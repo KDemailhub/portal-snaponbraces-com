@@ -96,7 +96,7 @@ const emptyCard = {
   claim_type: 'consultant_share',
   party_entity_id: '',
   effective_from: new Date().toISOString().slice(0, 10),
-  basis: 'percent_of_billed',
+  basis: 'percent_of_collected',
   percent: '',
   amount: '',
   notes: '',
@@ -107,7 +107,7 @@ const emptyTerms = {
   party_entity_id: '',
   share_model: 'flat',
   flat_percent: '',
-  accrual_grain: 'per_invoice',
+  accrual_grain: 'invoice',
   payout_cycle: 'monthly',
   tds_percent: '',
   tds_timing: 'at_payout',
@@ -204,9 +204,9 @@ export default function FinanceRateCards() {
     if (!card.name.trim()) return toast.error('Give the rate card a name');
     if (!card.org_id) return toast.error('Choose the organisation this card belongs to');
     if (!card.party_entity_id) return toast.error('Choose the party this card applies to');
-    const pct = card.basis === 'percent_of_billed' ? round2(safeNum(card.percent)) : null;
+    const pct = card.basis === 'percent_of_collected' ? round2(safeNum(card.percent)) : null;
     const amt = card.basis === 'fixed' ? round2(safeNum(card.amount)) : null;
-    if (card.basis === 'percent_of_billed' && (pct === null || pct <= 0 || pct > 100))
+    if (card.basis === 'percent_of_collected' && (pct === null || pct <= 0 || pct > 100))
       return toast.error('Percentage must be between 0 and 100');
     if (card.basis === 'fixed' && (amt === null || amt <= 0)) return toast.error('Fixed fee must be greater than zero');
 
@@ -215,7 +215,7 @@ export default function FinanceRateCards() {
       .from('fee_schedules')
       .insert({
         org_id: card.org_id,
-        layer: 'party',
+        layer: 'claim',
         claim_type: card.claim_type,
         party_entity_id: card.party_entity_id,
         name: card.name.trim(),
@@ -516,7 +516,7 @@ export default function FinanceRateCards() {
                 <Select value={card.basis} onValueChange={(v) => setCard({ ...card, basis: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="percent_of_billed">Percentage of billed</SelectItem>
+                    <SelectItem value="percent_of_collected">Percentage of collections</SelectItem>
                     <SelectItem value="fixed">Fixed fee</SelectItem>
                   </SelectContent>
                 </Select>
@@ -620,8 +620,8 @@ export default function FinanceRateCards() {
                 <Select value={tf.accrual_grain} onValueChange={(v) => setTf({ ...tf, accrual_grain: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="per_invoice">Per invoice</SelectItem>
-                    <SelectItem value="per_procedure">Per procedure</SelectItem>
+                    <SelectItem value="invoice">Per invoice</SelectItem>
+                    <SelectItem value="procedure">Per procedure</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -633,7 +633,7 @@ export default function FinanceRateCards() {
                     <SelectItem value="weekly">Weekly</SelectItem>
                     <SelectItem value="fortnightly">Fortnightly</SelectItem>
                     <SelectItem value="monthly">Monthly</SelectItem>
-                    <SelectItem value="on_demand">On demand</SelectItem>
+                    <SelectItem value="manual">Manual</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -654,6 +654,7 @@ export default function FinanceRateCards() {
                   <SelectContent>
                     <SelectItem value="at_payout">Deducted at payout</SelectItem>
                     <SelectItem value="at_accrual">Deducted at accrual</SelectItem>
+                    <SelectItem value="none">No deduction</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -663,7 +664,7 @@ export default function FinanceRateCards() {
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="party">The party&apos;s</SelectItem>
-                    <SelectItem value="org">The organisation&apos;s</SelectItem>
+                    <SelectItem value="organisation">The organisation&apos;s</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -673,7 +674,7 @@ export default function FinanceRateCards() {
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="per_case">Deducted per case</SelectItem>
-                    <SelectItem value="pooled">Deducted from total income</SelectItem>
+                    <SelectItem value="total_income">Deducted from total income</SelectItem>
                     <SelectItem value="separate">Reported separately</SelectItem>
                   </SelectContent>
                 </Select>
@@ -685,6 +686,7 @@ export default function FinanceRateCards() {
                   <SelectContent>
                     <SelectItem value="job">To the job</SelectItem>
                     <SelectItem value="overhead">To overhead</SelectItem>
+                    <SelectItem value="job_else_overhead">To the job, else overhead</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
