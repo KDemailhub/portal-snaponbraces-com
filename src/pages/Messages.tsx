@@ -1,3 +1,5 @@
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from '@/lib/router-compat';
@@ -69,6 +71,7 @@ export default function Messages() {
   const [recipientSearch, setRecipientSearch] = useState('');
   const [showRecipientDropdown, setShowRecipientDropdown] = useState(false);
   const [sending, setSending] = useState(false);
+  const sendGuard = useSubmitGuard();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -403,9 +406,9 @@ export default function Messages() {
               <MessageAttachmentsBar caseId={null} tags={['direct']} value={newMsgAttachments} onChange={setNewMsgAttachments} disabled={sending} />
             </div>
             <DialogFooter>
-              <Button size="sm" onClick={sendDirectMessage} disabled={sending || !newMsgSubject.trim() || (!newMsgContent.replace(/<[^>]*>/g, '').trim() && newMsgAttachments.length === 0) || newMsgRecipients.length === 0}>
-                {sending ? 'Sending...' : 'Send'}
-              </Button>
+              <SubmitButton size="sm" busy={sendGuard.busy || sending} stage={sendGuard.stage} onClick={() => sendGuard.run(async (setStage) => { setStage('Sending message…'); await sendDirectMessage(); })} disabled={ !newMsgSubject.trim() || (!newMsgContent.replace(/<[^>]*>/g, '').trim() && newMsgAttachments.length === 0) || newMsgRecipients.length === 0}>
+                Send
+              </SubmitButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>

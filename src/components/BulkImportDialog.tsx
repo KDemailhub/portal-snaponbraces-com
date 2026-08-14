@@ -1,3 +1,5 @@
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +42,7 @@ export default function BulkImportDialog({ onImported }: BulkImportDialogProps) 
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<PatientRow[]>([]);
   const [importing, setImporting] = useState(false);
+  const importGuard = useSubmitGuard();
   const [result, setResult] = useState<{ success: number; failed: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -218,9 +221,10 @@ export default function BulkImportDialog({ onImported }: BulkImportDialogProps) 
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}>Close</Button>
           {rows.length > 0 && !result && (
-            <Button onClick={handleImport} disabled={importing} className="dental-gradient">
-              {importing ? 'Importing...' : `Import ${rows.length} Patient${rows.length !== 1 ? 's' : ''}`}
-            </Button>
+            <SubmitButton className="dental-gradient" busy={importGuard.busy || importing} stage={importGuard.stage}
+              onClick={() => importGuard.run(async (setStage) => { setStage(`Importing ${rows.length} record${rows.length !== 1 ? 's' : ''}…`); await handleImport(); })}>
+              {`Import ${rows.length} Patient${rows.length !== 1 ? 's' : ''}`}
+            </SubmitButton>
           )}
         </DialogFooter>
       </DialogContent>

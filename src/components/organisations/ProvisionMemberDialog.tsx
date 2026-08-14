@@ -17,6 +17,8 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, TriangleAlert, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
+import { useSubmitGuard } from '@/lib/submit-guard';
+import { SubmitButton } from '@/components/ui/submit-button';
 
 const GLOBAL_ROLES = ['user', 'clinic', 'lab', 'doctor', 'coordinator', 'production', 'dispatch', 'designer', 'accounts', 'sales', 'customer_agent', 'admin'];
 const ORG_ROLES = ['member', 'viewer', 'admin', 'owner'] as const;
@@ -26,7 +28,6 @@ type Entity = { id: string; entity_name: string; entity_type: string };
 
 export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [entities, setEntities] = useState<Entity[]>([]);
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -65,9 +66,10 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
 
   useEffect(() => { if (open) void refreshPreview(); }, [open, refreshPreview]);
 
-  const submit = async () => {
-    setBusy(true);
-    try {
+  const { busy: guardBusy, stage, run } = useSubmitGuard();
+
+  const submit = () => run(async (setStage) => {
+    setStage('Checking access…');
       const res: any = await provisionOrgMember({
         data: {
           org_id: orgId,
@@ -79,7 +81,8 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
           assignment_value: entities.find((e) => e.id === entityId)?.entity_name ?? null,
           assignment_entity_id: entityId || null,
         },
-      });
+      }).catch((e: any) => { toast.error(e?.message ?? 'Provisioning was refused'); throw e; });
+    setStage('Creating account…');
       if (res?.awaiting_approval) {
         toast.info(res.message);
       } else if (res?.idempotent) {
@@ -90,12 +93,7 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
       setOpen(false);
       setEmail(''); setDisplayName('');
       onDone();
-    } catch (e: any) {
-      toast.error(e?.message ?? 'Provisioning was refused');
-    } finally {
-      setBusy(false);
-    }
-  };
+  }).catch(() => { /* error already surfaced */ });
 
   const zero = preview === 0;
 
@@ -169,10 +167,10 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
-          <Button onClick={submit} disabled={busy || !email.trim() || zero}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Provision
-          </Button>
+          <Button variant="outline" onClick={() => setOpen(false)} disabled={guardBusy}>Cancel</Button>
+          <SubmitButton busy={guardBusy} stage={stage} onClick={submit} disabled={!email.trim() || zero}>
+            Provision
+          </SubmitButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

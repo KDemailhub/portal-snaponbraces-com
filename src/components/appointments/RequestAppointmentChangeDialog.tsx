@@ -21,6 +21,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { appointmentCompanionRequest } from '@/lib/appointment-companion-request.functions';
 import { format, addDays } from 'date-fns';
+import { useSubmitGuard } from '@/lib/submit-guard';
+import { SubmitButton } from '@/components/ui/submit-button';
 
 interface Appt {
   id: string;
@@ -51,16 +53,16 @@ export default function RequestAppointmentChangeDialog({
   const [date, setDate] = useState(format(addDays(new Date(), 1), 'yyyy-MM-dd'));
   const [time, setTime] = useState('09:00');
   const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { busy, stage, run } = useSubmitGuard();
 
   if (!appointment) return null;
 
-  const submit = async () => {
+  const submit = () => run(async (setStage) => {
     if (!reason.trim()) {
       toast.error('Please provide a brief reason');
       return;
     }
-    setBusy(true);
+    setStage('Submitting request…');
     try {
       let proposed_start: string | null = null;
       let proposed_end: string | null = null;
@@ -108,10 +110,8 @@ export default function RequestAppointmentChangeDialog({
       onSubmitted?.();
     } catch (e: any) {
       toast.error(e?.message || 'Could not submit request');
-    } finally {
-      setBusy(false);
     }
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -184,9 +184,9 @@ export default function RequestAppointmentChangeDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>Close</Button>
-          <Button onClick={submit} disabled={busy}>
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Submit request'}
-          </Button>
+          <SubmitButton busy={busy} stage={stage} onClick={submit}>
+            Submit request
+          </SubmitButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

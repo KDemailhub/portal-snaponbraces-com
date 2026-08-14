@@ -3,6 +3,8 @@
  * Rendered inline by /production?tab=shipments and by /dispatch (alias).
  * Keeps a single source of truth for shipment list + create flow.
  */
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from '@/lib/router-compat';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,6 +53,8 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
   const canDispatch = can('dispatch', 'create') || can('dispatch', 'edit') || can('production', 'edit', 'dispatch');
   const [searchParams] = useSearchParams();
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const shipGuard = useSubmitGuard();
+  const deliverGuard = useSubmitGuard();
   const [readyJobs, setReadyJobs] = useState<ReadyJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -214,7 +218,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
                     <div><label className="text-sm font-medium">Tracking #</label><Input className="mt-1" value={newShipment.tracking_number} onChange={e => setNewShipment(p => ({ ...p, tracking_number: e.target.value }))} /></div>
                   </div>
                   <div><label className="text-sm font-medium">Notes</label><Textarea className="mt-1" rows={2} value={newShipment.notes} onChange={e => setNewShipment(p => ({ ...p, notes: e.target.value }))} /></div>
-                  <Button className="w-full" onClick={createShipment}><Truck className="h-4 w-4 mr-2" /> Create &amp; Ship</Button>
+                  <SubmitButton className="w-full" busy={shipGuard.busy} stage={shipGuard.stage} busyLabel="Dispatching…" onClick={() => shipGuard.run(async () => { await createShipment(); })}><Truck className="h-4 w-4 mr-2" /> Create &amp; Ship</SubmitButton>
                 </div>
               </DialogContent>
             </Dialog>
@@ -285,7 +289,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
               <div className="text-right shrink-0 space-y-1">
                 {shipment.ship_date && <p className="text-xs text-muted-foreground">Shipped: {format(new Date(shipment.ship_date), 'dd/MM/yyyy')}</p>}
                 {shipment.status === 'shipped' && canDispatch && (
-                  <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => markDelivered(shipment.id)}>Mark Delivered</Button>
+                  <SubmitButton variant="outline" size="sm" className="text-xs h-7" busy={deliverGuard.busy} stage={deliverGuard.stage} busyLabel="Updating…" onClick={() => deliverGuard.run(async () => { await markDelivered(shipment.id); })}>Mark Delivered</SubmitButton>
                 )}
               </div>
             </CardContent>

@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { formatDate } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
@@ -46,6 +47,19 @@ export default function SubmittedCases() {
   const savedViews = useSavedViews<{ search: string; filterStatus: string; sortBy: string }>('submitted-cases');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [convertingIds, setConvertingIds] = useState<Set<string>>(new Set());
+  // Row-scoped submit guard: the ref flips synchronously so a double-click on a
+  // row action cannot reach the network twice; the label drives SubmitButton.
+  const [rowBusy, setRowBusy] = useState<Record<string, string | null>>({});
+  const rowInFlight = useRef<Set<string>>(new Set());
+  const runRow = async (id: string, label: string, fn: () => Promise<unknown>) => {
+    if (rowInFlight.current.has(id)) return;
+    rowInFlight.current.add(id);
+    setRowBusy(prev => ({ ...prev, [id]: label }));
+    try { await fn(); } finally {
+      rowInFlight.current.delete(id);
+      setRowBusy(prev => ({ ...prev, [id]: null }));
+    }
+  };
   const presetsTick = usePresetsLive('presets');
 
   useEffect(() => {
@@ -334,42 +348,42 @@ export default function SubmittedCases() {
                       <>
                         {c.status === 'pending' && (
                           <>
-                            <Button variant="ghost" size="sm" className="text-success" onClick={() => updateStatus(c.id, 'accepted')} title="Accept">
+                            <SubmitButton variant="ghost" size="sm" className="text-success" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={() => runRow(c.id, 'Accepting…', () => updateStatus(c.id, 'accepted'))} title="Accept">
                               <CheckCircle2 className="w-4 h-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => updateStatus(c.id, 'rejected')} title="Reject">
+                            </SubmitButton>
+                            <SubmitButton variant="ghost" size="sm" className="text-destructive" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={() => runRow(c.id, 'Rejecting…', () => updateStatus(c.id, 'rejected'))} title="Reject">
                               <XCircle className="w-4 h-4" />
-                            </Button>
+                            </SubmitButton>
                           </>
                         )}
                         {c.status === 'accepted' && (
-                          <Button variant="ghost" size="sm" className="text-info text-xs" onClick={() => updateStatus(c.id, 'in_progress')} title="Start">
+                          <SubmitButton variant="ghost" size="sm" className="text-info text-xs" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={() => runRow(c.id, 'Starting…', () => updateStatus(c.id, 'in_progress'))} title="Start">
                             <Play className="w-3 h-3 mr-0.5" /> Start
-                          </Button>
+                          </SubmitButton>
                         )}
                         {(c.status === 'in_progress' || c.status === 'accepted') && (
-                          <Button variant="ghost" size="sm" className="text-warning text-xs" onClick={() => updateStatus(c.id, 'on_hold')} title="Hold">
+                          <SubmitButton variant="ghost" size="sm" className="text-warning text-xs" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={() => runRow(c.id, 'Holding…', () => updateStatus(c.id, 'on_hold'))} title="Hold">
                             <Pause className="w-3 h-3 mr-0.5" /> Hold
-                          </Button>
+                          </SubmitButton>
                         )}
                         {(c.status === 'in_progress' || c.status === 'on_hold') && (
-                          <Button variant="ghost" size="sm" className="text-primary text-xs" onClick={() => updateStatus(c.id, 'completed')} title="Complete">
+                          <SubmitButton variant="ghost" size="sm" className="text-primary text-xs" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={() => runRow(c.id, 'Completing…', () => updateStatus(c.id, 'completed'))} title="Complete">
                             <CircleCheck className="w-3 h-3 mr-0.5" /> Done
-                          </Button>
+                          </SubmitButton>
                         )}
                         {c.status !== 'discarded' && c.status !== 'completed' && (
-                          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => updateStatus(c.id, 'discarded')} title="Discard">
+                          <SubmitButton variant="ghost" size="sm" className="text-destructive" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={() => runRow(c.id, 'Discarding…', () => updateStatus(c.id, 'discarded'))} title="Discard">
                             <Ban className="w-3 h-3" />
-                          </Button>
+                          </SubmitButton>
                         )}
                         {!c.patient_id && ['accepted', 'in_progress', 'completed'].includes(c.status) && (
-                          <Button variant="ghost" size="sm" className="text-primary text-xs" onClick={() => convertToCase(c)} title="Convert to Case">
+                          <SubmitButton variant="ghost" size="sm" className="text-primary text-xs" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={() => runRow(c.id, 'Converting…', () => convertToCase(c))} title="Convert to Case">
                             <UserPlus className="w-3 h-3 mr-0.5" /> Case
-                          </Button>
+                          </SubmitButton>
                         )}
-                        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => softDelete(c.id)} title="Delete">
+                        <SubmitButton variant="ghost" size="sm" className="text-destructive" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={() => runRow(c.id, 'Deleting…', () => softDelete(c.id))} title="Delete">
                           <Trash2 className="w-3 h-3" />
-                        </Button>
+                        </SubmitButton>
                       </>
                     )}
                     {c.patient_id && (
@@ -417,12 +431,12 @@ export default function SubmittedCases() {
                   <div className="flex items-center gap-1 pt-1">
                     {isAdmin && c.status === 'pending' && (
                       <>
-                        <Button variant="ghost" size="sm" className="text-success h-7" onClick={e => { e.stopPropagation(); updateStatus(c.id, 'accepted'); }}>
+                        <SubmitButton variant="ghost" size="sm" className="text-success h-7" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={e => { e.stopPropagation(); void runRow(c.id, 'Accepting…', () => updateStatus(c.id, 'accepted')); }}>
                           <CheckCircle2 className="w-3 h-3" />
-                        </Button>
-                        <Button variant="ghost" size="sm" className="text-destructive h-7" onClick={e => { e.stopPropagation(); updateStatus(c.id, 'rejected'); }}>
+                        </SubmitButton>
+                        <SubmitButton variant="ghost" size="sm" className="text-destructive h-7" busy={!!rowBusy[c.id]} stage={rowBusy[c.id]} onClick={e => { e.stopPropagation(); void runRow(c.id, 'Rejecting…', () => updateStatus(c.id, 'rejected')); }}>
                           <XCircle className="w-3 h-3" />
-                        </Button>
+                        </SubmitButton>
                       </>
                     )}
                     {(c as any).patient_id && (

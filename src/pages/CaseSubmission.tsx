@@ -1,6 +1,8 @@
 import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { useState, useEffect, useRef } from 'react';
+import { useSubmitGuard } from '@/lib/submit-guard';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { formatDateTime } from '@/lib/utils';
 import { useNavigate, useParams } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
@@ -68,6 +70,11 @@ export default function CaseSubmission() {
   const { allowedClinics, allowedDoctors, allowedLabs, allowedCompanies, canAccessPatient, loading: scopeLoading } = useUserScope();
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const draftGuard = useSubmitGuard();
+  const submitGuard = useSubmitGuard();
+  const statusGuard = useSubmitGuard();
+  const convertGuard = useSubmitGuard();
+  const archiveGuard = useSubmitGuard();
   const [presets, setPresets] = useState<Preset[]>([]);
   const [presetsReady, setPresetsReady] = useState(false);
   const presetsTick = usePresetsLive('presets');
@@ -912,36 +919,37 @@ export default function CaseSubmission() {
                     </Button>
                     {caseData.status === 'pending' && (
                       <>
-                        <Button size="sm" variant="outline" className="text-success border-success/30" onClick={() => updateStatus('accepted')}>
+                        <SubmitButton size="sm" variant="outline" className="text-success border-success/30" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Accepting…" onClick={() => statusGuard.run(async () => { await updateStatus('accepted'); })}>
                           <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Accept
-                        </Button>
-                        <Button size="sm" variant="outline" className="text-destructive border-destructive/30" onClick={() => updateStatus('rejected')}>
+                        </SubmitButton>
+                        <SubmitButton size="sm" variant="outline" className="text-destructive border-destructive/30" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Rejecting…" onClick={() => statusGuard.run(async () => { await updateStatus('rejected'); })}>
                           <XCircle className="w-3.5 h-3.5 mr-1" /> Reject
-                        </Button>
+                        </SubmitButton>
                       </>
                     )}
                     {caseData.status === 'accepted' && (
-                      <Button size="sm" variant="outline" className="text-info" onClick={() => updateStatus('in_progress')}>
+                      <SubmitButton size="sm" variant="outline" className="text-info" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Starting…" onClick={() => statusGuard.run(async () => { await updateStatus('in_progress'); })}>
                         <Play className="w-3.5 h-3.5 mr-1" /> Start
-                      </Button>
+                      </SubmitButton>
                     )}
                     {(caseData.status === 'in_progress' || caseData.status === 'accepted') && (
-                      <Button size="sm" variant="outline" className="text-warning" onClick={() => updateStatus('on_hold')}>
+                      <SubmitButton size="sm" variant="outline" className="text-warning" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Holding…" onClick={() => statusGuard.run(async () => { await updateStatus('on_hold'); })}>
                         <Pause className="w-3.5 h-3.5 mr-1" /> Hold
-                      </Button>
+                      </SubmitButton>
                     )}
                     {(caseData.status === 'in_progress' || caseData.status === 'on_hold') && (
-                      <Button size="sm" variant="outline" className="text-primary" onClick={() => updateStatus('completed')}>
+                      <SubmitButton size="sm" variant="outline" className="text-primary" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Completing…" onClick={() => statusGuard.run(async () => { await updateStatus('completed'); })}>
                         <CircleCheck className="w-3.5 h-3.5 mr-1" /> Done
-                      </Button>
+                      </SubmitButton>
                     )}
                     {!['discarded', 'completed'].includes(caseData.status) && (
-                      <Button size="sm" variant="outline" className="text-destructive" onClick={() => updateStatus('discarded')}>
+                      <SubmitButton size="sm" variant="outline" className="text-destructive" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Discarding…" onClick={() => statusGuard.run(async () => { await updateStatus('discarded'); })}>
                         <Ban className="w-3.5 h-3.5 mr-1" /> Discard
-                      </Button>
+                      </SubmitButton>
                     )}
                     {!caseData.patient_id && ['accepted', 'in_progress', 'completed'].includes(caseData.status) && (
-                      <Button size="sm" variant="outline" className="text-primary" onClick={async () => {
+                      <SubmitButton size="sm" variant="outline" className="text-primary" busy={convertGuard.busy} stage={convertGuard.stage} onClick={() => convertGuard.run(async (setStage) => {
+                        setStage('Creating project…');
                         const result = await convertCaseToProject(caseData, presets, user!.id);
                         if (result) {
                           toast.success('Project created with phase, plan, and draft invoice');
@@ -953,11 +961,11 @@ export default function CaseSubmission() {
                           });
                           navigate(`/patient/${result.patientId}`);
                         } else { toast.error('Failed to create project'); }
-                      }}>
+                      })}>
                         <UserPlus className="w-3.5 h-3.5 mr-1" /> Convert to Project
-                      </Button>
+                      </SubmitButton>
                     )}
-                    <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
+                    <SubmitButton size="sm" variant="outline" className="text-destructive" busy={archiveGuard.busy} stage={archiveGuard.stage} busyLabel="Archiving…" onClick={() => archiveGuard.run(async () => {
                       const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id!);
                       if (!error) {
                         toast.success('Moved to archives');
@@ -970,9 +978,9 @@ export default function CaseSubmission() {
                         navigate('/submitted-cases');
                       }
                       else toast.error('Failed to delete');
-                    }}>
+                    })}>
                       <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete
-                    </Button>
+                    </SubmitButton>
                   </div>
                 )}
               </div>
@@ -1484,12 +1492,20 @@ export default function CaseSubmission() {
 
             <div className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
               <CancelExitButton to="/submitted-cases" size="default" className="w-full sm:w-auto" disabled={isSubmitting} />
-              <Button variant="outline" className="w-full sm:w-auto" onClick={() => handleSubmit(false)} disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null} Save Draft
-              </Button>
-              <Button className="w-full sm:w-auto" onClick={() => handleSubmit(true)} disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null} Submit for Review
-              </Button>
+              <SubmitButton
+                variant="outline" className="w-full sm:w-auto"
+                busy={draftGuard.busy || isSubmitting} stage={draftGuard.stage}
+                onClick={() => draftGuard.run(async (setStage) => { setStage('Saving draft…'); await handleSubmit(false); })}
+              >
+                Save Draft
+              </SubmitButton>
+              <SubmitButton
+                className="w-full sm:w-auto"
+                busy={submitGuard.busy || isSubmitting} stage={submitGuard.stage}
+                onClick={() => submitGuard.run(async (setStage) => { setStage('Submitting case…'); await handleSubmit(true); })}
+              >
+                Submit for Review
+              </SubmitButton>
             </div>
           </CardContent>
         </Card>

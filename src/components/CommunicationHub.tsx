@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -59,6 +61,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const sendGuard = useSubmitGuard();
   const [showMentions, setShowMentions] = useState(false);
   const [mentionSearch, setMentionSearch] = useState('');
   const [mentionProfiles, setMentionProfiles] = useState<{user_id: string | null;display_name: string | null;}[]>([]);
@@ -426,9 +429,9 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => {if (e.target.files) setPendingFiles((prev) => [...prev, ...Array.from(e.target.files!)]);e.target.value = '';}} />
           <Input value={newMessage} onChange={(e) => handleMessageInput(e.target.value)} placeholder="Type a message... use @ to mention" className="text-sm"
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()} />
-          <Button size="icon" onClick={sendMessage} disabled={!newMessage.trim() && pendingFiles.length === 0 || uploading}>
+          <SubmitButton size="icon" busy={sendGuard.busy || uploading} stage={null} busyLabel=" " onClick={() => sendGuard.run(async () => { await sendMessage(); })} disabled={!newMessage.trim() && pendingFiles.length === 0}>
             <Send className="w-4 h-4" />
-          </Button>
+          </SubmitButton>
         </div>
       </div>
 

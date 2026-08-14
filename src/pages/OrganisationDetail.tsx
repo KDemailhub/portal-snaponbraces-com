@@ -11,6 +11,7 @@
  * assignment that grants nothing shows as 0 instead of being discovered by a
  * confused user.
  */
+import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
@@ -301,6 +302,7 @@ export default function OrganisationDetail() {
         </TabsContent>
 
         <TabsContent value="finance" className="mt-4 space-y-4">
+          <CreditLedgerPanel />
           <Card>
             <CardHeader><CardTitle className="text-base">Rate cards</CardTitle></CardHeader>
             <CardContent>

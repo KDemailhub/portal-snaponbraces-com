@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -166,9 +167,9 @@ export default function InventoryImportDialog({ onImported }: Props) {
         <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}>Close</Button>
           {rows.length > 0 && !result && (
-            <Button onClick={doImport} disabled={importing}>
-              {importing ? 'Importing…' : `Import ${rows.length} item${rows.length === 1 ? '' : 's'}`}
-            </Button>
+            <SubmitButton onClick={doImport} busy={importing} busyLabel={`Importing ${rows.length} item${rows.length === 1 ? '' : 's'}…`}>
+              {`Import ${rows.length} item${rows.length === 1 ? '' : 's'}`}
+            </SubmitButton>
           )}
         </DialogFooter>
       </DialogContent>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
@@ -149,7 +150,7 @@ export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenC
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save BOM'}</Button>
+          <SubmitButton onClick={save} busy={saving}>Save BOM</SubmitButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
