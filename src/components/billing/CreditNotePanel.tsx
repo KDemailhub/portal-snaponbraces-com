@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { FileMinus, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { issueCreditNote, listCreditNotes } from '@/services/billing';
