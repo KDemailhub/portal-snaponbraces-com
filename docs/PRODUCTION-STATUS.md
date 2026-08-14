@@ -231,3 +231,8 @@ Decision taken: automatic at payment time, plus a one-off backfill of both known
 ### Noted for handover
 Test payments on INV-2026-0027 are permanent history. A reversal-based (never delete)
 cleanup of those entries is the final step before returning to the origin workspace.
+
+## Item 7 addendum (2026-08-14)
+- Relational chips for findings, remarks and plan options now deep-link AND focus the row (`src/hooks/useFocusTarget.ts` + `data-focus-id`).
+- Parity snapshot `post_items_3_7`: 1152 permission cells / 352 project cells — identical to `post_step6`.
+- Remaining: item 4 (procedure -> invoice), item 5 (plan -> estimate), then item 6 (backup/restore).
