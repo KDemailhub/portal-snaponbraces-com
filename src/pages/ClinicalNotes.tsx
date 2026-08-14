@@ -138,7 +138,7 @@ export default function ClinicalNotes() {
                   {e.findings.length === 0 ? <p className="text-muted-foreground">No findings.</p> : (
                     <ul className="space-y-1">
                       {e.findings.map(f => (
-                        <li key={f.id} className="flex flex-wrap items-center gap-1.5">
+                        <li key={f.id} data-focus-id={f.id} className="flex flex-wrap items-center gap-1.5">
                           {(f.tooth_numbers || []).map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
                           {f.severity && <Badge variant="outline" className="text-[9px]">{f.severity}</Badge>}
                           {f.icd10_code && <Badge className="text-[9px] font-mono">{f.icd10_code}</Badge>}

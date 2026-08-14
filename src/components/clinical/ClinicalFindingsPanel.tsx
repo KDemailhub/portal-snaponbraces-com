@@ -379,7 +379,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
             </div>
 
             {findings.map(f => (
-              <div key={f.id} className="p-3 border rounded-lg space-y-1.5">
+              <div key={f.id} data-focus-id={f.id} className="p-3 border rounded-lg space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Checkbox

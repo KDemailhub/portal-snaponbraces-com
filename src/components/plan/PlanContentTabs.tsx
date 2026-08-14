@@ -406,7 +406,7 @@ export default function PlanContentTabs({
       {activeGroup.key === 'remarks' ? (
         <div className="space-y-2">
           {remarks.map((remark, i) => (
-            <div key={remark.id || i} className="flex gap-2 text-sm">
+            <div key={remark.id || i} data-focus-id={remark.id} className="flex gap-2 text-sm">
               <span className="text-xs text-muted-foreground shrink-0">{formatDateTime(remark.created_at)}</span>
               <RichTextView html={remark.remark_text} className="text-sm" />
             </div>

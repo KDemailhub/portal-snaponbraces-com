@@ -416,7 +416,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         ) : (
           <div className="space-y-3">
             {options.map(opt => (
-              <Card key={opt.id} className={`p-3 ${opt.status === 'rejected' ? 'opacity-50' : ''}`}>
+              <Card key={opt.id} data-focus-id={opt.id} className={`p-3 ${opt.status === 'rejected' ? 'opacity-50' : ''}`}>
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-sm">{opt.option_name}</span>
