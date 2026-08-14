@@ -25,6 +25,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import PageHeader from '@/components/layout/PageHeader';
 import PageQuickFab from '@/components/PageQuickFab';
 import InventoryImportDialog from '@/components/inventory/InventoryImportDialog';
+import { useSubmitGuard } from '@/lib/submit-guard';
+import { SubmitButton } from '@/components/ui/submit-button';
 
 interface InventoryItem {
   id: string;
@@ -137,6 +139,11 @@ export default function Inventory() {
     }
     setDialogOpen(true);
   };
+
+  // Stock movements are a MONEY/STOCK surface: the synchronous ref guard here
+  // pairs with the 30s database duplicate window on inventory_transactions.
+  const itemGuard = useSubmitGuard();
+  const txGuard = useSubmitGuard();
 
   const saveItem = async () => {
     const payload = { name: form.name, category: form.category, unit: form.unit, current_stock: form.current_stock, min_stock: form.min_stock, cost_per_unit: form.cost_per_unit, supplier: form.supplier || null, notes: form.notes || null };
