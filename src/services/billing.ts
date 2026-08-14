@@ -9,6 +9,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { checkDuplicateInvoiceForPlan, type ConflictResult } from '@/lib/conflict-resolver';
+import { friendlyDuplicateError } from '@/lib/submit-guard';
 
 type EmitOpts = {
   eventType: string;
@@ -137,6 +138,8 @@ export async function recordReceipt(input: {
   paymentMethod: string;
   referenceNumber?: string | null;
   notes?: string | null;
+  /** Money write — the DB refuses a second receipt carrying the same key. */
+  idempotencyKey?: string | null;
   // Caller computes the new invoice state because it has the totals locally.
   invoiceUpdate: { status: string; balance_due: number; is_locked: boolean };
   previousStatus: string;
@@ -151,11 +154,18 @@ export async function recordReceipt(input: {
       payment_method: input.paymentMethod,
       reference_number: input.referenceNumber ?? null,
       notes: input.notes ?? null,
+      idempotency_key: input.idempotencyKey ?? null,
     } as never)
     .select()
     .single();
 
-  if (error) return { saved: false as const, error: error.message };
+  if (error) {
+    return {
+      saved: false as const,
+      error: friendlyDuplicateError(error.message) ?? error.message,
+      duplicate: !!friendlyDuplicateError(error.message),
+    };
+  }
 
   // Sync invoice status / balance / lock atomically with the receipt.
   const { error: updErr } = await supabase
@@ -222,7 +232,13 @@ export async function addExpense(input: {
     .select()
     .single();
 
-  if (error) return { saved: false as const, error: error.message };
+  if (error) {
+    return {
+      saved: false as const,
+      error: friendlyDuplicateError(error.message) ?? error.message,
+      duplicate: !!friendlyDuplicateError(error.message),
+    };
+  }
 
   await emit({
     eventType: 'expense.recorded',

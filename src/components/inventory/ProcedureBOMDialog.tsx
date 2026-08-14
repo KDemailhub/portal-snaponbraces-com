@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ interface Props {
 export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenChange, onSaved }: Props) {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [lines, setLines] = useState<BomLine[]>([]);
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, run } = useSubmitGuard();
   const [mappings, setMappings] = useState<any>({});
 
   const invTick = usePresetsLive('inventory_items');
@@ -54,18 +55,16 @@ export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenC
     setLines(prev => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   const removeLine = (i: number) => setLines(prev => prev.filter((_, idx) => idx !== i));
 
-  const save = async () => {
+  const save = () => run(async () => {
     if (!presetId) return;
     const clean = lines.filter(l => l.inventory_item_id && Number(l.qty) > 0);
-    setSaving(true);
     const next = { ...(mappings || {}), bom: clean };
     const { error } = await supabase.from('presets').update({ mappings: next }).eq('id', presetId);
-    setSaving(false);
     if (error) { toast.error('Failed to save BOM: ' + error.message); return; }
     toast.success(`BOM saved — ${clean.length} material${clean.length === 1 ? '' : 's'} · visible in Catalogue export`);
     onSaved?.();
     onOpenChange(false);
-  };
+  });
 
   const totalCost = lines.reduce((s, l) => {
     const it = items.find(i => i.id === l.inventory_item_id);

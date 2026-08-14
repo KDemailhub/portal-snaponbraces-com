@@ -4,6 +4,7 @@
  * production job and downstream aligner tracking stay accurate.
  */
 import { useState } from 'react';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { useNavigate } from '@/lib/router-compat';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -36,10 +37,9 @@ export default function SendToProductionDialog({
   const [upper, setUpper] = useState<number>(defaultUpper);
   const [lower, setLower] = useState<number>(defaultLower);
   const [notes, setNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const { busy: submitting, run } = useSubmitGuard();
 
-  const handleConfirm = async () => {
-    setSubmitting(true);
+  const handleConfirm = () => run(async () => {
     try {
       const arch = isAlignerPlan
         ? (upper > 0 && lower > 0 ? 'both' : upper > 0 ? 'upper' : 'lower')
@@ -67,10 +67,8 @@ export default function SendToProductionDialog({
       navigate(`/production/job/${res.jobId}`);
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Failed to send to production');
-    } finally {
-      setSubmitting(false);
     }
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

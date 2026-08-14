@@ -143,6 +143,26 @@ const checks: Check[] = [
     },
   },
   {
+    key: 'invoice_reconciliation',
+    title: 'Invoices that do not reconcile',
+    description:
+      'Standing money rule: amount + credit notes − payments − balance due must equal 0.00 for every invoice. A non-zero drift means a duplicate or missing receipt, or a balance edited out of step with the payments behind it.',
+    severity: 'critical',
+    icon: Receipt,
+    run: async () => {
+      const { data } = await supabase.rpc('invoice_reconciliation_report' as never);
+      const rows = (data as unknown as any[] | null) ?? [];
+      return {
+        count: rows.length,
+        samples: rows.slice(0, 5).map((r: any) => ({
+          id: r.invoice_id,
+          label: `${r.invoice_number ?? r.invoice_id.slice(0, 8)} · drift ${Number(r.drift).toFixed(2)} (amount ${Number(r.amount).toFixed(2)}, credits ${Number(r.credits).toFixed(2)}, receipts ${Number(r.receipts).toFixed(2)}, balance ${Number(r.balance_due).toFixed(2)})`,
+          to: `/invoice/${r.invoice_id}`,
+        })),
+      };
+    },
+  },
+  {
     key: 'appointments_stuck',
     title: 'Past appointments still pending',
     description: 'Appointments whose date is in the past but whose status is still open (awaiting confirmation, scheduled, confirmed, checked in or in progress).',

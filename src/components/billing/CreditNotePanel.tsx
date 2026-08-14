@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { FileMinus, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { issueCreditNote, listCreditNotes } from '@/services/billing';
@@ -46,7 +47,7 @@ export default function CreditNotePanel({
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useSubmitGuard();
 
   const load = useCallback(async () => {
     const { rows: data } = await listCreditNotes(invoiceId);
@@ -62,15 +63,15 @@ export default function CreditNotePanel({
   const submit = async () => {
     const amt = parseFloat(amount);
     if (!Number.isFinite(amt) || amt <= 0) { toast.error('Enter a positive amount'); return; }
-    setBusy(true);
-    const res = await issueCreditNote({ invoiceId, amount: amt, reason: reason || null });
-    setBusy(false);
-    if (!res.saved) { toast.error(res.error || 'Credit note refused'); return; }
-    toast.success(`Credit note ${res.data.credit_note_number} issued`);
-    setOpen(false);
-    setAmount(''); setReason('');
-    await load();
-    onIssued?.();
+    await run(async () => {
+      const res = await issueCreditNote({ invoiceId, amount: amt, reason: reason || null });
+      if (!res.saved) { toast.error(res.error || 'Credit note refused'); return; }
+      toast.success(`Credit note ${res.data.credit_note_number} issued`);
+      setOpen(false);
+      setAmount(''); setReason('');
+      await load();
+      onIssued?.();
+    });
   };
 
   if (rows.length === 0 && !(canIssue && correctable)) return null;
