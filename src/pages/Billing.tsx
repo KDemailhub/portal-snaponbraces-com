@@ -43,6 +43,7 @@ import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { normalizeInvoiceLines } from '@/lib/invoice-lines';
+import CreditNotePanel from '@/components/billing/CreditNotePanel';
 
 const CURRENCIES = [
   { code: 'INR', symbol: '₹', name: 'Indian Rupee' },
