@@ -429,7 +429,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => {if (e.target.files) setPendingFiles((prev) => [...prev, ...Array.from(e.target.files!)]);e.target.value = '';}} />
           <Input value={newMessage} onChange={(e) => handleMessageInput(e.target.value)} placeholder="Type a message... use @ to mention" className="text-sm"
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()} />
-          <SubmitButton size="icon" busy={sendGuard.busy || uploading} stage={null} busyLabel="" onClick={() => sendGuard.run(async () => { await sendMessage(); })} disabled={!newMessage.trim() && pendingFiles.length === 0}>
+          <SubmitButton size="icon" busy={sendGuard.busy || uploading} stage={null} busyLabel=" " onClick={() => sendGuard.run(async () => { await sendMessage(); })} disabled={!newMessage.trim() && pendingFiles.length === 0}>
             <Send className="w-4 h-4" />
           </SubmitButton>
         </div>
