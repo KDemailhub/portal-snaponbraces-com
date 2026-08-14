@@ -2073,6 +2073,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          created_via: string
           currency: string
           expires_at: string | null
           id: string
@@ -2093,6 +2094,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          created_via?: string
           currency?: string
           expires_at?: string | null
           id?: string
@@ -2113,6 +2115,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          created_via?: string
           currency?: string
           expires_at?: string | null
           id?: string
@@ -4028,6 +4031,7 @@ export type Database = {
       organisations: {
         Row: {
           created_at: string
+          credit_expiry_months: number
           id: string
           is_default: boolean
           kind: string
@@ -4037,6 +4041,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          credit_expiry_months?: number
           id?: string
           is_default?: boolean
           kind?: string
@@ -4046,6 +4051,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          credit_expiry_months?: number
           id?: string
           is_default?: boolean
           kind?: string
@@ -7181,6 +7187,15 @@ export type Database = {
         }
         Returns: Json
       }
+      credit_lot_expiry_months: { Args: { _org?: string }; Returns: number }
+      credit_lot_selftest: {
+        Args: never
+        Returns: {
+          check_name: string
+          detail: string
+          passed: boolean
+        }[]
+      }
       credit_note_selftest: { Args: never; Returns: Json }
       dashboard_counts: { Args: never; Returns: Json }
       decrement_inventory_stock: {
@@ -7688,6 +7703,36 @@ export type Database = {
       }
       user_org_ids: { Args: { _user: string }; Returns: string[] }
       verify_signed_consent: { Args: { _id: string }; Returns: Json }
+      void_credit_lot: {
+        Args: { _lot_id: string; _reason?: string }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          created_via: string
+          currency: string
+          expires_at: string | null
+          id: string
+          is_void: boolean
+          issued_at: string
+          notes: string | null
+          org_id: string | null
+          original_amount: number
+          party_entity_id: string | null
+          patient_id: string | null
+          refundable_to_cash: boolean
+          remaining_amount: number
+          source: string
+          source_invoice_id: string | null
+          source_receipt_id: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "credit_lots"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       signup_request_status:

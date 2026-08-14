@@ -183,9 +183,30 @@ DB-side duplicate windows but not yet on `SubmitButton`.
 - INV-2026-0027 history: both double-submit duplicates (−20.00 and −5.30) are reversed
   with audit notes; remaining −43.34 is genuine overpayment from operator test payments.
 
-### Open (item 0b, awaiting decision)
-`credit_lots` is empty (0 rows) despite 93.34 of surplus across two invoices — surplus
-is not yet recognised as client credit anywhere.
+### Item 0b — DONE (14 Aug 2026): surplus becomes client credit automatically
+Decision taken: automatic at payment time, plus a one-off backfill of both known cases.
+
+- `receipts_create_overpayment_lot()` fires **AFTER INSERT on receipts**, i.e. in the
+  same transaction as the payment. A payment can no longer land without its credit lot.
+  It takes `pg_advisory_xact_lock` per invoice, and only lots the *incremental* surplus
+  not already lotted, so repeat payments never double-count.
+- Unique index `credit_lots_one_per_receipt` on `source_receipt_id` is the hard backstop.
+- Expiry: 12 months, configurable per organisation via `organisations.credit_expiry_months`
+  (global fallback `app_settings.credit_lots.expiry_months`), resolver
+  `credit_lot_expiry_months(org)`. `refundable_to_cash = false` — credit only, never cash.
+- `void_credit_lot(lot, reason)` (admin/accounts) voids the lot, zeroes remaining, appends
+  the reason to notes, and **never writes to `receipts`** — same discipline as credit notes.
+  Refuses if the lot has a non-shadow application.
+- Provenance column `credit_lots.created_via` ∈ auto | manual | backfill.
+- Backfill applied: exactly **2 lots, 93.34 total** (INV-2026-0025 50.00,
+  INV-2026-0027 43.34), both `created_via = 'backfill'`, expiring 2027-08-14.
+- Proof: real-write test inserted a 10.00 surplus receipt on INV-2026-0027 → an `auto`
+  lot of 10.00 tied to that receipt appeared in the same write; test rows then removed
+  (cash on 0027 back to 66.10, 13 receipts). Two live defects were caught by this
+  write test that read-only checks had missed (`patients.org_id` and `receipts.created_by`
+  do not exist) — both fixed before the proof passed.
+- Parity: `pre_step0b` and `post_step0b` identical — permission 1152/200 hash 4a202c35,
+  project 352/48 hash 4e6334c8.
 
 ### Noted for handover
 Test payments on INV-2026-0027 are permanent history. A reversal-based (never delete)
