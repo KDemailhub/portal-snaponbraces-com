@@ -3831,6 +3831,24 @@ export type Database = {
           },
         ]
       }
+      lock_backfill_proof: {
+        Row: {
+          id: string
+          result: Json
+          taken_at: string
+        }
+        Insert: {
+          id?: string
+          result: Json
+          taken_at?: string
+        }
+        Update: {
+          id?: string
+          result?: Json
+          taken_at?: string
+        }
+        Relationships: []
+      }
       medical_history: {
         Row: {
           alcohol: string | null
