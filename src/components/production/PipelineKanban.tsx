@@ -20,6 +20,7 @@ import { sendNotification } from '@/lib/notifications';
 import StageTransitionDialog from '@/components/StageTransitionDialog';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import ProductionJobCard, { type ProductionJobCardData } from '@/components/production/ProductionJobCard';
+import { guardedTransition } from '@/lib/guarded-transition';
 
 interface ProductionJob {
   id: string;
@@ -135,15 +136,21 @@ export default function PipelineKanban({ filterPriority = 'all', filterType = 'a
     if (!job || !user) return;
     const stageKeys = ALL_PIPELINE_STAGES.map(s => s.key);
     const targetIdx = stageKeys.indexOf(toStage);
-    const { error } = await supabase.from('production_jobs')
-      .update({ current_stage: toStage, updated_at: new Date().toISOString() }).eq('id', job.id);
-    if (error) { toast.error('Failed to move job'); return; }
+    // Source-state guarded on current_stage: a stale card (or a doubled drop)
+    // matches zero rows, so the stage row, audit log, event and notification
+    // below cannot fire twice and cannot clobber another user's move.
+    const moved = await guardedTransition({
+      table: 'production_jobs', id: job.id, column: 'current_stage',
+      from: job.current_stage, to: toStage,
+    });
+    if (!moved.ok) { toast.error(moved.message || 'Failed to move job'); fetchJobs(); return; }
 
-    await supabase.from('production_stages').insert({
+    const { error: stageErr } = await supabase.from('production_stages').insert({
       job_id: job.id, stage_name: toStage, stage_order: targetIdx,
       status: 'in_progress', started_at: new Date().toISOString(),
       notes: comment, completed_by: user.id,
     } as never);
+    if (stageErr) console.warn('Failed to record production stage row', stageErr);
 
     const jobName = getJobDisplayName(job);
     const stageLabel = ALL_PIPELINE_STAGES[targetIdx]?.label || toStage;
