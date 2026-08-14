@@ -21,6 +21,7 @@ import SavedViewsBar from '@/components/SavedViewsBar';
 import { useSavedViews } from '@/hooks/useSavedViews';
 import { toast } from 'sonner';
 import BillingTabs from '@/components/billing/BillingTabs';
+import UnquotedRegister from '@/components/billing/UnquotedRegister';
 import RelationalChip from '@/components/RelationalChip';
 import {
   listEstimates, duplicateEstimate, deleteEstimate, estimateStage, isEstimateLocked,
@@ -104,6 +105,9 @@ export default function EstimatesList() {
             <Plus className="h-4 w-4" /> New estimate
           </Button>
         </div>
+
+        {/* Planned but never quoted — the mirror of the unbilled register. */}
+        <UnquotedRegister onQuoted={() => void load()} />
 
         <div className="mb-2">
           <SavedViewsBar
