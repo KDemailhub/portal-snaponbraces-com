@@ -43,6 +43,7 @@ import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { normalizeInvoiceLines } from '@/lib/invoice-lines';
+import CreditNotePanel from '@/components/billing/CreditNotePanel';
 
 const CURRENCIES = [
   { code: 'INR', symbol: '₹', name: 'Indian Rupee' },
@@ -873,6 +874,18 @@ export default function Billing() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT: Invoice editor (8/12) */}
           <div className="lg:col-span-8 space-y-4">
+            {/* Credit notes — corrections are separate linked documents, never edits. */}
+            {!isNew && invoiceId && (
+              <CreditNotePanel
+                invoiceId={invoiceId}
+                invoiceNumber={invoiceNumber}
+                invoiceTotal={safeNum(totals.grandTotal)}
+                status={status}
+                currencySymbol={currencySymbol}
+                canIssue={isAdmin}
+                onIssued={() => setReloadKey(k => k + 1)}
+              />
+            )}
             {/* Internal notes carried in from an estimate approval / rejection.
                 Never printed; visible only to staff. */}
             {Array.isArray((clientDetails as any).internal_notes) && (clientDetails as any).internal_notes.length > 0 && (

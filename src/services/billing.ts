@@ -251,3 +251,52 @@ export async function linkProceduresToInvoice(
   if (error) return { saved: false as const, error: error.message };
   return { saved: true as const };
 }
+
+/**
+ * Credit note — the ONLY app-side entry point.
+ *
+ * The real enforcement lives in the database (`public.issue_credit_note`):
+ * a credit note is always a new document in its own `CN-YYYY-NNNN` series,
+ * referencing the original via `parent_invoice_id`. The original is never
+ * edited; its balance and status move as a consequence. Over-crediting, and
+ * crediting a draft/cancelled document, are refused by the database.
+ */
+export type CreditNoteResult = {
+  credit_note_id: string;
+  credit_note_number: string;
+  amount: number;
+  remaining_creditable: number;
+  invoice_id: string;
+  invoice_status: string;
+  invoice_balance_due: number;
+};
+
+export async function issueCreditNote(input: {
+  invoiceId: string;
+  amount: number;
+  reason?: string | null;
+  patientId?: string | null;
+}) {
+  const { data, error } = await supabase.rpc('issue_credit_note' as never, {
+    _invoice_id: input.invoiceId,
+    _amount: input.amount,
+    _reason: input.reason ?? null,
+  } as never);
+
+  if (error) return { saved: false as const, error: error.message };
+  return { saved: true as const, data: data as unknown as CreditNoteResult };
+}
+
+export async function listCreditNotes(invoiceId: string) {
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('id, invoice_number, amount_usd, currency_local, created_at, items, status')
+    .eq('parent_invoice_id', invoiceId)
+    .eq('type', 'credit_note')
+    .eq('is_deleted', false)
+    .order('created_at')
+    .limit(50);
+  if (error) return { rows: [], error: error.message };
+  return { rows: data ?? [] };
+}
+

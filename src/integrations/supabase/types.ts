@@ -7178,6 +7178,7 @@ export type Database = {
         }
         Returns: Json
       }
+      credit_note_selftest: { Args: never; Returns: Json }
       dashboard_counts: { Args: never; Returns: Json }
       decrement_inventory_stock: {
         Args: { _item_id: string; _qty: number }
@@ -7328,6 +7329,15 @@ export type Database = {
         Returns: boolean
       }
       issue_capture_token: { Args: { _patient_id: string }; Returns: string }
+      issue_credit_note: {
+        Args: {
+          _amount: number
+          _invoice_id: string
+          _items?: Json
+          _reason?: string
+        }
+        Returns: Json
+      }
       ledger_can_manage: { Args: { _org: string }; Returns: boolean }
       ledger_can_read: { Args: never; Returns: boolean }
       ledger_can_see: {
