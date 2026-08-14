@@ -16,6 +16,7 @@
  *   - Exponential backoff: 1m, 5m, 30m, 2h, 6h then dead.
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 
 
 const BATCH = 50;
