@@ -21,6 +21,7 @@ import { Download, Database, ShieldCheck, Loader2, FileArchive, Upload, Undo2 } 
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { restoreTransactional, backupManifest } from '@/lib/backup-restore.functions';
+import { computeFileChecksums, verifyBackupIntegrity, type IntegrityResult } from '@/lib/backup-integrity';
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
 
@@ -159,6 +160,8 @@ export default function AdminExports() {
   const [restoreRows, setRestoreRows] = useState<Record<string, any[]>>({});
   // v2 safety: the export manifest's schema fingerprint. Restore refuses without a match.
   const [backupSchemaVersion, setBackupSchemaVersion] = useState<string | null>(null);
+  // v2 safety: file-content integrity of the uploaded backup itself.
+  const [integrity, setIntegrity] = useState<IntegrityResult | null>(null);
   const [dryReport, setDryReport] = useState<Array<{ table: string; rows_in: number; existing: number; insert: number; update: number; delete: number }> | null>(null);
 
   useEffect(() => { document.title = 'Backup & Restore — Admin'; }, []);
@@ -186,10 +189,12 @@ export default function AdminExports() {
     setRestoreRows({});
     setRestoreReport(null);
     setBackupSchemaVersion(null);
+    setIntegrity(null);
     setDryReport(null);
     if (!file) return;
     try {
       const map: Record<string, any[]> = {};
+      let recordedChecksums: any = null;
       if (file.name.endsWith('.json')) {
         const text = await file.text();
         const parsed = JSON.parse(text);
@@ -199,6 +204,7 @@ export default function AdminExports() {
         if (parsed && typeof parsed === 'object' && typeof parsed.schema_version === 'string') {
           setBackupSchemaVersion(parsed.schema_version);
         }
+        if (Array.isArray(parsed?.file_checksums)) recordedChecksums = parsed.file_checksums;
       } else if (file.name.endsWith('.zip')) {
         const { default: JSZip } = await import('jszip');
         const zip = await JSZip.loadAsync(file);
@@ -214,6 +220,7 @@ export default function AdminExports() {
           try {
             const parsedMf = JSON.parse(await mf.async('string'));
             if (typeof parsedMf?.schema_version === 'string') setBackupSchemaVersion(parsedMf.schema_version);
+            if (Array.isArray(parsedMf?.file_checksums)) recordedChecksums = parsedMf.file_checksums;
           } catch { /* manifest unreadable — restore will refuse below */ }
         }
       } else {
@@ -222,7 +229,18 @@ export default function AdminExports() {
       }
       setRestoreRows(map);
       setRestoreTables(Object.entries(map).map(([table, arr]) => ({ table, count: arr.length, included: true })));
-      toast.success(`Parsed ${Object.keys(map).length} tables from backup`);
+
+      // Integrity check happens BEFORE the restore buttons become useful: a
+      // truncated or hand-edited backup must never reach the database.
+      const verdict = await verifyBackupIntegrity(map, recordedChecksums);
+      setIntegrity(verdict);
+      if (!verdict.verifiable) {
+        toast.error('This backup carries no file checksums — restore will be refused. Re-export from this version of the app.');
+      } else if (!verdict.ok) {
+        toast.error(`Integrity check FAILED on ${verdict.issues.length} table(s) — restore will be refused.`);
+      } else {
+        toast.success(`Parsed ${Object.keys(map).length} tables · integrity verified (${verdict.checked} checksums)`);
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to parse backup');
       setRestoreFile(null);
@@ -241,6 +259,16 @@ export default function AdminExports() {
     if (targets.length === 0) { toast.message('No tables selected to restore.'); return; }
     if (!backupSchemaVersion) {
       toast.error('This backup has no schema version in its manifest — refusing to restore. Re-export from this version of the app.');
+      return;
+    }
+    if (!integrity?.verifiable) {
+      toast.error('This backup has no file checksums — refusing to restore. Re-export from this version of the app.');
+      return;
+    }
+    if (!integrity.ok) {
+      toast.error('Refusing to restore — the backup file no longer matches its own checksums.', {
+        description: integrity.issues.slice(0, 3).map(i => `${i.table}: ${i.detail}`).join(' · '),
+      });
       return;
     }
     if (!dryRun) {
@@ -298,6 +326,8 @@ export default function AdminExports() {
     const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     const report: { table: string; rows: number; bytes: number }[] = [];
+    // Rows as written into the ZIP, kept for the file-content checksums.
+    const exported: Record<string, unknown[]> = {};
     const errors: { table: string; message: string }[] = [];
     const startedAt = new Date();
 
@@ -309,6 +339,7 @@ export default function AdminExports() {
           const rows = await fetchAll(table);
           const json = JSON.stringify(rows, null, 2);
           zip.file(`data/${table}.json`, json);
+          exported[table] = rows;
           report.push({ table, rows: rows.length, bytes: json.length });
         } catch (e) {
           errors.push({ table, message: e instanceof Error ? e.message : String(e) });
@@ -324,6 +355,9 @@ export default function AdminExports() {
       } catch {
         toast.warning('Could not read the schema manifest — this backup will not be restorable.');
       }
+      // File-content checksums, computed over exactly the rows written above.
+      // Restore recomputes these and refuses on any mismatch.
+      const fileChecksums = await computeFileChecksums(exported);
       const manifest = {
         generated_at: startedAt.toISOString(),
         generated_by: user?.email ?? user?.id ?? 'unknown',
@@ -331,6 +365,7 @@ export default function AdminExports() {
         format_version: '2.0',
         schema_version: serverManifest?.schema_version ?? null,
         table_checksums: serverManifest?.tables ?? [],
+        file_checksums: fileChecksums,
         covers_storage_objects: false,
         datasets: report,
         errors,
@@ -344,8 +379,11 @@ export default function AdminExports() {
           `Datasets included: ${report.length}\n` +
           `Total rows: ${report.reduce((s, r) => s + r.rows, 0).toLocaleString()}\n\n` +
           `## Restoring\n\nEach \`data/<table>.json\` is a plain JSON array of rows as returned by ` +
-          `the Supabase API. Restore by inserting back through the Supabase client; respect FK order ` +
-          `(patients → phases → treatment_plans → plan_sections, etc.).\n\n` +
+          `the backend API. Restore ONLY through Admin → Backup & Restore on this app: that path runs ` +
+          `the whole restore in one transaction, in a documented foreign-key order, verifies this ` +
+          `manifest's \`schema_version\` against the live database, and verifies every ` +
+          `\`file_checksums\` entry against the files in this ZIP. Editing any \`data/*.json\` file ` +
+          `invalidates its checksum and the restore will be refused.\n\n` +
           `## Asset binaries\n\nThis ZIP contains only the asset *records* (with \`file_url\`). ` +
           `Mirror the storage bucket separately if you need the binaries.\n`,
       );
@@ -539,11 +577,29 @@ export default function AdminExports() {
           )}
 
           {restoreFile && (
-            <p className="text-xs">
+            <div className="text-xs space-y-1">
               {backupSchemaVersion
                 ? <span className="text-muted-foreground">Manifest schema version <code>{backupSchemaVersion.slice(0, 12)}…</code> found.</span>
                 : <span className="text-destructive">No schema version in this backup's manifest — restore will be refused.</span>}
-            </p>
+              {integrity && (
+                integrity.ok ? (
+                  <p className="text-muted-foreground">
+                    File integrity verified — {integrity.checked} table checksum{integrity.checked === 1 ? '' : 's'} match the manifest.
+                  </p>
+                ) : !integrity.verifiable ? (
+                  <p className="text-destructive">
+                    This backup carries no file checksums — restore will be refused.
+                  </p>
+                ) : (
+                  <div className="text-destructive space-y-0.5">
+                    <p className="font-medium">File integrity FAILED — restore will be refused.</p>
+                    {integrity.issues.slice(0, 6).map(i => (
+                      <p key={`${i.table}-${i.kind}`}><code>{i.table}</code>: {i.detail}</p>
+                    ))}
+                  </div>
+                )
+              )}
+            </div>
           )}
 
           {dryReport && (
@@ -580,14 +636,14 @@ export default function AdminExports() {
             <Button
               variant="outline"
               onClick={() => runRestoreCall(true)}
-              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
+              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0 || !integrity?.ok}
               className="gap-2"
             >
               {restoreBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Dry run
             </Button>
             <Button
               onClick={() => runRestoreCall(false)}
-              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
+              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0 || !integrity?.ok}
               variant={restoreMode === 'replace' ? 'destructive' : 'default'}
               className="gap-2"
             >
