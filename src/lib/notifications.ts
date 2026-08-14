@@ -199,6 +199,8 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     let patientEmail: string | null = null;
     let patientName: string | null = null;
     let patientHasAuthUser = false;
+    let doctorEntityId: string | null = null;
+    let clinicEntityId: string | null = null;
 
     // Explicit per-call userId: caller knows exactly who should be notified.
     // This is preserved regardless of routing (specific overrides general).
@@ -209,13 +211,20 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     if (patientId && notifyRelatedParties) {
       const { data: patient } = await supabase
         .from('patients')
-        .select('user_id, primary_user_id, secondary_user_id, contact_email, patient_name')
+        .select('user_id, primary_user_id, secondary_user_id, contact_email, patient_name, doctor_id, clinic_id')
         .eq('id', patientId)
         .maybeSingle();
 
       if (patient) {
         patientEmail = patient.contact_email ?? null;
         patientName = patient.patient_name ?? null;
+        doctorEntityId = patient.doctor_id ?? null;
+        clinicEntityId = patient.clinic_id ?? null;
+        // The PATIENT specifically has a login only when patients.user_id is set.
+        // primary/secondary_user_id and assignment rows are STAFF links — treating
+        // those as "patient has a login" silently suppressed the demographic email
+        // the moment a coordinator was assigned to the case.
+        patientHasAuthUser = !!patient.user_id;
         if (patientName && !resolvedPlaceholders.patient_name) {
           resolvedPlaceholders.patient_name = patientName;
         }
@@ -231,7 +240,6 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
         .eq('assignment_value', patientId);
 
       if (patientAssignments && patientAssignments.length > 0) {
-        patientHasAuthUser = true;
         patientAssignments
           .filter(a => !recipientIds.includes(a.user_id))
           .forEach(a => recipientIds.push(a.user_id));
