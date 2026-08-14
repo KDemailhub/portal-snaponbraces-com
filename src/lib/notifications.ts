@@ -361,6 +361,55 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
         console.warn('Demographic email failed for patient', patientId);
       }
     }
+
+    // 3. External-party fallback — the referring doctor and the clinic contact are
+    //    frequently login-less. They have no profile row, so the recipient loop
+    //    above can never reach them; email their entity contact address directly
+    //    when no login is attached to that entity.
+    if (isEmailEnabled && notifyRelatedParties) {
+      const externalEntityIds = [doctorEntityId, clinicEntityId].filter(
+        (id): id is string => !!id,
+      );
+      for (const entityId of externalEntityIds) {
+        try {
+          const { data: entity } = await supabase
+            .from('settings_entities')
+            .select('email, entity_name, entity_type, contact_person')
+            .eq('id', entityId)
+            .maybeSingle();
+          if (!entity?.email) continue;
+
+          // Skip when this entity already has a login: that person is reached
+          // through the normal in-app + profile-email path.
+          const { data: entityLogins } = await supabase
+            .from('entity_users')
+            .select('user_id')
+            .eq('entity_id', entityId)
+            .limit(1);
+          if (entityLogins && entityLogins.length > 0) continue;
+
+          const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'event-update';
+          await sendTransactionalEmail({
+            data: {
+              templateName,
+              recipientEmail: entity.email,
+              idempotencyKey: `notif-entity-${eventType}-${entityId}-${Date.now()}`,
+              templateData: {
+                title,
+                body,
+                event_type: eventType,
+                recipient_name: entity.contact_person || entity.entity_name || '',
+                link: link || '',
+                patient_name: patientName || resolvedPlaceholders.patient_name || '',
+                ...resolvedPlaceholders,
+              },
+            },
+          });
+        } catch {
+          console.warn('External-party email failed for entity', entityId);
+        }
+      }
+    }
   } catch (error) {
     console.error('Error sending notification:', error);
   }
