@@ -199,6 +199,8 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     let patientEmail: string | null = null;
     let patientName: string | null = null;
     let patientHasAuthUser = false;
+    let doctorEntityId: string | null = null;
+    let clinicEntityId: string | null = null;
 
     // Explicit per-call userId: caller knows exactly who should be notified.
     // This is preserved regardless of routing (specific overrides general).
@@ -209,13 +211,20 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     if (patientId && notifyRelatedParties) {
       const { data: patient } = await supabase
         .from('patients')
-        .select('user_id, primary_user_id, secondary_user_id, contact_email, patient_name')
+        .select('user_id, primary_user_id, secondary_user_id, contact_email, patient_name, doctor_id, clinic_id')
         .eq('id', patientId)
         .maybeSingle();
 
       if (patient) {
         patientEmail = patient.contact_email ?? null;
         patientName = patient.patient_name ?? null;
+        doctorEntityId = patient.doctor_id ?? null;
+        clinicEntityId = patient.clinic_id ?? null;
+        // The PATIENT specifically has a login only when patients.user_id is set.
+        // primary/secondary_user_id and assignment rows are STAFF links — treating
+        // those as "patient has a login" silently suppressed the demographic email
+        // the moment a coordinator was assigned to the case.
+        patientHasAuthUser = !!patient.user_id;
         if (patientName && !resolvedPlaceholders.patient_name) {
           resolvedPlaceholders.patient_name = patientName;
         }
@@ -231,7 +240,6 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
         .eq('assignment_value', patientId);
 
       if (patientAssignments && patientAssignments.length > 0) {
-        patientHasAuthUser = true;
         patientAssignments
           .filter(a => !recipientIds.includes(a.user_id))
           .forEach(a => recipientIds.push(a.user_id));
@@ -351,6 +359,55 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
         });
       } catch {
         console.warn('Demographic email failed for patient', patientId);
+      }
+    }
+
+    // 3. External-party fallback — the referring doctor and the clinic contact are
+    //    frequently login-less. They have no profile row, so the recipient loop
+    //    above can never reach them; email their entity contact address directly
+    //    when no login is attached to that entity.
+    if (isEmailEnabled && notifyRelatedParties) {
+      const externalEntityIds = [doctorEntityId, clinicEntityId].filter(
+        (id): id is string => !!id,
+      );
+      for (const entityId of externalEntityIds) {
+        try {
+          const { data: entity } = await supabase
+            .from('settings_entities')
+            .select('email, entity_name, entity_type, contact_person')
+            .eq('id', entityId)
+            .maybeSingle();
+          if (!entity?.email) continue;
+
+          // Skip when this entity already has a login: that person is reached
+          // through the normal in-app + profile-email path.
+          const { data: entityLogins } = await supabase
+            .from('entity_users')
+            .select('user_id')
+            .eq('entity_id', entityId)
+            .limit(1);
+          if (entityLogins && entityLogins.length > 0) continue;
+
+          const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'event-update';
+          await sendTransactionalEmail({
+            data: {
+              templateName,
+              recipientEmail: entity.email,
+              idempotencyKey: `notif-entity-${eventType}-${entityId}-${Date.now()}`,
+              templateData: {
+                title,
+                body,
+                event_type: eventType,
+                recipient_name: entity.contact_person || entity.entity_name || '',
+                link: link || '',
+                patient_name: patientName || resolvedPlaceholders.patient_name || '',
+                ...resolvedPlaceholders,
+              },
+            },
+          });
+        } catch {
+          console.warn('External-party email failed for entity', entityId);
+        }
       }
     }
   } catch (error) {
