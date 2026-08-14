@@ -16,6 +16,7 @@
  *   - Exponential backoff: 1m, 5m, 30m, 2h, 6h then dead.
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 
 
 const BATCH = 50;
@@ -215,7 +216,8 @@ const handlers: Record<
     const rows = allowed.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
     const { error } = await sb.from("notifications").insert(rows);
     if (error) return { ok: false, error: error.message };
-    return { ok: true, result: { notified: allowed.length } };
+    const email = await fanoutEmail(sb, ev, cfg as Record<string, unknown>, allowed);
+    return { ok: true, result: { notified: allowed.length, email } };
   },
 
   /**
@@ -246,14 +248,21 @@ const handlers: Record<
       .select("user_id")
       .eq("assignment_type", "patient")
       .eq("assignment_value", projectId);
-    const userIds = Array.from(new Set((assigns ?? []).map((r: { user_id: string }) => r.user_id)));
-    if (!userIds.length) return { ok: true, result: { skipped: "no_linked_users" } };
-
-    const { title, body, link } = renderTitleBody(ev, (reaction.config || {}) as Record<string, string>);
-    const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
-    const { error } = await sb.from("notifications").insert(rows);
-    if (error) return { ok: false, error: error.message };
-    return { ok: true, result: { notified: userIds.length } };
+    const userIds: string[] = Array.from(
+      new Set<string>((assigns ?? []).map((r: { user_id: string }) => r.user_id)),
+    );
+    const cfg = (reaction.config || {}) as Record<string, unknown>;
+    // A patient normally has no login, so an empty user list must NOT skip the
+    // email leg — that was the booking.approved silence.
+    if (userIds.length) {
+      const { title, body, link } = renderTitleBody(ev, cfg);
+      const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+      const { error } = await sb.from("notifications").insert(rows);
+      if (error) return { ok: false, error: error.message };
+    }
+    const email = await fanoutEmail(sb, ev, cfg, userIds);
+    if (!userIds.length && !email) return { ok: true, result: { skipped: "no_linked_users" } };
+    return { ok: true, result: { notified: userIds.length, email } };
   },
 
   /**
@@ -383,6 +392,82 @@ async function filterUsersWithPermission(sb: Sb, userIds: string[], module: stri
     return !error && data === true ? uid : null;
   }));
   return checks.filter((uid): uid is string => Boolean(uid));
+}
+
+/**
+ * fanoutEmail — the email leg of a notification reaction.
+ *
+ * In-app `notifications` rows only reach people who log in; patients usually
+ * never do. When a reaction's config carries `email_template`, every resolved
+ * recipient also gets a transactional email. Recipients are:
+ *   - the profile email of each notified user id
+ *   - when `email_patient` is set, the project's contact email (or the
+ *     requester email carried on the event payload)
+ *
+ * Idempotency: the key is derived from the event id + address, so a retried
+ * event never produces a second send for the same person.
+ */
+async function fanoutEmail(
+  sb: Sb,
+  ev: DomainEvent,
+  cfg: Record<string, unknown>,
+  userIds: string[],
+): Promise<{ emailed: number; failed: number } | null> {
+  const templateName = typeof cfg.email_template === "string" ? cfg.email_template : null;
+  if (!templateName) return null;
+
+  const addresses = new Set<string>();
+  const unique = Array.from(new Set(userIds.filter(Boolean)));
+  if (unique.length) {
+    const { data: profiles } = await sb.from("profiles").select("email").in("user_id", unique);
+    (profiles ?? []).forEach((p: { email: string | null }) => {
+      if (p.email) addresses.add(p.email.toLowerCase());
+    });
+  }
+
+  if (cfg.email_patient) {
+    const payload = (ev.payload || {}) as Record<string, unknown>;
+    const payloadEmail = payload.requester_email || payload.contact_email;
+    if (typeof payloadEmail === "string" && payloadEmail) addresses.add(payloadEmail.toLowerCase());
+    if (ev.patient_id) {
+      const { data: patient } = await sb
+        .from("patients")
+        .select("contact_email")
+        .eq("id", ev.patient_id)
+        .maybeSingle();
+      const contact = (patient as { contact_email?: string | null } | null)?.contact_email;
+      if (contact) addresses.add(contact.toLowerCase());
+    }
+  }
+
+  if (!addresses.size) return { emailed: 0, failed: 0 };
+
+  const { title, body, link } = renderTitleBody(ev, cfg);
+  let emailed = 0;
+  let failed = 0;
+  for (const address of addresses) {
+    try {
+      await handleSendTransactionalEmail({
+        templateName,
+        recipientEmail: address,
+        idempotencyKey: `evt-${ev.id}-${address}`,
+        templateData: {
+          title,
+          heading: title,
+          message: body,
+          body,
+          link,
+          event_type: ev.event_type,
+          ...((ev.payload || {}) as Record<string, unknown>),
+        },
+      });
+      emailed += 1;
+    } catch (error) {
+      failed += 1;
+      console.error("fanoutEmail failed", { event: ev.id, address, error });
+    }
+  }
+  return { emailed, failed };
 }
 
 function renderTitleBody(
