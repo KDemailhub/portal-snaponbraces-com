@@ -697,9 +697,10 @@ export default function Billing() {
 
   const recordReceipt = async () => {
     if (!invoiceId || !receiptAmount) return;
-    const amount = parseFloat(receiptAmount);
+    if (!mayRecordPayment) { toast.error('You do not have permission to record payments'); return; }
+    const amount = round2(receiptAmount);
     if (amount <= 0) { toast.error('Amount must be greater than 0'); return; }
-
+    await runReceipt(async () => {
     const newTotalPaid = totalPaid + amount;
     const newBalance = totals.grandTotal - newTotalPaid;
     let newStatus = status;
@@ -715,6 +716,7 @@ export default function Billing() {
       paymentMethod: receiptMethod,
       referenceNumber: receiptRef || null,
       notes: receiptNotes || null,
+      idempotencyKey: receiptIdemKey,
       invoiceUpdate: {
         status: newStatus,
         balance_due: Math.max(newBalance, 0),
@@ -725,6 +727,7 @@ export default function Billing() {
     });
 
     if (!res.saved) { toast.error(res.error || 'Failed to record payment'); return; }
+    rotateReceiptKey();
 
     setReceipts(prev => [...prev, res.data as unknown as Receipt]);
     setStatus(newStatus);
