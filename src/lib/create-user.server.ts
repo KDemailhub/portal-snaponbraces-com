@@ -3,13 +3,15 @@ import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
 
-const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer', 'receptionist', 'patient'];
+const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer', 'receptionist', 'patient'] as const;
 
 const BodySchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   display_name: z.string().optional(),
-  role: z.string().optional().default('user'),
+  // An unrecognised role must be refused outright. Silently coercing it to
+  // 'user' used to hand out a real (if narrow) grant set to a typo.
+  role: z.enum(VALID_ROLES).optional().default('user'),
   assignments: z.array(
     z.object({
       type: z.string(),
@@ -49,7 +51,8 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
 
   const { email, password, display_name, role, assignments } = data;
 
-  const effectiveRole = VALID_ROLES.includes(role!) ? role! : 'user';
+  // Validated by the schema; no silent fallback.
+  const effectiveRole = role!;
 
   const { data: newUser, error: createErr } = await supabaseAdmin.auth.admin.createUser({
     email,
@@ -64,24 +67,39 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
 
   const userId = newUser.user.id;
 
-  await supabaseAdmin.from('user_roles').insert({ user_id: userId, role: effectiveRole });
+  // Any failure after the auth user exists must not leave an orphan login:
+  // a login with no role row is now denied everything by has_permission, so it
+  // would be an invisible half-provisioned account. Roll the auth user back.
+  try {
+    const { error: roleErr } = await supabaseAdmin
+      .from('user_roles')
+      .insert({ user_id: userId, role: effectiveRole });
+    if (roleErr) throw new Error(`role assignment failed: ${roleErr.message}`);
 
-  await supabaseAdmin.from('profiles').upsert({
-    user_id: userId,
-    display_name: display_name || email,
-    email: email,
-  }, { onConflict: 'user_id' });
-
-  if (assignments && assignments.length > 0) {
-    const rows = assignments.map((a) => ({
+    const { error: profileErr } = await supabaseAdmin.from('profiles').upsert({
       user_id: userId,
-      assignment_type: a.type,
-      assignment_value: a.value,
-      assigned_by: callerId,
-      expires_at: a.expires_at || null,
-      is_primary: a.is_primary || false,
-    }));
-    await supabaseAdmin.from('user_assignments').insert(rows);
+      display_name: display_name || email,
+      email: email,
+    }, { onConflict: 'user_id' });
+    if (profileErr) throw new Error(`profile creation failed: ${profileErr.message}`);
+
+    if (assignments && assignments.length > 0) {
+      const rows = assignments.map((a) => ({
+        user_id: userId,
+        assignment_type: a.type,
+        assignment_value: a.value,
+        assigned_by: callerId,
+        expires_at: a.expires_at || null,
+        is_primary: a.is_primary || false,
+      }));
+      const { error: assignErr } = await supabaseAdmin.from('user_assignments').insert(rows);
+      if (assignErr) throw new Error(`assignment creation failed: ${assignErr.message}`);
+    }
+  } catch (err) {
+    await supabaseAdmin.auth.admin.deleteUser(userId).catch(() => { /* best effort */ });
+    await supabaseAdmin.from('user_roles').delete().eq('user_id', userId);
+    await supabaseAdmin.from('user_assignments').delete().eq('user_id', userId);
+    throw err instanceof Error ? err : new Error('Failed to create user');
   }
 
   try {
