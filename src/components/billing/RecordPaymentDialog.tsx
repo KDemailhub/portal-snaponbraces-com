@@ -20,6 +20,7 @@ import { recordReceipt } from '@/services/billing';
 import { formatMoney, safeNum, round2 } from '@/lib/money';
 import { useRole } from '@/hooks/useRole';
 import { canRecordPayment } from '@/lib/billing-permissions';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard, useIdempotencyKey } from '@/lib/submit-guard';
 
 interface Props {
@@ -51,7 +52,7 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
   const [notes, setNotes] = useState('');
   // Money write: synchronous in-flight guard + a per-attempt idempotency key the
   // database enforces, so a double click cannot post two receipts.
-  const { busy: saving, run } = useSubmitGuard();
+  const { busy: saving, stage, run } = useSubmitGuard();
   const { key: idemKey, rotate: rotateKey } = useIdempotencyKey(open ? invoice?.id : null);
 
   useEffect(() => {
@@ -146,7 +147,7 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
         </div>
         <DialogFooter>
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button size="sm" onClick={submit} disabled={saving || !amount}>{saving ? 'Recording…' : 'Record Payment'}</Button>
+          <SubmitButton size="sm" busy={saving} stage={stage} onClick={submit} disabled={!amount}>Record Payment</SubmitButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
