@@ -7103,6 +7103,11 @@ export type Database = {
         Returns: string
       }
       backup_manifest: { Args: { _tables?: string[] }; Returns: Json }
+      bill_procedures: {
+        Args: { _patient_id: string; _procedure_ids?: string[] }
+        Returns: Json
+      }
+      bill_procedures_selftest: { Args: never; Returns: Json }
       bulk_update_device_lot_status: {
         Args: { p_lot_ids: string[]; p_reason?: string; p_status: string }
         Returns: number
@@ -7720,6 +7725,20 @@ export type Database = {
       supersede_device_lot: {
         Args: { p_lot_id: string; p_reason?: string }
         Returns: string
+      }
+      unbilled_procedures_register: {
+        Args: { _patient_id?: string }
+        Returns: {
+          age_days: number
+          completed_at: string
+          fee: number
+          patient_id: string
+          patient_name: string
+          procedure_code: string
+          procedure_id: string
+          procedure_name: string
+          provider_id: string
+        }[]
       }
       upsert_booking_token: {
         Args: {

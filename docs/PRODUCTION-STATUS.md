@@ -255,3 +255,54 @@ Three real missing notifications closed with new rules: `booking.approved`, `inv
 `invoice.credited`.
 Chips: work-order/job navigation fixed (`/production/:id` -> `/production/job/:id`,
 notification link regex `/workorder/` -> `/work-order/`).
+
+## Item 4 — procedure → invoice bridge (2026-08-14) — DONE
+
+**The action.** `public.bill_procedures(_patient_id, _procedure_ids default null)`
+turns completed, unbilled procedures into invoice lines. Deliberate only: nothing
+is billed when a procedure is completed. The register is the entry point.
+
+**Where it appends.** Only to an OPEN DRAFT standard invoice for that project
+(`status='draft' AND is_locked=false AND is_deleted=false AND parent_invoice_id IS NULL`).
+If none is open, a new draft is minted through `next_document_number('INV', …)` and the
+result carries `opened_new_because_existing_closed`, which the UI surfaces as
+"the existing invoice was already sent or paid, so a new draft was opened".
+Sent / paid / cancelled / locked documents are never read for update.
+
+**Idempotency — in the database, not the UI.** Three independent layers:
+1. `pg_advisory_xact_lock(hashtext('bill_procedures:' || patient_id))` serialises
+   concurrent and double-submitted calls for the same project.
+2. Selection is `invoice_id IS NULL AND COALESCE(billing_status,'unbilled') <> 'billed'`
+   under `FOR UPDATE`; the final `UPDATE … WHERE invoice_id IS NULL` re-checks.
+3. New trigger `trg_procedures_block_rebill` refuses to move a procedure that already
+   points at an invoice onto a different one (`check_violation`). Unbilling — clearing
+   `invoice_id` — stays allowed for admin repair.
+Every nullable comparison is `COALESCE`d, including the `items → procedure_id`
+dedupe key (`COALESCE(it->>'procedure_id','')`) — the receipt-duplicate NULL lesson.
+
+**Register.** `public.unbilled_procedures_register(_patient_id default null)`;
+per-project and global, with fee and `age_days`. Filters the authoritative
+soft-delete columns (`procedure_records.is_deleted`, `patients.archived_at`) and
+`can_access_patient(auth.uid(), …)`. UI: `src/components/billing/UnbilledRegister.tsx`,
+mounted on Billing (global) and Clinical → Procedures & Ledger (per project), routed
+through `SubmitButton` + `useSubmitGuard` with stage labels.
+
+**Live proof (14 Aug 2026).**
+- `bill_procedures_selftest()` → `{"pass": true, "attribution_enforced": true,
+  "run1_billed": 1, "run1_amount": 42.00, "run2_billed": 0,
+  "run2_reason": "nothing_to_bill", "invoice_line_count": 1, "rebill_blocked": true}`.
+  Failing-first: the test first tries to complete a procedure with no performer and
+  is refused by `enforce_procedure_attribution`, then bills, then retries.
+- Existing invoices untouched: `count + md5` fingerprint over
+  `(id, invoice_number, status, amount_usd, balance_due, items, updated_at)` for all
+  98 documents is `0528470d009cf89b84a5ebe93f405418` before and after.
+- `invoice_reconciliation_report()` returns 0 rows — zero drift across all documents.
+- Access parity `post_item4` vs `post_items_3_7`: 0 changed cells (1152/200 permission,
+  352/48 project).
+- Register today: 3 unbilled procedures — Apicoectomy 6500.00 (72d, Liam Hayes),
+  hb 10.00 (61d) and biopsy accession 5.00 (61d) for Safa Juma.
+
+Not done here, by instruction: no consultant rate-card activation (all procedure
+records still attribute to the single admin login), no silent auto-billing.
+
+**Remaining: item 5 (plan → estimate), then item 6 (backup/restore safety).**

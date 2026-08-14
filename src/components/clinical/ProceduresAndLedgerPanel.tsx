@@ -14,6 +14,7 @@
 import { lazy, Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import ProcedureExecutionInline from './ProcedureExecutionInline';
+import UnbilledRegister from '@/components/billing/UnbilledRegister';
 
 const PatientNotesLedger = lazy(() => import('@/components/PatientNotesLedger'));
 
@@ -29,6 +30,9 @@ interface Props {
 export default function ProceduresAndLedgerPanel({ patientId, patientName, onProcedureChange, reloadSignal }: Props) {
   return (
     <div className="space-y-3">
+      {/* Performed but unbilled — billing is deliberate, never automatic */}
+      <UnbilledRegister patientId={patientId} onBilled={() => { onProcedureChange?.(); }} />
+
       {/* Execution list + ad-hoc add */}
       <div className="rounded-md border bg-card">
         <ProcedureExecutionInline
