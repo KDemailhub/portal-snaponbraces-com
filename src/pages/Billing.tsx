@@ -44,6 +44,10 @@ import RelationalChip from '@/components/RelationalChip';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { normalizeInvoiceLines } from '@/lib/invoice-lines';
 import CreditNotePanel from '@/components/billing/CreditNotePanel';
+import { useRole } from '@/hooks/useRole';
+import { canRecordPayment } from '@/lib/billing-permissions';
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard, useIdempotencyKey } from '@/lib/submit-guard';
 
 const CURRENCIES = [
   { code: 'INR', symbol: '₹', name: 'Indian Rupee' },
@@ -103,6 +107,7 @@ export default function Billing() {
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const { isAdmin, canAccessPatient, loading: scopeLoading } = useUserScope();
+  const { role } = useRole();
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
   const isNew = !invoiceId;
@@ -121,6 +126,11 @@ export default function Billing() {
   const [rightTab, setRightTab] = useState('payments');
   const viewOnly = !isNew && searchParams.get('edit') !== 'true';
   const [forceView, setForceView] = useState(viewOnly);
+  // Recording a payment is NOT editing the invoice: it is allowed on a
+  // read-only / locked / non-draft document, and is gated by role only.
+  const mayRecordPayment = !isNew && (isAdmin || canRecordPayment(role));
+  const { busy: savingReceipt, stage: receiptStage, run: runReceipt } = useSubmitGuard();
+  const { key: receiptIdemKey, rotate: rotateReceiptKey } = useIdempotencyKey(invoiceId);
   // Bumped when realtime detects another user updated this invoice / its
   // receipts / its expenses. Forces the main loader to re-run so two
   // accountants on the same invoice see each other's changes within ~1s.
