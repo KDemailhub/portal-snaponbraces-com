@@ -422,7 +422,11 @@ export default function Inventory() {
             </div>
             <div><Label>Supplier</Label><Input value={form.supplier} onChange={e => setForm(p => ({ ...p, supplier: e.target.value }))} /></div>
           </div>
-          <DialogFooter><Button onClick={saveItem}>{editItem ? 'Update' : 'Create'}</Button></DialogFooter>
+          <DialogFooter>
+            <SubmitButton busy={itemGuard.busy} stage={itemGuard.stage} onClick={() => itemGuard.run(saveItem)}>
+              {editItem ? 'Update Item' : 'Create Item'}
+            </SubmitButton>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -441,7 +445,11 @@ export default function Inventory() {
             <div><Label>Quantity</Label><Input type="number" min={1} value={txForm.qty} onChange={e => setTxForm(p => ({ ...p, qty: parseFloat(e.target.value) || 0 }))} /></div>
             <div><Label>Notes</Label><Input value={txForm.notes} onChange={e => setTxForm(p => ({ ...p, notes: e.target.value }))} placeholder="Optional notes" /></div>
           </div>
-          <DialogFooter><Button onClick={saveTransaction}>{txForm.transaction_type === 'use' ? 'Record Usage' : 'Record Restock'}</Button></DialogFooter>
+          <DialogFooter>
+            <SubmitButton busy={txGuard.busy} stage={txGuard.stage} onClick={() => txGuard.run(saveTransaction)}>
+              {txForm.transaction_type === 'use' ? 'Record Usage' : 'Record Restock'}
+            </SubmitButton>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <PageQuickFab id="inventory-add-item" label="Add Item" icon={Plus} onClick={openAdd} disabled={!canEdit} />
