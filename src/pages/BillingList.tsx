@@ -14,6 +14,7 @@ import { canEditInvoice, canRecordPayment, canDeleteInvoice } from '@/lib/billin
 import { supabase } from '@/integrations/supabase/client';
 import Header from '@/components/Header';
 import BillingTabs from '@/components/billing/BillingTabs';
+import UnbilledRegister from '@/components/billing/UnbilledRegister';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -391,6 +392,11 @@ export default function BillingList() {
               </div>
             </CardContent>
           </Card>
+        </div>
+
+        {/* Performed but unbilled — the procedure → invoice bridge */}
+        <div className="mb-6">
+          <UnbilledRegister onBilled={() => fetchInvoices()} />
         </div>
 
         {/* Saved views */}
