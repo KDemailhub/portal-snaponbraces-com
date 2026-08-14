@@ -4,6 +4,7 @@
  * production job and downstream aligner tracking stay accurate.
  */
 import { useState } from 'react';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { useNavigate } from '@/lib/router-compat';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
