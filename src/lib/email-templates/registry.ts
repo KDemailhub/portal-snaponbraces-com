@@ -12,6 +12,7 @@ import { template as caseSubmitted } from './case-submitted'
 import { template as caseConverted } from './case-converted'
 import { template as planPublished } from './plan-published'
 import { template as invoiceCreated } from './invoice-created'
+import { template as estimateSent } from './estimate-sent'
 import { template as paymentRecorded } from './payment-recorded'
 import { template as newRemark } from './new-remark'
 import { template as newMessage } from './new-message'
@@ -49,6 +50,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'case-converted': caseConverted,
   'plan-published': planPublished,
   'invoice-created': invoiceCreated,
+  'estimate-sent': estimateSent,
   'payment-recorded': paymentRecorded,
   'new-remark': newRemark,
   'new-message': newMessage,
