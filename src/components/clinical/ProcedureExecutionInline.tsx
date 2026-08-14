@@ -318,6 +318,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       if (codes.length) orParts.push(`code.in.(${codes.map(c => `"${c}"`).join(',')})`);
       const { data: presetRows } = await supabase.from('presets')
         .select('id, code, unit_price')
+        .eq('is_deleted', false)
         .or(orParts.join(','));
       (presetRows || []).forEach(r => {
         if (r.id && r.unit_price != null) lookups[`id:${r.id}`] = Number(r.unit_price);

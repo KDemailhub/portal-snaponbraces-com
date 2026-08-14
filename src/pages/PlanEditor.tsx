@@ -199,7 +199,7 @@ export default function PlanEditor() {
   useEffect(() => {
     if (!isNew && id) loadPlan(id);
     // Load plan presets
-    supabase.from('presets').select('id, name, fields').eq('category', 'plan_preset').order('name').then(({ data }) => {
+    supabase.from('presets').select('id, name, fields').eq('is_deleted', false).eq('category', 'plan_preset').order('name').then(({ data }) => {
       setPlanPresets((data || []).map((d: any) => ({ ...d, fields: d.fields || [] })));
     });
     // If creating new plan from phase, try to auto-load preset from linked case request
@@ -217,7 +217,7 @@ export default function PlanEditor() {
           const meta = JSON.parse(plan.notes || '{}');
           if (meta.source === 'case_request' && meta.plan_preset_id) {
             // Load the plan preset directly
-            const { data: allPresets } = await supabase.from('presets').select('id, name, fields').eq('category', 'plan_preset');
+            const { data: allPresets } = await supabase.from('presets').select('id, name, fields').eq('is_deleted', false).eq('category', 'plan_preset');
             const linkedPreset = allPresets?.find(p => p.id === meta.plan_preset_id);
             if (linkedPreset) {
               setPlanName(meta.request_type || 'Treatment Plan');
@@ -230,7 +230,7 @@ export default function PlanEditor() {
           if (meta.source === 'case_request' && meta.case_request_id) {
             const { data: caseReq } = await supabase.from('case_requests').select('request_type').eq('id', meta.case_request_id).single();
             if (caseReq) {
-              const { data: allPresets } = await supabase.from('presets').select('id, name, description, category, fields').in('category', ['request_type', 'plan_preset']);
+              const { data: allPresets } = await supabase.from('presets').select('id, name, description, category, fields').eq('is_deleted', false).in('category', ['request_type', 'plan_preset']);
               if (allPresets) {
                 const reqType = allPresets.find(p => p.category === 'request_type' && p.name === caseReq.request_type);
                 const linkedPresetId = reqType?.description;
@@ -255,7 +255,7 @@ export default function PlanEditor() {
     if (phaseData?.patient_id) {
       const { data: caseReqs } = await supabase.from('case_requests').select('request_type').eq('patient_id', phaseData.patient_id).order('created_at', { ascending: false }).limit(1);
       if (caseReqs && caseReqs.length > 0) {
-        const { data: allPresets } = await supabase.from('presets').select('id, name, description, category, fields').in('category', ['request_type', 'plan_preset']);
+        const { data: allPresets } = await supabase.from('presets').select('id, name, description, category, fields').eq('is_deleted', false).in('category', ['request_type', 'plan_preset']);
         if (allPresets) {
           const reqType = allPresets.find(p => p.category === 'request_type' && p.name === caseReqs[0].request_type);
           const linkedPresetId = reqType?.description;

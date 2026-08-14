@@ -71,6 +71,7 @@ async function emit(eventType: string, aggregateId: string, patientId?: string |
 
 async function nextNumber(prefix: 'EST' | 'PRO' | 'INV'): Promise<string> {
   const year = new Date().getFullYear();
+  // soft-delete-ok: number generator must see deleted rows so a number is never reused
   const { data } = await sb
     .from('invoices')
     .select('invoice_number')

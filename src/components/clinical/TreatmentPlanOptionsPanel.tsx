@@ -20,6 +20,7 @@ import type { Finding } from './ClinicalFindingsPanel';
 import { shortDescribe, buildPresetByCode } from '@/lib/clinical-labels';
 import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
 import { useClinicalCodes } from '@/hooks/useClinicalData';
+import { useFocusTarget } from '@/hooks/useFocusTarget';
 
 interface ProcedureItem {
   procedure_name: string;
@@ -70,6 +71,7 @@ interface TreatmentPlanOptionsPanelProps {
 }
 
 export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], findings = [], onPlanFinalized, autoShowForm, embedded, patientName, doctorName, patientAge }: TreatmentPlanOptionsPanelProps) {
+  useFocusTarget('option');
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
@@ -158,6 +160,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     // Pull both fee + procedure presets so plan rows can map to CDT catalog with prices.
     const { data } = await supabase.from('presets')
       .select('id, name, description, unit_price, unit, code')
+      .eq('is_deleted', false)
       .in('type', ['fee', 'procedure', 'item'])
       .order('name');
     setPresets((data || []) as any);
@@ -415,7 +418,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         ) : (
           <div className="space-y-3">
             {options.map(opt => (
-              <Card key={opt.id} className={`p-3 ${opt.status === 'rejected' ? 'opacity-50' : ''}`}>
+              <Card key={opt.id} data-focus-id={opt.id} className={`p-3 ${opt.status === 'rejected' ? 'opacity-50' : ''}`}>
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-sm">{opt.option_name}</span>

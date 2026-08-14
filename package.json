@@ -7,11 +7,12 @@
     "dev": "vite dev",
     "build": "node scripts/lint-uncapped-queries.mjs && vite build",
     "build:dev": "vite build --mode development",
-    "lint": "eslint . && node scripts/lint-uncapped-queries.mjs",
+    "lint": "eslint . && node scripts/lint-uncapped-queries.mjs && node scripts/lint-soft-delete.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "lint:soft-delete": "node scripts/lint-soft-delete.mjs"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",

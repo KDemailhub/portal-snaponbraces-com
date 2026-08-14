@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Printer, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { format, parseISO } from 'date-fns';
+import { useFocusTarget } from '@/hooks/useFocusTarget';
 
 interface Finding { id: string; created_at: string; tooth_numbers: string[] | null; severity: string | null; icd10_code: string | null; description: string | null; }
 interface PlanOpt  { id: string; created_at: string; option_name: string; status: string; total_estimate: number | null; procedures: any; }
@@ -31,6 +32,7 @@ interface Note     { id: string; created_at: string; note_type: string | null; s
 const dateKey = (iso: string) => iso.slice(0, 10);
 
 export default function ClinicalNotes() {
+  useFocusTarget('finding');
   const { patientId } = useParams();
   const [patientName, setPatientName] = useState('');
   const [history, setHistory] = useState<{ medical: any; dental: any } | null>(null);
@@ -138,7 +140,7 @@ export default function ClinicalNotes() {
                   {e.findings.length === 0 ? <p className="text-muted-foreground">No findings.</p> : (
                     <ul className="space-y-1">
                       {e.findings.map(f => (
-                        <li key={f.id} className="flex flex-wrap items-center gap-1.5">
+                        <li key={f.id} data-focus-id={f.id} className="flex flex-wrap items-center gap-1.5">
                           {(f.tooth_numbers || []).map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
                           {f.severity && <Badge variant="outline" className="text-[9px]">{f.severity}</Badge>}
                           {f.icd10_code && <Badge className="text-[9px] font-mono">{f.icd10_code}</Badge>}

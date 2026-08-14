@@ -143,6 +143,7 @@ export default function GlobalSearch() {
       if (q.length >= 2) {
         const { data } = await supabase.from('invoices')
           .select('id, display_id, invoice_number, patient_name, patient_id, status, amount_usd')
+          .eq('is_deleted', false)
           .or(`display_id.ilike.%${q}%,invoice_number.ilike.%${q}%,patient_name.ilike.%${q}%`)
           .limit(10);
         for (const inv of data ?? []) {

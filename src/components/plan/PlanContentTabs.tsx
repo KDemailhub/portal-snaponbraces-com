@@ -18,6 +18,7 @@ import { SignedAudio, SignedVideo } from '@/components/SignedVideo';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { sanitizeSvg } from '@/lib/sanitize';
 import { resolveMediaUrl } from '@/lib/media-utils';
+import { useFocusTarget } from '@/hooks/useFocusTarget';
 
 export interface PlanContentSection {
   id?: string;
@@ -156,6 +157,7 @@ export default function PlanContentTabs({
   className,
   presetFields,
 }: Props) {
+  useFocusTarget('remark');
   const [activeByPlan, setActiveByPlan] = useState<Record<string, string>>({});
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
 
@@ -406,7 +408,7 @@ export default function PlanContentTabs({
       {activeGroup.key === 'remarks' ? (
         <div className="space-y-2">
           {remarks.map((remark, i) => (
-            <div key={remark.id || i} className="flex gap-2 text-sm">
+            <div key={remark.id || i} data-focus-id={remark.id} className="flex gap-2 text-sm">
               <span className="text-xs text-muted-foreground shrink-0">{formatDateTime(remark.created_at)}</span>
               <RichTextView html={remark.remark_text} className="text-sm" />
             </div>

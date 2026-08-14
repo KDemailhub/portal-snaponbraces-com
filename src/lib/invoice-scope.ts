@@ -8,7 +8,7 @@
  * estimate is approved it mints a *separate* invoice row (linked back via
  * `parent_invoice_id`), so counting both double-counts the money.
  *
- * Usage:  supabase.from('invoices').select(...).or(EXCLUDE_ESTIMATES)
+ * Usage:  supabase.from('invoices').select(...).or(EXCLUDE_ESTIMATES)   soft-delete-ok: doc example
  * `type` is nullable on legacy rows, hence the `is.null` branch.
  */
 export const EXCLUDE_ESTIMATES = 'type.is.null,type.neq.estimate';

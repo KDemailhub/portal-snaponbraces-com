@@ -387,6 +387,7 @@ export async function convertCaseToProject(
       ? { name: crm.merchant.name || '', email: crm.merchant.email || '', address: crm.merchant.address || '', bank_details: '' }
       : { name: '', email: '', address: '', bank_details: '' };
 
+    // soft-delete-ok: number generator must see deleted invoices so a number is never reused
     const { data: lastInv } = await supabase.from('invoices')
       .select('invoice_number')
       .like('invoice_number', `INV-${new Date().getFullYear()}-%`)

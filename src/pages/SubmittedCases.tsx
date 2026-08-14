@@ -63,7 +63,7 @@ export default function SubmittedCases() {
   const presetsTick = usePresetsLive('presets');
 
   useEffect(() => {
-    supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
+    supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000).then(({ data }) => {
       setPresets((data || []) as unknown as Preset[]);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

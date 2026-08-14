@@ -51,7 +51,7 @@ export default function PatientLedgerRail({ patientId }: { patientId: string }) 
       const invRows = (inv as any[] | null) || [];
       const ids = invRows.map(i => i.id);
       const { data: recs } = ids.length
-        ? await supabase.from('receipts').select('id, amount, payment_date, payment_method, invoice_id').in('invoice_id', ids).order('payment_date', { ascending: false }).limit(10)
+        ? await supabase.from('receipts').select('id, amount, payment_date, payment_method, invoice_id').eq('is_deleted', false).in('invoice_id', ids).order('payment_date', { ascending: false }).limit(10)
         : { data: [] as any[] };
       if (cancelled) return;
       setInvoices(invRows);

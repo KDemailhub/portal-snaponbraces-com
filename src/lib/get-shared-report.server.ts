@@ -276,6 +276,7 @@ async function loadPresetFieldsByPlan(
     for (const r of reqs || []) reqTypeById.set(r.id, r.request_type);
     const { data: presets } = await supabase
       .from('presets').select('id, name, description, category')
+      .eq('is_deleted', false)
       .in('category', ['request_type', 'plan_preset']);
     for (const [planId, reqId] of Object.entries(caseReqIdByPlan)) {
       const rt = reqTypeById.get(reqId);
@@ -287,7 +288,7 @@ async function loadPresetFieldsByPlan(
   }
   const presetIds = [...new Set(Object.values(planPresetIdByPlan))];
   if (presetIds.length === 0) return out;
-  const { data: presetRows } = await supabase.from('presets').select('id, fields').in('id', presetIds);
+  const { data: presetRows } = await supabase.from('presets').select('id, fields').eq('is_deleted', false).in('id', presetIds);
   const fieldsById = new Map<string, unknown>();
   for (const p of presetRows || []) fieldsById.set(p.id, p.fields);
   for (const [planId, presetId] of Object.entries(planPresetIdByPlan)) {
