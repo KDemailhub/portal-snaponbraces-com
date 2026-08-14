@@ -352,6 +352,9 @@ export default function AdminExports() {
       } catch {
         toast.warning('Could not read the schema manifest — this backup will not be restorable.');
       }
+      // File-content checksums, computed over exactly the rows written above.
+      // Restore recomputes these and refuses on any mismatch.
+      const fileChecksums = await computeFileChecksums(exported);
       const manifest = {
         generated_at: startedAt.toISOString(),
         generated_by: user?.email ?? user?.id ?? 'unknown',
@@ -359,6 +362,7 @@ export default function AdminExports() {
         format_version: '2.0',
         schema_version: serverManifest?.schema_version ?? null,
         table_checksums: serverManifest?.tables ?? [],
+        file_checksums: fileChecksums,
         covers_storage_objects: false,
         datasets: report,
         errors,
@@ -372,8 +376,11 @@ export default function AdminExports() {
           `Datasets included: ${report.length}\n` +
           `Total rows: ${report.reduce((s, r) => s + r.rows, 0).toLocaleString()}\n\n` +
           `## Restoring\n\nEach \`data/<table>.json\` is a plain JSON array of rows as returned by ` +
-          `the Supabase API. Restore by inserting back through the Supabase client; respect FK order ` +
-          `(patients → phases → treatment_plans → plan_sections, etc.).\n\n` +
+          `the backend API. Restore ONLY through Admin → Backup & Restore on this app: that path runs ` +
+          `the whole restore in one transaction, in a documented foreign-key order, verifies this ` +
+          `manifest's \`schema_version\` against the live database, and verifies every ` +
+          `\`file_checksums\` entry against the files in this ZIP. Editing any \`data/*.json\` file ` +
+          `invalidates its checksum and the restore will be refused.\n\n` +
           `## Asset binaries\n\nThis ZIP contains only the asset *records* (with \`file_url\`). ` +
           `Mirror the storage bucket separately if you need the binaries.\n`,
       );
