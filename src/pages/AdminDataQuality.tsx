@@ -143,6 +143,53 @@ const checks: Check[] = [
     },
   },
   {
+    key: 'invoice_reconciliation',
+    title: 'Invoices that do not reconcile',
+    description:
+      'Standing money rule: amount + credit notes − payments − balance due must equal 0.00 for every invoice. A non-zero drift means a duplicate or missing receipt, or a balance edited out of step with the payments behind it.',
+    severity: 'critical',
+    icon: Receipt,
+    run: async () => {
+      const { data } = await supabase.rpc('invoice_reconciliation_report' as never);
+      const rows = (data as any[]) ?? [];
+      return {
+        count: rows.length,
+        samples: rows.slice(0, 5).map((r: any) => ({
+          id: r.invoice_id,
+          label: `${r.invoice_number ?? r.invoice_id.slice(0, 8)} · drift ${Number(r.drift).toFixed(2)} (amount ${Number(r.amount).toFixed(2)}, credits ${Number(r.credits).toFixed(2)}, receipts ${Number(r.receipts).toFixed(2)}, balance ${Number(r.balance_due).toFixed(2)})`,
+          to: `/invoice/${r.invoice_id}`,
+        })),
+      };
+    },
+  },
+  {
+    key: 'invoices_overdue_legacy_placeholder',
+    title: 'Overdue invoices with balance',
+    description: 'Invoices past their due date with balance_due > 0 and not paid/void.',
+    severity: 'critical',
+    icon: Receipt,
+    run: async () => {
+      const today = todayIso().slice(0, 10);
+      const { data, count } = await supabase
+        .from('invoices')
+        .select('id, invoice_number, patient_name, balance_due, due_date', { count: 'exact' })
+        .gt('balance_due', 0)
+        .lt('due_date', today)
+        .not('status', 'in', '(paid,void,cancelled)')
+        .eq('is_deleted', false)
+        .order('due_date', { ascending: true })
+        .limit(5);
+      return {
+        count: count ?? 0,
+        samples: (data ?? []).map((i: any) => ({
+          id: i.id,
+          label: `${i.invoice_number ?? i.id.slice(0, 8)} · ${i.patient_name ?? '—'} · due ${formatProjectDate(i.due_date)}`,
+          to: `/invoice/${i.id}`,
+        })),
+      };
+    },
+  },
+  {
     key: 'appointments_stuck',
     title: 'Past appointments still pending',
     description: 'Appointments whose date is in the past but whose status is still open (awaiting confirmation, scheduled, confirmed, checked in or in progress).',
