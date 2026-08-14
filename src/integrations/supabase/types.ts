@@ -5694,6 +5694,7 @@ export type Database = {
           deleted_by: string | null
           fx_rate: number | null
           id: string
+          idempotency_key: string | null
           invoice_id: string
           is_deleted: boolean
           notes: string | null
@@ -5711,6 +5712,7 @@ export type Database = {
           deleted_by?: string | null
           fx_rate?: number | null
           id?: string
+          idempotency_key?: string | null
           invoice_id: string
           is_deleted?: boolean
           notes?: string | null
@@ -5728,6 +5730,7 @@ export type Database = {
           deleted_by?: string | null
           fx_rate?: number | null
           id?: string
+          idempotency_key?: string | null
           invoice_id?: string
           is_deleted?: boolean
           notes?: string | null
@@ -7318,6 +7321,19 @@ export type Database = {
         Returns: undefined
       }
       identity_writes_selftest: { Args: never; Returns: Json }
+      invoice_reconciliation_report: {
+        Args: never
+        Returns: {
+          amount: number
+          balance_due: number
+          credits: number
+          drift: number
+          invoice_id: string
+          invoice_number: string
+          receipts: number
+          status: string
+        }[]
+      }
       invoice_transition_selftest: { Args: never; Returns: Json }
       is_org_primary: { Args: { _org: string }; Returns: boolean }
       is_platform_only_permission: {
