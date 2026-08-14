@@ -326,6 +326,8 @@ export default function AdminExports() {
     const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     const report: { table: string; rows: number; bytes: number }[] = [];
+    // Rows as written into the ZIP, kept for the file-content checksums.
+    const exported: Record<string, unknown[]> = {};
     const errors: { table: string; message: string }[] = [];
     const startedAt = new Date();
 
@@ -337,6 +339,7 @@ export default function AdminExports() {
           const rows = await fetchAll(table);
           const json = JSON.stringify(rows, null, 2);
           zip.file(`data/${table}.json`, json);
+          exported[table] = rows;
           report.push({ table, rows: rows.length, bytes: json.length });
         } catch (e) {
           errors.push({ table, message: e instanceof Error ? e.message : String(e) });
