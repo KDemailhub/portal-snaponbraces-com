@@ -22,6 +22,7 @@ import { PlanWithContext } from '@/types';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import { logStateChange } from '@/lib/state-change';
+import { guardedTransition } from '@/lib/guarded-transition';
 import { createInvoice as svcCreateInvoice } from '@/services/billing';
 import { updateCaseStatus as svcUpdateCaseStatus } from '@/services/production';
 import ReasonDialog from '@/components/ReasonDialog';
@@ -202,7 +203,8 @@ export default function GlobalKanban() {
   const togglePlanApproval = async (planId: string, newStatus: 'approved' | 'rejected') => {
     const plan = plans.find(p => p.id === planId);
     if (!plan) return;
-    await supabase.from('treatment_plans').update({ status: newStatus }).eq('id', planId);
+    const t = await guardedTransition({ table: 'treatment_plans', id: planId, from: plan.status, to: newStatus });
+    if (!t.ok) { toast.error(t.message || 'Could not update the plan'); return; }
     setPlans(prev => prev.map(p => p.id === planId ? { ...p, status: newStatus } : p));
     toast.success(`Plan ${newStatus}`);
 
@@ -231,7 +233,8 @@ export default function GlobalKanban() {
     const plan = plans.find(p => p.id === draggableId);
     if (!plan || plan.is_finalized) { toast.error('Finalized plans cannot be moved'); return; }
     const newStatus = destination.droppableId;
-    await supabase.from('treatment_plans').update({ status: newStatus }).eq('id', draggableId);
+    const moved = await guardedTransition({ table: 'treatment_plans', id: draggableId, from: plan.status, to: newStatus });
+    if (!moved.ok) { toast.error(moved.message || 'Could not move the plan'); return; }
     setPlans(prev => prev.map(p => p.id === draggableId ? { ...p, status: newStatus } : p));
     await logAction({ action: 'Kanban Move', target_type: 'plan', target_id: draggableId, target_name: plan.plan_name, user_id: user?.id || '', user_name: user?.email || '', details: `Plan moved to ${newStatus}`, old_value: plan.status, new_value: newStatus });
     
@@ -358,8 +361,8 @@ export default function GlobalKanban() {
       setPendingMove({ id: draggableId, oldStatus: item.status, newStatus, label: `${item.patient_name} · ${item.arch}`, patient_id: item.patient_id });
       return;
     }
-    const { error } = await supabase.from('aligner_treatments').update({ status: newStatus }).eq('id', draggableId);
-    if (error) { toast.error('Failed to update'); return; }
+    const movedAligner = await guardedTransition({ table: 'aligner_treatments', id: draggableId, from: item.status, to: newStatus });
+    if (!movedAligner.ok) { toast.error(movedAligner.message || 'Failed to update'); return; }
     setAligners(prev => prev.map(a => a.id === draggableId ? { ...a, status: newStatus } : a));
     try {
       await logStateChange({
@@ -729,8 +732,8 @@ export default function GlobalKanban() {
         destructive={pendingMove?.newStatus === 'cancelled'}
         onConfirm={async (reason) => {
           if (!pendingMove) return;
-          const { error } = await supabase.from('aligner_treatments').update({ status: pendingMove.newStatus }).eq('id', pendingMove.id);
-          if (error) throw error;
+          const res = await guardedTransition({ table: 'aligner_treatments', id: pendingMove.id, from: pendingMove.oldStatus, to: pendingMove.newStatus });
+          if (!res.ok) throw new Error(res.message || 'Could not move this treatment');
           setAligners(prev => prev.map(a => a.id === pendingMove.id ? { ...a, status: pendingMove.newStatus } : a));
           await logStateChange({
             entity_type: 'aligner_treatment', entity_id: pendingMove.id, patient_id: pendingMove.patient_id,

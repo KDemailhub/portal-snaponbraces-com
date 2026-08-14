@@ -144,3 +144,22 @@ semantics differ table to table. None of those lose the database — but the fir
 appointments, the second loses money, the third loses images permanently, and the fourth
 is how a deleted record reappears in front of the wrong person. Close items 1, 2 and 5
 before onboarding a second clinic.
+
+## Double-submit & stale-transition guards (current pass)
+
+- `src/lib/submit-guard.ts` — synchronous ref guard + `stage` reporter.
+- `src/components/ui/submit-button.tsx` — shared `SubmitButton`: instant disable,
+  spinner, present-tense label ("Record Payment" → "Recording…"), pressed styling,
+  `pointer-events: none` while in flight.
+- `src/lib/guarded-transition.ts` — source-state choke point. Every status write
+  asserts the expected `from` state, so repeated/stale writes match zero rows and
+  the caller shows "changed by someone else — refresh".
+
+Wired: receipts, credit notes, inventory item + stock movement, treatment_plans
+(kanban drag, approve/reject, publish/unpublish), case_requests, production_jobs
+stage moves (also stops the duplicate `production_stages` row), appointments,
+aligner_treatments (pause/resume/cancel).
+
+Remaining rollout (ranked): consent signing, shipment dispatch, vendor order
+send, provisioning dialog, quick-capture upload — all currently protected by the
+DB-side duplicate windows but not yet on `SubmitButton`.

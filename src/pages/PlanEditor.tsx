@@ -740,8 +740,8 @@ export default function PlanEditor() {
     } else {
       shareToken = currentPlan.share_token;
     }
-    const { error } = await svcSetPlanStatus(currentPlanId, 'published');
-    if (error) { toast.error('Failed to publish'); } else {
+    const { error } = await svcSetPlanStatus(currentPlanId, 'published', planStatus);
+    if (error) { toast.error(error.message || 'Failed to publish'); } else {
       setPlanStatus('published');
       const url = `${SHARE_BASE_URL}/report/${shareToken}`;
       navigator.clipboard.writeText(url);
@@ -752,8 +752,8 @@ export default function PlanEditor() {
 
   const unpublishPlan = async () => {
     if (!planId) return;
-    const { error } = await svcSetPlanStatus(planId, 'saved');
-    if (error) { toast.error('Failed to unpublish'); } else {
+    const { error } = await svcSetPlanStatus(planId, 'saved', 'published');
+    if (error) { toast.error(error.message || 'Failed to unpublish'); } else {
       setPlanStatus('saved');
       setIsEditing(true);
       toast.success('Plan unpublished. It is now editable.');

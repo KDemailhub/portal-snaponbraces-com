@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { FileMinus, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -47,7 +48,7 @@ export default function CreditNotePanel({
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const { busy, run } = useSubmitGuard();
+  const { busy, stage, run } = useSubmitGuard();
 
   const load = useCallback(async () => {
     const { rows: data } = await listCreditNotes(invoiceId);
@@ -133,9 +134,7 @@ export default function CreditNotePanel({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
-            <Button onClick={submit} disabled={busy}>
-              {busy && <Loader2 className="w-3 h-3 mr-1 animate-spin" />} Issue credit note
-            </Button>
+            <SubmitButton busy={busy} stage={stage} onClick={submit}>Issue credit note</SubmitButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
