@@ -148,7 +148,6 @@ function readonlyValue(value: any) {
 }
 
 export default function PlanContentTabs({
-  useFocusTarget('remark');
   planId,
   sections,
   remarks = [],
@@ -158,6 +157,7 @@ export default function PlanContentTabs({
   className,
   presetFields,
 }: Props) {
+  useFocusTarget('remark');
   const [activeByPlan, setActiveByPlan] = useState<Record<string, string>>({});
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
 
