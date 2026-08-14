@@ -210,13 +210,16 @@ const handlers: Record<
     }
 
     const allowed = await filterUsersWithPermission(sb, Array.from(recipients), "invoicing", "view");
-    if (!allowed.length) return { ok: true, result: { skipped: "no_permitted_recipients" } };
-
-    const { title, body, link } = renderTitleBody(ev, cfg);
-    const rows = allowed.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
-    const { error } = await sb.from("notifications").insert(rows);
-    if (error) return { ok: false, error: error.message };
+    // No permitted staff must NOT skip the email leg: the client/doctor on an
+    // estimate typically has no login at all (same shape as booking.approved).
+    if (allowed.length) {
+      const { title, body, link } = renderTitleBody(ev, cfg);
+      const rows = allowed.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+      const { error } = await sb.from("notifications").insert(rows);
+      if (error) return { ok: false, error: error.message };
+    }
     const email = await fanoutEmail(sb, ev, cfg as Record<string, unknown>, allowed);
+    if (!allowed.length && !email) return { ok: true, result: { skipped: "no_permitted_recipients" } };
     return { ok: true, result: { notified: allowed.length, email } };
   },
 
@@ -441,6 +444,36 @@ async function fanoutEmail(
         .maybeSingle();
       const contact = (patient as { contact_email?: string | null } | null)?.contact_email;
       if (contact) addresses.add(contact.toLowerCase());
+    }
+  }
+
+  // email_external: referring doctor / clinic contact. These parties usually
+  // have no login, so the in-app leg never reaches them. Skip any entity that
+  // does have a login — that person is already covered by the profile leg.
+  if (cfg.email_external && ev.patient_id) {
+    const { data: project } = await sb
+      .from("patients")
+      .select("doctor_id, clinic_id")
+      .eq("id", ev.patient_id)
+      .maybeSingle();
+    const proj = project as { doctor_id?: string | null; clinic_id?: string | null } | null;
+    const entityIds = [proj?.doctor_id, proj?.clinic_id].filter(
+      (id): id is string => Boolean(id),
+    );
+    for (const entityId of entityIds) {
+      const { data: logins } = await sb
+        .from("entity_users")
+        .select("user_id")
+        .eq("entity_id", entityId)
+        .limit(1);
+      if (logins && logins.length > 0) continue;
+      const { data: entity } = await sb
+        .from("settings_entities")
+        .select("email")
+        .eq("id", entityId)
+        .maybeSingle();
+      const entityEmail = (entity as { email?: string | null } | null)?.email;
+      if (entityEmail) addresses.add(entityEmail.toLowerCase());
     }
   }
 
