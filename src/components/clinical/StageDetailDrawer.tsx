@@ -27,7 +27,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
     case 'inquiry': {
       const { data } = await supabase.from('case_requests')
         .select('id, status, created_at, converted_at, request_type')
-        .eq('patient_id', patientId).order('created_at', { ascending: false });
+        .eq('patient_id', patientId).order('created_at', { ascending: false }).limit(50);
       return {
         openHref: '/case-requests',
         rows: (data || []).map((r) => ({
@@ -44,7 +44,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       const { data } = await supabase.from('appointments')
         .select('id, type, status, appointment_date, notes')
         .eq('patient_id', patientId).eq('is_deleted', false)
-        .order('appointment_date', { ascending: false });
+        .order('appointment_date', { ascending: false }).limit(50);
       const filt = (data || []).filter((a) => {
         const t = (a.type || '').toLowerCase();
         if (stage === 'review') return t.includes('review');
@@ -78,7 +78,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       const { data } = await supabase.from('clinical_findings')
         .select('id, finding_description, severity, tooth_numbers, status, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).limit(50);
       return {
         openHref: `/patient/${patientId}?tab=clinical`,
         rows: (data || []).map((f) => ({
@@ -92,7 +92,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       const { data } = await supabase.from('patient_consents')
         .select('id, status, signed_at, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).limit(50);
       return {
         openHref: `/patient/${patientId}?tab=consents`,
         rows: (data || []).map((c) => ({
@@ -107,7 +107,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       const { data } = await supabase.from('invoices')
         .select('id, invoice_number, status, amount_usd, balance_due, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).limit(50);
       return {
         openHref: `/billing?patient=${patientId}`,
         rows: (data || []).map((i) => ({
@@ -124,7 +124,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       const { data } = await supabase.from('production_jobs')
         .select('id, job_type, status, current_stage, expected_ship_date, actual_ship_date, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).limit(50);
       return {
         openHref: `/production?patient=${patientId}`,
         rows: (data || []).map((j) => ({
@@ -139,7 +139,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       const { data } = await supabase.from('treatment_plans')
         .select('id, plan_name, status, is_finalized, created_at, phase_id, phases!inner(patient_id)')
         .eq('phases.patient_id', patientId).eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).limit(50);
       return {
         openHref: `/patient/${patientId}?tab=plans`,
         rows: (data || []).map((p: any) => ({
@@ -156,7 +156,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       const { data } = await supabase.from('procedure_records')
         .select('id, procedure_name, procedure_code, status, fee, completed_at, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false }).limit(50);
       return {
         openHref: `/patient/${patientId}?tab=execution`,
         rows: (data || []).map((p) => ({
