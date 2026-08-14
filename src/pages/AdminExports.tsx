@@ -577,11 +577,29 @@ export default function AdminExports() {
           )}
 
           {restoreFile && (
-            <p className="text-xs">
+            <div className="text-xs space-y-1">
               {backupSchemaVersion
                 ? <span className="text-muted-foreground">Manifest schema version <code>{backupSchemaVersion.slice(0, 12)}…</code> found.</span>
                 : <span className="text-destructive">No schema version in this backup's manifest — restore will be refused.</span>}
-            </p>
+              {integrity && (
+                integrity.ok ? (
+                  <p className="text-muted-foreground">
+                    File integrity verified — {integrity.checked} table checksum{integrity.checked === 1 ? '' : 's'} match the manifest.
+                  </p>
+                ) : !integrity.verifiable ? (
+                  <p className="text-destructive">
+                    This backup carries no file checksums — restore will be refused.
+                  </p>
+                ) : (
+                  <div className="text-destructive space-y-0.5">
+                    <p className="font-medium">File integrity FAILED — restore will be refused.</p>
+                    {integrity.issues.slice(0, 6).map(i => (
+                      <p key={`${i.table}-${i.kind}`}><code>{i.table}</code>: {i.detail}</p>
+                    ))}
+                  </div>
+                )
+              )}
+            </div>
           )}
 
           {dryReport && (
@@ -618,14 +636,14 @@ export default function AdminExports() {
             <Button
               variant="outline"
               onClick={() => runRestoreCall(true)}
-              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
+              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0 || !integrity?.ok}
               className="gap-2"
             >
               {restoreBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Dry run
             </Button>
             <Button
               onClick={() => runRestoreCall(false)}
-              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
+              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0 || !integrity?.ok}
               variant={restoreMode === 'replace' ? 'destructive' : 'default'}
               className="gap-2"
             >
