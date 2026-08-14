@@ -57,7 +57,7 @@ export default function CreditLedgerPanel() {
 
   const doVoid = async () => {
     if (!voidTarget) return;
-    const { error } = await supabase.rpc('void_credit_lot', { _lot_id: voidTarget.id, _reason: reason || null });
+    const { error } = await supabase.rpc('void_credit_lot', { _lot_id: voidTarget.id, _reason: reason || undefined });
     if (error) { toast.error(error.message); return; }
     toast.success('Credit lot voided');
     setVoidTarget(null);
