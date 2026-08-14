@@ -3298,6 +3298,65 @@ export type Database = {
           },
         ]
       }
+      invoice_lock_backfill: {
+        Row: {
+          amount_usd: number | null
+          balance_due: number | null
+          batch: string
+          created_at: string
+          id: string
+          invoice_id: string
+          invoice_number: string | null
+          locked_at: string
+          previous_is_locked: boolean
+          receipt_count: number | null
+          receipts_sum: number | null
+          reverted_at: string | null
+          reverted_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount_usd?: number | null
+          balance_due?: number | null
+          batch: string
+          created_at?: string
+          id?: string
+          invoice_id: string
+          invoice_number?: string | null
+          locked_at?: string
+          previous_is_locked: boolean
+          receipt_count?: number | null
+          receipts_sum?: number | null
+          reverted_at?: string | null
+          reverted_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount_usd?: number | null
+          balance_due?: number | null
+          batch?: string
+          created_at?: string
+          id?: string
+          invoice_id?: string
+          invoice_number?: string | null
+          locked_at?: string
+          previous_is_locked?: boolean
+          receipt_count?: number | null
+          receipts_sum?: number | null
+          reverted_at?: string | null
+          reverted_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_lock_backfill_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           amount_base: number | null
@@ -7450,6 +7509,7 @@ export type Database = {
         }
         Returns: Json
       }
+      lock_backfill_selftest: { Args: never; Returns: Json }
       log_state_change: {
         Args: {
           _action: string
@@ -7723,6 +7783,10 @@ export type Database = {
         Returns: Json
       }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
+      revert_invoice_lock_backfill: {
+        Args: { _batch?: string; _invoice_id?: string }
+        Returns: Json
+      }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
       set_patient_portal_pin: {
         Args: { _patient_id: string; _pin: string }
