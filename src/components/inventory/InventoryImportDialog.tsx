@@ -24,7 +24,7 @@ interface Props { onImported?: () => void }
 export default function InventoryImportDialog({ onImported }: Props) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
-  const [importing, setImporting] = useState(false);
+  const { busy: importing, run } = useSubmitGuard();
   const [result, setResult] = useState<{ success: number; failed: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -65,9 +65,8 @@ export default function InventoryImportDialog({ onImported }: Props) {
     reader.readAsText(file);
   };
 
-  const doImport = async () => {
+  const doImport = () => run(async () => {
     if (rows.length === 0) return;
-    setImporting(true);
     let ok = 0, fail = 0;
     // chunk into batches of 100
     for (let i = 0; i < rows.length; i += 100) {
@@ -85,10 +84,9 @@ export default function InventoryImportDialog({ onImported }: Props) {
       if (error) fail += chunk.length; else ok += chunk.length;
     }
     setResult({ success: ok, failed: fail });
-    setImporting(false);
     if (ok > 0) { toast.success(`Imported ${ok} item${ok === 1 ? '' : 's'}`); onImported?.(); }
     if (fail > 0) toast.error(`Failed to import ${fail} row${fail === 1 ? '' : 's'}`);
-  };
+  });
 
   const reset = () => { setRows([]); setResult(null); if (fileRef.current) fileRef.current.value = ''; };
 
