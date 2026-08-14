@@ -386,6 +386,98 @@ async function filterUsersWithPermission(sb: Sb, userIds: string[], module: stri
   return checks.filter((uid): uid is string => Boolean(uid));
 }
 
+/**
+ * fanoutEmail — the email leg of a notification reaction.
+ *
+ * In-app `notifications` rows only reach people who log in; patients usually
+ * never do. When a reaction's config carries `email_template`, every resolved
+ * recipient also gets a transactional email. Recipients are:
+ *   - the profile email of each notified user id
+ *   - when `email_patient` is set, the project's contact email (or the
+ *     requester email carried on the event payload)
+ *
+ * Idempotency: the key is derived from the event id + address, so a retried
+ * event never produces a second send for the same person.
+ */
+async function fanoutEmail(
+  sb: Sb,
+  ev: DomainEvent,
+  cfg: Record<string, unknown>,
+  userIds: string[],
+): Promise<{ emailed: number; failed: number } | null> {
+  const templateName = typeof cfg.email_template === "string" ? cfg.email_template : null;
+  if (!templateName) return null;
+
+  const addresses = new Set<string>();
+  const unique = Array.from(new Set(userIds.filter(Boolean)));
+  if (unique.length) {
+    const { data: profiles } = await sb.from("profiles").select("email").in("user_id", unique);
+    (profiles ?? []).forEach((p: { email: string | null }) => {
+      if (p.email) addresses.add(p.email.toLowerCase());
+    });
+  }
+
+  if (cfg.email_patient) {
+    const payload = (ev.payload || {}) as Record<string, unknown>;
+    const payloadEmail = payload.requester_email || payload.contact_email;
+    if (typeof payloadEmail === "string" && payloadEmail) addresses.add(payloadEmail.toLowerCase());
+    if (ev.patient_id) {
+      const { data: patient } = await sb
+        .from("patients")
+        .select("contact_email")
+        .eq("id", ev.patient_id)
+        .maybeSingle();
+      const contact = (patient as { contact_email?: string | null } | null)?.contact_email;
+      if (contact) addresses.add(contact.toLowerCase());
+    }
+  }
+
+  if (!addresses.size) return { emailed: 0, failed: 0 };
+
+  const { title, body, link } = renderTitleBody(ev, cfg);
+  let emailed = 0;
+  let failed = 0;
+  for (const address of addresses) {
+    try {
+      await handleSendTransactionalEmail({
+        templateName,
+        recipientEmail: address,
+        idempotencyKey: `evt-${ev.id}-${address}`,
+        templateData: {
+          title,
+          heading: title,
+          message: body,
+          body,
+          link,
+          event_type: ev.event_type,
+          ...((ev.payload || {}) as Record<string, unknown>),
+        },
+      });
+      emailed += 1;
+    } catch (error) {
+      failed += 1;
+      console.error("fanoutEmail failed", { event: ev.id, address, error });
+    }
+  }
+  return { emailed, failed };
+}
+
+async function _unusedFilterUsersWithPermission(sb: Sb, userIds: string[], module: string, action: string): Promise<string[]> {
+  const unique = Array.from(new Set(userIds.filter(Boolean)));
+  if (!unique.length) return [];
+  const { data: profiles } = await sb.from("profiles").select("user_id").in("user_id", unique);
+  const active = new Set((profiles ?? []).map((p: { user_id: string }) => p.user_id));
+  const checks = await Promise.all(unique.filter((uid) => active.has(uid)).map(async (uid) => {
+    const { data, error } = await sb.rpc("has_permission", {
+      _user: uid,
+      _module: module,
+      _action: action,
+    } as never);
+    return !error && data === true ? uid : null;
+  }));
+  return checks.filter((uid): uid is string => Boolean(uid));
+}
+
 function renderTitleBody(
   ev: DomainEvent,
   cfg: Record<string, unknown>,
