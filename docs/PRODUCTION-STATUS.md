@@ -306,3 +306,38 @@ Not done here, by instruction: no consultant rate-card activation (all procedure
 records still attribute to the single admin login), no silent auto-billing.
 
 **Remaining: item 5 (plan → estimate), then item 6 (backup/restore safety).**
+
+## Item 5 — plan → estimate bridge (2026-08-14) — DONE
+
+Database (all rules server-side, not UI):
+- `public.estimate_from_plan_option(_option_id, _mode, _plan_id)` — carries a plan
+  option's pricing and line items into an estimate. Deliberate action only; nothing
+  is quoted automatically when a plan is published.
+- Three-layer idempotency, same shape as item 4: advisory lock per plan option,
+  COALESCE'd `plan_line_key` dedupe inside the target draft, and the
+  `invoices_plan_option_draft_uidx` partial unique index plus
+  `trg_invoices_block_plan_option_repoint`. A retry adds 0 lines and creates no
+  second estimate (`reason: already_quoted`).
+- Immutability respected: only an open DRAFT estimate is appended to. A sent,
+  approved, rejected or locked estimate is never modified — a fresh draft is minted
+  and the UI says so. draft → sent → approved|rejected machine untouched.
+- `public.unquoted_plan_options_register(_patient_id)` — planned but never quoted,
+  per project and global, with age. Filters authoritative soft-delete columns
+  (`treatment_plan_options.is_deleted`, `invoices.is_deleted`, `patients.archived_at`).
+
+Client:
+- `src/services/estimate-bridge.ts` — single entry point, rules documented.
+- `src/components/billing/UnquotedRegister.tsx` — mirror of `UnbilledRegister`;
+  SubmitButton + useSubmitGuard with stage labels ("Resolving draft estimate",
+  "Carrying plan lines across"). Read-only for roles without invoice edit rights.
+- Mounted globally in `src/pages/EstimatesList.tsx` and per project in
+  `src/components/clinical/TreatmentPlanOptionsPanel.tsx`.
+
+Verification: `plan_estimate_selftest()` pass (run1 +2 lines / run2 +0
+`already_quoted`, repoint blocked, duplicate draft blocked, sent estimate
+untouched). Invoice fingerprint for all 98 documents unchanged
+(`b5fa86eee8d1e30b2f49b938bfcaaefa`). Parity `post_item4` vs `post_item5`: 0 changed
+cells (1152/200, 352/48). Reconciliation clean. Register currently surfaces Liam
+Hayes (iopppop, 6,500.00, 72d).
+
+**Remaining: item 6 (backup/restore safety).**

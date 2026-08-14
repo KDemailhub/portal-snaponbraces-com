@@ -3332,6 +3332,8 @@ export type Database = {
           patient_name: string
           phase_id: string | null
           place_of_supply: string | null
+          plan_id: string | null
+          plan_option_id: string | null
           presets_applied: Json | null
           primary_user_id: string | null
           production_job_id: string | null
@@ -3379,6 +3381,8 @@ export type Database = {
           patient_name: string
           phase_id?: string | null
           place_of_supply?: string | null
+          plan_id?: string | null
+          plan_option_id?: string | null
           presets_applied?: Json | null
           primary_user_id?: string | null
           production_job_id?: string | null
@@ -3426,6 +3430,8 @@ export type Database = {
           patient_name?: string
           phase_id?: string | null
           place_of_supply?: string | null
+          plan_id?: string | null
+          plan_option_id?: string | null
           presets_applied?: Json | null
           primary_user_id?: string | null
           production_job_id?: string | null
@@ -3460,6 +3466,20 @@ export type Database = {
             columns: ["parent_invoice_id"]
             isOneToOne: false
             referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_plan_option_id_fkey"
+            columns: ["plan_option_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_plan_options"
             referencedColumns: ["id"]
           },
         ]
@@ -7263,6 +7283,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      estimate_from_plan_option: {
+        Args: { _mode?: string; _option_id: string; _plan_id?: string }
+        Returns: Json
+      }
       get_asset_access_policy: {
         Args: { _user_id: string }
         Returns: {
@@ -7525,6 +7549,7 @@ export type Database = {
         Args: { _batch_size?: number; _treatment_id: string }
         Returns: number
       }
+      plan_estimate_selftest: { Args: never; Returns: Json }
       practice_tz: { Args: never; Returns: string }
       provision_approve_invite: {
         Args: { _invite: string }
@@ -7738,6 +7763,21 @@ export type Database = {
           procedure_id: string
           procedure_name: string
           provider_id: string
+        }[]
+      }
+      unquoted_plan_options_register: {
+        Args: { _patient_id?: string }
+        Returns: {
+          age_days: number
+          created_at: string
+          option_id: string
+          option_name: string
+          option_status: string
+          patient_id: string
+          patient_name: string
+          plan_id: string
+          plan_name: string
+          total_estimate: number
         }[]
       }
       upsert_booking_token: {

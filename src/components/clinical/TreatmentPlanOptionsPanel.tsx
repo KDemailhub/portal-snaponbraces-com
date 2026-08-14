@@ -21,6 +21,7 @@ import { shortDescribe, buildPresetByCode } from '@/lib/clinical-labels';
 import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
 import { useClinicalCodes } from '@/hooks/useClinicalData';
 import { useFocusTarget } from '@/hooks/useFocusTarget';
+import UnquotedRegister from '@/components/billing/UnquotedRegister';
 
 interface ProcedureItem {
   procedure_name: string;
@@ -324,6 +325,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         </CardHeader>
       )}
       <ContentWrapper className={embedded ? 'space-y-3' : 'space-y-3'}>
+        {/* Plan options on a published plan that were never quoted to the client. */}
+        <UnquotedRegister patientId={patientId} onQuoted={() => loadOptions()} />
         {embedded && (
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold flex items-center gap-1"><ClipboardList className="w-3 h-3" /> Plans</p>
