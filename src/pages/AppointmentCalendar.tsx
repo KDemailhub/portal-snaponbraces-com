@@ -14,6 +14,7 @@ import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, UserCheck, Pl
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
+import { guardedTransition } from '@/lib/guarded-transition';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
