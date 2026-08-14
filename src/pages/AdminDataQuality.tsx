@@ -146,7 +146,7 @@ const checks: Check[] = [
     key: 'invoice_reconciliation',
     title: 'Invoices that do not reconcile',
     description:
-      'Standing money rule: amount + credit notes − payments − balance due must equal 0.00 for every invoice. A non-zero drift means a duplicate or missing receipt, or a balance edited out of step with the payments behind it.',
+      'Standing money rule: amount − credit notes − payments − balance due must equal 0.00 for every invoice. Deliberate overpayment is excluded (it is reported separately below), so a non-zero drift here means a duplicate or missing receipt, or a balance edited out of step with the payments behind it.',
     severity: 'critical',
     icon: Receipt,
     run: async () => {
@@ -156,7 +156,27 @@ const checks: Check[] = [
         count: rows.length,
         samples: rows.slice(0, 5).map((r: any) => ({
           id: r.invoice_id,
-          label: `${r.invoice_number ?? r.invoice_id.slice(0, 8)} · drift ${Number(r.drift).toFixed(2)} (amount ${Number(r.amount).toFixed(2)}, credits ${Number(r.credits).toFixed(2)}, receipts ${Number(r.receipts).toFixed(2)}, balance ${Number(r.balance_due).toFixed(2)})`,
+          label: `${r.invoice_number ?? r.invoice_id.slice(0, 8)} · drift ${Number(r.drift).toFixed(2)} (amount ${Number(r.amount).toFixed(2)}, credits ${Number(r.credits).toFixed(2)}, receipts ${Number(r.receipts).toFixed(2)}, balance ${Number(r.balance_due).toFixed(2)}, overpaid ${Number(r.overpaid ?? 0).toFixed(2)})`,
+          to: `/invoice/${r.invoice_id}`,
+        })),
+      };
+    },
+  },
+  {
+    key: 'invoice_overpayments',
+    title: 'Overpaid invoices (surplus held)',
+    description:
+      'Invoices where payments plus credit notes exceed the amount owed. This is a supported state, not an error — but the surplus is the client’s money and should be recognised as credit against their future work.',
+    severity: 'warning',
+    icon: Receipt,
+    run: async () => {
+      const { data } = await supabase.rpc('invoice_overpayment_report' as never);
+      const rows = (data as unknown as any[] | null) ?? [];
+      return {
+        count: rows.length,
+        samples: rows.slice(0, 5).map((r: any) => ({
+          id: r.invoice_id,
+          label: `${r.invoice_number ?? r.invoice_id.slice(0, 8)} · surplus ${Number(r.overpaid).toFixed(2)} (amount ${Number(r.amount).toFixed(2)}, credits ${Number(r.credits).toFixed(2)}, receipts ${Number(r.receipts).toFixed(2)})`,
           to: `/invoice/${r.invoice_id}`,
         })),
       };

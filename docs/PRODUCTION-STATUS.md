@@ -163,3 +163,30 @@ aligner_treatments (pause/resume/cancel).
 Remaining rollout (ranked): consent signing, shipment dispatch, vendor order
 send, provisioning dialog, quick-capture upload — all currently protected by the
 DB-side duplicate windows but not yet on `SubmitButton`.
+
+## Item 0 — invoice money-health reporting (2026-08-14)
+
+- `invoice_reconciliation_report()` now excludes deliberate overpayment from drift and
+  returns an `overpaid` column. It recognises BOTH live representations of surplus:
+  a negative `balance_due` (e.g. INV-2026-0025, −50.00) and a `balance_due` floored at
+  0.00 (e.g. INV-2026-0027). Adding surplus back only in the floored case avoids
+  double counting.
+- New `invoice_overpayment_report()` lists every invoice holding surplus.
+- Both are `SECURITY DEFINER` with an in-function `has_role(auth.uid(),'admin') IS TRUE`
+  guard (NULL denies) and `EXECUTE` granted to `authenticated` + `service_role` only.
+  They are callable from an admin browser session; the restricted read-tool role cannot
+  call them, so verification is done through the live app session, never an inline copy.
+- Exposed in Admin → Data Quality as two cards: "Invoices that do not reconcile" and
+  "Overpaid invoices (surplus held)".
+- Verified live from an admin session: 93 documents checked, **0 drifting**.
+  Surplus held: INV-2026-0025 50.00, INV-2026-0027 43.34.
+- INV-2026-0027 history: both double-submit duplicates (−20.00 and −5.30) are reversed
+  with audit notes; remaining −43.34 is genuine overpayment from operator test payments.
+
+### Open (item 0b, awaiting decision)
+`credit_lots` is empty (0 rows) despite 93.34 of surplus across two invoices — surplus
+is not yet recognised as client credit anywhere.
+
+### Noted for handover
+Test payments on INV-2026-0027 are permanent history. A reversal-based (never delete)
+cleanup of those entries is the final step before returning to the origin workspace.
