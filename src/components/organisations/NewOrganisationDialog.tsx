@@ -44,8 +44,7 @@ export function NewOrganisationDialog({ onCreated }: { onCreated?: () => void })
       const { data, error } = await supabase.rpc('create_organisation', {
         _name: name,
         _kind: kind,
-        _owner_user_id: ownerId || null,
-        _slug: null,
+        ...(ownerId ? { _owner_user_id: ownerId } : {}),
       });
       if (error) {
         toast.error(error.message);
