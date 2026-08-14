@@ -15,12 +15,16 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Building2, ChevronRight, Eye } from 'lucide-react';
+import { Building2, ChevronRight } from 'lucide-react';
+import { NewOrganisationDialog } from '@/components/organisations/NewOrganisationDialog';
+import { useRole } from '@/hooks/useRole';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
 
 export default function Organisations() {
+  const { isAdmin } = useRole();
   const [orgs, setOrgs] = useState<Org[]>([]);
+  const [reloadKey, setReloadKey] = useState(0);
   const [modules, setModules] = useState<Record<string, { on: number; total: number }>>({});
   const [loading, setLoading] = useState(true);
 
@@ -41,7 +45,7 @@ export default function Organisations() {
       setModules(agg);
       setLoading(false);
     })();
-  }, []);
+  }, [reloadKey]);
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
@@ -49,11 +53,7 @@ export default function Organisations() {
         title="Organisations"
         description="Every tenant in this deployment, with the modules each one has enabled."
         breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations' }]}
-        actions={
-          <Badge variant="outline" className="gap-1">
-            <Eye className="h-3 w-3" /> Read-only
-          </Badge>
-        }
+        actions={isAdmin ? <NewOrganisationDialog onCreated={() => setReloadKey((k) => k + 1)} /> : undefined}
       />
 
       {loading ? (

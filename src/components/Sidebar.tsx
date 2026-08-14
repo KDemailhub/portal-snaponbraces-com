@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useLocation } from '@/lib/router-compat';
-import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope, Sparkles, Brain, Users, Image as ImageIcon, Wrench, ShieldCheck, HeartPulse, BookOpen, ShieldAlert, Link2, Network as NetworkIcon, Database } from 'lucide-react';
+import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope, Sparkles, Brain, Users, Image as ImageIcon, Wrench, ShieldCheck, HeartPulse, BookOpen, ShieldAlert, Link2, Network as NetworkIcon, Database, Building2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -221,6 +221,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const adminGroups: Array<{ label: string; links: Array<{ to: string; icon: any; label: string; show: boolean; badge?: number; badgeTone?: 'destructive'|'warning'|'info' }> }> = [
     { label: 'Workspace', links: [
       { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
+      { to: '/organisations', icon: Building2, label: 'Organisations', show: isAdmin },
       { to: '/admin/signup-requests', icon: UserCog, label: 'Signup Requests', show: isAdmin, badge: pendingSignupRequests, badgeTone: 'warning' as const },
       { to: '/admin/roles', icon: ShieldCheck, label: 'Roles & Permissions', show: isAdmin },
       { to: '/admin/permissions-matrix', icon: ShieldCheck, label: 'Permissions Matrix', show: isAdmin },

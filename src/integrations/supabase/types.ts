@@ -2767,27 +2767,30 @@ export type Database = {
       entity_users: {
         Row: {
           created_at: string
-          entity_id: string
+          entity_id: string | null
           id: string
           is_primary: boolean
+          org_id: string | null
           role: string | null
           updated_at: string
           user_id: string | null
         }
         Insert: {
           created_at?: string
-          entity_id: string
+          entity_id?: string | null
           id?: string
           is_primary?: boolean
+          org_id?: string | null
           role?: string | null
           updated_at?: string
           user_id?: string | null
         }
         Update: {
           created_at?: string
-          entity_id?: string
+          entity_id?: string | null
           id?: string
           is_primary?: boolean
+          org_id?: string | null
           role?: string | null
           updated_at?: string
           user_id?: string | null
@@ -2798,6 +2801,13 @@ export type Database = {
             columns: ["entity_id"]
             isOneToOne: false
             referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entity_users_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
             referencedColumns: ["id"]
           },
         ]
@@ -4145,6 +4155,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      org_role_backfill: {
+        Row: {
+          created_at: string
+          entity_id: string | null
+          id: string
+          membership_id: string
+          new_role: string | null
+          note: string | null
+          old_role: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          entity_id?: string | null
+          id?: string
+          membership_id: string
+          new_role?: string | null
+          note?: string | null
+          old_role?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string | null
+          id?: string
+          membership_id?: string
+          new_role?: string | null
+          note?: string | null
+          old_role?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
       }
       organisations: {
         Row: {
@@ -7298,6 +7341,30 @@ export type Database = {
         Args: { _case_id: string }
         Returns: undefined
       }
+      create_organisation: {
+        Args: {
+          _kind: string
+          _name: string
+          _owner_user_id?: string
+          _slug?: string
+        }
+        Returns: {
+          created_at: string
+          credit_expiry_months: number
+          id: string
+          is_default: boolean
+          kind: string
+          name: string
+          slug: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "organisations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_public_booking: {
         Args: {
           _contact_email: string
@@ -7805,6 +7872,7 @@ export type Database = {
         Args: { _batch?: string; _invoice_id?: string }
         Returns: Json
       }
+      revert_org_role_backfill: { Args: never; Returns: number }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
       set_patient_portal_pin: {
         Args: { _patient_id: string; _pin: string }
