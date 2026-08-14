@@ -753,6 +753,7 @@ export default function Billing() {
     } else {
       toast.success(`Payment recorded. Balance: ${currencySymbol}${safeNum(newBalance).toFixed(2)}`);
     }
+    });
   };
 
   const addExpense = async () => {
