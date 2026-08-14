@@ -444,6 +444,36 @@ async function fanoutEmail(
     }
   }
 
+  // email_external: referring doctor / clinic contact. These parties usually
+  // have no login, so the in-app leg never reaches them. Skip any entity that
+  // does have a login — that person is already covered by the profile leg.
+  if (cfg.email_external && ev.patient_id) {
+    const { data: project } = await sb
+      .from("patients")
+      .select("doctor_id, clinic_id")
+      .eq("id", ev.patient_id)
+      .maybeSingle();
+    const proj = project as { doctor_id?: string | null; clinic_id?: string | null } | null;
+    const entityIds = [proj?.doctor_id, proj?.clinic_id].filter(
+      (id): id is string => Boolean(id),
+    );
+    for (const entityId of entityIds) {
+      const { data: logins } = await sb
+        .from("entity_users")
+        .select("user_id")
+        .eq("entity_id", entityId)
+        .limit(1);
+      if (logins && logins.length > 0) continue;
+      const { data: entity } = await sb
+        .from("settings_entities")
+        .select("email")
+        .eq("id", entityId)
+        .maybeSingle();
+      const entityEmail = (entity as { email?: string | null } | null)?.email;
+      if (entityEmail) addresses.add(entityEmail.toLowerCase());
+    }
+  }
+
   if (!addresses.size) return { emailed: 0, failed: 0 };
 
   const { title, body, link } = renderTitleBody(ev, cfg);
