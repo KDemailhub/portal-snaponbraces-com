@@ -1,193 +1,198 @@
 # Navigation map — reference material
 
-Generated from the code, not from prose. Labels are copied verbatim from
-`src/components/Sidebar.tsx` and from the page components; paths are copied from
-`src/routes/`. Groups appear in sidebar order.
+Regenerated from code on 2026-08-14. Nav labels are verbatim from
+`src/components/Sidebar.tsx`; button/tab labels are verbatim from the page and
+dialog components; paths and role lists are verbatim from the `ProtectedRoute`
+gates in `src/routes/_shell/*.tsx`. Groups appear in sidebar order.
 
-Role vocabulary used below:
+Role vocabulary:
 
 - **Global roles** (`user_roles.role`): `admin`, `user`, `lab`, `clinic`,
-  `doctor`, `production`, `coordinator`, `dispatch`, `designer`,
-  `customer_agent`, `accounts`, `sales`, `receptionist`, `dentist`, `patient`.
+  `doctor` (a.k.a. `dentist` in sidebar flags), `production`, `coordinator`,
+  `dispatch`, `designer`, `customer_agent`, `accounts`, `sales`,
+  `receptionist`, `patient`. An account with **no** `user_roles` row is denied
+  everywhere (`has_permission` returns false).
 - **Org roles** (`entity_users.role`, resolved by `public.org_role_of`):
-  `owner`, `admin`, `manager`, `member`, `viewer`. Membership held against a
-  clinic/lab/doctor record is capped at `member` — only a membership held
-  directly against the organisation confers `owner`/`admin`.
+  `owner`, `admin`, `manager`, `member`, `viewer`. A membership held against a
+  clinic/lab/doctor record is capped at `member`; only a membership held
+  directly against the organisation (`entity_id IS NULL`) confers
+  `owner`/`admin`.
 - Every screen is additionally gated by **module enablement**
   (`public.org_module_enabled`). A disabled module denies before permissions are
-  consulted, in navigation, in the route guard and in `has_permission`. The
-  module for each group is named in the group heading.
+  consulted — in the sidebar, in the route guard and inside `has_permission`.
+  The relevant module is named in each group heading.
+- "Global roles: all" below means the route has no `allowedRoles` gate; content
+  is still row-filtered by RLS / `can_access_patient`.
 
 ---
 
-## HOME (no group heading in sidebar)
+## HOME (top of sidebar, no group heading)
 
 | Path | Nav label | Global roles | Org roles | Primary actions (exact label) | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/` | Home | all | all | `Open the Command Center` | — | `/command` |
-| `/command` | Command Center | all except `patient` | all | intent search box; `Classic view` | — | target screen of the intent |
-| `/command/classic` | (not in nav) | all except `patient` | all | tile links | — | tile target |
-| `/inbox` | Inbox | all | all | `Finish`, `Cancel` (reconciler rows), row link | a stale/half-provisioned invite for Finish/Cancel | stays on `/inbox` |
-| `/inbox/all` · `/inbox?view=all` | Inbox — All Users | `admin` | `owner`, `admin` | same as Inbox | platform admin | stays |
-| `/inbox/next` | (not in nav) | all | all | `Next` | at least one open inbox item | next item's screen |
-| `/notifications` | Notifications | all | all | `Mark all read` | at least one unread | stays |
-| `/tools` | Tools | all | all | tool tile | tool assigned to the caller (`can_use_tool`) | `/tools/$slug` |
-| `/tools/$slug` | (deep link) | assigned users | — | tool-specific | assignment | stays |
-| `/profile` | My Profile | all | all | `Save` | — | stays |
+| `/` | Home | all | all | role-specific tiles | — | tile target |
+| `/command` | Command Center | all except `patient` | all | intent search box | — | target screen of the intent |
+| `/inbox` | Inbox | all | all | `Clear`, `Attach to…`, `New session from`, `Save`, tabs `Pending`, `Attached`, `Archived` | `Attach to…` needs a project to attach the capture to | stays |
+| `/inbox?view=all` | Inbox — All Users | `admin` | `owner`, `admin` | same as Inbox | platform admin | stays |
+| `/notifications` | Notifications | all staff + `lab`, `clinic`, `doctor`, `user` | all | `Mark all read`, tabs `All`, `Unread`, `Cases`, `Billing`, `Msgs` | at least one unread for `Mark all read` | stays |
+| `/tools` | Tools | all | all | `Open` | tool assigned to the caller (`can_use_tool`) | `/tools/$slug` |
+| `/tools/$slug` | (deep link) | assigned users | all | `Full screen` | tool assignment | stays |
+| `/profile` | My Profile | all | all | `Copy`, `Cancel` | — | stays |
 
-## PROJECTS — module `clinical` (Kanban board: module `kanban`)
+## PROJECTS — module `clinical` (Kanban: module `kanban`; Assets: module `assets`)
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/dashboard` | Projects | all except `patient` | all (rows filtered by `can_access_patient`) | `New Project`, filters `All Clinics` / `All Doctors` / `All Labs`, `Archives` | for non-admins, a `user_assignments` row that resolves to projects | `/patient/$id` |
-| `/patient/$id` | (row click) | anyone passing `can_access_patient` | all | `Add`, `Assign to`, `Create`, `Complete`, `Discard`, `Delete`, tabs `Details` / `Clinical` / `Aligners` / `Assets` / `Billing` / `Chat` / `Communication` | project access | stays |
-| `/kanban` | Kanban Board | `admin`, `coordinator`, `customer_agent`, `sales` | all | `Accept`, `Reject`, `Start`, `Hold` | a case request in the matching state | stays |
-| `/submitted-cases` | Submitted Cases | `admin`, `coordinator`, `customer_agent`, `sales` | all | `Accept`, `Reject`, open row | a submitted case request | `/case-submission/$id` |
-| `/case-submission` · `/case-submission/$id` | (from Submitted Cases) | same as above | all | `Add Services`, `Submit`, `Convert` | request must not already be converted | `/patient/$id` of the created project |
-| `/case/$patientId` | Case Graph | anyone with project access | all | node click | a project | node's screen |
-| `/network` · `/network/browse` · `/network/$patientId` | Workspace Network | all except `patient` | all | node click, `Browse` | — | node's screen |
-| `/graph` · `/graph/$patientId` | (not in nav) | all except `patient` | all | node click | — | node's screen |
-| `/assets` | Global Assets | roles with `assets.view` | all | `Upload`, `Download`, filter `All Tags` | download requires the asset policy to permit it (`get_asset_access_policy`) | stays |
+| `/dashboard` | Projects | `admin`, `coordinator`, `doctor`, `customer_agent`, `sales`, `receptionist`, `accounts`, `lab`, `clinic`, `user` | all (rows filtered by `can_access_patient`) | `Active`, `Archives`, `Clear Filters`, grid/list toggle, row `Restore`, row delete | for non-admins, a `user_assignments` row that resolves to projects | `/patient/$id` |
+| `/patient/$id` | (row click) | all except `patient` (then `can_access_patient`) | all | tabs `Workbench`, `Clinical`, `Assets`, `Billing`, `Aligners`, `More`; `Create Case`, `Edit Case Info`, `Save`, `Discard`, `Share`, `Snap QR`, `Graph`, `Network`, `Add Phase`, `Add` (remark), `New Job`, `Open visit`, `Print`, `Collapse all` | project access; `New Job` needs production module enabled; `Open visit` needs an appointment | stays / `/production/new` / `/visit/$appointmentId` |
+| `/kanban` | Kanban Board | `admin`, `coordinator`, `customer_agent`, `sales`, `doctor`, `receptionist`, `accounts` | all | project ledger rows (read-only list) | — | `/patient/$id` |
+| `/kanban/board` | (from Kanban) | `admin`, `coordinator`, `customer_agent`, `sales` | all | tabs `Plans`, `Case Queue`, `Aligners`; `Hold`, card drag, grid/list toggle | a case request in the matching state | `/work-order/$id` |
+| `/submitted-cases` | Submitted Cases | `admin`, `coordinator`, `doctor`, `customer_agent`, `sales`, `receptionist`, `lab`, `clinic`, `user` | all | `CSV`, grid/list toggle, row open | a submitted case request | `/case-submission/$id` |
+| `/case-submission` · `/case-submission/$id` | (from Submitted Cases) | same as above | all | `Library`, `Hold`, `Discard` | request must not already be converted | `/patient/$id` of the created project |
+| `/case/$patientId` | Case Graph (only shown when the caller can see ≥1 project) | `admin`, `coordinator`, `doctor`, `customer_agent`, `sales`, `receptionist`, `lab`, `clinic`, `user` | all | `Network`, node click | a project | node's screen |
+| `/network` · `/network/browse` · `/network/$patientId` | Workspace Network | all except `patient` | all | `CareFlow view`, node click | — | node's screen |
+| `/graph` · `/graph/$patientId` | (off-nav; superseded by `/network`) | all | all | node click | — | node's screen |
+| `/assets` | Global Assets | `admin`, `coordinator`, `production`, `designer`, `customer_agent`, `lab`, `clinic`, `doctor`, `user` | all | `Add Tag (n)`, grid/list toggle, download | download requires `get_asset_access_policy` to permit it | stays |
 
 ## SCHEDULE — module `clinical`
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/appointments` | Appointments | `admin`, `coordinator`, `receptionist`, `dentist` | all | `New Appointment`, `Patient Check-In`, `Assign Doctor`, `Change`, `Reject`, views `Day` / `Month` / `List`, `Today` | New Appointment needs a project and a provider with availability; `Change`/`Reject` need a pending change request | stays |
-| `/visit/$appointmentId` | (from calendar) | same | all | `Complete`, `Add note` | a confirmed appointment | `/patient/$id` |
-| `/kiosk` (public) | (not in nav) | unauthenticated kiosk | — | `Check in` | a booked appointment today | stays |
+| `/appointments` | Appointments | `admin`, `coordinator`, `receptionist`, `doctor` | all | `Today`, `Check In`, `Change`, `Reject`, `Cancel`, day/week/month/list views | `Change`/`Reject` need a pending change request; `Check In` needs a confirmed appointment today | stays |
+| `/visit/$appointmentId` | (from calendar) | `admin`, `coordinator`, `receptionist`, `doctor` | all | tabs `Treat`, `Chart & findings`, `Overview`, `Files`; `Add procedure`, `Finish` | a confirmed appointment; `Finish` needs the closeout form | `/patient/$id` |
 
-## CLINICAL — module `clinical` (no sidebar entries by design; reached from a project, Catalogue or cmd-K)
-
-| Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
-|---|---|---|---|---|---|---|
-| `/clinical-notes` · `/clinical-notes/$patientId` | (deep link) | `admin`, `dentist`, `coordinator` | all | `Save note`, `Sign` | project access | stays |
-| `/plan/$id` | (from project) | `admin`, `dentist`, `designer`, `coordinator` | all | `Edit`, `Diff`, `Publish`, `Create estimate` | Create estimate needs a plan option selected; a sent/approved estimate is never modified | `/billing/estimate/$estimateId` |
-| `/procedures/$patientId` | (from project) | `admin`, `dentist` | all | `Complete`, `Bill procedures` | Bill procedures needs completed, unbilled procedures and appends only to a DRAFT invoice | `/billing/$invoiceId` |
-| `/consent-forms` | (not in nav; Catalogue is canonical) | `admin` | `owner`, `admin` | `Generate`, `Send` | a consent template | stays |
-| `/preset-forms` | (not in nav; Catalogue is canonical) | `admin` | `owner`, `admin` | `Save preset` | — | stays |
-| `/work-order/$id` | (chip deep link) | `admin`, `production`, `coordinator` | all | `Advance stage` | job in a non-terminal stage | stays |
-
-## OPERATIONS — modules `production`, `dispatch`, `assets`, `vendor`
+## CLINICAL — module `clinical` (no sidebar entries by design; reached from a project, the Catalogue, or cmd-K)
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/production` | Production Board | `admin`, `production`, `coordinator`, `designer` | all | `New job`, `Pipeline`, `Shipments`, filters `All Status` / `All Priority` | New job needs a project | `/production/job/$id` |
-| `/production/new` | (from `New job`) | same | all | `Create job` | a project and a production stage set | `/production/$id` |
-| `/production/$id` · `/production/job/$id` | (row click) | same | all | stage strip advance, `Complete` | current stage must be the active one | stays |
-| `/production/pipeline` | Pipeline | same | all | column drag | — | stays |
-| `/dispatch` | Dispatch | `admin`, `dispatch`, `coordinator` | all | `Create shipment`, `Mark dispatched`, `Mark delivered` | a completed job or lot to ship | stays |
-| `/inventory` | Inventory | `admin`, `production`, `coordinator`, `accounts` | all | `Add item`, `Restock`, `Use`, `Transactions` | `Use` needs stock on hand | stays |
-| `/analytics/vendors` | Vendor Performance | roles with `vendor-performance` | all | date range | at least one vendor order | stays |
-| `/analytics` | (not in nav) | `admin`, `accounts` | `owner`, `admin` | range picker | — | stays |
-| `/storefront` | Storefront | roles with `storefront` | all | `Add to order` | a published product | stays |
+| `/clinical-notes` · `/clinical-notes/$patientId` | (deep link) | `admin`, `coordinator`, `doctor` | all | `Print` | project access | stays |
+| `/plan/$id` | (from a project) | `admin`, `coordinator`, `doctor` | all | `Edit`, `Cancel`, `Save as Template`, `Sync section names`, `Add`, `Add Row`, `Row`, `Upload`, `Library`, `Assign Stage (n)`, `Remove`, `Open`, `Publish` | editing needs `?edit=1`; `Create estimate` (from the options panel) needs a selected plan option and never modifies a sent/approved estimate | stays / `/billing/estimate/$estimateId` |
+| `/procedures/$patientId` | (from a project) | `admin`, `coordinator`, `doctor` | all | `Cancel`, record procedure, `Bill procedures` (Unbilled register) | billing needs completed, unbilled procedures and appends only to a DRAFT invoice | `/billing/$invoiceId` |
+| `/consent-forms` | (off-nav; Catalogue is canonical) | `admin`, `coordinator`, `receptionist`, `doctor` | all | `New Template`, `Render`, `E-sign`, `Print`, `Download HTML`, `Save as new`, `Bulk edit (Excel)` | rendering needs a template and a project | stays |
+| `/preset-forms` | (off-nav; Catalogue is canonical) | all (admin in practice) | `owner`, `admin` | preset editor fields | — | stays |
+| `/work-order/$id` | (chip deep link) | `admin`, `coordinator`, `doctor`, `customer_agent`, `sales`, `production`, `designer`, `lab`, `clinic`, `user` | all | tabs `Details`, `Communication`, `History`, `Invoice`; `Generate Invoice` | `Generate Invoice` needs a completed job with no invoice yet | `/billing/$invoiceId` |
+
+## OPERATIONS — modules `production`, `dispatch`, `assets`, vendor capability
+
+| Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
+|---|---|---|---|---|---|---|
+| `/production` | Production Board | `admin`, `production`, `coordinator`, `designer`, `dispatch`, `accounts`, `customer_agent` | all | tabs `Pipeline`, `Shipments`; `List`, `Kanban`, `New Job` / `New job` | `New Job` needs a project | `/production/new` |
+| `/production/new` | (from `New Job`) | `admin`, `production`, `coordinator` | all | job form save | a project and a production stage set | `/production/$id` |
+| `/production/$id` · `/production/job/$id` | (row click) | same as Production Board | all | stage strip advance, back arrow | the stage must be the active one | stays |
+| `/dispatch` | Dispatch | `admin`, `dispatch`, `coordinator`, `production`, `accounts`, `customer_agent` | all | shipment rows, status change controls | a completed job or lot to ship | stays |
+| `/inventory` | Inventory | `admin`, `production`, `coordinator`, `dispatch`, `accounts` | all | tabs `Catalog (n)`, `Transactions`; `Add Item`, `Add item`, grid/list toggle | a transaction needs stock on hand | stays |
+| `/analytics/vendors` | Vendor Performance | `admin`, `accounts`, `coordinator` | all | date-range filters (read-only) | at least one vendor order | stays |
+| `/analytics` | (off-nav) | `admin`, `accounts`, `coordinator` | all | `Refresh`, `Vendor performance →`, tabs `Financial`, `Clinical`, `Production`, `Aligners`, `Operations` | — | stays / `/analytics/vendors` |
 
 ## FINANCE / BILLING (expandable "Billing" block) — module `invoicing`
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/billing` | Invoices | roles with `invoicing.view` (`admin`, `accounts`, `coordinator`, `receptionist`, clinic/doctor for own) | all | `New invoice`, filters `All Status` / `All Clients`, `Awaiting reception` | — | `/billing/$invoiceId` |
-| `/billing?awaiting=1` | Awaiting reception (n) | same | all | open row | at least one awaiting invoice | `/billing/$invoiceId` |
-| `/billing/new` | (from `New invoice`) | same | all | `Save draft` | a project or client | `/billing/$invoiceId` |
-| `/billing/$invoiceId` | (row click) | same | all | `Edit` (view-only by default), `Add line`, `Send`, `Record Payment`, `Issue credit note`, `Cancel`, `Print` | `Add line`/`Edit` need status `draft` and `is_locked = false`; `Record Payment` needs a balance due and is single-submit guarded plus DB-deduplicated; `Issue credit note` works on locked invoices | stays |
-| `/billing/receipts` | Receipts | `admin`, `accounts`, `receptionist` | all | filters `All Methods`, open row | — | `/billing/$invoiceId` |
-| `/billing/expenses` | Expenses | `admin`, `accounts` | all | `New Expense`, `Assign to Client`, `Billable to client` | — | stays |
-| `/billing/estimates` | Estimates | roles with `estimates` | all | `Open invoice`, `Delete` | Delete only on a draft estimate | `/billing/estimate/$estimateId` |
-| `/billing/estimate/new` · `/billing/estimate/$estimateId` | (from Estimates) | same | all | `Add`, `Add from catalog`, `Duplicate`, `Send`, `Convert to invoice` | a client; a sent/approved estimate cannot be edited | `/billing/$invoiceId` |
-| `/finance` | Financial Ledger | `admin`, `accounts`, `coordinator` | all | tabs `Overview` / `Client Ledger` / `Expense Breakdown` / `Payment Aging` | — | stays |
-| `/finance/ledger` | Contribution Ledger | `admin`, `accounts` | `owner`, `admin` | tabs `Claims` / `By party`, `Claim detail` | needs an active rate card — otherwise shows "No active rate cards yet" | stays |
-| `/finance/rate-cards` | Rate Cards | `admin`, `accounts` | `owner`, `admin` | `New card`, `Effective from`, `Claim type`, `Save` | a party (clinic/doctor/lab/company) to attach terms to | stays |
-| `/patient-ledger` (from a project) | (deep link) | project access | all | `Record Payment` | an outstanding invoice | stays |
+| `/billing` | Invoices | `admin`, `accounts`, `sales`, `coordinator`, `customer_agent`, `receptionist`, `lab`, `clinic`, `doctor`, `user` | all | `Clear filters`, grid/list toggle, row open | — | `/billing/$invoiceId` |
+| `/billing?awaiting=1` | Awaiting reception (n) | same | all | row open | at least one awaiting invoice | `/billing/$invoiceId` |
+| `/billing/new` | (from Invoices) | `admin`, `accounts`, `receptionist` | all | `Add Item`, `Save` | a project or client | `/billing/$invoiceId` |
+| `/billing/$invoiceId` | (row click) | same as `/billing` | all | `Switch to Edit`, `Add Item`, `Remove`, `Save`, `Print`, `Delete`, tabs `Payments` / `Expenses`, `Save Receipt`, `Add Expense`, `Issue credit note` | view-only unless `?edit=true` **and** the role passes `canRecordPayment`/edit checks; `Add Item`/`Save` need status `draft` and `is_locked = false`; `Save Receipt` needs a balance due, is single-submit guarded and DB-deduplicated, and auto-creates a credit lot on overpayment; `Issue credit note` works on locked invoices | stays |
+| `/billing/receipts` | Receipts | `admin`, `accounts`, `coordinator`, `lab`, `clinic`, `doctor`, `user` | all | filters, row open (read-only list) | — | `/billing/$invoiceId` |
+| `/billing/expenses` | Expenses | `admin`, `accounts`, `coordinator` | all | `Add Expense`, `Add row`, row delete | `coordinator` is read-only | stays |
+| `/billing/estimates` | Estimates | `admin`, `accounts`, `receptionist`, `sales` | all | stage filters, duplicate, delete, `Open invoice` | delete only on a draft estimate | `/billing/estimate/$estimateId` |
+| `/billing/estimate/new` · `/billing/estimate/$estimateId` | (from Estimates) | `admin`, `accounts`, `receptionist`, `sales` | all | `Change`, `Add from catalog`, `Add`, save draft, share | a client; a sent/approved estimate is never edited — a fresh draft is minted | `/billing/$invoiceId` |
+| `/storefront` | Storefront | `admin`, `accounts`, `receptionist`, `sales` | all | tabs `Products`, `Categories`; `New Estimate`, `Add`, `Add variant`, `Delete`, `Cancel` | a published product for `New Estimate` | `/billing/estimate/new` |
+| `/finance` | Financial Ledger | `admin`, `accounts`, `coordinator` | all | tabs `Overview`, `Payment Aging`, `Client Ledger`, `Expense Breakdown` (read-only) | — | stays |
+| `/finance/ledger` | Contribution Ledger | `admin`, `accounts` | `owner`, `admin` | claim / posting tables (read-only) | needs an active rate card and settlement term; postings currently accrue in **shadow** mode | stays |
+| `/finance/rate-cards` | Rate Cards | `admin`, `accounts`, `clinic`, `lab` | `owner`, `admin` | tabs `Rate cards`, `Settlement terms`; `Save terms`, `Cancel` | a party (clinic/doctor/lab/company) to attach the card or term to | stays |
 
 ## PEOPLE — modules `communications`, `crm`
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/messages` | Messages | all with `communications.view` | all | `New Direct Message`, `Send` | a recipient | stays |
-| `/crm` | CRM Hub | `admin`, `sales`, `customer_agent`, `coordinator` | all | `Chat`, `Ledger`, `Links`, `Assets`, `Billing`, `Save` | — | stays or linked record |
+| `/messages` | Messages | all staff + `lab`, `clinic`, `doctor`, `user` | all | tabs `Project (n)`, `Direct (n)`, `All`; `New Message` | a recipient | stays |
+| `/crm` | CRM Hub | `admin`, `sales`, `customer_agent`, `coordinator` | all | tabs `Profile`, `Projects (n)`, `Billing (n)`, `Ledger`, `Links (n)`, `Assets (n)`, `Activity`, `Chat (n)`; `Edit`, `Save`, delete | `customer_agent` and `coordinator` are read-only | stays or linked record |
 
 ## ADMIN → Workspace
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/team` | Team | `admin` | `owner`, `admin` | `Add user`, `Change role`, `Deactivate` | creating a user needs an explicit valid global role; failure rolls the auth user back | stays |
-| `/organisations` | Organisations | `admin` | `owner` (own org only) | `New organisation`, row link | `New organisation` needs a name and a kind (`Clinic`, `Lab`, `Clinic + Lab`); platform admin only | `/organisations/$id` |
-| `/organisations/$id` | (row click) | `admin` | `owner` of that org | tabs `Profile` / `People` / `Access` / `Finance` / `Modules` / `Activity`; `Invite person`, `Finish`, `Cancel` | invite refuses to complete with zero effective project access; `owner`/`admin`/global-admin invites go to `awaiting_approval` unless the caller is a platform admin | stays |
+| `/team` | Team | `admin` (`settings.administer`) | `owner`, `admin` | change role, granular permissions, password reset, `Cancel` | creating a user needs an explicit valid global role; a failure after auth-user creation is rolled back | stays |
+| `/organisations` | Organisations | `admin` | `owner` (own org only) | `New organisation` → dialog `Create organisation` / `Cancel`; row open | name required; kind picks the conservative default module set; platform admin only | `/organisations/$id` |
+| `/organisations/$id` | (row click) | `admin` | `owner` of that org | tabs `Profile`, `People`, `Access`, `Finance`, `Modules`, `Activity`; `Add person` → dialog `Cancel` / submit | `Add person` refuses to complete when the result would be zero effective project access; elevated roles need platform-admin approval; People shows each person's visible-project count via `can_access_patient`; Access flags assignments resolving to nothing | stays |
 | `/admin/assignments` | (retired) | `admin` | — | — | — | redirects to `/organisations` |
-| `/admin/signup-requests` | Signup Requests | `admin` | `owner`, `admin` | `Approve`, `Request info`, `Reject` | a pending request | stays |
-| `/admin/roles` | Roles & Permissions | `admin` | `owner`, `admin` | `Save`, `Add custom role` | — | stays |
-| `/admin/permissions-matrix` | Permissions Matrix | `admin` | `owner`, `admin` | toggle cell, `Save` | admin short-circuits the matrix; role-less accounts are denied everywhere | stays |
-| `/settings` | Settings | `admin`, module `settings` | `owner`, `admin` | tabs `Clinics` / `Doctors` / `Labs` / `Companies` / `CRM Contacts` / `Automation` / `Export Data`, `Save`, `Admin Handbook` | — | stays |
+| `/admin/signup-requests` | Signup Requests | `admin` | `owner`, `admin` | approve / request info / reject dialogs, `Cancel` | a pending request | stays |
+| `/admin/roles` | Roles & Permissions | `admin` | `owner`, `admin` | `New custom role`, clone, `Create`, `Cancel` | — | stays |
+| `/admin/permissions-matrix` | Permissions Matrix | `admin` | `owner`, `admin` | toggle cells | `admin` short-circuits the matrix; role-less accounts are denied everywhere | stays |
+| `/settings` | Settings | `admin`, module `settings` | `owner`, `admin` | tabs `Doctors`, `Clinics`, `Labs`, `Companies`; `Add`, `Cancel` | — | stays |
 
 ## ADMIN → Catalogue & Templates
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/admin/catalog` | Catalogue (Bulk I/O) | `admin` | `owner`, `admin` | `Add`, `Edit`, `Import`, `Export`, tab `consent` | import needs a matching CSV header row | stays |
-| `/notification-settings` | Notif. Templates | `admin` | `owner`, `admin` | `Save`, toggle `Email & in-app` | a template must map to an emitted event key to ever fire | stays |
-| `/admin/visual-guides` | Visual Guides | `admin` | `owner`, `admin` | `Upload`, `Save` | — | stays |
-| `/admin/automation` | (not in nav) | `admin` | `owner`, `admin` | `Enable rule` | a rule must listen for an emitted event | stays |
+| `/admin/catalog` | Catalogue (Bulk I/O) | `admin` | `owner`, `admin` | tabs `Overview`, `Unresolved`; `Scan for duplicates`, `Backfill missing codes`, `Merge duplicate(s)`, `Keep all existing`, `Skip all`, `Apply changes`, `Cancel` | merge needs at least one detected duplicate group | stays |
+| `/notification-settings` | Notif. Templates | `admin` | `owner`, `admin` | `Add`, `Save`, delete | a template only fires if its key matches an emitted event | stays |
+| `/admin/visual-guides` | Visual Guides | `admin` | `owner`, `admin` | `Preview`, `Save`, `Restore`, show `deleted` | — | stays |
+| `/admin/automation` | (off-nav) | `admin` | `owner`, `admin` | tabs `Rules (n)`, `Events (n)`, `Runs (n)`, `Dead-letter (n)`, `Keys (n)`; `Run dispatcher now`, `Refresh`, `Retry`, `Mark resolved`, `Settings` | a rule must listen for an emitted event key | stays / `/settings` |
 
 ## ADMIN → Knowledge — module `knowledge`
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/admin/knowledge-base` | Knowledge Base | `admin` | `owner`, `admin` | `Add document`, `Re-index` | — | stays |
-| `/agent/ingest` | Knowledge Engine | `admin` | `owner`, `admin` | `Ingest` | a source document | stays |
+| `/admin/knowledge-base` | Knowledge Base | `admin` + `knowledge.administer` | `owner`, `admin` | `Ingest text`, re-index, delete | — | stays |
+| `/agent/ingest` | Knowledge Engine | `admin` + `knowledge.administer` | `owner`, `admin` | `Ingest into brain`, `Save`, `Cancel`, re-ingest, delete | a source document | stays |
 
-## ADMIN → Monitoring — module `audit` / `critical_transitions`
+## ADMIN → Monitoring — modules `audit`, critical-transitions capability
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/admin/health` | System Health | `admin` | `owner`, `admin` | `Refresh`, `Backend & queue status` | — | stays |
-| `/admin/data-quality` | Data Quality | `admin` | `owner`, `admin` | `Run checks`, reconciliation panel, unbilled register, unquoted register | — | linked record |
-| `/admin/identity` | Identity Links | `admin` | `owner`, `admin` | `Resolve`, `Pick entity` | a row in the identity review queue | stays |
-| `/admin/critical-transitions` | Critical Transitions | roles with `critical-transitions` | `owner`, `admin` | `Acknowledge` | an open alert | stays |
-| `/audit-logs` | Activity Logs | `admin`, staff; module `audit` | all | filters, `Export` | — | stays |
-| `/admin/ai-usage` | (not in nav) | `admin` | `owner`, `admin` | `Set cap` | — | stays |
-| `/admin/share-audit` | (not in nav) | `admin` | `owner`, `admin` | `Revoke link` | an active share link | stays |
+| `/admin/health` | System Health | `admin` | `owner`, `admin` | `Re-check` | — | stays |
+| `/admin/data-quality` | Data Quality | `admin` | `owner`, `admin` | reconciliation panel, unbilled register, unquoted register (read-only + register actions) | register actions need an unbilled procedure / unquoted plan option | linked record |
+| `/admin/identity` | Identity Links | `admin` | `owner`, `admin` | `Refresh`, `Link`, `Ignore` | a row in the identity review queue | stays |
+| `/admin/critical-transitions` | Critical Transitions | roles with the `critical-transitions` capability | `owner`, `admin` | alert list (read-only) | an open alert | stays |
+| `/audit-logs` | Activity Logs | `admin`, `coordinator`, `production`, `designer`, `dispatch`, `accounts`, `customer_agent` | all | tabs `Recent`, `Archived`, filters | — | stays |
+| `/admin/ai-usage` | (off-nav) | `admin` | `owner`, `admin` | `Refresh`, `Save cap` | — | stays |
+| `/admin/share-audit` | (off-nav) | `admin` | `owner`, `admin` | share-link view log (read-only) | an active share link | stays |
 
 ## ADMIN → Data
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/admin/exports` | Backup & Restore | `admin` | `owner`, `admin` | `Export Data`, `Bulk DB snapshot`, restore modes `Replace` / `Merge` / `Duplicate`, `Last export report` | restore requires a bundle whose `manifest.json` checksums verify | stays |
-| `/archives` | Archives | `admin` | `owner`, `admin` | `Restore`, `Delete permanently` | an archived row | stays |
-| `/admin/tools` | Tools Library | `admin` | `owner`, `admin` | `Add tool`, `Assign` | — | stays |
+| `/admin/exports` | Backup & Restore | `admin` | `owner`, `admin` | export bundle (with `manifest.json` checksums), restore modes | restore requires a bundle whose checksums verify | stays |
+| `/archives` | Archives | `admin` | `owner`, `admin` | `Delete (n)`, `Restore` | an archived row | stays |
+| `/admin/tools` | Tools Library | `admin` | `owner`, `admin` | `Add Tool`, edit, archive, open, `Cancel` | — | `/tools/$slug` |
 
 ---
 
 ## Screens that exist but are NOT reachable from navigation
 
-Reachable by URL, deep link, cmd-K or an in-page link only.
+Reachable by URL, deep link, cmd-K, or an in-page link only.
 
 | Path | Why it is off-nav |
 |---|---|
-| `/command/classic` | superseded by `/command`; kept as a fallback |
+| `/search` | opened by the sidebar search box / cmd-K (`Search`, `Similar`), not a nav row |
+| `/command/classic` | redirects to `/command`; legacy bookmark target |
 | `/graph`, `/graph/$patientId` | superseded by `/network` |
 | `/network/browse`, `/network/$patientId` | reached from `/network` |
 | `/clinical-notes`, `/clinical-notes/$patientId` | reached from a project |
 | `/consent-forms`, `/preset-forms` | Catalogue is the canonical CRUD surface |
-| `/procedures/$patientId`, `/plan/$id`, `/visit/$appointmentId`, `/work-order/$id`, `/production/job/$id`, `/production/new`, `/case/$patientId` | per-record deep links |
+| `/procedures/$patientId`, `/plan/$id`, `/visit/$appointmentId`, `/work-order/$id`, `/production/new`, `/production/$id`, `/production/job/$id`, `/case/$patientId`, `/case-submission/$id` | per-record deep links |
 | `/billing/new`, `/billing/$invoiceId`, `/billing/estimate/new`, `/billing/estimate/$estimateId` | reached from the Billing lists |
-| `/analytics` | only `/analytics/vendors` is linked |
+| `/analytics` | only `/analytics/vendors` is linked in the sidebar |
 | `/admin/ai-usage`, `/admin/share-audit`, `/admin/automation` | admin utilities, no nav entry |
-| `/search` | opened by the sidebar search box / cmd-K, not a nav row |
-| `/home` | duplicate of `/`; legacy path |
-| `/kanban/board` | `/kanban` is the linked entry |
-| `/inbox/next`, `/inbox/all` | `/inbox` and `Inbox — All Users` cover these |
-| `/client-dashboard`, `/doctor-dashboard`, `/user-dashboard` | legacy role landing pages; superseded by `/` + `/dashboard`. **Candidates for retirement.** |
-| `/install`, `/admin-activate` | one-time bootstrap screens |
-| `/settings` sub-pages, `/tools/$slug` | reached from their parent |
+| `/kanban/board` | reached from `/kanban` |
+| `/home` | duplicate landing page of `/` |
+| `/inbox/next`, `/inbox/all` | redirects to `/inbox?view=next` / `?view=all` |
+| `/client-dashboard`, `/doctor-dashboard`, `/user-dashboard` | legacy role landings; all three redirect to `/home`. **Candidates for retirement.** |
+| `/production/pipeline` | redirects to `/production?view=kanban` |
+| `/admin/assignments` | redirects to `/organisations` |
+| `/tools/$slug` | reached from `/tools` or Tools Library |
 | Public token screens: `/b/$token`, `/book/$token`, `/p/$token`, `/phase/$token`, `/journey/$token`, `/report/$token`, `/estimate/$token`, `/snap/$token`, `/v/$id`, `/aligner-confirm`, `/email-unsubscribe`, `/unsubscribe`, `/kiosk` | unauthenticated by design; shared by link or email |
-| `/auth`, `/reset-password` | pre-login |
+| `/auth`, `/reset-password`, `/install`, `/admin-activate` | pre-login and one-time bootstrap |
 
 ## Nav items that lead somewhere incomplete
 
 | Nav label | Path | State |
 |---|---|---|
-| Rate Cards | `/finance/rate-cards` | Screen and writes work, but `fee_schedules` is empty in live data, so Contribution Ledger shows "No active rate cards yet" until a card is created. |
-| Contribution Ledger | `/finance/ledger` | Depends on the above; empty until a rate card and terms exist. |
-| Case Graph | `/case/$patientId` | Only rendered in the sidebar when the caller can see at least one project; hidden (not broken) otherwise. |
-| Storefront | `/storefront` | Visible only with the `storefront` capability; product catalogue is empty in live data. |
-| (retired) Admin → Assignments | `/admin/assignments` | Redirects to `/organisations` → People. No dead end, but old bookmarks land on the redirect. |
+| Contribution Ledger | `/finance/ledger` | Works; one live posting exists (shadow mode). Empty for parties with no settlement term. |
+| Rate Cards | `/finance/rate-cards` | Works; `Settlement terms` tab is the only place terms can be created. One live rate card + one term exist. |
+| Storefront | `/storefront` | Screen works but the product catalogue is empty in live data, so `New Estimate` has nothing to pick. |
+| Case Graph | `/case/$patientId` | Rendered in the sidebar only when the caller can see at least one project; hidden (not broken) otherwise. |
+| Vendor Performance | `/analytics/vendors` | Visible only with the `vendor-performance` capability; empty until vendor orders exist. |
+| Clinical (section) | — | The section renders no rows by design; clinical screens are reached from a project, the Catalogue, or cmd-K. |
+| (retired) Admin → Assignments | `/admin/assignments` | Redirects to `/organisations`; old bookmarks land on the redirect. |

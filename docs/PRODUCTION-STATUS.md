@@ -341,3 +341,39 @@ cells (1152/200, 352/48). Reconciliation clean. Register currently surfaces Liam
 Hayes (iopppop, 6,500.00, 72d).
 
 **Remaining: item 6 (backup/restore safety).**
+
+## Item 1(c)+finance close-out records (2026-08-14)
+
+### 1. The contribution engine runs in SHADOW mode, at invoice grain
+
+`contribution_postings` rows are accrued automatically at receipt time from the
+active rate card + settlement term, with the rate **frozen** onto the posting
+(`claims_protect_frozen_rate`). Nothing pays out, nothing nets off an invoice,
+and nothing is user-visible beyond the read-only Contribution Ledger.
+
+Proven once end to end: posting `430f36f0` — 590.00 accrual on 5900.00
+collected, 10% frozen at 17:31:32, snapshotted to Hasnein Rashid, traced to
+INV-2026-0028.
+
+**Promoting shadow → live is a separate, deliberate switch.** It must NOT happen
+until all six `procedure_records` rows have `performed_by_entity_id` resolved.
+Until then, procedure-grain attribution is unreliable and any payout computed
+from it would be wrong even though the arithmetic is correct.
+
+### 2. `emit_event` client call sites — booked follow-up, not done
+
+`public.emit_event` is `SECURITY DEFINER`, now hardened to force the actor to
+`auth.uid()`, and `EXECUTE` is restored to `authenticated` so existing client
+call sites keep working. The correct long-term pattern is trigger/server-side
+emission only: the client should never decide that a domain event happened.
+
+Migrate the call sites in `src/lib/billing.ts` and its siblings to
+trigger/server emission, then revoke `authenticated` EXECUTE again. Booked as
+follow-up; deliberately not done in this pass.
+
+### 3. `patient_notes` foreign key
+
+The 8 orphan `patient_notes` rows (7 DEMO-INV- seed rows from 22 May, 1 "ZZ
+selftest procedure") were deleted; 81 real rows remain, all resolving.
+`patient_notes.patient_id → patients(id) ON DELETE CASCADE` is now in place, so
+all 14 clinical/billing tables audited in this pass enforce their project link.
