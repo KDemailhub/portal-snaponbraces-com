@@ -18,6 +18,7 @@ import { SignedAudio, SignedVideo } from '@/components/SignedVideo';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { sanitizeSvg } from '@/lib/sanitize';
 import { resolveMediaUrl } from '@/lib/media-utils';
+import { useFocusTarget } from '@/hooks/useFocusTarget';
 
 export interface PlanContentSection {
   id?: string;
@@ -147,6 +148,7 @@ function readonlyValue(value: any) {
 }
 
 export default function PlanContentTabs({
+  useFocusTarget('remark');
   planId,
   sections,
   remarks = [],

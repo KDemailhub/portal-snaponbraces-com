@@ -20,6 +20,7 @@ import type { Finding } from './ClinicalFindingsPanel';
 import { shortDescribe, buildPresetByCode } from '@/lib/clinical-labels';
 import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
 import { useClinicalCodes } from '@/hooks/useClinicalData';
+import { useFocusTarget } from '@/hooks/useFocusTarget';
 
 interface ProcedureItem {
   procedure_name: string;
@@ -70,6 +71,7 @@ interface TreatmentPlanOptionsPanelProps {
 }
 
 export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], findings = [], onPlanFinalized, autoShowForm, embedded, patientName, doctorName, patientAge }: TreatmentPlanOptionsPanelProps) {
+  useFocusTarget('option');
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();

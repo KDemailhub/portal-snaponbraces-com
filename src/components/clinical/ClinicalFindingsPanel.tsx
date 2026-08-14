@@ -18,6 +18,7 @@ import { format } from 'date-fns';
 import EditHistoryPopover from '../EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { useFocusTarget } from '@/hooks/useFocusTarget';
 
 // Permanent teeth
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -61,6 +62,7 @@ interface ClinicalFindingsPanelProps {
 }
 
 export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded, externalSelectedTeeth, onExternalTeethChange, reloadSignal }: ClinicalFindingsPanelProps) {
+  useFocusTarget('finding');
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();

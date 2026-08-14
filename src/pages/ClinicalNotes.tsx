@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Printer, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { format, parseISO } from 'date-fns';
+import { useFocusTarget } from '@/hooks/useFocusTarget';
 
 interface Finding { id: string; created_at: string; tooth_numbers: string[] | null; severity: string | null; icd10_code: string | null; description: string | null; }
 interface PlanOpt  { id: string; created_at: string; option_name: string; status: string; total_estimate: number | null; procedures: any; }
@@ -31,6 +32,7 @@ interface Note     { id: string; created_at: string; note_type: string | null; s
 const dateKey = (iso: string) => iso.slice(0, 10);
 
 export default function ClinicalNotes() {
+  useFocusTarget('finding');
   const { patientId } = useParams();
   const [patientName, setPatientName] = useState('');
   const [history, setHistory] = useState<{ medical: any; dental: any } | null>(null);
