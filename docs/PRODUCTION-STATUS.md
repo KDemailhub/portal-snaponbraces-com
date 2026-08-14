@@ -160,9 +160,29 @@ Wired: receipts, credit notes, inventory item + stock movement, treatment_plans
 stage moves (also stops the duplicate `production_stages` row), appointments,
 aligner_treatments (pause/resume/cancel).
 
-Remaining rollout (ranked): consent signing, shipment dispatch, vendor order
-send, provisioning dialog, quick-capture upload — all currently protected by the
-DB-side duplicate windows but not yet on `SubmitButton`.
+### Item 1 rollout completed (2026-08-15)
+
+Now on `SubmitButton` + `useSubmitGuard`: provisioning dialog, consent generate
+(draft + print, with stage labels), appointment create / check-in confirm /
+confirm-reject / change request, case submission (save, submit, transitions,
+convert, archive) and the submitted-cases list (row-scoped locking so different
+rows stay independent), global chat send and plan-scoped messages, estimate save
+and save-and-share, plan save/publish, shipment dispatch + mark delivered,
+outsource, bulk patient import, inventory item/stock/BOM/import.
+
+Not converted, with reason:
+- Navigation, filter, view-mode and dialog-opening buttons — non-mutating.
+- Vendor-order send and quick-capture upload — those paths already own their own
+  in-flight state and upload progress UI; converting them would replace richer
+  feedback with a generic spinner. Both remain covered by DB duplicate windows.
+
+### Client credit ledger UI
+
+`src/components/organisations/CreditLedgerPanel.tsx`, rendered at
+Organisations → Finance. Read-only list of `credit_lots` (amount, remaining,
+provenance, expiry, void state) with live-lot count and total credit held, plus
+the void action via `void_credit_lot` — which never touches a receipt and keeps
+the original lot for audit. Credit is refundable to credit only, never cash.
 
 ## Item 0 — invoice money-health reporting (2026-08-14)
 
