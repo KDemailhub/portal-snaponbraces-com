@@ -462,22 +462,6 @@ async function fanoutEmail(
   return { emailed, failed };
 }
 
-async function _unusedFilterUsersWithPermission(sb: Sb, userIds: string[], module: string, action: string): Promise<string[]> {
-  const unique = Array.from(new Set(userIds.filter(Boolean)));
-  if (!unique.length) return [];
-  const { data: profiles } = await sb.from("profiles").select("user_id").in("user_id", unique);
-  const active = new Set((profiles ?? []).map((p: { user_id: string }) => p.user_id));
-  const checks = await Promise.all(unique.filter((uid) => active.has(uid)).map(async (uid) => {
-    const { data, error } = await sb.rpc("has_permission", {
-      _user: uid,
-      _module: module,
-      _action: action,
-    } as never);
-    return !error && data === true ? uid : null;
-  }));
-  return checks.filter((uid): uid is string => Boolean(uid));
-}
-
 function renderTitleBody(
   ev: DomainEvent,
   cfg: Record<string, unknown>,
