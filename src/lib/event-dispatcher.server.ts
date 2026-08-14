@@ -248,14 +248,20 @@ const handlers: Record<
       .select("user_id")
       .eq("assignment_type", "patient")
       .eq("assignment_value", projectId);
-    const userIds = Array.from(new Set((assigns ?? []).map((r: { user_id: string }) => r.user_id)));
-    if (!userIds.length) return { ok: true, result: { skipped: "no_linked_users" } };
-
-    const { title, body, link } = renderTitleBody(ev, (reaction.config || {}) as Record<string, string>);
-    const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
-    const { error } = await sb.from("notifications").insert(rows);
-    if (error) return { ok: false, error: error.message };
-    const email = await fanoutEmail(sb, ev, (reaction.config || {}) as Record<string, unknown>, userIds);
+    const userIds: string[] = Array.from(
+      new Set<string>((assigns ?? []).map((r: { user_id: string }) => r.user_id)),
+    );
+    const cfg = (reaction.config || {}) as Record<string, unknown>;
+    // A patient normally has no login, so an empty user list must NOT skip the
+    // email leg — that was the booking.approved silence.
+    if (userIds.length) {
+      const { title, body, link } = renderTitleBody(ev, cfg);
+      const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+      const { error } = await sb.from("notifications").insert(rows);
+      if (error) return { ok: false, error: error.message };
+    }
+    const email = await fanoutEmail(sb, ev, cfg, userIds);
+    if (!userIds.length && !email) return { ok: true, result: { skipped: "no_linked_users" } };
     return { ok: true, result: { notified: userIds.length, email } };
   },
 
