@@ -7321,6 +7321,20 @@ export type Database = {
         Returns: undefined
       }
       identity_writes_selftest: { Args: never; Returns: Json }
+      invoice_overpayment_report: {
+        Args: never
+        Returns: {
+          amount: number
+          credits: number
+          invoice_id: string
+          invoice_number: string
+          last_receipt_at: string
+          overpaid: number
+          patient_id: string
+          receipts: number
+          status: string
+        }[]
+      }
       invoice_reconciliation_report: {
         Args: never
         Returns: {
@@ -7330,6 +7344,7 @@ export type Database = {
           drift: number
           invoice_id: string
           invoice_number: string
+          overpaid: number
           receipts: number
           status: string
         }[]
