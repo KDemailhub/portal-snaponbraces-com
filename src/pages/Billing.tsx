@@ -1181,14 +1181,19 @@ export default function Billing() {
                       </div>
                     ))}
 
-                    {!isNew && !showReceiptForm && isAdmin && (
+                    {mayRecordPayment && !showReceiptForm && (
                       <Button variant="outline" size="sm" className="w-full text-xs" onClick={() => { setShowReceiptForm(true); setReceiptAmount(String(balanceDue > 0 ? safeNum(balanceDue).toFixed(2) : '')); }}>
                         <Plus className="w-3 h-3 mr-1" /> Record Payment
                       </Button>
                     )}
 
-                    {showReceiptForm && (
+                    {showReceiptForm && mayRecordPayment && (
                       <div className="space-y-2 border rounded-lg p-3">
+                        {forceView && (
+                          <p className="text-[10px] text-muted-foreground">
+                            Payments can be recorded without switching the invoice to edit mode.
+                          </p>
+                        )}
                         <div><Label className="text-xs">Amount</Label><Input type="number" value={receiptAmount} onChange={e => setReceiptAmount(e.target.value)} /></div>
                         <div><Label className="text-xs">Date</Label><Input type="date" value={receiptDate} onChange={e => setReceiptDate(e.target.value)} /></div>
                         <div>
@@ -1208,8 +1213,8 @@ export default function Billing() {
                         <div><Label className="text-xs">Reference #</Label><Input value={receiptRef} onChange={e => setReceiptRef(e.target.value)} placeholder="Txn ID / Cheque #" /></div>
                         <div><Label className="text-xs">Notes</Label><Textarea rows={2} value={receiptNotes} onChange={e => setReceiptNotes(e.target.value)} /></div>
                         <div className="flex gap-2">
-                          <Button size="sm" className="text-xs" onClick={recordReceipt}>Save Receipt</Button>
-                          <Button size="sm" variant="ghost" className="text-xs" onClick={() => setShowReceiptForm(false)}>Cancel</Button>
+                          <SubmitButton size="sm" className="text-xs" busy={savingReceipt} stage={receiptStage} onClick={recordReceipt} disabled={!receiptAmount}>Save Receipt</SubmitButton>
+                          <Button size="sm" variant="ghost" className="text-xs" disabled={savingReceipt} onClick={() => setShowReceiptForm(false)}>Cancel</Button>
                         </div>
                       </div>
                     )}
