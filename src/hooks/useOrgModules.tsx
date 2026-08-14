@@ -44,11 +44,19 @@ export function OrgModulesProvider({ children }: { children: ReactNode }) {
 
     const { data: memberships } = await supabase
       .from('entity_users')
-      .select('entity_id')
+      .select('entity_id, org_id')
       .eq('user_id', uid);
-    const entityIds = (memberships || []).map((m) => m.entity_id as string);
+    // A membership is either direct-to-organisation (org_id) or entity-scoped
+    // (entity_id). Both shapes exist, and either column may be null.
+    const entityIds = (memberships || [])
+      .map((m) => m.entity_id as string | null)
+      .filter((v): v is string => Boolean(v));
 
     const orgIds = new Set<string>();
+    (memberships || []).forEach((m) => {
+      const direct = (m as { org_id?: string | null }).org_id;
+      if (direct) orgIds.add(direct);
+    });
     if (entityIds.length > 0) {
       const [asOrg, viaEntity] = await Promise.all([
         supabase.from('organisations').select('id').in('id', entityIds),
