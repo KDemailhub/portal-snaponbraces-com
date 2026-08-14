@@ -396,7 +396,7 @@ export default function BillingList() {
 
         {/* Performed but unbilled — the procedure → invoice bridge */}
         <div className="mb-6">
-          <UnbilledRegister onBilled={() => fetchInvoices()} />
+          <UnbilledRegister onBilled={() => setReloadKey(k => k + 1)} />
         </div>
 
         {/* Saved views */}
