@@ -210,13 +210,16 @@ const handlers: Record<
     }
 
     const allowed = await filterUsersWithPermission(sb, Array.from(recipients), "invoicing", "view");
-    if (!allowed.length) return { ok: true, result: { skipped: "no_permitted_recipients" } };
-
-    const { title, body, link } = renderTitleBody(ev, cfg);
-    const rows = allowed.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
-    const { error } = await sb.from("notifications").insert(rows);
-    if (error) return { ok: false, error: error.message };
+    // No permitted staff must NOT skip the email leg: the client/doctor on an
+    // estimate typically has no login at all (same shape as booking.approved).
+    if (allowed.length) {
+      const { title, body, link } = renderTitleBody(ev, cfg);
+      const rows = allowed.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+      const { error } = await sb.from("notifications").insert(rows);
+      if (error) return { ok: false, error: error.message };
+    }
     const email = await fanoutEmail(sb, ev, cfg as Record<string, unknown>, allowed);
+    if (!allowed.length && !email) return { ok: true, result: { skipped: "no_permitted_recipients" } };
     return { ok: true, result: { notified: allowed.length, email } };
   },
 
