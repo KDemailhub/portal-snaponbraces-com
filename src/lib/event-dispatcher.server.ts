@@ -419,7 +419,11 @@ async function fanoutEmail(
   const addresses = new Set<string>();
   const unique = Array.from(new Set(userIds.filter(Boolean)));
   if (unique.length) {
-    const { data: profiles } = await sb.from("profiles").select("email").in("user_id", unique);
+    const { data: profiles } = await sb
+      .from("profiles")
+      .select("email")
+      .in("user_id", unique)
+      .limit(500);
     (profiles ?? []).forEach((p: { email: string | null }) => {
       if (p.email) addresses.add(p.email.toLowerCase());
     });

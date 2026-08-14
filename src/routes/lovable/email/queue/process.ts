@@ -143,6 +143,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               .select('message_id')
               .in('message_id', messageIds)
               .eq('status', 'failed')
+              .limit(1000)
 
             if (failedRowsError) {
               console.error('Failed to load failed-attempt counters', {
