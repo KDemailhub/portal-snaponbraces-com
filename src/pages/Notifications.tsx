@@ -25,7 +25,9 @@ function deriveEntity(link: string | null): { type: EntityType; id: string } | n
   const plan = link.match(/^\/plan\/([^/?#]+)/); if (plan) return { type: 'plan', id: plan[1] };
   const job = link.match(/^\/production\/job\/([^/?#]+)/); if (job) return { type: 'production_job', id: job[1] };
   const cs = link.match(/[?&]case=([^&#]+)/); if (cs) return { type: 'case', id: cs[1] };
-  const wo = link.match(/^\/workorder\/([^/?#]+)/); if (wo) return { type: 'workorder', id: wo[1] };
+  // The route is /work-order/:id — the old /workorder/ pattern never matched, so
+  // every work-order notification rendered as plain text with no chip and no nav.
+  const wo = link.match(/^\/work-?order\/([^/?#]+)/); if (wo) return { type: 'workorder', id: wo[1] };
   return null;
 }
 

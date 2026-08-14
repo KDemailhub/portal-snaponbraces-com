@@ -187,7 +187,13 @@ export default function WorkOrderDetail() {
             </Button>
           )}
           {linkedJob ? (
-            <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1" onClick={() => navigate(`/production/${linkedJob.id}`)}>
+            // Was /production/<jobId> — not a route, so this chip went nowhere.
+            // The job detail route is /production/job/<jobId>.
+            <Badge
+              variant="outline"
+              className="cursor-pointer hover:bg-accent gap-1"
+              onClick={() => navigate(`/production/job/${linkedJob.id}`)}
+            >
               <Factory className="w-3 h-3" /> {linkedJob.display_id || 'Production Job'} ({linkedJob.status})
             </Badge>
           ) : null}

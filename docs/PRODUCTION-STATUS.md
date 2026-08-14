@@ -236,3 +236,22 @@ cleanup of those entries is the final step before returning to the origin worksp
 - Relational chips for findings, remarks and plan options now deep-link AND focus the row (`src/hooks/useFocusTarget.ts` + `data-focus-id`).
 - Parity snapshot `post_items_3_7`: 1152 permission cells / 352 project cells — identical to `post_step6`.
 - Remaining: item 4 (procedure -> invoice), item 5 (plan -> estimate), then item 6 (backup/restore).
+
+## Corrective turn — items 3 & 7 (audit results)
+
+### Item 3 — soft delete
+- Convention + registry: `src/lib/soft-delete.ts` (`isRowDeleted`, `aliveOnly`, `softDeletePatch`), documented in `docs/soft-delete-convention.md`.
+- Lint check: `scripts/lint-soft-delete.mjs`, wired into `npm run lint`, baseline `scripts/soft-delete.baseline.json` = 78 known unfiltered reads; the check fails on any NEW one.
+- Audit: 114 query sites reviewed, 36 corrected (21 presets, 3 invoices, 9 receipts/findings, 3 misc).
+- Deleted-row inventory today: assets 20, clinical_findings 5, invoices 3 (417.00 base), case_requests 2, presets 1, expenses 1, treatment_plan_options 1, patients archived 0.
+- Money impact: revenue/receipt queries were already filtering `is_deleted`; the 417.00 of deleted invoices was never counted in totals. Patient counts and production dashboards were unaffected (no deleted rows in those tables).
+- Remaining 78 baselined reads are non-reporting paths (single-row fetch by id, admin data-quality views that intentionally show deleted rows).
+
+### Item 7 — notification keys
+`public.notification_key_reconciliation()` now returns a verdict per key. Current state: 0 GAP,
+17 handled by server rules, 25 app-triggered (a rule would double-send), 4 audit-only,
+8 dot-vs-underscore aliases resolved, 18 dormant (template ready, event not yet emitted in this data).
+Three real missing notifications closed with new rules: `booking.approved`, `invoice.cancelled`,
+`invoice.credited`.
+Chips: work-order/job navigation fixed (`/production/:id` -> `/production/job/:id`,
+notification link regex `/workorder/` -> `/work-order/`).
