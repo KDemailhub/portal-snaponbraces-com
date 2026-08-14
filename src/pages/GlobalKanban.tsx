@@ -217,7 +217,14 @@ export default function GlobalKanban() {
         if (targetUserId && targetUserId !== user.id) {
           sendNotification({
             userId: targetUserId,
-            eventType: newStatus === 'approved' ? 'case_accepted' : 'case_on_hold',
+            // `rejected` used to fall through to the on-hold template, which told
+            // the clinic the case was paused when it had actually been declined.
+            eventType:
+              newStatus === 'approved'
+                ? 'case_accepted'
+                : newStatus === 'rejected'
+                  ? 'case_rejected'
+                  : 'case_on_hold',
             placeholders: { patient_name: plan.patient_name, case_type: plan.plan_name, case_status: newStatus },
             link: `/plan/${planId}`,
           });

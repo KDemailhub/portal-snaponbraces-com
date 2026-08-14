@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { ArrowLeft, RefreshCw, Play, CheckCircle2, AlertCircle, Activity, Settings as SettingsIcon, Inbox } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Play, CheckCircle2, AlertCircle, Activity, Settings as SettingsIcon, Inbox, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateTime } from '@/lib/utils';
 import { runEventDispatcher } from '@/lib/event-dispatcher.functions';
@@ -56,6 +56,26 @@ interface ReactionRun {
   error: string | null;
   result: any;
 }
+/** One row of public.notification_key_reconciliation(). */
+interface KeyRow {
+  event_type: string;
+  canonical: string;
+  has_template: boolean;
+  template_enabled: boolean;
+  rule_count: number;
+  active_rule_count: number;
+  emitted_count: number;
+  verdict: string;
+}
+
+const VERDICT_TONE = (v: string) =>
+  v === 'ok'
+    ? 'bg-success/15 text-success'
+    : v.startsWith('alias')
+      ? 'bg-muted text-muted-foreground'
+      : v.startsWith('emitted')
+        ? 'bg-destructive/15 text-destructive'
+        : 'bg-warning/15 text-warning';
 
 const STATUS_TONE: Record<string, string> = {
   pending: 'bg-muted text-muted-foreground',
@@ -72,6 +92,7 @@ export default function AdminAutomation() {
   const [events, setEvents] = useState<DomainEvent[]>([]);
   const [dead, setDead] = useState<DomainEvent[]>([]);
   const [runs, setRuns] = useState<ReactionRun[]>([]);
+  const [keys, setKeys] = useState<KeyRow[]>([]);
   const [filter, setFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'processed' | 'failed' | 'dead'>('all');
   const [loading, setLoading] = useState(true);
@@ -79,16 +100,18 @@ export default function AdminAutomation() {
 
   const load = async () => {
     setLoading(true);
-    const [{ data: r }, { data: e }, { data: d }, { data: rr }] = await Promise.all([
+    const [{ data: r }, { data: e }, { data: d }, { data: rr }, { data: kk }] = await Promise.all([
       supabase.from('event_reactions').select('*').order('event_type').order('run_order'),
       supabase.from('domain_events').select('*').order('occurred_at', { ascending: false }).limit(200),
       supabase.from('domain_events').select('*').in('status', ['failed', 'dead']).order('occurred_at', { ascending: false }).limit(50),
       supabase.from('event_reaction_runs').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.rpc('notification_key_reconciliation' as never),
     ]);
     setReactions((r || []) as Reaction[]);
     setEvents((e || []) as DomainEvent[]);
     setDead((d || []) as DomainEvent[]);
     setRuns((rr || []) as ReactionRun[]);
+    setKeys((kk || []) as unknown as KeyRow[]);
     setLoading(false);
   };
 
@@ -186,6 +209,7 @@ export default function AdminAutomation() {
           <TabsTrigger value="events"><Inbox className="h-4 w-4 mr-1" /> Events ({events.length})</TabsTrigger>
           <TabsTrigger value="runs"><Activity className="h-4 w-4 mr-1" /> Runs ({runs.length})</TabsTrigger>
           <TabsTrigger value="dead"><AlertCircle className="h-4 w-4 mr-1" /> Dead-letter ({dead.length})</TabsTrigger>
+          <TabsTrigger value="keys"><KeyRound className="h-4 w-4 mr-1" /> Keys ({keys.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="rules" className="mt-4">
@@ -277,6 +301,34 @@ export default function AdminAutomation() {
               {dead.length === 0 && <div className="text-sm text-muted-foreground py-6 text-center flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4 text-success" /> Queue is clean.</div>}
               {dead.map((ev) => (
                 <EventRow key={ev.id} ev={ev} onRetry={retryEvent} onResolve={resolveEvent} expandedDefault />
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="keys" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Notification key reconciliation</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">
+                Every notification key across templates, reaction rules, emitted events and the alias registry.
+                Red means an event fires with nothing to say. Amber means a template or rule is waiting for an
+                emitter. Grey rows are historic duplicates mapped to a canonical key.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {keys.length === 0 && (
+                <div className="text-sm text-muted-foreground py-6 text-center">No keys returned.</div>
+              )}
+              {keys.map((k) => (
+                <div key={k.event_type} className="flex items-center gap-2 flex-wrap rounded border border-border/60 p-2 text-xs">
+                  <span className="font-mono">{k.event_type}</span>
+                  <Badge className={`text-[10px] ${VERDICT_TONE(k.verdict)}`} variant="secondary">{k.verdict}</Badge>
+                  <span className="text-[10px] text-muted-foreground">
+                    template {k.has_template ? (k.template_enabled ? 'on' : 'disabled') : 'none'} · rules{' '}
+                    {k.active_rule_count}/{k.rule_count} · emitted {k.emitted_count}
+                  </span>
+                </div>
               ))}
             </CardContent>
           </Card>

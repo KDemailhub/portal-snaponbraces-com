@@ -195,7 +195,7 @@ export default function CRMHub() {
       // Fetch receipts from linked invoices
       const invIds = (invoices.data || []).map((i: any) => i.id);
       if (invIds.length > 0) {
-        const { data: receipts } = await supabase.from('receipts').select('*').in('invoice_id', invIds);
+        const { data: receipts } = await supabase.from('receipts').select('*').eq('is_deleted', false).in('invoice_id', invIds);
         setLinkedReceipts(receipts || []);
       } else {
         setLinkedReceipts([]);
@@ -235,7 +235,7 @@ export default function CRMHub() {
         setLinkedInvoices(invoices || []);
         const invIds = (invoices || []).map((i: any) => i.id);
         if (invIds.length > 0) {
-          const { data: receipts } = await supabase.from('receipts').select('*').in('invoice_id', invIds);
+          const { data: receipts } = await supabase.from('receipts').select('*').eq('is_deleted', false).in('invoice_id', invIds);
           setLinkedReceipts(receipts || []);
         } else setLinkedReceipts([]);
 

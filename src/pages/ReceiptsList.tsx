@@ -59,7 +59,7 @@ export default function ReceiptsList() {
     if (!user) return;
     const fetch = async () => {
       const { data: recs } = await capped<any>(
-        supabase.from('receipts').select('*').order('payment_date', { ascending: false }),
+        supabase.from('receipts').select('*').eq('is_deleted', false).order('payment_date', { ascending: false }),
         200,
         'ReceiptsList.receipts'
       );
@@ -67,7 +67,7 @@ export default function ReceiptsList() {
 
       // Get invoice details for each receipt
       const invoiceIds = [...new Set(recs.map(r => r.invoice_id))];
-      const { data: invoices } = await supabase.from('invoices').select('id, invoice_number, patient_name, user_id, patient_id, secondary_user_ids').in('id', invoiceIds);
+      const { data: invoices } = await supabase.from('invoices').select('id, invoice_number, patient_name, user_id, patient_id, secondary_user_ids').eq('is_deleted', false).in('id', invoiceIds);
       const invoiceMap = new Map((invoices || []).map(i => [i.id, i]));
 
       let rows: ReceiptRow[] = recs.map(r => {

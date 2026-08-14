@@ -128,11 +128,31 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
 export async function sendNotification({ userId, eventType, placeholders, link, patientId, actorUserId }: NotificationParams) {
   try {
     const resolvedPlaceholders = { ...placeholders };
-    const { data: templates } = await supabase
+    let { data: templates } = await supabase
       .from('notification_templates')
       .select('*')
       .eq('event_type', eventType)
       .limit(1);
+
+    // Key reconciliation: historic dot-vs-underscore duplicates are recorded in
+    // notification_event_aliases. If the caller used a key with no template,
+    // fall back to its canonical twin instead of sending a generic message.
+    if (!templates || templates.length === 0) {
+      const { data: alias } = await supabase
+        .from('notification_event_aliases')
+        .select('canonical')
+        .eq('alias', eventType)
+        .maybeSingle();
+      const canonical = (alias as { canonical?: string } | null)?.canonical;
+      if (canonical && canonical !== eventType) {
+        const retry = await supabase
+          .from('notification_templates')
+          .select('*')
+          .eq('event_type', canonical)
+          .limit(1);
+        templates = retry.data;
+      }
+    }
 
     let titleTemplate = eventType;
     let bodyTemplate = 'An event has occurred.';

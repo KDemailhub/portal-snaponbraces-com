@@ -274,7 +274,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
   const [sendingEmailTest, setSendingEmailTest] = useState(false);
 
   useEffect(() => {
-    supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
+    supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000).then(({ data }) => {
       setPresets((data || []).map((d: any) => ({
         ...d, fields: (d.fields as any as PresetField[]) || [],
       })));
@@ -501,7 +501,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
       ]);
 
       // Reload all presets
-      const { data: allData } = await supabase.from('presets').select('*').order('name').limit(2000);
+      const { data: allData } = await supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000);
       setPresets((allData || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
       toast.success('All default presets seeded successfully!');
     } catch (err: any) {
@@ -1569,7 +1569,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           initialTaxRate={specEditorPreset.tax_rate ?? null}
           planPresets={presets.filter(p => p.category === 'plan_preset').map(p => ({ id: p.id, name: p.name }))}
           onSaved={() => {
-            supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
+            supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000).then(({ data }) => {
               setPresets((data || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
             });
           }}
@@ -1582,7 +1582,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         open={!!bomPreset}
         onOpenChange={(o) => { if (!o) setBomPreset(null); }}
         onSaved={() => {
-          supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
+          supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000).then(({ data }) => {
             setPresets((data || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
           });
         }}

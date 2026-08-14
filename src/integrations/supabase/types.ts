@@ -3883,6 +3883,27 @@ export type Database = {
           },
         ]
       }
+      notification_event_aliases: {
+        Row: {
+          alias: string
+          canonical: string
+          created_at: string
+          reason: string | null
+        }
+        Insert: {
+          alias: string
+          canonical: string
+          created_at?: string
+          reason?: string | null
+        }
+        Update: {
+          alias?: string
+          canonical?: string
+          created_at?: string
+          reason?: string | null
+        }
+        Relationships: []
+      }
       notification_templates: {
         Row: {
           body_template: string
@@ -7434,6 +7455,23 @@ export type Database = {
         Returns: string
       }
       norm_entity_name: { Args: { _txt: string }; Returns: string }
+      notification_canonical_event: {
+        Args: { _event_type: string }
+        Returns: string
+      }
+      notification_key_reconciliation: {
+        Args: never
+        Returns: {
+          active_rule_count: number
+          canonical: string
+          emitted_count: number
+          event_type: string
+          has_template: boolean
+          rule_count: number
+          template_enabled: boolean
+          verdict: string
+        }[]
+      }
       org_assignment_overview: {
         Args: { _org: string }
         Returns: {

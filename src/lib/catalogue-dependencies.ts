@@ -45,7 +45,7 @@ export async function whereUsed(kind: CatalogKind, rowId: string): Promise<Depen
   if (['procedure', 'service', 'fee', 'tax', 'discount'].includes(kind)) {
     await safeCount(
       'Invoice lines',
-      sb.from('invoices').select('id', { count: 'exact', head: true }).contains('line_items', [{ preset_id: rowId }]),
+      sb.from('invoices').select('id', { count: 'exact', head: true }).eq('is_deleted', false).contains('line_items', [{ preset_id: rowId }]),
     );
   }
 
@@ -57,7 +57,7 @@ export async function whereUsed(kind: CatalogKind, rowId: string): Promise<Depen
 
   // ICD-10 → clinical findings.
   if (kind === 'icd10') {
-    await safeCount('Clinical findings', sb.from('clinical_findings').select('id', { count: 'exact', head: true }).eq('code_id', rowId));
+    await safeCount('Clinical findings', sb.from('clinical_findings').select('id', { count: 'exact', head: true }).eq('is_deleted', false).eq('code_id', rowId));
   }
 
   // Inventory items → BOM lines (procedures), inventory_transactions, vendor_orders.
@@ -79,7 +79,7 @@ export async function whereUsed(kind: CatalogKind, rowId: string): Promise<Depen
 
   // Expense items → expenses.
   if (kind === 'expense_item') {
-    await safeCount('Expenses', sb.from('expenses').select('id', { count: 'exact', head: true }).eq('expense_item_preset_id', rowId));
+    await safeCount('Expenses', sb.from('expenses').select('id', { count: 'exact', head: true }).eq('is_deleted', false).eq('expense_item_preset_id', rowId));
   }
 
   const total = hits.reduce((s, h) => s + h.count, 0);

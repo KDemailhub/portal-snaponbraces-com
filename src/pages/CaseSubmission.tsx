@@ -188,7 +188,7 @@ export default function CaseSubmission() {
 
   // Effect 1: Load presets and settings entities (run ONCE on mount)
   useEffect(() => {
-    supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
+    supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000).then(({ data }) => {
       const p = ((data || []) as any[]).map(normalizePresetForCaseRequest);
       presetsRef.current = p;
       setPresets(p);

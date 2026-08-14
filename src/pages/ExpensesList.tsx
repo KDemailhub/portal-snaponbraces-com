@@ -113,7 +113,7 @@ export default function ExpensesList() {
     if (!user) return;
     const fetchData = async () => {
       // Load expense presets
-      const { data: presetData } = await supabase.from('presets').select('id, name, unit_price, unit, discount_type, description').eq('category', 'expense_item');
+      const { data: presetData } = await supabase.from('presets').select('id, name, unit_price, unit, discount_type, description').eq('is_deleted', false).eq('category', 'expense_item');
       setExpensePresets((presetData || []) as unknown as ExpensePreset[]);
 
       const { data } = await capped<any>(

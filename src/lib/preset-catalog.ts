@@ -141,7 +141,7 @@ export async function listPresets(opts: ListPresetsOptions = {}): Promise<Preset
   const hit = presetCache.get(key);
   if (hit && Date.now() - hit.at < PRESET_TTL_MS) return hit.rows;
 
-  let q = supabase.from('presets').select('*');
+  let q = supabase.from('presets').select('*').eq('is_deleted', false);
   if (opts.activeOnly !== false) q = q.eq('active', true);
   if (opts.kind) {
     if (Array.isArray(opts.kind)) q = q.in('type', opts.kind);
@@ -166,7 +166,7 @@ export async function listPresets(opts: ListPresetsOptions = {}): Promise<Preset
 
 /** Look up one preset by its code (CDT, ICD-10). Returns null if missing. */
 export async function getPresetByCode(code: string, kind?: PresetKind): Promise<PresetRow | null> {
-  let q = supabase.from('presets').select('*').eq('code', code).limit(1);
+  let q = supabase.from('presets').select('*').eq('is_deleted', false).eq('code', code).limit(1);
   if (kind) q = q.eq('type', kind);
   const { data, error } = await q.maybeSingle();
   if (error) throw error;

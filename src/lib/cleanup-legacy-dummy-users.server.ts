@@ -36,11 +36,13 @@ export async function handleCleanupLegacyDummyUsers(data: CleanupLegacyDummyUser
   for (const t of targets) {
     const userId = t.user_id;
     const [inv, exp] = await Promise.all([
+      // soft-delete-ok: cleanup snapshot must capture deleted rows too
       admin.from('invoices').select('*').eq('user_id', userId),
       admin.from('expenses').select('*').eq('user_id', userId),
     ]);
     const invoiceIds = (inv.data ?? []).map((r: any) => r.id);
     const rec = invoiceIds.length
+      // soft-delete-ok: cleanup snapshot must capture deleted rows too
       ? await admin.from('receipts').select('*').in('invoice_id', invoiceIds)
       : { data: [] as any[] };
     const snapshot = {

@@ -475,6 +475,7 @@ export default function PatientDetail() {
     if (invoiceIdsForReceipts.length > 0) {
       const { data: receiptData } = await supabase.from('receipts')
         .select('id, invoice_id, amount, currency_local, payment_date, payment_method, reference_number')
+        .eq('is_deleted', false)
         .in('invoice_id', invoiceIdsForReceipts)
         .order('payment_date', { ascending: false });
       const invoiceLabel = new Map((invData || []).map(inv => [inv.id, inv.invoice_number || inv.display_id || 'Invoice']));

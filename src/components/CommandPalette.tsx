@@ -83,6 +83,7 @@ export default function CommandPalette() {
       // Clinical findings
       const { data: findings } = await supabase.from('clinical_findings')
         .select('id, patient_id, finding_description')
+        .eq('is_deleted', false)
         .ilike('finding_description', `%${q}%`)
         .limit(5);
       if (findings) {

@@ -158,6 +158,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     // Pull both fee + procedure presets so plan rows can map to CDT catalog with prices.
     const { data } = await supabase.from('presets')
       .select('id, name, description, unit_price, unit, code')
+      .eq('is_deleted', false)
       .in('type', ['fee', 'procedure', 'item'])
       .order('name');
     setPresets((data || []) as any);

@@ -191,7 +191,7 @@ export default function Billing() {
 
   const presetsTick = usePresetsLive('presets');
   useEffect(() => {
-    supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
+    supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000).then(({ data }) => {
       const all = (data || []) as unknown as Preset[];
       setAllPresets(all);
       setPresets(all.filter(p => p.category === 'fee' || p.category === 'item' || p.category === 'fee_item'));
@@ -379,6 +379,7 @@ export default function Billing() {
         setLoading(false);
       });
     } else {
+      // soft-delete-ok: number generator must see deleted invoices so a number is never reused
       supabase.from('invoices').select('invoice_number').like('invoice_number', `INV-${new Date().getFullYear()}-%`).order('invoice_number', { ascending: false }).limit(1)
         .then(({ data }) => {
           const last = data?.[0]?.invoice_number;

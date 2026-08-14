@@ -102,6 +102,7 @@ export async function resolvePresetIdForPlan(plan: PlanPresetSource): Promise<st
       const { data: presets } = await supabase
         .from('presets')
         .select('id, description, name, category')
+        .eq('is_deleted', false)
         .in('category', ['request_type', 'plan_preset']);
       const reqType = presets?.find((p: any) => p.category === 'request_type' && p.name === req.request_type);
       const linkedPlan = reqType?.description ? presets?.find((p: any) => p.id === reqType.description) : null;
