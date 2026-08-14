@@ -216,7 +216,8 @@ const handlers: Record<
     const rows = allowed.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
     const { error } = await sb.from("notifications").insert(rows);
     if (error) return { ok: false, error: error.message };
-    return { ok: true, result: { notified: allowed.length } };
+    const email = await fanoutEmail(sb, ev, cfg as Record<string, unknown>, allowed);
+    return { ok: true, result: { notified: allowed.length, email } };
   },
 
   /**
@@ -254,7 +255,8 @@ const handlers: Record<
     const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
     const { error } = await sb.from("notifications").insert(rows);
     if (error) return { ok: false, error: error.message };
-    return { ok: true, result: { notified: userIds.length } };
+    const email = await fanoutEmail(sb, ev, (reaction.config || {}) as Record<string, unknown>, userIds);
+    return { ok: true, result: { notified: userIds.length, email } };
   },
 
   /**
