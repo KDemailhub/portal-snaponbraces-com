@@ -7567,6 +7567,7 @@ export type Database = {
         }[]
       }
       realtime_can_read_topic: { Args: { _topic: string }; Returns: boolean }
+      receipt_duplicate_selftest: { Args: never; Returns: Json }
       record_ai_usage: {
         Args: {
           _cost_cents?: number
