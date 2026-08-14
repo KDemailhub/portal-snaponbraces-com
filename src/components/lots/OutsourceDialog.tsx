@@ -14,6 +14,8 @@ import { toast } from '@/hooks/use-toast';
 import { Send } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { approveDeviceLotProduction } from '@/services/device-lots';
+import { useSubmitGuard } from '@/lib/submit-guard';
+import { SubmitButton } from '@/components/ui/submit-button';
 
 interface VendorOption {
   id: string;
@@ -35,7 +37,7 @@ export default function OutsourceDialog({ open, onOpenChange, lotId, deviceLabel
   const [vendorName, setVendorName] = useState('');
   const [vendorEmail, setVendorEmail] = useState('');
   const [message, setMessage] = useState(`Please produce ${deviceLabel} for our patient. Confirm receipt and ETA at your earliest.`);
-  const [submitting, setSubmitting] = useState(false);
+  const { busy: submitting, stage, run } = useSubmitGuard();
 
   useEffect(() => {
     if (!open) return;
@@ -59,12 +61,12 @@ export default function OutsourceDialog({ open, onOpenChange, lotId, deviceLabel
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => run(async (setStage) => {
     if (!vendorName.trim()) {
       toast({ title: 'Vendor name required', variant: 'destructive' });
       return;
     }
-    setSubmitting(true);
+    setStage('Sending to vendor…');
     try {
       await approveDeviceLotProduction({
         lot_id: lotId,
@@ -78,10 +80,8 @@ export default function OutsourceDialog({ open, onOpenChange, lotId, deviceLabel
       onSuccess?.();
     } catch (e: any) {
       toast({ title: 'Failed', description: e.message, variant: 'destructive' });
-    } finally {
-      setSubmitting(false);
     }
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -122,10 +122,10 @@ export default function OutsourceDialog({ open, onOpenChange, lotId, deviceLabel
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
-          <Button onClick={handleSubmit} disabled={submitting}>
+          <SubmitButton busy={submitting} stage={stage} onClick={handleSubmit}>
             <Send className="h-4 w-4 mr-1" />
-            {submitting ? 'Sending…' : 'Send request'}
-          </Button>
+            Send request
+          </SubmitButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

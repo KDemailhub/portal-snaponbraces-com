@@ -23,6 +23,8 @@ import { format } from 'date-fns';
 import BuilderForm from '@/components/form/BuilderForm';
 import { renderFormToHtml, RENDER_FORM_CSS } from '@/lib/render-form-html';
 import { normalizeFields } from '@/lib/form-builder';
+import { useSubmitGuard } from '@/lib/submit-guard';
+import { SubmitButton } from '@/components/ui/submit-button';
 
 interface Props {
   open: boolean;
@@ -48,8 +50,6 @@ export default function ConsentGenerateDialog({
   const [html, setHtml] = useState('');
   const [mode, setMode] = useState<'preview' | 'edit' | 'html'>('preview');
   const [resolving, setResolving] = useState(false);
-  const [printing, setPrinting] = useState(false);
-  const [savingDraft, setSavingDraft] = useState(false);
   const [rowId, setRowId] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [printedAt, setPrintedAt] = useState<string | null>(null);
@@ -106,9 +106,12 @@ export default function ConsentGenerateDialog({
   const safeHtml = useMemo(() => sanitizeHtml(html), [html]);
   const templateSections = useMemo(() => normalizeFields(template?.fields ?? []), [template?.fields]);
 
-  const saveDraft = async () => {
+  const draftGuard = useSubmitGuard();
+  const printGuard = useSubmitGuard();
+
+  const saveDraft = () => draftGuard.run(async (setStage) => {
     if (!template || !html) return;
-    setSavingDraft(true);
+    setStage('Saving draft…');
     try {
       const nowIso = new Date().toISOString();
       let persistedId: string | null = rowId;
@@ -142,14 +145,12 @@ export default function ConsentGenerateDialog({
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message || 'Could not save draft');
-    } finally {
-      setSavingDraft(false);
     }
-  };
+  });
 
-  const print = async () => {
+  const print = () => printGuard.run(async (setStage) => {
     if (!template || !html) return;
-    setPrinting(true);
+    setStage('Saving consent…');
     try {
       const nowIso = new Date().toISOString();
       // Persist a consent snapshot (insert if new, update if reopened).
@@ -187,6 +188,7 @@ export default function ConsentGenerateDialog({
       setPrintedAt(printedStr);
       setSavedAt(printedStr);
       if (user?.email) setPrinterLabel(printerLabel || user.email);
+      setStage('Writing ledger entry…');
 
       // Reconciliation ledger entry.
       await supabase.from('patient_notes').insert({
@@ -199,6 +201,7 @@ export default function ConsentGenerateDialog({
       } as any);
 
       // Trigger print.
+      setStage('Opening printer…');
       const w = window.open('', '_blank');
       if (w) {
         const formHtml = renderFormToHtml(templateSections, fieldsResponse);
@@ -223,15 +226,13 @@ export default function ConsentGenerateDialog({
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message || 'Could not save consent draft');
-    } finally {
-      setPrinting(false);
     }
-  };
+  });
 
   // Auto-print path: when list-row "Print" hands us an existing consent,
   // wait for hydration to finish then fire print.
   useEffect(() => {
-    if (!open || !autoPrint || resolving || printing || !html) return;
+    if (!open || !autoPrint || resolving || printGuard.busy || !html) return;
     if (printedAt) return; // already printed in this session
     print();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -262,17 +263,26 @@ export default function ConsentGenerateDialog({
                 <TabsTrigger value="html" className="text-xs gap-1"><Code2 className="w-3 h-3" />HTML</TabsTrigger>
               </TabsList>
             </Tabs>
-            <Button size="sm" variant="outline" className="gap-1" disabled={printing || savingDraft || resolving || !html} onClick={saveDraft}>
-              {savingDraft ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            <SubmitButton
+              size="sm" variant="outline" className="gap-1"
+              busy={draftGuard.busy} stage={draftGuard.stage}
+              disabled={printGuard.busy || resolving || !html}
+              onClick={saveDraft}
+            >
               Save draft
-            </Button>
-            <Button size="sm" variant="ghost" className="gap-1" disabled={printing} onClick={() => onOpenChange(false)}>
+            </SubmitButton>
+            <Button size="sm" variant="ghost" className="gap-1" disabled={printGuard.busy} onClick={() => onOpenChange(false)}>
               Close
             </Button>
-            <Button size="sm" className="gap-1" disabled={!html || printing || resolving} onClick={print}>
-              {printing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />}
-              Print & save
-            </Button>
+            <SubmitButton
+              size="sm" className="gap-1"
+              busy={printGuard.busy} stage={printGuard.stage}
+              busyLabel="Saving & printing…"
+              disabled={!html || resolving || draftGuard.busy}
+              onClick={print}
+            >
+              Print &amp; save
+            </SubmitButton>
           </div>
         </DialogHeader>
 

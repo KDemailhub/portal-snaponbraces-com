@@ -7,6 +7,8 @@
  * server (estimate-decide edge function) spawns the proforma; once paid, the
  * existing invoice flow finalises it. The Billing list surfaces every stage.
  */
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
@@ -49,6 +51,8 @@ export default function EstimateBuilder() {
   const [lines, setLines] = useState<EstimateLine[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const draftGuard = useSubmitGuard();
+  const shareGuard = useSubmitGuard();
   const [clientDetails, setClientDetails] = useState<ClientDetails>({ name: '', email: '', phone: '', address: '', doctor_name: '', clinic_name: '', company_name: '', gst_number: '', contact_person: '', entity_type: '', entity_id: '' });
   const [merchantDetails, setMerchantDetails] = useState<MerchantDetails>({ name: '', email: '', phone: '', address: '', gst_number: '', bank_details: '', terms_conditions: '' });
   const [currency, setCurrency] = useState(BASE_CURRENCY);
@@ -435,8 +439,10 @@ export default function EstimateBuilder() {
 
       <div className="sticky bottom-0 z-20 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-t flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <CancelExitButton to="/billing/estimates" size="default" className="w-full sm:w-auto" disabled={busy} />
-        <Button variant="outline" className="w-full sm:w-auto" onClick={() => save(false)} disabled={busy || locked}>{isEdit ? 'Save changes' : 'Save draft'}</Button>
-        <Button className="w-full sm:w-auto" onClick={() => save(true)} disabled={busy || locked}>{busy ? 'Saving…' : shareToken ? 'Save & re-share' : 'Save & share'}</Button>
+        <SubmitButton variant="outline" className="w-full sm:w-auto" busy={draftGuard.busy || busy} stage={draftGuard.stage} disabled={locked}
+          onClick={() => draftGuard.run(async (setStage) => { setStage('Saving estimate…'); await save(false); })}>{isEdit ? 'Save changes' : 'Save draft'}</SubmitButton>
+        <SubmitButton className="w-full sm:w-auto" busy={shareGuard.busy || busy} stage={shareGuard.stage} disabled={locked}
+          onClick={() => shareGuard.run(async (setStage) => { setStage('Saving estimate…'); await save(true); })}>{shareToken ? 'Save & re-share' : 'Save & share'}</SubmitButton>
       </div>
 
       <ProductPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addLines} allowOptional={isDynamic} />

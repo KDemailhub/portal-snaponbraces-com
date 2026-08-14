@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { useSearchParams } from '@/lib/router-compat';
 import PageHeader from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -126,6 +128,9 @@ export default function AppointmentCalendar() {
   const [formRoom, setFormRoom] = useState('');
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const createGuard = useSubmitGuard();
+  const checkInGuard = useSubmitGuard();
+  const statusGuard = useSubmitGuard();
 
   useEffect(() => { loadData(); }, [currentDate, viewMode, listRange, customStart, customEnd, search]);
 
@@ -806,12 +811,12 @@ export default function AppointmentCalendar() {
                     <p className="text-xs text-muted-foreground">{format(parseISO(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)} • {a.type}{a.provider_name ? ` • ${a.provider_name}` : ''}</p>
                   </div>
                   <div className="flex gap-1">
-                    <Button size="sm" className="h-7 text-xs gap-1" onClick={() => updateStatus(a.id, 'scheduled')}>
+                    <SubmitButton size="sm" className="h-7 text-xs gap-1" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Confirming…" onClick={() => statusGuard.run(async () => { await updateStatus(a.id, 'scheduled'); })}>
                       <CheckCircle className="w-3 h-3" /> Confirm
-                    </Button>
-                    <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => updateStatus(a.id, 'rejected')}>
+                    </SubmitButton>
+                    <SubmitButton size="sm" variant="outline" className="h-7 text-xs text-destructive" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Rejecting…" onClick={() => statusGuard.run(async () => { await updateStatus(a.id, 'rejected'); })}>
                       Reject
-                    </Button>
+                    </SubmitButton>
                   </div>
                 </div>
               ))}
@@ -840,10 +845,10 @@ export default function AppointmentCalendar() {
                   <Badge className={STATUS_COLORS[a.status ?? ''] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
                   {a.status === 'pending_confirmation' && (
                     <>
-                      <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => updateStatus(a.id, 'scheduled')}>
+                      <SubmitButton size="sm" variant="outline" className="h-6 text-[9px] gap-1" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Confirming…" onClick={() => statusGuard.run(async () => { await updateStatus(a.id, 'scheduled'); })}>
                         <CheckCircle className="w-3 h-3" /> Confirm
-                      </Button>
-                      <Button size="sm" variant="ghost" className="h-6 text-[9px] text-destructive" onClick={() => updateStatus(a.id, 'rejected')}>Reject</Button>
+                      </SubmitButton>
+                      <SubmitButton size="sm" variant="ghost" className="h-6 text-[9px] text-destructive" busy={statusGuard.busy} stage={statusGuard.stage} busyLabel="Rejecting…" onClick={() => statusGuard.run(async () => { await updateStatus(a.id, 'rejected'); })}>Reject</SubmitButton>
                     </>
                   )}
                   <Button size="sm" className="h-6 text-[9px] gap-1" onClick={() => navigate(`/visit/${a.id}`)} title="Open visit workspace">
@@ -908,10 +913,11 @@ export default function AppointmentCalendar() {
           )}
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setCheckInDialogOpen(false)}>Cancel</Button>
-            <Button size="sm" onClick={confirmCheckIn} disabled={checkInSaving || !checkInDoctorId} className="gap-1">
+            <SubmitButton size="sm" busy={checkInGuard.busy || checkInSaving} stage={checkInGuard.stage} disabled={!checkInDoctorId} className="gap-1"
+              onClick={() => checkInGuard.run(async (setStage) => { setStage('Confirming check-in…'); await confirmCheckIn(); })}>
               <UserCheck className="w-3 h-3" />
-              {checkInSaving ? 'Checking in...' : 'Confirm Check-In'}
-            </Button>
+              Confirm Check-In
+            </SubmitButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1016,9 +1022,10 @@ export default function AppointmentCalendar() {
           </div>
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button>
-            <Button size="sm" onClick={createAppointment} disabled={saving || !formPatientId}>
-              {saving ? 'Creating...' : 'Create'}
-            </Button>
+            <SubmitButton size="sm" busy={createGuard.busy || saving} stage={createGuard.stage} disabled={!formPatientId}
+              onClick={() => createGuard.run(async (setStage) => { setStage('Creating appointment…'); await createAppointment(); })}>
+              Create
+            </SubmitButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,4 +1,6 @@
 import BackButton from '@/components/BackButton';
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard } from '@/lib/submit-guard';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -118,6 +120,8 @@ export default function PlanEditor() {
   const [isEditing, setIsEditing] = useState(isNew || searchParams.get('edit') === '1');
   const [planStatus, setPlanStatus] = useState<string>('draft');
   const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
+  const saveGuard = useSubmitGuard();
+  const publishGuard = useSubmitGuard();
   const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
 
   // Keep edit mode in sync with the URL. The Edit button writes `?edit=1`,
@@ -1627,12 +1631,13 @@ export default function PlanEditor() {
                     Cancel
                   </Button>
                 )}
-                <Button variant="outline" size="sm" onClick={savePlan} disabled={saving}>
+                <SubmitButton variant="outline" size="sm" busy={saveGuard.busy || saving} stage={saveGuard.stage} onClick={() => saveGuard.run(async (setStage) => { setStage('Saving plan…'); await savePlan(); })}>
                   <Save className="w-3 h-3 mr-1" /> Save
-                </Button>
-                <Button size="sm" onClick={publishPlan} className="dental-gradient" disabled={saving || !planName || !canPublishPlan} title={!canPublishPlan ? 'You do not have permission to publish' : undefined}>
+                </SubmitButton>
+                <SubmitButton size="sm" className="dental-gradient" busy={publishGuard.busy || saving} stage={publishGuard.stage} disabled={!planName || !canPublishPlan} title={!canPublishPlan ? 'You do not have permission to publish' : undefined}
+                  onClick={() => publishGuard.run(async (setStage) => { setStage('Publishing plan…'); await publishPlan(); })}>
                   <Eye className="w-3 h-3 mr-1" /> Publish
-                </Button>
+                </SubmitButton>
                 {canApprovePlan && planStatus === 'published' && (
                   <Button variant="outline" size="sm" className="text-warning border-warning/30" onClick={() => setConfirmUnpublishOpen(true)}>
                     <Undo2 className="w-3 h-3 mr-1" /> Unpublish
