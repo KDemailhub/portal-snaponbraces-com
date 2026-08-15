@@ -17,8 +17,9 @@
  *   </SubmitButton>
  */
 import * as React from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 const GERUND: Record<string, string> = {
@@ -58,26 +59,80 @@ export interface SubmitButtonProps extends React.ComponentProps<typeof Button> {
   stage?: string | null;
   /** Override the auto present-tense label. */
   busyLabel?: string;
+  /**
+   * NOT PERMITTED is a different state from BUSY and must never look the same.
+   * Busy = "this is happening, wait." Not permitted = "this will never happen
+   * for you, here is why." Renders a lock icon plus a reason on hover/focus.
+   */
+  notPermitted?: boolean;
+  /** Why the action is unavailable — always supply one when notPermitted. */
+  notPermittedReason?: string;
 }
 
 export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProps>(
-  ({ busy = false, stage = null, busyLabel, className, children, disabled, ...rest }, ref) => {
+  ({ busy = false, stage = null, busyLabel, notPermitted = false, notPermittedReason, className, children, disabled, onClick, ...rest }, ref) => {
     const idle = labelText(children);
     const busyText = stage || busyLabel || (idle ? toPresentTense(idle) : 'Working…');
+
+    // Self-guard: when the handler returns a promise and no external `busy` is
+    // supplied, the button owns its own in-flight state. One click, always.
+    const [selfBusy, setSelfBusy] = React.useState(false);
+    const isBusy = busy || selfBusy;
+    const handleClick = React.useCallback(
+      (e: React.MouseEvent<HTMLButtonElement>) => {
+        if (isBusy || notPermitted) return;
+        const r = onClick?.(e) as unknown;
+        if (r && typeof (r as Promise<unknown>).then === 'function') {
+          setSelfBusy(true);
+          void (r as Promise<unknown>).finally(() => setSelfBusy(false));
+        }
+      },
+      [isBusy, notPermitted, onClick],
+    );
+
+    if (notPermitted) {
+      const btn = (
+        <Button
+          ref={ref}
+          {...rest}
+          type="button"
+          aria-disabled
+          disabled
+          className={cn('cursor-not-allowed opacity-60', className)}
+        >
+          <span className="flex items-center gap-2">
+            <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{children}</span>
+          </span>
+        </Button>
+      );
+      if (!notPermittedReason) return btn;
+      return (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {/* span keeps the tooltip reachable on a disabled button */}
+            <span className="inline-flex">{btn}</span>
+          </TooltipTrigger>
+          <TooltipContent>{notPermittedReason}</TooltipContent>
+        </Tooltip>
+      );
+    }
+
     return (
       <Button
         ref={ref}
         {...rest}
-        aria-busy={busy}
+        aria-busy={isBusy}
         aria-live="polite"
-        disabled={disabled || busy}
+        onClick={handleClick}
+        disabled={disabled || isBusy}
         className={cn(
           'transition-all',
-          busy && 'pointer-events-none scale-[0.98] opacity-90 ring-2 ring-ring/40 shadow-inner',
+          isBusy && 'pointer-events-none scale-[0.98] opacity-90 ring-2 ring-ring/40 shadow-inner',
           className,
         )}
       >
-        {busy ? (
+        {isBusy ? (
           <span className="flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden />
             <span className="truncate">{busyText}</span>

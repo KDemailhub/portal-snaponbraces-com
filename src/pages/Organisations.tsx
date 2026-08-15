@@ -18,11 +18,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Building2, ChevronRight } from 'lucide-react';
 import { NewOrganisationDialog } from '@/components/organisations/NewOrganisationDialog';
 import { useRole } from '@/hooks/useRole';
+import { useOrgRole } from '@/hooks/useOrgRole';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
 
 export default function Organisations() {
   const { isAdmin } = useRole();
+  const { memberships, loading: orgRoleLoading } = useOrgRole();
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [modules, setModules] = useState<Record<string, { on: number; total: number }>>({});
@@ -34,7 +36,11 @@ export default function Organisations() {
         supabase.from('organisations').select('id, name, slug, kind, is_default, created_at').order('name'),
         supabase.from('org_modules').select('org_id, enabled'),
       ]);
-      setOrgs((o.data as Org[]) ?? []);
+      // A platform admin sees every tenant. Anyone else — an organisation
+      // owner or admin on an ordinary global role — sees only their own.
+      const all = (o.data as Org[]) ?? [];
+      const mine = new Set(memberships.map((m) => m.org_id));
+      setOrgs(isAdmin ? all : all.filter((x) => mine.has(x.id)));
       const agg: Record<string, { on: number; total: number }> = {};
       ((m.data as { org_id: string; enabled: boolean }[]) ?? []).forEach((r) => {
         const cur = agg[r.org_id] ?? { on: 0, total: 0 };
@@ -45,7 +51,7 @@ export default function Organisations() {
       setModules(agg);
       setLoading(false);
     })();
-  }, [reloadKey]);
+  }, [reloadKey, isAdmin, memberships]);
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
@@ -56,7 +62,7 @@ export default function Organisations() {
         actions={isAdmin ? <NewOrganisationDialog onCreated={() => setReloadKey((k) => k + 1)} /> : undefined}
       />
 
-      {loading ? (
+      {loading || orgRoleLoading ? (
         <div className="space-y-2">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />

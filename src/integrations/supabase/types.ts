@@ -7791,6 +7791,14 @@ export type Database = {
       }
       my_entity_ids: { Args: never; Returns: string[] }
       my_org_ids: { Args: never; Returns: string[] }
+      my_org_roles: {
+        Args: never
+        Returns: {
+          org_id: string
+          org_name: string
+          role: string
+        }[]
+      }
       next_document_number: {
         Args: { _prefix: string; _year?: number }
         Returns: string
@@ -7837,6 +7845,7 @@ export type Database = {
           module: string
         }[]
       }
+      org_lead_of: { Args: { _org: string; _user: string }; Returns: boolean }
       org_module_enabled: {
         Args: { _module: string; _org: string; _user?: string }
         Returns: boolean
