@@ -23,7 +23,7 @@ import { useSubmitGuard } from '@/lib/submit-guard';
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 import { useAuth } from '@/hooks/useAuth';
-import TwoPaneMemberPicker, { type PickableMember } from './TwoPaneMemberPicker';
+import TwoPaneMemberPicker, { RESOURCE_FILTERS, type PickableMember } from './TwoPaneMemberPicker';
 import { Users, CircleDot, Trash2, Pencil } from 'lucide-react';
 
 type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean };
@@ -42,6 +42,8 @@ export default function CirclesTab() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [members, setMembers] = useState<PickableMember[]>([]);
   const [available, setAvailable] = useState<PickableMember[]>([]);
+  const [resources, setResources] = useState<PickableMember[]>([]);
+  const [resourcePool, setResourcePool] = useState<PickableMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
   const [renameTo, setRenameTo] = useState('');
@@ -152,6 +154,56 @@ export default function CirclesTab() {
 
   useEffect(() => { void loadMembers(); }, [loadMembers]);
 
+  // Candidate resources: tools and knowledge documents this World may hand out.
+  // A NULL org_id is a platform default and appears for every World.
+  useEffect(() => {
+    if (!orgId) return;
+    (async () => {
+      const [{ data: tools }, { data: docs }] = await Promise.all([
+        supabase
+          .from('tools')
+          .select('id, title, slug, category, org_id')
+          .eq('is_deleted', false)
+          .or(`org_id.is.null,org_id.eq.${orgId}`)
+          .limit(500),
+        supabase
+          .from('kb_documents')
+          .select('id, title, scope, org_id')
+          .or(`org_id.is.null,org_id.eq.${orgId}`)
+          .limit(500),
+      ]);
+      setResourcePool([
+        ...(((tools as { id: string; title: string | null; slug: string; category: string | null; org_id: string | null }[]) ?? []).map((t) => ({
+          id: t.id,
+          type: 'tool' as const,
+          label: t.title || t.slug,
+          tag: [t.category, t.org_id ? null : 'Platform default'].filter(Boolean).join(' · '),
+        }))),
+        ...(((docs as { id: string; title: string | null; scope: string | null; org_id: string | null }[]) ?? []).map((d) => ({
+          id: d.id,
+          type: 'kb_document' as const,
+          label: d.title || d.id.slice(0, 8),
+          tag: [d.scope, d.org_id ? null : 'Platform default'].filter(Boolean).join(' · '),
+        }))),
+      ]);
+    })();
+  }, [orgId]);
+
+  const loadResources = useCallback(async () => {
+    if (!activeId) { setResources([]); return; }
+    const { data } = await supabase
+      .from('circle_resources')
+      .select('resource_type, resource_id')
+      .eq('circle_id', activeId)
+      .limit(1000);
+    setResources(((data as { resource_type: string; resource_id: string }[]) ?? []).map((r) => {
+      const known = resourcePool.find((p) => p.id === r.resource_id && p.type === r.resource_type);
+      return known ?? { id: r.resource_id, type: r.resource_type as PickableMember['type'], label: r.resource_id.slice(0, 8), tag: 'Unresolved' };
+    }));
+  }, [activeId, resourcePool]);
+
+  useEffect(() => { void loadResources(); }, [loadResources]);
+
   const active = useMemo(() => circles.find((c) => c.id === activeId) ?? null, [circles, activeId]);
   useEffect(() => { setRenameTo(active?.name ?? ''); }, [active?.id, active?.name]);
 
@@ -212,6 +264,29 @@ export default function CirclesTab() {
     if (!data?.length) { toast.error('Refused — you may not change this Circle.'); return; }
     setMembers((cur) => cur.filter((x) => !(x.id === m.id && x.type === m.type)));
     setCounts((c) => ({ ...c, [activeId]: Math.max(0, (c[activeId] ?? 1) - 1) }));
+  };
+
+  const addResource = async (r: PickableMember) => {
+    if (!activeId) return;
+    const { error } = await supabase
+      .from('circle_resources')
+      .insert({ circle_id: activeId, resource_type: r.type, resource_id: r.id, added_by: user?.id ?? null });
+    if (error) { toast.error(error.message); return; }
+    setResources((cur) => [...cur, r]);
+  };
+
+  const removeResource = async (r: PickableMember) => {
+    if (!activeId) return;
+    const { data, error } = await supabase
+      .from('circle_resources')
+      .delete()
+      .eq('circle_id', activeId)
+      .eq('resource_type', r.type)
+      .eq('resource_id', r.id)
+      .select('id');
+    if (error) { toast.error(error.message); return; }
+    if (!data?.length) { toast.error('Refused — you may not change this Circle.'); return; }
+    setResources((cur) => cur.filter((x) => !(x.id === r.id && x.type === r.type)));
   };
 
   if (!orgLoading && orgs.length === 0) {
@@ -318,9 +393,28 @@ export default function CirclesTab() {
                   notPermittedReason="Only an owner, admin or manager of this organisation can change its Circles."
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Membership of a Circle never grants access to clinical records. What a Circle may hand out is
-                  set separately, in the next step of this rollout.
+                  Membership of a Circle never grants access to clinical records — only to the things listed below.
                 </p>
+
+                <div className="rounded border p-3 space-y-2">
+                  <div className="text-xs font-medium">What this Circle hands out</div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Everyone in this Circle can use the tools and read the knowledge documents listed here. A company
+                    or clinic in the Circle passes the access on to its own people.
+                  </p>
+                  <TwoPaneMemberPicker
+                    available={resourcePool}
+                    selected={resources}
+                    onAdd={addResource}
+                    onRemove={removeResource}
+                    canEdit={canEditMembers}
+                    filters={RESOURCE_FILTERS}
+                    searchPlaceholder="Search tools and knowledge documents…"
+                    rightLabel="Handed out by this Circle"
+                    emptyRight="Nothing handed out yet."
+                    notPermittedReason="Only an owner, admin or manager of this organisation can change what a Circle hands out."
+                  />
+                </div>
               </>
             )}
           </CardContent>
