@@ -986,6 +986,8 @@ export type Database = {
           created_at: string
           details: string | null
           id: string
+          impersonated_user_id: string | null
+          impersonation_session_id: string | null
           is_archived: boolean | null
           new_value: string | null
           old_value: string | null
@@ -1003,6 +1005,8 @@ export type Database = {
           created_at?: string
           details?: string | null
           id?: string
+          impersonated_user_id?: string | null
+          impersonation_session_id?: string | null
           is_archived?: boolean | null
           new_value?: string | null
           old_value?: string | null
@@ -1020,6 +1024,8 @@ export type Database = {
           created_at?: string
           details?: string | null
           id?: string
+          impersonated_user_id?: string | null
+          impersonation_session_id?: string | null
           is_archived?: boolean | null
           new_value?: string | null
           old_value?: string | null
@@ -3289,6 +3295,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      impersonation_sessions: {
+        Row: {
+          admin_user_id: string
+          created_at: string
+          ended_at: string | null
+          ended_reason: string | null
+          id: string
+          started_at: string
+          target_role: string | null
+          target_user_id: string
+          updated_at: string
+          writes_enabled: boolean
+        }
+        Insert: {
+          admin_user_id: string
+          created_at?: string
+          ended_at?: string | null
+          ended_reason?: string | null
+          id?: string
+          started_at?: string
+          target_role?: string | null
+          target_user_id: string
+          updated_at?: string
+          writes_enabled?: boolean
+        }
+        Update: {
+          admin_user_id?: string
+          created_at?: string
+          ended_at?: string | null
+          ended_reason?: string | null
+          id?: string
+          started_at?: string
+          target_role?: string | null
+          target_user_id?: string
+          updated_at?: string
+          writes_enabled?: boolean
+        }
+        Relationships: []
       }
       inventory_items: {
         Row: {
@@ -7697,6 +7742,14 @@ export type Database = {
         Returns: undefined
       }
       identity_writes_selftest: { Args: never; Returns: Json }
+      impersonation_end: {
+        Args: { _reason?: string; _session_id?: string }
+        Returns: Json
+      }
+      impersonation_start: {
+        Args: { _allow_writes?: boolean; _target_user_id: string }
+        Returns: Json
+      }
       invoice_overpayment_report: {
         Args: never
         Returns: {
@@ -7762,6 +7815,18 @@ export type Database = {
         Returns: Json
       }
       lock_backfill_selftest: { Args: never; Returns: Json }
+      log_impersonated_action: {
+        Args: {
+          _action: string
+          _details?: string
+          _is_write?: boolean
+          _session_id: string
+          _target_id: string
+          _target_name?: string
+          _target_type: string
+        }
+        Returns: string
+      }
       log_state_change: {
         Args: {
           _action: string
