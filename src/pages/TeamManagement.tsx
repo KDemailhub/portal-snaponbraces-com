@@ -4,6 +4,7 @@ import { formatDate } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useImpersonation } from '@/hooks/useImpersonation';
+import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 import { manageUser } from '@/lib/manage-user.functions';
 import { Button } from '@/components/ui/button';
