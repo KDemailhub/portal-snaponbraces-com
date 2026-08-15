@@ -45,7 +45,8 @@ export function OrgModulesProvider({ children }: { children: ReactNode }) {
     const { data: memberships } = await supabase
       .from('entity_users')
       .select('entity_id, org_id')
-      .eq('user_id', uid);
+      .eq('user_id', uid)
+      .is('removed_at', null);
     // A membership is either direct-to-organisation (org_id) or entity-scoped
     // (entity_id). Both shapes exist, and either column may be null.
     const entityIds = (memberships || [])

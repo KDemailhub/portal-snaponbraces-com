@@ -465,6 +465,7 @@ async function fanoutEmail(
         .from("entity_users")
         .select("user_id")
         .eq("entity_id", entityId)
+        .is("removed_at", null)
         .limit(1);
       if (logins && logins.length > 0) continue;
       const { data: entity } = await sb

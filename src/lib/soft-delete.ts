@@ -58,6 +58,7 @@ export const SOFT_DELETE: Record<string, SoftDeleteSpec> = {
   // stamp only
   patients: { column: 'archived_at', kind: 'stamp' },
   user_archives: { column: 'archived_at', kind: 'stamp' },
+  entity_users: { column: 'removed_at', kind: 'stamp' },
   // retention archive (not a delete) — excluded from the lint's hard set
   audit_logs: { column: 'is_archived', kind: 'archive' },
 };
