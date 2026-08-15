@@ -359,6 +359,76 @@ checks.push({
   },
 });
 
+checks.push({
+  key: 'identity_review_open',
+  title: 'Unattributed records waiting for a decision',
+  description:
+    'Every clinic, doctor, lab or “performed by” reference that could not be matched to a real record — projects, appointments and procedures together. All of them are resolved in one pass on the Identity links screen: pick the real record, press Link, and the source row is updated.',
+  severity: 'warning',
+  icon: Users,
+  run: async () => {
+    const { data, count } = await supabase
+      .from('identity_review_queue')
+      .select('id, kind, source_table, source_label, field, raw_value', { count: 'exact' })
+      .eq('status', 'open')
+      .order('created_at', { ascending: true })
+      .limit(10);
+    return {
+      count: count ?? 0,
+      samples: (data ?? []).map((r: any) => ({
+        id: r.id,
+        label: `${r.source_table === 'procedure_records' ? 'Procedure' : r.source_table === 'appointments' ? 'Appointment' : 'Project'} · ${r.source_label ?? '—'} · typed “${r.raw_value ?? '—'}”`,
+        to: '/admin/identity',
+      })),
+    };
+  },
+});
+
+checks.push({
+  key: 'assignments_zero_projects',
+  title: 'People whose access grants zero projects',
+  description:
+    'These accounts are correctly linked to a real clinic, doctor, lab or company — but that record has no projects attached, so the person signs in to an empty application with nothing explaining why. A Circle does not fix this: a Circle grants tools and documents, never projects. Either attach projects to the record, or change what the person is linked to.',
+  severity: 'warning',
+  icon: UserMinus,
+  run: async () => {
+    const [{ data: assignments }, { data: patients }] = await Promise.all([
+      supabase
+        .from('user_assignments')
+        .select('id, user_id, assignment_type, assignment_entity_id')
+        .not('assignment_entity_id', 'is', null)
+        .limit(500),
+      supabase
+        .from('patients')
+        .select('clinic_id, doctor_id, lab_id, company_id')
+        .is('archived_at', null)
+        .limit(5000),
+    ]);
+    const rows = (assignments ?? []) as any[];
+    if (rows.length === 0) return { count: 0, samples: [] };
+    const [{ data: profiles }, { data: entities }] = await Promise.all([
+      supabase.from('profiles').select('user_id, display_name, email').in('user_id', rows.map(r => r.user_id)),
+      supabase.from('settings_entities').select('id, entity_name').in('id', rows.map(r => r.assignment_entity_id)),
+    ]);
+    const nameOf = new Map((profiles ?? []).map((p: any) => [p.user_id, p.display_name || p.email]));
+    const entityOf = new Map((entities ?? []).map((e: any) => [e.id, e.entity_name]));
+    const col: Record<string, string> = { clinic: 'clinic_id', doctor: 'doctor_id', lab: 'lab_id', company: 'company_id' };
+    const offenders = rows.filter((r) => {
+      const field = col[r.assignment_type];
+      if (!field) return false;
+      return !(patients ?? []).some((p: any) => p[field] === r.assignment_entity_id);
+    });
+    return {
+      count: offenders.length,
+      samples: offenders.slice(0, 10).map((r) => ({
+        id: r.id,
+        label: `${nameOf.get(r.user_id) ?? r.user_id.slice(0, 8)} · ${r.assignment_type} ${entityOf.get(r.assignment_entity_id) ?? '—'} · 0 projects`,
+        to: '/organisations?tab=people',
+      })),
+    };
+  },
+});
+
 type RowState = {
   loading: boolean;
   error?: string;
