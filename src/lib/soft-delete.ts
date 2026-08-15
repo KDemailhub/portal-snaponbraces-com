@@ -38,6 +38,7 @@ export const SOFT_DELETE: Record<string, SoftDeleteSpec> = {
   appointments: { column: 'is_deleted', kind: 'flag' },
   assets: { column: 'is_deleted', kind: 'flag' },
   case_requests: { column: 'is_deleted', kind: 'flag' },
+  circles: { column: 'is_deleted', kind: 'flag' },
   clinical_findings: { column: 'is_deleted', kind: 'flag' },
   clinical_notes: { column: 'is_deleted', kind: 'flag' },
   communications: { column: 'is_deleted', kind: 'flag' },
