@@ -6,7 +6,7 @@
  * only wraps them so the task order is visible instead of implied.
  */
 import { lazy, Suspense } from 'react';
-import { Link, useNavigate, useSearch } from '@/lib/router-compat';
+import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Building2, Users, ShieldCheck, BookUser, Link2 } from 'lucide-react';
@@ -32,11 +32,10 @@ export default function WorkspaceSetup() {
   useDocumentTitle('Workspace Setup');
   const { isAdmin } = useRole();
   const navigate = useNavigate();
-  const search = (useSearch({ strict: false }) ?? {}) as { tab?: string };
-  const tab = (search.tab as TabKey) || 'organisations';
+  const [params] = useSearchParams();
+  const tab = ((params.get('tab') as TabKey) || 'organisations') as TabKey;
 
-  const setTab = (t: string) =>
-    navigate({ to: '/workspace-setup', search: { tab: t }, replace: true });
+  const setTab = (t: string) => navigate(`/workspace-setup?tab=${t}`, { replace: true });
 
   return (
     <div className="space-y-6">
