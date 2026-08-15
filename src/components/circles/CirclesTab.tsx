@@ -211,6 +211,7 @@ export default function CirclesTab() {
     createGuard.run(async () => {
       const name = newName.trim();
       if (!name) { toast.error('Give the Circle a name.'); return; }
+      if (!orgId) { toast.error('Choose an organisation first.'); return; }
       const { error } = await supabase.from('circles').insert({ org_id: orgId, name, kind: 'custom', created_by: user?.id ?? null });
       if (error) { toast.error(error.message); return; }
       setNewName('');
@@ -313,6 +314,7 @@ export default function CirclesTab() {
           busy={createGuard.busy}
           notPermitted={!isLead}
           notPermittedReason={LEAD_ONLY}
+          disabled={!orgId}
           onClick={createCircle}
         >
           Create Circle
