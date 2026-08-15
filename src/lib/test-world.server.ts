@@ -176,7 +176,7 @@ export async function seedTestWorld(admin: any, actorId: string) {
     procedures: [{ code: 'TEST-ALN', name: 'TEST Clear aligner therapy', fee: 45000, quantity: 1 }],
     finding_ids: [finding.id], created_by: authUsers['doctor'],
   });
-  const journey = await ensure(admin, counts, 'journeys', { subject_kind: 'patient', subject_id: pA.id, kind: 'treatment' }, { patient_id: pA.id, goal: 'TEST — complete aligner therapy', status: 'active', current_stage: 'planning', owner_user_id: authUsers['coordinator'], created_by: actorId });
+  const journey = await ensure(admin, counts, 'journeys', { subject_kind: 'patient', subject_id: pA.id, kind: 'aligner_case' }, { patient_id: pA.id, goal: 'TEST — complete aligner therapy', status: 'active', current_stage: 'planning', owner_user_id: authUsers['coordinator'], created_by: actorId });
   for (const [seq, title] of [[1, 'TEST — records taken'], [2, 'TEST — plan approved'], [3, 'TEST — aligners delivered']] as Array<[number, string]>) {
     await ensure(admin, counts, 'journey_steps', { journey_id: journey.id, seq }, { title, status: seq === 1 ? 'done' : 'pending', assigned_to: authUsers['coordinator'] });
   }
