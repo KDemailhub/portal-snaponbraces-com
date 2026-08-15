@@ -136,7 +136,7 @@ export async function seedTestWorld(admin: any, actorId: string) {
   for (const key of ['doctor', 'coordinator', 'designer']) {
     await ensure(admin, counts, 'circle_members', { circle_id: circle.id, member_type: 'user', member_id: authUsers[key] }, { added_by: actorId });
   }
-  await ensure(admin, counts, 'circle_members', { circle_id: circle.id, member_type: 'clinic', member_id: entClinic.id }, { added_by: actorId });
+  await ensure(admin, counts, 'circle_members', { circle_id: circle.id, member_type: 'entity', member_id: entClinic.id }, { added_by: actorId });
 
   const tool = await ensure(admin, counts, 'tools', { slug: 'zz-test-tool' }, { title: `${TEST_TAG} Sample Tool`, kind: 'document', storage_path: 'zz-test/tool.txt', description: 'TEST DATA — circle-granted tool', visibility: 'users', is_active: true, org_id: orgClinic.id, created_by: actorId });
   const kbDoc = await ensure(admin, counts, 'kb_documents', { title: `${TEST_TAG} Sample Knowledge Doc` }, { source_type: 'manual', status: 'ready', summary: 'TEST DATA — circle-granted knowledge document', org_id: orgClinic.id, uploaded_by: actorId });
