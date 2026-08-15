@@ -21,6 +21,7 @@ import { Loader2, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { useImpersonation } from '@/hooks/useImpersonation';
 
 const GERUND: Record<string, string> = {
   record: 'Recording', submit: 'Submitting', approve: 'Approving', reject: 'Rejecting',
@@ -71,6 +72,16 @@ export interface SubmitButtonProps extends React.ComponentProps<typeof Button> {
 
 export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProps>(
   ({ busy = false, stage = null, busyLabel, notPermitted = false, notPermittedReason, className, children, disabled, onClick, ...rest }, ref) => {
+    // A read-only view-as session must not be able to write anything. This is the
+    // one place every mutating action already routes through, so the refusal
+    // lives here rather than in 24 call sites.
+    const { readOnly, impersonatedUserName } = useImpersonation();
+    const blockedByViewAs = readOnly && !notPermitted;
+    if (blockedByViewAs) {
+      notPermitted = true;
+      notPermittedReason = `Read-only while viewing as ${impersonatedUserName ?? 'another user'} — use "Allow writes" in the banner first.`;
+    }
+
     const idle = labelText(children);
     const busyText = stage || busyLabel || (idle ? toPresentTense(idle) : 'Working…');
 
