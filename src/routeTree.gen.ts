@@ -45,6 +45,7 @@ import { Route as ShellStorefrontRouteImport } from './routes/_shell/storefront'
 import { Route as ShellSubmittedCasesRouteImport } from './routes/_shell/submitted-cases'
 import { Route as ShellTeamRouteImport } from './routes/_shell/team'
 import { Route as ShellUserDashboardRouteImport } from './routes/_shell/user-dashboard'
+import { Route as ShellWorkspaceSetupRouteImport } from './routes/_shell/workspace-setup'
 import { Route as BTokenRouteImport } from './routes/b.$token'
 import { Route as BookTokenRouteImport } from './routes/book.$token'
 import { Route as EstimateTokenRouteImport } from './routes/estimate.$token'
@@ -303,6 +304,11 @@ const ShellTeamRoute = ShellTeamRouteImport.update({
 const ShellUserDashboardRoute = ShellUserDashboardRouteImport.update({
   id: '/user-dashboard',
   path: '/user-dashboard',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellWorkspaceSetupRoute = ShellWorkspaceSetupRouteImport.update({
+  id: '/workspace-setup',
+  path: '/workspace-setup',
   getParentRoute: () => ShellRoute,
 } as any)
 const BTokenRoute = BTokenRouteImport.update({
@@ -738,6 +744,7 @@ export interface FileRoutesByFullPath {
   '/submitted-cases': typeof ShellSubmittedCasesRoute
   '/team': typeof ShellTeamRoute
   '/user-dashboard': typeof ShellUserDashboardRoute
+  '/workspace-setup': typeof ShellWorkspaceSetupRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
   '/estimate/$token': typeof EstimateTokenRoute
@@ -851,6 +858,7 @@ export interface FileRoutesByTo {
   '/submitted-cases': typeof ShellSubmittedCasesRoute
   '/team': typeof ShellTeamRoute
   '/user-dashboard': typeof ShellUserDashboardRoute
+  '/workspace-setup': typeof ShellWorkspaceSetupRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
   '/estimate/$token': typeof EstimateTokenRoute
@@ -967,6 +975,7 @@ export interface FileRoutesById {
   '/_shell/submitted-cases': typeof ShellSubmittedCasesRoute
   '/_shell/team': typeof ShellTeamRoute
   '/_shell/user-dashboard': typeof ShellUserDashboardRoute
+  '/_shell/workspace-setup': typeof ShellWorkspaceSetupRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
   '/estimate/$token': typeof EstimateTokenRoute
@@ -1084,6 +1093,7 @@ export interface FileRouteTypes {
     | '/submitted-cases'
     | '/team'
     | '/user-dashboard'
+    | '/workspace-setup'
     | '/b/$token'
     | '/book/$token'
     | '/estimate/$token'
@@ -1197,6 +1207,7 @@ export interface FileRouteTypes {
     | '/submitted-cases'
     | '/team'
     | '/user-dashboard'
+    | '/workspace-setup'
     | '/b/$token'
     | '/book/$token'
     | '/estimate/$token'
@@ -1312,6 +1323,7 @@ export interface FileRouteTypes {
     | '/_shell/submitted-cases'
     | '/_shell/team'
     | '/_shell/user-dashboard'
+    | '/_shell/workspace-setup'
     | '/b/$token'
     | '/book/$token'
     | '/estimate/$token'
@@ -1675,6 +1687,13 @@ declare module '@tanstack/react-router' {
       path: '/user-dashboard'
       fullPath: '/user-dashboard'
       preLoaderRoute: typeof ShellUserDashboardRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/workspace-setup': {
+      id: '/_shell/workspace-setup'
+      path: '/workspace-setup'
+      fullPath: '/workspace-setup'
+      preLoaderRoute: typeof ShellWorkspaceSetupRouteImport
       parentRoute: typeof ShellRoute
     }
     '/b/$token': {
@@ -2243,6 +2262,7 @@ interface ShellRouteChildren {
   ShellSubmittedCasesRoute: typeof ShellSubmittedCasesRoute
   ShellTeamRoute: typeof ShellTeamRoute
   ShellUserDashboardRoute: typeof ShellUserDashboardRoute
+  ShellWorkspaceSetupRoute: typeof ShellWorkspaceSetupRoute
   ShellIndexRoute: typeof ShellIndexRoute
   ShellAdminAiUsageRoute: typeof ShellAdminAiUsageRoute
   ShellAdminAssignmentsRoute: typeof ShellAdminAssignmentsRoute
@@ -2331,6 +2351,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellSubmittedCasesRoute: ShellSubmittedCasesRoute,
   ShellTeamRoute: ShellTeamRoute,
   ShellUserDashboardRoute: ShellUserDashboardRoute,
+  ShellWorkspaceSetupRoute: ShellWorkspaceSetupRoute,
   ShellIndexRoute: ShellIndexRoute,
   ShellAdminAiUsageRoute: ShellAdminAiUsageRoute,
   ShellAdminAssignmentsRoute: ShellAdminAssignmentsRoute,

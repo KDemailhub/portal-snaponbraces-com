@@ -222,14 +222,13 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // unchanged — purely a visual reorganisation.
   const adminGroups: Array<{ label: string; links: Array<{ to: string; icon: any; label: string; show: boolean; badge?: number; badgeTone?: 'destructive'|'warning'|'info' }> }> = [
     { label: 'Workspace', links: [
-      { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
-      // An organisation owner/admin reaches their OWN organisation here on an
-      // ordinary global role; the list and every tab scope themselves.
-      { to: '/organisations', icon: Building2, label: 'Organisations', show: isAdmin || isAnyOrgLead },
+      // One surface for the whole setup path: Organisation → owner → people →
+      // access → records. An organisation owner/admin reaches their OWN
+      // organisation here on an ordinary global role; every tab scopes itself.
+      // Team, Organisations, Roles, Settings and Identity Links keep their own
+      // routes as deep links, so existing bookmarks still work.
+      { to: '/workspace-setup', icon: Building2, label: 'Workspace Setup', show: isAdmin || isAnyOrgLead },
       { to: '/admin/signup-requests', icon: UserCog, label: 'Signup Requests', show: isAdmin, badge: pendingSignupRequests, badgeTone: 'warning' as const },
-      { to: '/admin/roles', icon: ShieldCheck, label: 'Roles & Permissions', show: isAdmin },
-      { to: '/admin/permissions-matrix', icon: ShieldCheck, label: 'Permissions Matrix', show: isAdmin },
-      { to: '/settings', icon: SettingsIcon, label: 'Settings', show: gate(isAdmin, 'settings') },
       { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
     ] },
     { label: 'Catalogue & Templates', links: [
@@ -248,7 +247,6 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { label: 'Monitoring', links: [
       { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
       { to: '/admin/data-quality', icon: ShieldAlert, label: 'Data Quality', show: isAdmin },
-      { to: '/admin/identity', icon: Link2, label: 'Identity Links', show: isAdmin },
       { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: see('critical-transitions') },
       { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
     ] },

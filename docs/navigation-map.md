@@ -112,14 +112,15 @@ Role vocabulary:
 
 | Path | Nav label | Global roles | Org roles | Primary actions | Requires | Lands on |
 |---|---|---|---|---|---|---|
-| `/team` | Team | `admin` (`settings.administer`) | `owner`, `admin` | change role, granular permissions, password reset, `Cancel` | creating a user needs an explicit valid global role; a failure after auth-user creation is rolled back | stays |
-| `/organisations` | Organisations | `admin` | `owner` (own org only) | `New organisation` → dialog `Create organisation` / `Cancel`; row open | name required; kind picks the conservative default module set; platform admin only | `/organisations/$id` |
+| `/workspace-setup` | Workspace Setup | `admin`, or any organisation `owner`/`admin` on an ordinary global role | `owner`, `admin` | tabs `Organisations`, `People`, `Access & Roles`, `Records`, `Identity Links` (only `Organisations` renders for a non-platform-admin); step strip `1. Organisation → 2. Owner → 3. People → 4. Access` | the four platform tabs need `admin`; every tab is the existing screen, unchanged | stays (tab is `?tab=`) |
+| `/team` | (off-nav — tab `?tab=people`) | `admin` (`settings.administer`) | `owner`, `admin` | change role, granular permissions, password reset, `Cancel` | creating a user needs an explicit valid global role; a failure after auth-user creation is rolled back | stays |
+| `/organisations` | (off-nav — tab `?tab=organisations`) | `admin`, organisation `owner`/`admin` | `owner` (own org only) | `New organisation` → dialog `Create organisation` / `Cancel`; row open | name required; kind picks the conservative default module set; creating an organisation is platform-admin only | `/organisations/$id` |
 | `/organisations/$id` | (row click) | `admin` | `owner` of that org | tabs `Profile`, `People`, `Access`, `Finance`, `Modules`, `Activity`; `Add person` → dialog `Cancel` / submit | `Add person` refuses to complete when the result would be zero effective project access; elevated roles need platform-admin approval; People shows each person's visible-project count via `can_access_patient`; Access flags assignments resolving to nothing | stays |
 | `/admin/assignments` | (retired) | `admin` | — | — | — | redirects to `/organisations` |
 | `/admin/signup-requests` | Signup Requests | `admin` | `owner`, `admin` | approve / request info / reject dialogs, `Cancel` | a pending request | stays |
-| `/admin/roles` | Roles & Permissions | `admin` | `owner`, `admin` | `New custom role`, clone, `Create`, `Cancel` | — | stays |
-| `/admin/permissions-matrix` | Permissions Matrix | `admin` | `owner`, `admin` | toggle cells | `admin` short-circuits the matrix; role-less accounts are denied everywhere | stays |
-| `/settings` | Settings | `admin`, module `settings` | `owner`, `admin` | tabs `Doctors`, `Clinics`, `Labs`, `Companies`; `Add`, `Cancel` | — | stays |
+| `/admin/roles` | (off-nav — tab `?tab=access`) | `admin` | `owner`, `admin` | `New custom role`, clone, `Create`, `Cancel` | — | stays |
+| `/admin/permissions-matrix` | (off-nav — linked from the Access tab) | `admin` | `owner`, `admin` | toggle cells | `admin` short-circuits the matrix; role-less accounts are denied everywhere | stays |
+| `/settings` | (off-nav — tab `?tab=records`) | `admin`, module `settings` | `owner`, `admin` | tabs `Doctors`, `Clinics`, `Labs`, `Companies`; `Add`, `Cancel` | — | stays |
 
 ## ADMIN → Catalogue & Templates
 
@@ -143,7 +144,7 @@ Role vocabulary:
 |---|---|---|---|---|---|---|
 | `/admin/health` | System Health | `admin` | `owner`, `admin` | `Re-check` | — | stays |
 | `/admin/data-quality` | Data Quality | `admin` | `owner`, `admin` | reconciliation panel, unbilled register, unquoted register (read-only + register actions) | register actions need an unbilled procedure / unquoted plan option | linked record |
-| `/admin/identity` | Identity Links | `admin` | `owner`, `admin` | `Refresh`, `Link`, `Ignore` | a row in the identity review queue | stays |
+| `/admin/identity` | (off-nav — Workspace Setup tab `?tab=identity`) | `admin` | `owner`, `admin` | `Refresh`, `Link`, `Ignore` | a row in the identity review queue | stays |
 | `/admin/critical-transitions` | Critical Transitions | roles with the `critical-transitions` capability | `owner`, `admin` | alert list (read-only) | an open alert | stays |
 | `/audit-logs` | Activity Logs | `admin`, `coordinator`, `production`, `designer`, `dispatch`, `accounts`, `customer_agent` | all | tabs `Recent`, `Archived`, filters | — | stays |
 | `/admin/ai-usage` | (off-nav) | `admin` | `owner`, `admin` | `Refresh`, `Save cap` | — | stays |
