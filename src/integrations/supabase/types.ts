@@ -3986,7 +3986,7 @@ export type Database = {
           id: string
           mime_type: string | null
           module_tag: string
-          org_scope: string | null
+          org_id: string | null
           processed_at: string | null
           purposes: string[]
           scope: string
@@ -4003,7 +4003,7 @@ export type Database = {
           id?: string
           mime_type?: string | null
           module_tag?: string
-          org_scope?: string | null
+          org_id?: string | null
           processed_at?: string | null
           purposes?: string[]
           scope?: string
@@ -4020,7 +4020,7 @@ export type Database = {
           id?: string
           mime_type?: string | null
           module_tag?: string
-          org_scope?: string | null
+          org_id?: string | null
           processed_at?: string | null
           purposes?: string[]
           scope?: string
@@ -4031,7 +4031,15 @@ export type Database = {
           uploaded_by?: string | null
           visible_roles?: string[]
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "kb_documents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       kb_lexicon: {
         Row: {
@@ -6821,6 +6829,7 @@ export type Database = {
           is_active: boolean
           is_deleted: boolean
           kind: string
+          org_id: string | null
           slug: string
           storage_path: string
           title: string
@@ -6841,6 +6850,7 @@ export type Database = {
           is_active?: boolean
           is_deleted?: boolean
           kind: string
+          org_id?: string | null
           slug: string
           storage_path: string
           title: string
@@ -6861,6 +6871,7 @@ export type Database = {
           is_active?: boolean
           is_deleted?: boolean
           kind?: string
+          org_id?: string | null
           slug?: string
           storage_path?: string
           title?: string
@@ -6868,7 +6879,15 @@ export type Database = {
           version?: number
           visibility?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "tools_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       treatment_plan_options: {
         Row: {
@@ -7643,6 +7662,10 @@ export type Database = {
       }
       check_quick_capture_rate: {
         Args: { _limit?: number; _user_id: string }
+        Returns: boolean
+      }
+      circle_has_member: {
+        Args: { _circle: string; _user: string }
         Returns: boolean
       }
       circle_integrity_report: {
