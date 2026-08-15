@@ -21,11 +21,29 @@ export async function handleCleanupLegacyDummyUsers(data: CleanupLegacyDummyUser
   const dryRun = Boolean(data?.dry_run);
   const admin = supabaseAdmin;
 
-  const { data: targets, error: findErr } = await admin
+  const { data: profileRows, error: findErr } = await admin
     .from('profiles')
     .select('user_id, email, display_name')
     .ilike('email', '%@dummy.local');
   if (findErr) throw new Error(findErr.message);
+
+  // Login-only accounts have no profiles row, which is exactly why earlier
+  // passes missed them. Enumerate auth users too and union by user id.
+  const targets: Array<{ user_id: string; email: string | null; display_name: string | null; profile: boolean }> =
+    (profileRows ?? []).map((r) => ({ ...r, profile: true }));
+  const seen = new Set(targets.map((t) => t.user_id));
+  for (let page = 1; page <= 20; page++) {
+    const { data: authPage, error: authErr } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (authErr) throw new Error(authErr.message);
+    const users = authPage?.users ?? [];
+    for (const u of users) {
+      if (!u.email?.toLowerCase().endsWith('@dummy.local')) continue;
+      if (seen.has(u.id)) continue;
+      seen.add(u.id);
+      targets.push({ user_id: u.id, email: u.email, display_name: null, profile: false });
+    }
+    if (users.length < 200) break;
+  }
 
   if (!targets || targets.length === 0) {
     return { ok: true, dry_run: dryRun, processed: 0, users: [], message: 'No legacy @dummy.local accounts found.' };
@@ -56,6 +74,7 @@ export async function handleCleanupLegacyDummyUsers(data: CleanupLegacyDummyUser
       user_id: userId,
       email: t.email,
       display_name: t.display_name,
+      has_profile: t.profile,
       invoice_count: inv.data?.length ?? 0,
       receipt_count: rec.data?.length ?? 0,
       expense_count: exp.data?.length ?? 0,
