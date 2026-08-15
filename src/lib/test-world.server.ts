@@ -42,7 +42,7 @@ function bump(c: Counts, k: string, n = 1) { c[k] = (c[k] ?? 0) + n; }
 /** find-or-create keyed on `match`; never edits a row it did not create */
 async function ensure(admin: any, counts: Counts, table: string, match: Record<string, any>, payload: Record<string, any>) {
   let q = admin.from(table).select('*');
-  for (const [k, v] of Object.entries(match)) q = q.eq(k, v);
+  for (const [k, v] of Object.entries(match)) q = v === null ? q.is(k, null) : q.eq(k, v);
   const { data: found } = await q.limit(1);
   if (found?.length) return found[0];
   const { data, error } = await admin.from(table).insert({ ...match, ...payload }).select('*').single();
