@@ -26,6 +26,10 @@ import { Building2, Eye, TriangleAlert, Users, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ProvisionMemberDialog } from '@/components/organisations/ProvisionMemberDialog';
+import { useRole } from '@/hooks/useRole';
+import { useOrgRole } from '@/hooks/useOrgRole';
+import NoAccessScreen from '@/components/NoAccessScreen';
+import { SubmitButton } from '@/components/ui/submit-button';
 import { finishProvisioning } from '@/lib/provision-org-member.functions';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
@@ -58,6 +62,12 @@ function fmt(ts: string | null) {
 export default function OrganisationDetail() {
   const { id } = useParams<{ id: string }>();
   const orgId = id as string;
+  const { isAdmin } = useRole();
+  const { roleFor, isLeadOf, loading: orgRoleLoading } = useOrgRole();
+  // Platform admin reaches every tenant; anyone else must be owner/admin of
+  // THIS organisation. The database enforces the same rule independently.
+  const myOrgRole = roleFor(orgId);
+  const mayAdminister = isAdmin || isLeadOf(orgId);
 
   const [org, setOrg] = useState<Org | null>(null);
   const [modules, setModules] = useState<ModuleRow[]>([]);
@@ -112,6 +122,16 @@ export default function OrganisationDetail() {
 
   useEffect(() => { void load(); }, [load]);
 
+  if (orgRoleLoading) return null;
+  if (!mayAdminister) {
+    return (
+      <NoAccessScreen
+        area="this organisation"
+        requirement="requires being its owner or admin"
+      />
+    );
+  }
+
   if (loading) {
     return (
       <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-3">
@@ -132,6 +152,23 @@ export default function OrganisationDetail() {
   const deadAssignments = assignments.filter((x) => x.projects_granted === 0);
   const needsAttention =
     (recon?.stale_invites.length ?? 0) + (recon?.roleless_accounts.length ?? 0) + (recon?.dead_assignments.length ?? 0);
+
+  // Removal power: an owner/admin may remove member and viewer memberships
+  // only. Owners and admins are removed by a platform admin. Removing a
+  // membership never deletes the login.
+  const removablePerson = (p: Person) =>
+    (p.org_role === 'member' || p.org_role === 'viewer') && p.user_id !== undefined;
+
+  const removePerson = async (p: Person) => {
+    const { error } = await supabase.rpc('org_remove_member', {
+      _org: orgId,
+      _user: p.user_id,
+      _reason: 'Removed from Organisation → People',
+    });
+    if (error) { toast.error(error.message); return; }
+    toast.success(`${p.display_name || p.email || 'Member'} removed from this organisation. Their login is untouched.`);
+    await load();
+  };
 
   const finish = async (inviteId: string) => {
     setFixing(inviteId);
@@ -166,7 +203,14 @@ export default function OrganisationDetail() {
         title={org.name}
         description={<span className="capitalize">{org.kind} tenant{org.is_default ? ' · default' : ''} · created {fmt(org.created_at)}</span>}
         breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations', to: '/organisations' }, { label: org.name }]}
-        actions={<Badge variant="outline" className="gap-1"><Eye className="h-3 w-3" /> Read-only</Badge>}
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="capitalize">
+              {isAdmin ? 'Platform admin' : `You: ${myOrgRole}`}
+            </Badge>
+            <Badge variant="outline" className="gap-1"><Eye className="h-3 w-3" /> Read-only</Badge>
+          </div>
+        }
       />
 
       <Tabs defaultValue="profile">
@@ -221,6 +265,7 @@ export default function OrganisationDetail() {
                       <TableHead>Primary</TableHead>
                       <TableHead>Linked via</TableHead>
                       <TableHead className="text-right">Projects visible</TableHead>
+                      <TableHead className="text-right">Membership</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -239,6 +284,26 @@ export default function OrganisationDetail() {
                             <Badge variant="destructive" className="gap-1"><TriangleAlert className="h-3 w-3" />0</Badge>
                           ) : (
                             <span className="font-medium">{x.projects_visible}</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {removablePerson(x) ? (
+                            <SubmitButton
+                              size="sm"
+                              variant="outline"
+                              onClick={() => removePerson(x)}
+                            >
+                              Remove
+                            </SubmitButton>
+                          ) : (
+                            <SubmitButton
+                              size="sm"
+                              variant="outline"
+                              notPermitted
+                              notPermittedReason={`${x.org_role || 'This'} memberships are removed by a platform admin`}
+                            >
+                              Remove
+                            </SubmitButton>
                           )}
                         </TableCell>
                       </TableRow>
