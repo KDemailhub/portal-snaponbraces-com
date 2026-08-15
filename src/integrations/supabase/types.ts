@@ -1654,6 +1654,7 @@ export type Database = {
           kind: string
           name: string
           org_id: string
+          source_entity_id: string | null
           updated_at: string
         }
         Insert: {
@@ -1666,6 +1667,7 @@ export type Database = {
           kind?: string
           name: string
           org_id: string
+          source_entity_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1678,6 +1680,7 @@ export type Database = {
           kind?: string
           name?: string
           org_id?: string
+          source_entity_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1686,6 +1689,13 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "circles_source_entity_id_fkey"
+            columns: ["source_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
             referencedColumns: ["id"]
           },
         ]
@@ -2858,6 +2868,35 @@ export type Database = {
             foreignKeyName: "entity_affiliations_doctor_id_fkey"
             columns: ["doctor_id"]
             isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entity_circle_optout: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          entity_id: string
+          reason: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          entity_id: string
+          reason?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          entity_id?: string
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_circle_optout_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: true
             referencedRelation: "settings_entities"
             referencedColumns: ["id"]
           },
@@ -7810,6 +7849,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      ensure_entity_circle: { Args: { p_entity_id: string }; Returns: string }
+      entity_circle_authorised: { Args: { _entity: string }; Returns: boolean }
+      entity_circle_backfill: { Args: never; Returns: Json }
+      entity_circle_backfill_preview: {
+        Args: never
+        Returns: {
+          entity_name: string
+          entity_type: string
+          note: string
+          section: string
+          subject: string
+        }[]
+      }
       estimate_from_plan_option: {
         Args: { _mode?: string; _option_id: string; _plan_id?: string }
         Returns: Json
@@ -8286,6 +8338,10 @@ export type Database = {
           _payload: Json
         }
         Returns: Json
+      }
+      retire_entity_circle: {
+        Args: { p_entity_id: string; p_reason?: string }
+        Returns: boolean
       }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
       revert_invoice_lock_backfill: {

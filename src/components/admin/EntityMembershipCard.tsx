@@ -23,7 +23,10 @@ type Member = { id: string; entity_id: string; user_id: string; role: string | n
 type Entity = { id: string; entity_name: string; entity_type: string | null; org_id: string | null };
 type Person = { user_id: string; display_name: string | null; email: string | null };
 
-const MEMBER_ROLES = ['primary_contact', 'staff', 'accounts', 'viewer'];
+// These must match what the database accepts for entity_users.role — the older
+// list (primary_contact / staff / accounts) was rejected outright, so linking a
+// person from this screen always failed.
+const MEMBER_ROLES = ['owner', 'admin', 'manager', 'member', 'viewer'];
 
 export default function EntityMembershipCard() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -31,7 +34,7 @@ export default function EntityMembershipCard() {
   const [people, setPeople] = useState<Person[]>([]);
   const [entityId, setEntityId] = useState('');
   const [userId, setUserId] = useState('');
-  const [memberRole, setMemberRole] = useState('staff');
+  const [memberRole, setMemberRole] = useState('member');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -86,7 +89,7 @@ export default function EntityMembershipCard() {
       entity_id: entityId,
       user_id: userId,
       role: memberRole,
-      is_primary: memberRole === 'primary_contact',
+      is_primary: memberRole === 'owner',
     });
     setBusy(false);
     if (error) return toast.error(error.message);
@@ -122,6 +125,10 @@ export default function EntityMembershipCard() {
         <p className="text-sm text-muted-foreground">
           Decides what each signed-in person can see across organisations. A primary contact may also set that
           organisation&apos;s rate cards and settlement terms.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          If the record has a Circle of its own, linking someone here also adds them to it, and unlinking removes them
+          again. That affects shared tools and knowledge documents only — never projects, and never their login or role.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -182,7 +189,7 @@ export default function EntityMembershipCard() {
                     <TableCell className="font-medium">{entityLabel(m.entity_id)}</TableCell>
                     <TableCell>{personLabel(m.user_id)}</TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{(m.role || 'staff').replace('_', ' ')}</Badge>
+                      <Badge variant="secondary">{(m.role || 'member').replace('_', ' ')}</Badge>
                     </TableCell>
                     <TableCell>
                       <Switch

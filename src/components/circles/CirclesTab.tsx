@@ -24,9 +24,10 @@ import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 import { useAuth } from '@/hooks/useAuth';
 import TwoPaneMemberPicker, { RESOURCE_FILTERS, type PickableMember } from './TwoPaneMemberPicker';
+import EntityCircleBackfillPanel from './EntityCircleBackfillPanel';
 import { Users, CircleDot, Trash2, Pencil } from 'lucide-react';
 
-type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean };
+type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean; source_entity_id: string | null };
 
 const LEAD_ONLY = 'Only the organisation owner or admin can create, rename or retire a Circle.';
 
@@ -82,7 +83,7 @@ export default function CirclesTab() {
     setLoading(true);
     const { data } = await supabase
       .from('circles')
-      .select('id, org_id, name, kind, is_system')
+      .select('id, org_id, name, kind, is_system, source_entity_id')
       .eq('org_id', orgId)
       .eq('is_deleted', false)
       .order('created_at');
@@ -234,6 +235,19 @@ export default function CirclesTab() {
   const retireCircle = () =>
     deleteGuard.run(async () => {
       if (!active) return;
+      // A record-owned Circle is retired through the database helper, which also
+      // records the refusal so the next edit of that record does not resurrect it.
+      if (active.source_entity_id) {
+        const { error: rpcErr } = await supabase.rpc('retire_entity_circle', {
+          p_entity_id: active.source_entity_id,
+          p_reason: 'Retired from the Circles screen',
+        });
+        if (rpcErr) { toast.error(rpcErr.message); return; }
+        toast.success(`Circle "${active.name}" retired. It will not come back on the next edit of that record.`);
+        setActiveId(null);
+        await loadCircles();
+        return;
+      }
       const { data, error } = await supabase.from('circles').update({ is_deleted: true }).eq('id', active.id).select('id');
       if (error) { toast.error(error.message); return; }
       if (!data?.length) { toast.error('Refused — you may not retire this Circle.'); return; }
@@ -339,6 +353,7 @@ export default function CirclesTab() {
                 >
                   <CircleDot className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  {c.is_system && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Auto</Badge>}
                   {c.kind && <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{c.kind}</Badge>}
                   <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
                     <Users className="h-3 w-3" />{counts[c.id] ?? 0}
@@ -385,6 +400,13 @@ export default function CirclesTab() {
                 <p className="text-[11px] text-muted-foreground">
                   Deleting marks the Circle as deleted and hides it. Nothing is erased, so it can be brought back.
                 </p>
+                {active.is_system && (
+                  <p className="text-[11px] text-muted-foreground">
+                    This Circle belongs to a clinic / doctor / lab / company record. Its people follow that record: link
+                    someone there and they appear here, unlink them and they go. Deleting it here is final — it will not
+                    reappear the next time that record is edited.
+                  </p>
+                )}
 
                 <TwoPaneMemberPicker
                   available={available}
@@ -422,6 +444,8 @@ export default function CirclesTab() {
           </CardContent>
         </Card>
       </div>
+
+      {isLead && <EntityCircleBackfillPanel onApplied={() => void loadCircles()} />}
     </div>
   );
 }
