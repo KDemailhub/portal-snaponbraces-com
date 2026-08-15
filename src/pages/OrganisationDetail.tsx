@@ -12,7 +12,7 @@
  * confused user.
  */
 import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -57,6 +57,36 @@ function fmt(ts: string | null) {
   const d = new Date(ts);
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/**
+ * One person, one row. A member can resolve through this tenant twice — once
+ * as a direct org membership (org_id set) and once through an entity — which
+ * listed them as both `owner` and `member`. Collapse to the STRONGEST org role
+ * and keep every "linked via" path visible on that single row.
+ */
+const ORG_ROLE_RANK: Record<string, number> = { owner: 4, admin: 3, member: 2, viewer: 1 };
+
+function collapsePeople(rows: Person[]): Array<Person & { linked_paths: string[] }> {
+  const byUser = new Map<string, Person & { linked_paths: string[] }>();
+  for (const r of rows) {
+    const path = [r.linked_entity_name, r.linked_via].filter(Boolean).join(' · ') || (r.linked_via ?? '');
+    const seen = byUser.get(r.user_id);
+    if (!seen) {
+      byUser.set(r.user_id, { ...r, linked_paths: path ? [path] : [] });
+      continue;
+    }
+    if (path && !seen.linked_paths.includes(path)) seen.linked_paths.push(path);
+    const rank = (v: string | null) => ORG_ROLE_RANK[v ?? ''] ?? 0;
+    if (rank(r.org_role) > rank(seen.org_role)) {
+      seen.org_role = r.org_role;
+      seen.linked_via = r.linked_via;
+      seen.linked_entity_name = r.linked_entity_name;
+    }
+    seen.is_primary = seen.is_primary || r.is_primary;
+    seen.projects_visible = Math.max(seen.projects_visible, r.projects_visible);
+  }
+  return [...byUser.values()];
 }
 
 export default function OrganisationDetail() {
@@ -121,6 +151,9 @@ export default function OrganisationDetail() {
   }, [orgId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // One row per person; strongest org role wins (see collapsePeople).
+  const shownPeople = useMemo(() => collapsePeople(people), [people]);
 
   if (orgRoleLoading) return null;
   if (!mayAdminister) {
@@ -231,7 +264,7 @@ export default function OrganisationDetail() {
               <div><div className="text-muted-foreground text-xs">Slug</div>{org.slug || '—'}</div>
               <div><div className="text-muted-foreground text-xs">Kind</div><span className="capitalize">{org.kind}</span></div>
               <div><div className="text-muted-foreground text-xs">Default tenant</div>{org.is_default ? 'Yes' : 'No'}</div>
-              <div><div className="text-muted-foreground text-xs">People linked</div>{people.length}</div>
+              <div><div className="text-muted-foreground text-xs">People linked</div>{shownPeople.length}</div>
               <div><div className="text-muted-foreground text-xs">Modules enabled</div>{modules.filter((m) => m.enabled).length} of {modules.length}</div>
             </CardContent>
           </Card>
@@ -249,7 +282,7 @@ export default function OrganisationDetail() {
               </p>
             </CardHeader>
             <CardContent>
-              {people.length === 0 ? (
+              {shownPeople.length === 0 ? (
                 <EmptyState
                   icon={Users}
                   title="No one is linked to this organisation"
@@ -269,8 +302,8 @@ export default function OrganisationDetail() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {people.map((x) => (
-                      <TableRow key={`${x.user_id}-${x.linked_entity_name}`}>
+                    {shownPeople.map((x) => (
+                      <TableRow key={x.user_id}>
                         <TableCell>
                           <div className="font-medium">{x.display_name || x.email || x.user_id.slice(0, 8)}</div>
                           {x.email && <div className="text-xs text-muted-foreground">{x.email}</div>}
@@ -278,7 +311,10 @@ export default function OrganisationDetail() {
                         <TableCell>{x.global_role ? <Badge variant="secondary">{x.global_role}</Badge> : <Badge variant="outline">none</Badge>}</TableCell>
                         <TableCell>{x.org_role || '—'}</TableCell>
                         <TableCell>{x.is_primary ? 'Yes' : 'No'}</TableCell>
-                        <TableCell className="text-sm">{x.linked_entity_name || '—'}<div className="text-xs text-muted-foreground">{x.linked_via}</div></TableCell>
+                        <TableCell className="text-sm">
+                          {x.linked_entity_name || '—'}
+                          <div className="text-xs text-muted-foreground">{x.linked_paths.length > 1 ? x.linked_paths.join(' + ') : x.linked_via}</div>
+                        </TableCell>
                         <TableCell className="text-right">
                           {x.projects_visible === 0 ? (
                             <Badge variant="destructive" className="gap-1"><TriangleAlert className="h-3 w-3" />0</Badge>
