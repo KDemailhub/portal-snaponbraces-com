@@ -1,79 +1,85 @@
-# Worlds & Circles — Feasibility Verdict, then Turn 1
+# Turn 2 — The Circle admin screen
 
-## Verdict: yes, this is doable as written
+One turn. Create, rename, soft-delete a Circle; add and remove members with a
+two-pane picker. No resources — that is Turn 3.
 
-I checked the plan's numbers against the live database rather than trusting the document. Everything it claims is true right now:
+## What I found before planning (verified, not assumed)
 
-- No `circles`, `circle_members` or `circle_resources` tables exist yet — Turn 1 starts clean.
-- `presets` = 940 rows, `notification_templates` = 76, `inventory_items` = 4, `products` = 2, `consent_templates` = 1, `tools` = 1, `kb_documents` = 0. None of them has an `org_id` yet. So the "six of seven are effectively empty, do them first" reasoning holds.
-- The access engine (`can_access_patient`), the org role helpers (`org_role_of`, `org_lead_of`) and the parity harness (`access_parity_take`) all exist and work, so Turn 5's safety net is real, not aspirational.
-- One correction to the plan's framing: tool access today is already partly handled by an existing `tool_assignments` table and a `can_use_tool` function. Turn 3 should extend those rather than invent a parallel mechanism. That is a simplification, not a problem.
+Two things need saying, because they change the work:
 
-Two honest cautions, neither blocking:
+**1. A manager currently cannot see a Circle at all.** The read policies from
+Turn 1 (`circles_read`, `circle_members_read`) allow only platform admin and
+org *leads* (owner/admin). The write policy on members already correctly
+includes manager. So as it stands a manager may write member rows they can
+never read — the screen would show them an empty list. Turn 2 widens the two
+read policies to include manager, and leaves the create/rename/delete policies
+exactly as they are (owner/admin only). This is a small, deliberate policy
+change and it is the reason a parity snapshot pair matters this turn.
 
-1. **Turn 5 is genuinely the risky one.** It changes the single function that 73 access policies depend on. Additive-only plus a before/after row-level snapshot is the correct guard, and I will not ship anything else in that turn.
-2. **Turn 9 (940 presets) is tedious, not dangerous** — the risk is a missed query somewhere, which is why it gets a lint check like the soft-delete one.
+**2. There is no two-pane picker in the codebase to reuse.** The closest thing
+is `UserMultiPicker` (one searchable list plus removable chips underneath) used
+by the roles screen. It is a users-only picker wired to `profiles_public` and
+cannot list entities, so it does not fit. I will build one shared
+`TwoPaneMemberPicker` and reuse `UserMultiPicker`'s proven internals — the
+same search box, type tabs, `ScrollArea` list rows, avatar/role/tag layout and
+50-row cap — rather than inventing a new visual language. It goes in
+`src/components/circles/` as a general component so Turn 3 (resources) can use
+the same one instead of a second picker.
 
-Nothing in Turns 1-4 can break existing behaviour, because nothing reads the new tables until Turn 3, and Turn 3 only touches tools and knowledge documents.
+## Authority — enforced in the database, not the screen
 
----
+| Who | See tab | Add / remove members | Create · Rename · Delete |
+|---|---|---|---|
+| Platform admin | yes | yes | yes |
+| Org owner / org admin | yes | yes | yes |
+| Org manager | yes | yes | **refused** |
+| Everyone else | no | no | no |
 
-## Turn 1 — Circle tables only, zero access effect
+A manager calling the API directly is refused create, rename and delete by the
+row policies themselves. Delete is a soft delete (`is_deleted = true`), so it
+runs as an UPDATE and is covered by the same owner/admin-only update policy —
+a manager cannot soft-delete either.
 
-### What gets built
+## Screen
 
-Three new tables, plus their access rules. Nothing in the app reads them yet — this turn is pure foundation.
+New **Circles** tab in Workspace Setup, shown when you are platform admin or
+hold owner/admin/manager in at least one organisation.
 
-```text
-circles              one row per Circle, belongs to one World (organisation)
-  ├─ circle_members  who is in it: a user, an entity (clinic/lab/company), or a patient
-  └─ circle_resources what it can reach: tool, document, product, catalogue item...
-```
+- Circle list per organisation, each row: name, kind, member count, and for a
+  lead the rename and delete actions. Soft-deleted circles are filtered out.
+- Selecting a circle opens the two-pane picker: **Available** left,
+  **In this circle** right, with one search box and a type filter of
+  `User` / `Entity` / `Patient`. Patient is visible but disabled, with a
+  tooltip: "Patients join Circles in a later turn."
+- Every mutating action uses `SubmitButton` with `useSubmitGuard`. For a
+  manager, Create / Rename / Delete render in the existing `notPermitted`
+  state — visible, locked, with a reason on hover — rather than hidden, so the
+  boundary is legible instead of mysterious.
 
-Rules baked in from the start:
+## Verification, live SQL, failing-first
 
-- A Circle always belongs to exactly one World. No floating Circles.
-- A person or entity can only be in a given Circle once (enforced by the database, not by the screen).
-- Deleting a World deletes its Circles; removing a member never touches their login.
-- Only that World's owners/admins and platform admin can see or change its Circles.
-- Soft delete follows the project convention already documented (`is_deleted`).
-
-### How I will prove it
-
-- Parity snapshots either side (`pre_turn1` / `post_turn1`). Expected: byte-identical, since no policy reads the new tables.
-- A negative test that must fail first: inserting the same member twice must be refused; a non-lead of the World must read zero rows.
-- Row counts pasted from live SQL, not from the migration file.
-
-### What you will see in the app
-
-Nothing. That is the intended result of this turn. The first visible screen arrives in Turn 2.
-
----
-
-## Two decisions I need from you before I write the migration
-
-Both affect later turns, and both are cheap now and awkward later.
-
-**1. Can a patient be a member of a Circle?**
-
-The plan lists `patient` as a member type. In plain terms: a Circle could be used to give a family, or a patient plus their companion, shared sight of their own case. Useful — but it means a Circle can touch clinical data, which sits slightly against the rule "Circle membership never implies clinical access".
-
-- *Option A (my recommendation):* build the column so patients are allowed, but leave patient membership unusable until a later turn that deals with it deliberately. Costs nothing now, keeps the door open.
-- *Option B:* no patients at all — Circles are strictly staff, entities and companies.
-
-**2. Who may create and manage a Circle inside a World?**
-
-- *Option A (my recommendation):* the World's owner and admin. A manager can add or remove members of an existing Circle but cannot create or delete Circles.
-- *Option B:* owner and admin only, for everything. Simplest, but every membership change then needs an owner.
-
-If you have no preference, say "your call" and I will take Option A on both, note it in the plan, and proceed.
-
----
+1. `pre_turn2` / `post_turn2` parity snapshots. Expected: byte-identical. The
+   read-policy widening grants manager sight of Circles only; it touches no
+   project or module permission, so any difference is a bug and I will stop.
+2. Manager proof at the database level: as a manager, one member insert
+   succeeds, and create, rename and soft-delete are each refused. Run before
+   the policy change too, to show the refusals are real and not accidental.
+3. A non-lead, non-manager account reads zero circles.
+4. Admin → Data Quality Circle orphan check reads zero after test rows are
+   removed.
+5. `circle_turn1_selftest()` re-run, still 8 of 8, proving Turn 2 broke nothing.
 
 ## Technical notes
 
-- Migration: three tables in the `public` schema, each with `GRANT` to `authenticated` and `service_role`, RLS enabled, policies keyed on `org_lead_of(auth.uid(), org_id)` with a platform-admin short-circuit via `has_role`.
-- `circle_members` gets a composite unique index on `(circle_id, member_type, member_id)`; `circle_resources` on `(circle_id, resource_type, resource_id)`.
-- `member_id` stays a plain `uuid` with a `member_type` discriminator rather than three nullable foreign keys, so the same row shape serves users, entities and patients.
-- `created_at` / `updated_at` with the existing `update_updated_at_column` trigger.
-- No changes to `can_access_patient`, no changes to any existing policy, no client code beyond nothing this turn.
+- Policy change: replace `circles_read` and `circle_members_read` predicates
+  with `has_role(admin) OR org_role_of(...) IN ('owner','admin','manager')`.
+  No change to insert/update/delete policies.
+- Soft delete follows the documented convention: `is_deleted` boolean, every
+  read filters `is_deleted = false`, and `scripts/lint-soft-delete.mjs` gets
+  `circles` added to its table map so a future query that forgets the filter
+  fails the lint.
+- Member counts come from one grouped count query on `circle_members`, not
+  N per-row queries.
+- Files: `src/components/circles/CirclesTab.tsx`,
+  `src/components/circles/TwoPaneMemberPicker.tsx`, one tab added to
+  `src/pages/WorkspaceSetup.tsx`, one line in the soft-delete lint map.
