@@ -7732,6 +7732,14 @@ export type Database = {
           passed: boolean
         }[]
       }
+      circle_turn5_checks: {
+        Args: never
+        Returns: {
+          check_name: string
+          detail: string
+          passed: boolean
+        }[]
+      }
       claim_pending_events: {
         Args: { _limit?: number }
         Returns: {
