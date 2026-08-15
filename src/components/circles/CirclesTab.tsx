@@ -1,0 +1,331 @@
+/**
+ * CirclesTab — create, rename and retire Circles; add and remove members.
+ *
+ * Authority is enforced by the row policies in the database, not here. This
+ * screen only makes the boundary legible: a manager sees Create / Rename /
+ * Retire in SubmitButton's `notPermitted` state rather than not seeing them
+ * at all.
+ *
+ * Retiring a Circle is a soft delete (`is_deleted`), the only delete path —
+ * there is deliberately no DELETE policy on the table.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard } from '@/lib/submit-guard';
+import { useRole } from '@/hooks/useRole';
+import { useOrgRole } from '@/hooks/useOrgRole';
+import { useAuth } from '@/hooks/useAuth';
+import TwoPaneMemberPicker, { type PickableMember } from './TwoPaneMemberPicker';
+import { Users, CircleDot, Trash2, Pencil } from 'lucide-react';
+
+type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean };
+
+const LEAD_ONLY = 'Only the organisation owner or admin can create, rename or retire a Circle.';
+
+export default function CirclesTab() {
+  const { user } = useAuth();
+  const { isAdmin } = useRole();
+  const { memberships, roleFor, loading: orgLoading } = useOrgRole();
+
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [orgId, setOrgId] = useState<string>('');
+  const [circles, setCircles] = useState<CircleRow[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [members, setMembers] = useState<PickableMember[]>([]);
+  const [available, setAvailable] = useState<PickableMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [newName, setNewName] = useState('');
+  const [renameTo, setRenameTo] = useState('');
+
+  const createGuard = useSubmitGuard();
+  const renameGuard = useSubmitGuard();
+  const deleteGuard = useSubmitGuard();
+
+  // Platform admin manages every organisation; everyone else only the ones
+  // where they hold owner / admin / manager.
+  const isLead = isAdmin || ['owner', 'admin'].includes(roleFor(orgId) ?? '');
+  const canEditMembers = isLead || roleFor(orgId) === 'manager';
+
+  useEffect(() => {
+    if (orgLoading) return;
+    (async () => {
+      if (isAdmin) {
+        const { data } = await supabase.from('organisations').select('id, name').order('name').limit(200);
+        setOrgs((data as { id: string; name: string }[]) ?? []);
+      } else {
+        setOrgs(
+          memberships
+            .filter((m) => ['owner', 'admin', 'manager'].includes(m.role))
+            .map((m) => ({ id: m.org_id, name: m.org_name })),
+        );
+      }
+    })();
+  }, [isAdmin, memberships, orgLoading]);
+
+  useEffect(() => {
+    if (!orgId && orgs.length) setOrgId(orgs[0].id);
+  }, [orgs, orgId]);
+
+  const loadCircles = useCallback(async () => {
+    if (!orgId) return;
+    setLoading(true);
+    const { data } = await supabase
+      .from('circles')
+      .select('id, org_id, name, kind, is_system')
+      .eq('org_id', orgId)
+      .eq('is_deleted', false)
+      .order('created_at');
+    const rows = (data as CircleRow[]) ?? [];
+    setCircles(rows);
+
+    if (rows.length) {
+      const { data: mem } = await supabase
+        .from('circle_members')
+        .select('circle_id')
+        .in('circle_id', rows.map((r) => r.id))
+        .limit(5000);
+      const next: Record<string, number> = {};
+      ((mem as { circle_id: string }[]) ?? []).forEach((m) => {
+        next[m.circle_id] = (next[m.circle_id] ?? 0) + 1;
+      });
+      setCounts(next);
+    } else {
+      setCounts({});
+    }
+    setActiveId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : rows[0]?.id ?? null));
+    setLoading(false);
+  }, [orgId]);
+
+  useEffect(() => { void loadCircles(); }, [loadCircles]);
+
+  // Candidate pool: staff accounts and entity records.
+  useEffect(() => {
+    (async () => {
+      const [{ data: people }, { data: entities }] = await Promise.all([
+        supabase.from('profiles_public').select('user_id, display_name').limit(500),
+        supabase
+          .from('settings_entities')
+          .select('id, entity_name, entity_type, city')
+          .eq('is_deleted', false)
+          .limit(500),
+      ]);
+      const pool: PickableMember[] = [
+        ...(((people as { user_id: string; display_name: string | null }[]) ?? []).map((p) => ({
+          id: p.user_id,
+          type: 'user' as const,
+          label: p.display_name || p.user_id.slice(0, 8),
+          tag: 'Account',
+        }))),
+        ...(((entities as { id: string; entity_name: string | null; entity_type: string | null; city: string | null }[]) ?? []).map((e) => ({
+          id: e.id,
+          type: 'entity' as const,
+          label: e.entity_name || e.id.slice(0, 8),
+          tag: [e.entity_type, e.city].filter(Boolean).join(' · '),
+        }))),
+      ];
+      setAvailable(pool);
+    })();
+  }, []);
+
+  const loadMembers = useCallback(async () => {
+    if (!activeId) { setMembers([]); return; }
+    const { data } = await supabase
+      .from('circle_members')
+      .select('member_type, member_id')
+      .eq('circle_id', activeId)
+      .limit(1000);
+    const rows = ((data as { member_type: string; member_id: string }[]) ?? []).map((r) => {
+      const known = available.find((a) => a.id === r.member_id && a.type === r.member_type);
+      return known ?? { id: r.member_id, type: r.member_type as PickableMember['type'], label: r.member_id.slice(0, 8), tag: 'Unresolved' };
+    });
+    setMembers(rows);
+  }, [activeId, available]);
+
+  useEffect(() => { void loadMembers(); }, [loadMembers]);
+
+  const active = useMemo(() => circles.find((c) => c.id === activeId) ?? null, [circles, activeId]);
+  useEffect(() => { setRenameTo(active?.name ?? ''); }, [active?.id, active?.name]);
+
+  const createCircle = () =>
+    createGuard.run(async () => {
+      const name = newName.trim();
+      if (!name) { toast.error('Give the Circle a name.'); return; }
+      const { error } = await supabase.from('circles').insert({ org_id: orgId, name, kind: 'custom', created_by: user?.id ?? null });
+      if (error) { toast.error(error.message); return; }
+      setNewName('');
+      toast.success(`Circle "${name}" created.`);
+      await loadCircles();
+    });
+
+  const renameCircle = () =>
+    renameGuard.run(async () => {
+      if (!active) return;
+      const name = renameTo.trim();
+      if (!name || name === active.name) return;
+      const { data, error } = await supabase.from('circles').update({ name }).eq('id', active.id).select('id');
+      if (error) { toast.error(error.message); return; }
+      if (!data?.length) { toast.error('Refused — you may not rename this Circle.'); return; }
+      toast.success('Circle renamed.');
+      await loadCircles();
+    });
+
+  const retireCircle = () =>
+    deleteGuard.run(async () => {
+      if (!active) return;
+      const { data, error } = await supabase.from('circles').update({ is_deleted: true }).eq('id', active.id).select('id');
+      if (error) { toast.error(error.message); return; }
+      if (!data?.length) { toast.error('Refused — you may not retire this Circle.'); return; }
+      toast.success(`Circle "${active.name}" retired.`);
+      setActiveId(null);
+      await loadCircles();
+    });
+
+  const addMember = async (m: PickableMember) => {
+    if (!activeId) return;
+    const { error } = await supabase
+      .from('circle_members')
+      .insert({ circle_id: activeId, member_type: m.type, member_id: m.id, added_by: user?.id ?? null });
+    if (error) { toast.error(error.message); return; }
+    setMembers((cur) => [...cur, m]);
+    setCounts((c) => ({ ...c, [activeId]: (c[activeId] ?? 0) + 1 }));
+  };
+
+  const removeMember = async (m: PickableMember) => {
+    if (!activeId) return;
+    const { data, error } = await supabase
+      .from('circle_members')
+      .delete()
+      .eq('circle_id', activeId)
+      .eq('member_type', m.type)
+      .eq('member_id', m.id)
+      .select('id');
+    if (error) { toast.error(error.message); return; }
+    if (!data?.length) { toast.error('Refused — you may not change this Circle.'); return; }
+    setMembers((cur) => cur.filter((x) => !(x.id === m.id && x.type === m.type)));
+    setCounts((c) => ({ ...c, [activeId]: Math.max(0, (c[activeId] ?? 1) - 1) }));
+  };
+
+  if (!orgLoading && orgs.length === 0) {
+    return <p className="text-sm text-muted-foreground">You do not administer any organisation, so there are no Circles to manage.</p>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-[220px]">
+          <Label className="text-xs">Organisation</Label>
+          <Select value={orgId} onValueChange={setOrgId}>
+            <SelectTrigger className="h-9"><SelectValue placeholder="Choose an organisation" /></SelectTrigger>
+            <SelectContent>
+              {orgs.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="min-w-[220px] flex-1">
+          <Label className="text-xs">New Circle</Label>
+          <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Aligner Design Team" className="h-9" />
+        </div>
+        <SubmitButton
+          busy={createGuard.busy}
+          notPermitted={!isLead}
+          notPermittedReason={LEAD_ONLY}
+          onClick={createCircle}
+        >
+          Create Circle
+        </SubmitButton>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(240px,320px)_1fr]">
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Circles</CardTitle></CardHeader>
+          <CardContent className="space-y-1">
+            {loading ? (
+              <p className="text-xs text-muted-foreground">Loading…</p>
+            ) : circles.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No Circles yet in this organisation.</p>
+            ) : (
+              circles.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setActiveId(c.id)}
+                  className={`flex w-full items-center gap-2 rounded border px-2.5 py-2 text-left text-sm hover:bg-muted/60 ${c.id === activeId ? 'border-primary/40 bg-primary/5' : ''}`}
+                >
+                  <CircleDot className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  {c.kind && <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{c.kind}</Badge>}
+                  <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
+                    <Users className="h-3 w-3" />{counts[c.id] ?? 0}
+                  </Badge>
+                </button>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">{active ? active.name : 'Select a Circle'}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!active ? (
+              <p className="text-xs text-muted-foreground">Choose a Circle on the left, or create one above.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-[200px] flex-1">
+                    <Label className="text-xs">Name</Label>
+                    <Input value={renameTo} onChange={(e) => setRenameTo(e.target.value)} className="h-9" disabled={!isLead} />
+                  </div>
+                  <SubmitButton
+                    variant="outline"
+                    busy={renameGuard.busy}
+                    notPermitted={!isLead}
+                    notPermittedReason={LEAD_ONLY}
+                    onClick={renameCircle}
+                  >
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" /> Save name
+                  </SubmitButton>
+                  <SubmitButton
+                    variant="destructive"
+                    busy={deleteGuard.busy}
+                    notPermitted={!isLead}
+                    notPermittedReason={LEAD_ONLY}
+                    onClick={retireCircle}
+                  >
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete Circle
+                  </SubmitButton>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Deleting marks the Circle as deleted and hides it. Nothing is erased, so it can be brought back.
+                </p>
+
+                <TwoPaneMemberPicker
+                  available={available}
+                  selected={members}
+                  onAdd={addMember}
+                  onRemove={removeMember}
+                  canEdit={canEditMembers}
+                  notPermittedReason="Only an owner, admin or manager of this organisation can change its Circles."
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Membership of a Circle never grants access to clinical records. What a Circle may hand out is
+                  set separately, in the next step of this rollout.
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

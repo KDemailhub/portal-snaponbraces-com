@@ -9,8 +9,9 @@ import { lazy, Suspense } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Building2, Users, ShieldCheck, BookUser, Link2 } from 'lucide-react';
+import { Building2, Users, ShieldCheck, BookUser, Link2, CircleDot } from 'lucide-react';
 import { useRole } from '@/hooks/useRole';
+import { useOrgRole } from '@/hooks/useOrgRole';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 const Organisations = lazy(() => import('@/pages/Organisations'));
@@ -18,8 +19,9 @@ const TeamManagement = lazy(() => import('@/pages/TeamManagement'));
 const AdminRolePermissions = lazy(() => import('@/pages/AdminRolePermissions'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const AdminIdentity = lazy(() => import('@/pages/AdminIdentity'));
+const CirclesTab = lazy(() => import('@/components/circles/CirclesTab'));
 
-type TabKey = 'organisations' | 'people' | 'access' | 'records' | 'identity';
+type TabKey = 'organisations' | 'people' | 'circles' | 'access' | 'records' | 'identity';
 
 const STEPS = [
   { n: 1, label: 'Organisation', tab: 'organisations' as TabKey },
@@ -31,6 +33,12 @@ const STEPS = [
 export default function WorkspaceSetup() {
   useDocumentTitle('Workspace Setup');
   const { isAdmin } = useRole();
+  const { memberships } = useOrgRole();
+  // Circles are managed by platform admins and by owner/admin/manager of an
+  // organisation. Everyone else never sees the tab; the database refuses them
+  // regardless.
+  const canSeeCircles =
+    isAdmin || memberships.some((m) => ['owner', 'admin', 'manager'].includes(m.role));
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const tab = ((params.get('tab') as TabKey) || 'organisations') as TabKey;
@@ -66,6 +74,7 @@ export default function WorkspaceSetup() {
         <TabsList className="flex-wrap">
           <TabsTrigger value="organisations" className="gap-1"><Building2 className="h-3.5 w-3.5" /> Organisations</TabsTrigger>
           {isAdmin && <TabsTrigger value="people" className="gap-1"><Users className="h-3.5 w-3.5" /> People</TabsTrigger>}
+          {canSeeCircles && <TabsTrigger value="circles" className="gap-1"><CircleDot className="h-3.5 w-3.5" /> Circles</TabsTrigger>}
           {isAdmin && <TabsTrigger value="access" className="gap-1"><ShieldCheck className="h-3.5 w-3.5" /> Access &amp; Roles</TabsTrigger>}
           {isAdmin && <TabsTrigger value="records" className="gap-1"><BookUser className="h-3.5 w-3.5" /> Records</TabsTrigger>}
           {isAdmin && <TabsTrigger value="identity" className="gap-1"><Link2 className="h-3.5 w-3.5" /> Identity Links</TabsTrigger>}
@@ -74,6 +83,7 @@ export default function WorkspaceSetup() {
         <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
           <TabsContent value="organisations" className="mt-4"><Organisations /></TabsContent>
           {isAdmin && <TabsContent value="people" className="mt-4"><TeamManagement /></TabsContent>}
+          {canSeeCircles && <TabsContent value="circles" className="mt-4"><CirclesTab /></TabsContent>}
           {isAdmin && (
             <TabsContent value="access" className="mt-4">
               <AdminRolePermissions />

@@ -7657,6 +7657,11 @@ export type Database = {
           row_id: string
         }[]
       }
+      circle_test_cleanup: { Args: { _circle: string }; Returns: undefined }
+      circle_test_manager_link: {
+        Args: { _create: boolean; _org: string; _user: string }
+        Returns: string
+      }
       circle_turn1_selftest: {
         Args: never
         Returns: {
