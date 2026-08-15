@@ -12,7 +12,7 @@
  * confused user.
  */
 import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -152,6 +152,9 @@ export default function OrganisationDetail() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // One row per person; strongest org role wins (see collapsePeople).
+  const shownPeople = useMemo(() => collapsePeople(people), [people]);
+
   if (orgRoleLoading) return null;
   if (!mayAdminister) {
     return (
@@ -261,7 +264,7 @@ export default function OrganisationDetail() {
               <div><div className="text-muted-foreground text-xs">Slug</div>{org.slug || '—'}</div>
               <div><div className="text-muted-foreground text-xs">Kind</div><span className="capitalize">{org.kind}</span></div>
               <div><div className="text-muted-foreground text-xs">Default tenant</div>{org.is_default ? 'Yes' : 'No'}</div>
-              <div><div className="text-muted-foreground text-xs">People linked</div>{people.length}</div>
+              <div><div className="text-muted-foreground text-xs">People linked</div>{shownPeople.length}</div>
               <div><div className="text-muted-foreground text-xs">Modules enabled</div>{modules.filter((m) => m.enabled).length} of {modules.length}</div>
             </CardContent>
           </Card>
@@ -279,7 +282,7 @@ export default function OrganisationDetail() {
               </p>
             </CardHeader>
             <CardContent>
-              {people.length === 0 ? (
+              {shownPeople.length === 0 ? (
                 <EmptyState
                   icon={Users}
                   title="No one is linked to this organisation"
@@ -299,8 +302,8 @@ export default function OrganisationDetail() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {people.map((x) => (
-                      <TableRow key={`${x.user_id}-${x.linked_entity_name}`}>
+                    {shownPeople.map((x) => (
+                      <TableRow key={x.user_id}>
                         <TableCell>
                           <div className="font-medium">{x.display_name || x.email || x.user_id.slice(0, 8)}</div>
                           {x.email && <div className="text-xs text-muted-foreground">{x.email}</div>}
@@ -308,7 +311,10 @@ export default function OrganisationDetail() {
                         <TableCell>{x.global_role ? <Badge variant="secondary">{x.global_role}</Badge> : <Badge variant="outline">none</Badge>}</TableCell>
                         <TableCell>{x.org_role || '—'}</TableCell>
                         <TableCell>{x.is_primary ? 'Yes' : 'No'}</TableCell>
-                        <TableCell className="text-sm">{x.linked_entity_name || '—'}<div className="text-xs text-muted-foreground">{x.linked_via}</div></TableCell>
+                        <TableCell className="text-sm">
+                          {x.linked_entity_name || '—'}
+                          <div className="text-xs text-muted-foreground">{x.linked_paths.length > 1 ? x.linked_paths.join(' + ') : x.linked_via}</div>
+                        </TableCell>
                         <TableCell className="text-right">
                           {x.projects_visible === 0 ? (
                             <Badge variant="destructive" className="gap-1"><TriangleAlert className="h-3 w-3" />0</Badge>
