@@ -7837,6 +7837,7 @@ export type Database = {
           module: string
         }[]
       }
+      org_lead_of: { Args: { _org: string; _user: string }; Returns: boolean }
       org_module_enabled: {
         Args: { _module: string; _org: string; _user?: string }
         Returns: boolean
