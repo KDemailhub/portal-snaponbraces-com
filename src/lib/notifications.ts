@@ -385,6 +385,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
             .from('entity_users')
             .select('user_id')
             .eq('entity_id', entityId)
+            .is('removed_at', null)
             .limit(1);
           if (entityLogins && entityLogins.length > 0) continue;
 

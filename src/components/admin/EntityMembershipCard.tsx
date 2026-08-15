@@ -38,7 +38,7 @@ export default function EntityMembershipCard() {
   const load = useCallback(async () => {
     setLoading(true);
     const [m, e, p] = await Promise.all([
-      supabase.from('entity_users').select('id, entity_id, user_id, role, is_primary').limit(2000),
+      supabase.from('entity_users').select('id, entity_id, user_id, role, is_primary').is('removed_at', null).limit(2000),
       supabase
         .from('settings_entities')
         .select('id, entity_name, entity_type, org_id')
