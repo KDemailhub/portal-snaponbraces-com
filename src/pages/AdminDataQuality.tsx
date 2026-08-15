@@ -339,6 +339,26 @@ const checks: Check[] = [
   },
 ];
 
+checks.push({
+  key: 'circle_orphans',
+  title: 'Circle rows pointing at something deleted',
+  description:
+    'Circle members and Circle resources reference their target by id without a database foreign key (the same row can point at a user, an entity or a project). This check reports any row whose target no longer exists, so a stale reference is visible rather than silent.',
+  severity: 'warning',
+  icon: FileWarning,
+  run: async () => {
+    const { data } = await supabase.rpc('circle_integrity_report' as never);
+    const rows = (data as unknown as any[] | null) ?? [];
+    return {
+      count: rows.length,
+      samples: rows.slice(0, 5).map((r: any) => ({
+        id: r.row_id,
+        label: `${r.circle_name ?? r.circle_id?.slice(0, 8)} · ${r.kind} ${r.ref_type} ${String(r.ref_id).slice(0, 8)} missing`,
+      })),
+    };
+  },
+});
+
 type RowState = {
   loading: boolean;
   error?: string;

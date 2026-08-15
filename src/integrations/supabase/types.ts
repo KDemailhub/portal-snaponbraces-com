@@ -1567,6 +1567,129 @@ export type Database = {
           },
         ]
       }
+      circle_members: {
+        Row: {
+          added_by: string | null
+          circle_id: string
+          created_at: string
+          id: string
+          member_id: string
+          member_type: string
+          updated_at: string
+        }
+        Insert: {
+          added_by?: string | null
+          circle_id: string
+          created_at?: string
+          id?: string
+          member_id: string
+          member_type: string
+          updated_at?: string
+        }
+        Update: {
+          added_by?: string | null
+          circle_id?: string
+          created_at?: string
+          id?: string
+          member_id?: string
+          member_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "circle_members_circle_id_fkey"
+            columns: ["circle_id"]
+            isOneToOne: false
+            referencedRelation: "circles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      circle_resources: {
+        Row: {
+          added_by: string | null
+          circle_id: string
+          created_at: string
+          id: string
+          resource_id: string
+          resource_type: string
+          updated_at: string
+        }
+        Insert: {
+          added_by?: string | null
+          circle_id: string
+          created_at?: string
+          id?: string
+          resource_id: string
+          resource_type: string
+          updated_at?: string
+        }
+        Update: {
+          added_by?: string | null
+          circle_id?: string
+          created_at?: string
+          id?: string
+          resource_id?: string
+          resource_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "circle_resources_circle_id_fkey"
+            columns: ["circle_id"]
+            isOneToOne: false
+            referencedRelation: "circles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      circles: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_deleted: boolean
+          is_system: boolean
+          kind: string
+          name: string
+          org_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_deleted?: boolean
+          is_system?: boolean
+          kind?: string
+          name: string
+          org_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_deleted?: boolean
+          is_system?: boolean
+          kind?: string
+          name?: string
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "circles_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clinical_codes: {
         Row: {
           category: string
@@ -7521,6 +7644,26 @@ export type Database = {
       check_quick_capture_rate: {
         Args: { _limit?: number; _user_id: string }
         Returns: boolean
+      }
+      circle_integrity_report: {
+        Args: never
+        Returns: {
+          circle_id: string
+          circle_name: string
+          kind: string
+          org_id: string
+          ref_id: string
+          ref_type: string
+          row_id: string
+        }[]
+      }
+      circle_turn1_selftest: {
+        Args: never
+        Returns: {
+          check_name: string
+          detail: string
+          passed: boolean
+        }[]
       }
       claim_pending_events: {
         Args: { _limit?: number }
