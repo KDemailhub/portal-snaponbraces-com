@@ -232,7 +232,19 @@ export async function seedTestWorld(admin: any, actorId: string) {
   /* ---------- 13. appointments ---------- */
   await ensure(admin, counts, 'appointments', { patient_id: pA.id, notes: 'TEST DATA — completed past visit' }, { provider_id: authUsers['doctor'], appointment_date: day(-7), start_time: '10:00', duration_minutes: 30, type: 'consultation', status: 'completed', provider_name: entDoctor.entity_name, doctor_entity_id: entDoctor.id });
   const appt = await ensure(admin, counts, 'appointments', { patient_id: pB.id, notes: 'TEST DATA — confirmed upcoming visit' }, { provider_id: authUsers['doctor'], appointment_date: day(3), start_time: '11:00', duration_minutes: 45, type: 'review', status: 'confirmed', provider_name: entDoctor.entity_name, doctor_entity_id: entDoctor.id });
-  await ensure(admin, counts, 'appointment_change_requests', { appointment_id: appt.id, reason: 'TEST DATA — patient asked to move later' }, { requested_by: authUsers['coordinator'], request_type: 'reschedule', status: 'pending', proposed_date: day(5), proposed_start_time: '15:00' }).catch?.(() => {});
+  await ensure(admin, counts, 'appointment_change_requests', { appointment_id: appt.id, reason: 'TEST DATA — patient asked to move later' }, {
+    requested_by: authUsers['coordinator'], requester_kind: 'staff', request_type: 'reschedule', status: 'pending',
+    proposed_start: `${day(5)}T15:00:00Z`, proposed_end: `${day(5)}T15:45:00Z`,
+  });
+
+  /* ---------- 13b. consent ---------- */
+  const { data: tpl } = await admin.from('consent_templates').select('id,name').limit(1);
+  await ensure(admin, counts, 'signed_consents', { patient_id: pA.id, template_name: 'ZZ TEST Consent Template' }, {
+    template_id: tpl?.[0]?.id ?? null,
+    rendered_html: '<p>TEST DATA — signed consent placeholder.</p>',
+    signer_name: 'Test Patient One (TEST)', signer_email: testEmail('doctor'),
+    content_hash: 'zz-test-consent-hash', signed_at: iso(-6), signed_by: authUsers['doctor'], tier: 'otp',
+  });
 
   /* ---------- 14. comms, tasks, captures ---------- */
   await ensure(admin, counts, 'tasks', { patient_id: pA.id, title: 'TEST task — chase records' }, { description: 'TEST DATA', assigned_to: authUsers['coordinator'], due_date: day(2), status: 'pending', created_by: actorId });
