@@ -7,6 +7,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
+import { useOrgRole } from '@/hooks/useOrgRole';
 import { useRole } from '@/hooks/useRole';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -26,6 +27,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ onClose }: SidebarProps) {
+  const { isAnyOrgLead } = useOrgRole();
   const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient, role, loading: roleLoading } = useRole();
   const { user, signOut } = useAuth();
   const { effectiveUserId, isImpersonating } = useEffectiveUser();
@@ -221,7 +223,9 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const adminGroups: Array<{ label: string; links: Array<{ to: string; icon: any; label: string; show: boolean; badge?: number; badgeTone?: 'destructive'|'warning'|'info' }> }> = [
     { label: 'Workspace', links: [
       { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
-      { to: '/organisations', icon: Building2, label: 'Organisations', show: isAdmin },
+      // An organisation owner/admin reaches their OWN organisation here on an
+      // ordinary global role; the list and every tab scope themselves.
+      { to: '/organisations', icon: Building2, label: 'Organisations', show: isAdmin || isAnyOrgLead },
       { to: '/admin/signup-requests', icon: UserCog, label: 'Signup Requests', show: isAdmin, badge: pendingSignupRequests, badgeTone: 'warning' as const },
       { to: '/admin/roles', icon: ShieldCheck, label: 'Roles & Permissions', show: isAdmin },
       { to: '/admin/permissions-matrix', icon: ShieldCheck, label: 'Permissions Matrix', show: isAdmin },
