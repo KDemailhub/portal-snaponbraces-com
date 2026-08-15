@@ -41,6 +41,7 @@ interface TeamMember {
 
 export default function TeamManagement() {
   const { user } = useAuth();
+  const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { startImpersonation } = useImpersonation();
   const [members, setMembers] = useState<TeamMember[]>([]);
