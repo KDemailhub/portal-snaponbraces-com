@@ -2830,6 +2830,8 @@ export type Database = {
           id: string
           is_primary: boolean
           org_id: string | null
+          removed_at: string | null
+          removed_by: string | null
           role: string | null
           updated_at: string
           user_id: string | null
@@ -2840,6 +2842,8 @@ export type Database = {
           id?: string
           is_primary?: boolean
           org_id?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
           role?: string | null
           updated_at?: string
           user_id?: string | null
@@ -2850,6 +2854,8 @@ export type Database = {
           id?: string
           is_primary?: boolean
           org_id?: string | null
+          removed_at?: string | null
+          removed_by?: string | null
           role?: string | null
           updated_at?: string
           user_id?: string | null
@@ -7848,6 +7854,14 @@ export type Database = {
           projects_visible: number
           user_id: string
         }[]
+      }
+      org_remove_member: {
+        Args: { _org: string; _reason?: string; _user: string }
+        Returns: Json
+      }
+      org_revoke_assignment: {
+        Args: { _assignment: string; _reason?: string }
+        Returns: Json
       }
       org_role_of: { Args: { _org: string; _user: string }; Returns: string }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
