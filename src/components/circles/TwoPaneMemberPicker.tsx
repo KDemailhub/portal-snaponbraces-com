@@ -97,7 +97,9 @@ export default function TwoPaneMemberPicker({
         <div className="truncate text-xs font-medium">{m.label}</div>
         {m.tag && <div className="truncate text-[10px] text-muted-foreground">{m.tag}</div>}
       </div>
-      <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{m.type}</Badge>
+      <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">
+        {m.type === 'kb_document' ? 'knowledge' : m.type}
+      </Badge>
       {canEdit ? (
         <Button
           type="button"
