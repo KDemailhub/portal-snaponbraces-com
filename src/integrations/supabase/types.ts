@@ -7325,6 +7325,18 @@ export type Database = {
     Functions: {
       _portal_care_team: { Args: { _patient_id: string }; Returns: string[] }
       _slugify: { Args: { txt: string }; Returns: string }
+      access_parity_probe: {
+        Args: never
+        Returns: {
+          action: string
+          granted: boolean
+          kind: string
+          module: string
+          patient_id: string
+          resource: string
+          user_id: string
+        }[]
+      }
       access_parity_take: {
         Args: { _label: string }
         Returns: {
