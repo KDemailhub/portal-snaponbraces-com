@@ -42,7 +42,6 @@ export default function WorkspaceSetup() {
       <PageHeader
         title="Workspace Setup"
         description="Organisation, its owner, its people and their access — in that order."
-        icon={Building2}
       />
 
       {isAdmin && (
