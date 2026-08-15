@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Search, Plus, X, Lock } from 'lucide-react';
 
-export type MemberType = 'user' | 'entity' | 'patient';
+export type MemberType = 'user' | 'entity' | 'patient' | 'tool' | 'kb_document';
 
 export interface PickableMember {
   id: string;
@@ -26,11 +26,19 @@ export interface PickableMember {
   tag?: string | null;
 }
 
-const TYPE_FILTERS: { key: 'all' | MemberType; label: string; disabled?: boolean; reason?: string }[] = [
+export type TypeFilter = { key: 'all' | MemberType; label: string; disabled?: boolean; reason?: string };
+
+export const MEMBER_FILTERS: TypeFilter[] = [
   { key: 'all', label: 'All' },
   { key: 'user', label: 'People' },
   { key: 'entity', label: 'Entities' },
   { key: 'patient', label: 'Patients', disabled: true, reason: 'Patients join Circles in a later turn.' },
+];
+
+export const RESOURCE_FILTERS: TypeFilter[] = [
+  { key: 'all', label: 'All' },
+  { key: 'tool', label: 'Tools' },
+  { key: 'kb_document', label: 'Knowledge' },
 ];
 
 interface Props {
@@ -42,6 +50,11 @@ interface Props {
   /** When false, both panes are read-only (no add/remove buttons). */
   canEdit?: boolean;
   notPermittedReason?: string;
+  /** Type tabs. Defaults to the member set; pass RESOURCE_FILTERS for resources. */
+  filters?: TypeFilter[];
+  searchPlaceholder?: string;
+  rightLabel?: string;
+  emptyRight?: string;
 }
 
 export default function TwoPaneMemberPicker({
@@ -52,6 +65,10 @@ export default function TwoPaneMemberPicker({
   loading = false,
   canEdit = true,
   notPermittedReason = 'You do not have permission to change this Circle.',
+  filters = MEMBER_FILTERS,
+  searchPlaceholder = 'Search people and entities…',
+  rightLabel = 'In this Circle',
+  emptyRight = 'No members yet.',
 }: Props) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState<'all' | MemberType>('all');
@@ -80,7 +97,9 @@ export default function TwoPaneMemberPicker({
         <div className="truncate text-xs font-medium">{m.label}</div>
         {m.tag && <div className="truncate text-[10px] text-muted-foreground">{m.tag}</div>}
       </div>
-      <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{m.type}</Badge>
+      <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">
+        {m.type === 'kb_document' ? 'knowledge' : m.type}
+      </Badge>
       {canEdit ? (
         <Button
           type="button"
@@ -111,12 +130,12 @@ export default function TwoPaneMemberPicker({
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search people and entities…"
+            placeholder={searchPlaceholder}
             className="h-9 pl-8 text-sm"
           />
         </div>
         <div className="flex items-center gap-1">
-          {TYPE_FILTERS.map((f) =>
+          {filters.map((f) =>
             f.disabled ? (
               <Tooltip key={f.key}>
                 <TooltipTrigger asChild>
@@ -158,10 +177,10 @@ export default function TwoPaneMemberPicker({
           </ScrollArea>
         </div>
         <div>
-          <div className="mb-1 text-xs font-medium text-muted-foreground">In this Circle ({selected.length})</div>
+          <div className="mb-1 text-xs font-medium text-muted-foreground">{rightLabel} ({selected.length})</div>
           <ScrollArea className="h-64 rounded border">
             {right.length === 0 ? (
-              <div className="p-3 text-xs text-muted-foreground">No members yet.</div>
+              <div className="p-3 text-xs text-muted-foreground">{emptyRight}</div>
             ) : (
               <ul className="divide-y">{right.map((m) => row(m, 'remove'))}</ul>
             )}

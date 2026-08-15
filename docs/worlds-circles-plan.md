@@ -67,6 +67,20 @@ Under Workspace Setup, new tab. Create, rename, add/remove members with a two-pa
 The safest possible first real use: non-clinical, non-financial. `tools` and `kb_documents` gain `org_id` (1 and 0 rows — free) and circle-based visibility. A tool assigned to a Circle is reachable by its members.
 *Parity: zero change on patient access; tool access newly granted, listed explicitly.*
 
+*Turn 3 — as built.* `org_id` added to both tables as a real reference to
+`organisations`; NULL means platform default and stays visible to every World.
+`kb_documents.org_scope` (0 rows, 0 readers) was DROPPED in the same migration
+rather than left documented-as-retired and alive. `can_use_tool` gained exactly
+one extra branch before its final `RETURN false`, joining
+`circle_resources.resource_id → tools.id` (the Turn 1 trigger validates that
+resource type against `tools.id`, so the key matches) and resolving membership
+through the single helper `circle_has_member`, which covers a person listed
+directly and a person belonging to a listed entity (Decision 1, Option A). A
+resource owned by one World is never granted through another World's Circle.
+*Proof recorded: `can_use_tool` returned false for a Circle-granted tool before
+the change and true after; parity `pre_turn3`/`post_turn3` byte-identical
+(permission 199/1152, project 48/352).*
+
 **Turn 4 · Auto-Circle from entity**
 When a clinic/lab/company entity is created, optionally auto-create a matching Circle, as SuiteDash does. Adding a person to the entity adds them to the Circle. Retroactive backfill button for existing entities.
 *This is what replaces manual assignment — the source of the four dead assignments in live data.*
