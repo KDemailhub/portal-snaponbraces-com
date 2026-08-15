@@ -243,7 +243,7 @@ export async function seedTestWorld(admin: any, actorId: string) {
     template_id: tpl?.[0]?.id ?? null,
     rendered_html: '<p>TEST DATA — signed consent placeholder.</p>',
     signer_name: 'Test Patient One (TEST)', signer_email: testEmail('doctor'),
-    content_hash: 'zz-test-consent-hash', signed_at: iso(-6), signed_by: authUsers['doctor'], tier: 'otp',
+    content_hash: 'zz-test-consent-hash', signed_at: iso(-6), signed_by: authUsers['doctor'], tier: 2,
   });
 
   /* ---------- 14. comms, tasks, captures ---------- */
