@@ -288,30 +288,32 @@ const checks: Check[] = [
   },
   {
     key: 'plans_no_phases',
-    title: 'Treatment plans with no phases',
-    description: 'Finalized treatment plans that have zero phases scheduled.',
+    title: 'Finalized plans not attached to a phase',
+    description: 'Finalized treatment plans whose parent phase is missing or deleted — they never appear in the project timeline.',
     severity: 'info',
     icon: FileWarning,
     run: async () => {
       const { data: plans } = await (supabase as any)
         .from('treatment_plans')
-        .select('id, patient_id, name, status')
-        .eq('status', 'finalized')
+        .select('id, phase_id, plan_name')
+        .eq('is_finalized', true)
+        .eq('is_deleted', false)
         .limit(200);
       if (!plans || plans.length === 0) return { count: 0, samples: [] };
-      const ids = plans.map((p: any) => p.id);
+      const phaseIds = Array.from(new Set(plans.map((p: any) => p.phase_id).filter(Boolean)));
       const { data: phaseRows } = await (supabase as any)
         .from('phases')
-        .select('treatment_plan_id')
-        .in('treatment_plan_id', ids);
-      const withPhases = new Set((phaseRows ?? []).map((r: any) => r.treatment_plan_id));
-      const offenders = plans.filter((p: any) => !withPhases.has(p.id));
+        .select('id, patient_id')
+        .in('id', phaseIds.length ? phaseIds : ['00000000-0000-0000-0000-000000000000'])
+        .eq('is_deleted', false);
+      const livePhases = new Map((phaseRows ?? []).map((r: any) => [r.id, r.patient_id]));
+      const offenders = plans.filter((p: any) => !p.phase_id || !livePhases.has(p.phase_id));
       return {
         count: offenders.length,
         samples: offenders.slice(0, 5).map((p: any) => ({
           id: p.id,
-          label: `${p.name ?? 'Plan'} · ${p.id.slice(0, 8)}`,
-          to: p.patient_id ? `/patient/${p.patient_id}?tab=clinical` : undefined,
+          label: `${p.plan_name ?? 'Plan'} · ${p.id.slice(0, 8)}`,
+          to: `/plan/${p.id}`,
         })),
       };
     },

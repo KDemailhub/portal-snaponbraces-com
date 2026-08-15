@@ -94,7 +94,7 @@ export default function WorkspaceForceGraph() {
           .select('id, invoice_number, status, balance_due, patient_id')
           .eq('is_deleted', false).or(EXCLUDE_ESTIMATES).order('updated_at', { ascending: false }).limit(PER_RING) : empty,
         seeInventory ? supabase.from('inventory_items')
-          .select('id, name, sku, quantity_on_hand').order('updated_at', { ascending: false }).limit(PER_RING) : empty,
+          .select('id, name, category, current_stock').eq('is_deleted', false).order('created_at', { ascending: false }).limit(PER_RING) : empty,
         supabase.rpc('get_my_inbox' as never, { _limit: PER_RING } as never).then(
           (r: { data: unknown }) => ({ data: Array.isArray(r?.data) ? (r.data as Array<Record<string, unknown>>) : [] }),
           () => ({ data: [] as Array<Record<string, unknown>> }),
@@ -138,9 +138,9 @@ export default function WorkspaceForceGraph() {
         if (parent) ls.push({ source: parent, target: id });
       });
 
-      ((inv.data ?? []) as Array<{ id: string; name: string|null; sku: string|null; quantity_on_hand: number|null }>).forEach((it) => {
+      ((inv.data ?? []) as Array<{ id: string; name: string|null; category: string|null; current_stock: number|null }>).forEach((it) => {
         const id = `inv-item:${it.id}`;
-        add({ id, ring: 'inventory', label: it.name || it.sku || 'Item', sub: `${it.quantity_on_hand ?? 0} on hand`, radius: 10, route: '/inventory' });
+        add({ id, ring: 'inventory', label: it.name || it.category || 'Item', sub: `${it.current_stock ?? 0} in stock`, radius: 10, route: '/inventory' });
       });
 
       ((inbox.data ?? []) as Array<Record<string, unknown>>).forEach((row, i) => {

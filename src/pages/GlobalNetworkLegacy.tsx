@@ -98,7 +98,7 @@ export default function GlobalNetwork() {
           .select('id, invoice_number, status, balance_due, amount_usd')
           .eq('is_deleted', false).or(EXCLUDE_ESTIMATES).order('updated_at', { ascending: false }).limit(LIMIT_PER_RING) : empty,
         seeInventory ? supabase.from('inventory_items')
-          .select('id, name, sku, quantity_on_hand').order('updated_at', { ascending: false }).limit(LIMIT_PER_RING) : empty,
+          .select('id, name, category, current_stock').eq('is_deleted', false).order('created_at', { ascending: false }).limit(LIMIT_PER_RING) : empty,
         supabase.rpc('get_my_inbox' as never, { _limit: LIMIT_PER_RING } as never).then(
           (r: any) => ({ data: Array.isArray(r?.data) ? r.data : [] }),
           () => ({ data: [] as any[] })
@@ -137,8 +137,8 @@ export default function GlobalNetwork() {
       });
       (inv.data ?? []).forEach((it: any) => out.push({
         key: `inv-item:${it.id}`, ring: 'inventory',
-        label: it.name || it.sku || 'Item',
-        sub: `${it.quantity_on_hand ?? 0} on hand`,
+        label: it.name || it.category || 'Item',
+        sub: `${it.current_stock ?? 0} in stock`,
         route: `/inventory`,
       }));
       (inbox.data ?? []).forEach((row: any, i: number) => out.push({
