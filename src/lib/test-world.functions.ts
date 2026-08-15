@@ -16,5 +16,5 @@ export const runTestWorld = createServerFn({ method: 'POST' })
     const result = data.action === 'seed'
       ? await seedTestWorld(supabaseAdmin, context.userId)
       : await removeTestWorld(supabaseAdmin);
-    return result as unknown as Record<string, unknown>;
+    return JSON.parse(JSON.stringify(result)) as { ok: boolean };
   });
