@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_shell/organisations/$id")({
     ],
   }),
   component: () => (
-    <ProtectedRoute requireAdmin>
+    <ProtectedRoute requireOrgLead>
       <OrganisationDetail />
     </ProtectedRoute>
   ),
