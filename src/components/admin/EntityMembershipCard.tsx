@@ -123,6 +123,10 @@ export default function EntityMembershipCard() {
           Decides what each signed-in person can see across organisations. A primary contact may also set that
           organisation&apos;s rate cards and settlement terms.
         </p>
+        <p className="text-xs text-muted-foreground">
+          If the record has a Circle of its own, linking someone here also adds them to it, and unlinking removes them
+          again. That affects shared tools and knowledge documents only — never projects, and never their login or role.
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">

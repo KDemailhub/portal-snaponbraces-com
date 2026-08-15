@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon, FileDown, Wrench, Activity, HeartPulse, ShieldCheck, BarChart3 } from 'lucide-react';
@@ -98,6 +99,8 @@ export default function Settings() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Turn 4 — a new record may also own a Circle. Ticked by default, never forced.
+  const [autoCircle, setAutoCircle] = useState(true);
 
   useEffect(() => {
     if (!roleLoading && !isAdmin) navigate('/');
@@ -116,6 +119,7 @@ export default function Settings() {
     setFormData(emptyForm());
     setEditingId(null);
     setShowForm(false);
+    setAutoCircle(true);
   };
 
   const saveEntity = async () => {
@@ -140,8 +144,19 @@ export default function Settings() {
       if (user) await logAction({ action: 'Entity Updated', target_type: 'settings_entity', target_id: editingId, target_name: payload.entity_name, user_id: user.id, user_name: user.email || '', details: `Updated ${activeTab}: ${payload.entity_name}` });
       toast.success('Updated');
     } else {
-      const { error } = await supabase.from('settings_entities').insert(payload);
+      const { data: created, error } = await supabase.from('settings_entities').insert(payload).select('id').single();
       if (error) { toast.error('Failed to add'); return; }
+      if (created?.id) {
+        if (autoCircle) {
+          const { data: circleId, error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: created.id });
+          if (cErr) toast.error(`Record saved, but its Circle was not created: ${cErr.message}`);
+          else if (!circleId) toast.info('Record saved. No Circle was created — this record has no organisation yet.');
+          else toast.success('Circle created for this record.');
+        } else {
+          // Record the refusal in the database so it is never quietly undone later.
+          await supabase.rpc('retire_entity_circle', { p_entity_id: created.id, p_reason: 'Declined at creation' });
+        }
+      }
       if (user) await logAction({ action: 'Entity Created', target_type: 'settings_entity', target_id: '', target_name: payload.entity_name, user_id: user.id, user_name: user.email || '', details: `Added ${activeTab}: ${payload.entity_name}` });
       toast.success('Added');
     }
@@ -230,6 +245,19 @@ export default function Settings() {
           <Textarea placeholder="Additional notes..." rows={2} value={formData.notes || ''} onChange={e => setFormData(p => ({ ...p, notes: e.target.value }))} />
         </div>
       </div>
+      {!editingId && (
+        <div className="flex items-start gap-2 rounded border p-3">
+          <Checkbox id="auto-circle" checked={autoCircle} onCheckedChange={(v) => setAutoCircle(v === true)} className="mt-0.5" />
+          <div className="space-y-0.5">
+            <Label htmlFor="auto-circle" className="text-xs">Also create a Circle for this record</Label>
+            <p className="text-[11px] text-muted-foreground">
+              Anyone linked to this record joins its Circle automatically, which is how they receive shared tools and
+              knowledge documents. It grants no access to projects or clinical records. You can delete the Circle later
+              and it will not come back.
+            </p>
+          </div>
+        </div>
+      )}
       <div className="flex gap-2">
         <Button onClick={saveEntity} disabled={!formData.entity_name.trim()} className="gap-1.5">
           <Save className="w-3.5 h-3.5" /> {editingId ? 'Update' : 'Add'}
