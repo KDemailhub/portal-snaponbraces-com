@@ -8,6 +8,7 @@ import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { canSee, ModuleKey } from '@/lib/role-modules';
 import { permModuleForNav } from '@/lib/org-modules';
 import { useOrgModules } from '@/hooks/useOrgModules';
+import { useOrgRole } from '@/hooks/useOrgRole';
 import { supabase } from '@/integrations/supabase/client';
 import NoAccessScreen from '@/components/NoAccessScreen';
 
@@ -25,6 +26,12 @@ interface Props {
    * single source of truth with the sidebar and MoreDrawer.
    */
   module?: ModuleKey;
+  /**
+   * Organisation-lead gate. Passes for a platform admin OR for anyone who is
+   * owner/admin of at least one organisation. Per-organisation scoping is done
+   * inside the screen (and enforced again in the database).
+   */
+  requireOrgLead?: boolean;
 }
 
 export default function ProtectedRoute({
@@ -34,11 +41,13 @@ export default function ProtectedRoute({
   moduleAccess,
   requirePermission,
   module,
+  requireOrgLead,
 }: Props) {
   const { user, loading: authLoading } = useAuth();
   const { isAdmin, role, loading: roleLoading } = useRole();
   const { can, loading: permLoading } = usePermissions();
   const { isModuleEnabled, loading: modulesLoading } = useOrgModules();
+  const { isAnyOrgLead, loading: orgRoleLoading } = useOrgRole();
   const location = useLocation();
 
   // Admin MFA enforcement gate. When the `admin_mfa_required` feature flag
@@ -74,6 +83,7 @@ export default function ProtectedRoute({
   // PageLoader (or the parent Layout shell) covers the screen so we don't
   // flash multiple loaders.
   if (authLoading || roleLoading || permLoading || modulesLoading || !mfaCheckDone) return null;
+  if (requireOrgLead && orgRoleLoading) return null;
 
   if (!user) return <Navigate to="/auth" replace />;
   if (mfaEnforcementRedirect) return <Navigate to="/profile?enroll_mfa=1" replace />;
@@ -91,6 +101,13 @@ export default function ProtectedRoute({
   }
 
   if (requireAdmin && !isAdmin) return <NoAccessScreen area="this admin area" requirement="requires an administrator account" />;
+  if (requireOrgLead && !isAdmin && !isAnyOrgLead)
+    return (
+      <NoAccessScreen
+        area="workspace setup"
+        requirement="requires being an owner or admin of an organisation"
+      />
+    );
   if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin)
     return <NoAccessScreen area="this section" />;
   if (module && !canSee(role, module))
