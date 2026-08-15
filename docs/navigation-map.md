@@ -144,7 +144,7 @@ Role vocabulary:
 |---|---|---|---|---|---|---|
 | `/admin/health` | System Health | `admin` | `owner`, `admin` | `Re-check` | — | stays |
 | `/admin/data-quality` | Data Quality | `admin` | `owner`, `admin` | reconciliation panel, unbilled register, unquoted register (read-only + register actions) | register actions need an unbilled procedure / unquoted plan option | linked record |
-| `/admin/identity` | Identity Links | `admin` | `owner`, `admin` | `Refresh`, `Link`, `Ignore` | a row in the identity review queue | stays |
+| `/admin/identity` | (off-nav — Workspace Setup tab `?tab=identity`) | `admin` | `owner`, `admin` | `Refresh`, `Link`, `Ignore` | a row in the identity review queue | stays |
 | `/admin/critical-transitions` | Critical Transitions | roles with the `critical-transitions` capability | `owner`, `admin` | alert list (read-only) | an open alert | stays |
 | `/audit-logs` | Activity Logs | `admin`, `coordinator`, `production`, `designer`, `dispatch`, `accounts`, `customer_agent` | all | tabs `Recent`, `Archived`, filters | — | stays |
 | `/admin/ai-usage` | (off-nav) | `admin` | `owner`, `admin` | `Refresh`, `Save cap` | — | stays |
