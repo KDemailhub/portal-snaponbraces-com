@@ -59,6 +59,36 @@ function fmt(ts: string | null) {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/**
+ * One person, one row. A member can resolve through this tenant twice — once
+ * as a direct org membership (org_id set) and once through an entity — which
+ * listed them as both `owner` and `member`. Collapse to the STRONGEST org role
+ * and keep every "linked via" path visible on that single row.
+ */
+const ORG_ROLE_RANK: Record<string, number> = { owner: 4, admin: 3, member: 2, viewer: 1 };
+
+function collapsePeople(rows: Person[]): Array<Person & { linked_paths: string[] }> {
+  const byUser = new Map<string, Person & { linked_paths: string[] }>();
+  for (const r of rows) {
+    const path = [r.linked_entity_name, r.linked_via].filter(Boolean).join(' · ') || (r.linked_via ?? '');
+    const seen = byUser.get(r.user_id);
+    if (!seen) {
+      byUser.set(r.user_id, { ...r, linked_paths: path ? [path] : [] });
+      continue;
+    }
+    if (path && !seen.linked_paths.includes(path)) seen.linked_paths.push(path);
+    const rank = (v: string | null) => ORG_ROLE_RANK[v ?? ''] ?? 0;
+    if (rank(r.org_role) > rank(seen.org_role)) {
+      seen.org_role = r.org_role;
+      seen.linked_via = r.linked_via;
+      seen.linked_entity_name = r.linked_entity_name;
+    }
+    seen.is_primary = seen.is_primary || r.is_primary;
+    seen.projects_visible = Math.max(seen.projects_visible, r.projects_visible);
+  }
+  return [...byUser.values()];
+}
+
 export default function OrganisationDetail() {
   const { id } = useParams<{ id: string }>();
   const orgId = id as string;
