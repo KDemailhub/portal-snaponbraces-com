@@ -1,85 +1,103 @@
-# Turn 2 — The Circle admin screen
+# Turn 3 — Resource assignment through Circles
 
-One turn. Create, rename, soft-delete a Circle; add and remove members with a
-two-pane picker. No resources — that is Turn 3.
+## Step 0 — Re-run Turn 1's proof under the new harness (before anything else)
 
-## What I found before planning (verified, not assumed)
+`circle_turn1_selftest` is already rewritten to run as a normal signed-in user with
+identity switching, and every Turn 1 check still lives inside it. I re-ran it at the end
+of Turn 2 and it returned 17/17 PASS — that run included all eight original Turn 1
+checks under the new harness, not the old elevated one.
 
-Two things need saying, because they change the work:
+So Step 0 is a confirmation run and a written statement of which of those 17 lines are
+the original 8, so the record is unambiguous. If any of them flips, I stop and report
+before touching anything else.
 
-**1. A manager currently cannot see a Circle at all.** The read policies from
-Turn 1 (`circles_read`, `circle_members_read`) allow only platform admin and
-org *leads* (owner/admin). The write policy on members already correctly
-includes manager. So as it stands a manager may write member rows they can
-never read — the screen would show them an empty list. Turn 2 widens the two
-read policies to include manager, and leaves the create/rename/delete policies
-exactly as they are (owner/admin only). This is a small, deliberate policy
-change and it is the reason a parity snapshot pair matters this turn.
+## What I found before planning (two things change the shape of this turn)
 
-**2. There is no two-pane picker in the codebase to reuse.** The closest thing
-is `UserMultiPicker` (one searchable list plus removable chips underneath) used
-by the roles screen. It is a users-only picker wired to `profiles_public` and
-cannot list entities, so it does not fit. I will build one shared
-`TwoPaneMemberPicker` and reuse `UserMultiPicker`'s proven internals — the
-same search box, type tabs, `ScrollArea` list rows, avatar/role/tag layout and
-50-row cap — rather than inventing a new visual language. It goes in
-`src/components/circles/` as a general component so Turn 3 (resources) can use
-the same one instead of a second picker.
+**1. `circle_resources` already accepts `tool` and `kb_document`.** The validation trigger
+written in Turn 1 covers both, plus product, inventory item, consent template and preset.
+Nothing to add there — only to prove it works end to end.
 
-## Authority — enforced in the database, not the screen
+**2. `kb_documents` already has a column called `org_scope` (text).** The table has zero
+rows, so nothing depends on it. Adding a second column named `org_id` would be exactly the
+duplicate-mechanism trap this project has already cleaned up twice. See the decision below.
 
-| Who | See tab | Add / remove members | Create · Rename · Delete |
-|---|---|---|---|
-| Platform admin | yes | yes | yes |
-| Org owner / org admin | yes | yes | yes |
-| Org manager | yes | yes | **refused** |
-| Everyone else | no | no | no |
+**Good news on the constraint you set:** tool access never passes through
+`can_access_patient`. Every route to a tool — the Tools page, the Tools Library, the tool
+viewer, and the signed-URL server function — reads the `tools` table through the caller's
+own permissions, and that table's read rule already ends in `can_use_tool(...)`. Extending
+that one function reaches every existing caller with no parallel path and no contact with
+patient access. Knowledge documents are the same story: search reads them through the
+caller's permissions, so one rule change covers it.
 
-A manager calling the API directly is refused create, rename and delete by the
-row policies themselves. Delete is a soft delete (`is_deleted = true`), so it
-runs as an UPDATE and is covered by the same owner/admin-only update policy —
-a manager cannot soft-delete either.
+## Two decisions I need from you
 
-## Screen
+### Decision 1 — What makes a person a member for tool purposes?
 
-New **Circles** tab in Workspace Setup, shown when you are platform admin or
-hold owner/admin/manager in at least one organisation.
+A Circle can hold people and entities (clinics, labs, companies). If a Circle grants a
+tool, who gets it?
 
-- Circle list per organisation, each row: name, kind, member count, and for a
-  lead the rename and delete actions. Soft-deleted circles are filtered out.
-- Selecting a circle opens the two-pane picker: **Available** left,
-  **In this circle** right, with one search box and a type filter of
-  `User` / `Entity` / `Patient`. Patient is visible but disabled, with a
-  tooltip: "Patients join Circles in a later turn."
-- Every mutating action uses `SubmitButton` with `useSubmitGuard`. For a
-  manager, Create / Rename / Delete render in the existing `notPermitted`
-  state — visible, locked, with a reason on hover — rather than hidden, so the
-  boundary is legible instead of mysterious.
+- **Option A (recommended): people listed directly, and people who belong to a listed
+  entity.** Add the clinic once and everyone at that clinic gets the tool. This is why
+  you can add entities at all, and it matches how project access already works.
+- **Option B: only people listed by name.** Simpler to reason about, but adding a clinic
+  to a Circle would then grant nothing, which will read as a bug.
 
-## Verification, live SQL, failing-first
+Either way this only decides who gets a *tool or a document*. It cannot widen patient or
+clinical access.
 
-1. `pre_turn2` / `post_turn2` parity snapshots. Expected: byte-identical. The
-   read-policy widening grants manager sight of Circles only; it touches no
-   project or module permission, so any difference is a bug and I will stop.
-2. Manager proof at the database level: as a manager, one member insert
-   succeeds, and create, rename and soft-delete are each refused. Run before
-   the policy change too, to show the refusals are real and not accidental.
-3. A non-lead, non-manager account reads zero circles.
-4. Admin → Data Quality Circle orphan check reads zero after test rows are
-   removed.
-5. `circle_turn1_selftest()` re-run, still 8 of 8, proving Turn 2 broke nothing.
+### Decision 2 — The knowledge-document column name
+
+- **Option A (recommended): add `org_id` to `kb_documents` and retire `org_scope`.**
+  `org_scope` is a loose text field with no rows behind it; `org_id` is a real reference to
+  an organisation, which is the convention every other table uses. I would document
+  `org_scope` as retired and leave it in place unused, rather than dropping a column in the
+  same turn as new work.
+- **Option B: keep `org_scope` and put the organisation reference in it.** No new column,
+  but it stays an unenforced text field — the exact shape that has bitten this project
+  before.
+
+## What gets built
+
+- `org_id` added to `tools` (1 row) and `kb_documents` (0 rows), as a real reference to an
+  organisation, nullable. **NULL means platform default — visible to every World**, the
+  standing rule. The single existing tool becomes NULL, so nobody's view changes today.
+- `can_use_tool` gains one extra branch: a tool assigned to a Circle the caller belongs to.
+  Existing branches (direct user, category, role) are untouched and keep their current
+  order, so anyone holding a direct assignment today is unaffected.
+- Organisation gating: a tool or document belonging to one organisation is not visible from
+  another. NULL rows stay visible to all.
+- Knowledge documents reachable through a Circle become visible to that Circle's members,
+  added to the existing read rule rather than replacing it.
+- Resource pane in the Circles tab: `TwoPaneMemberPicker` reused with a resource fetcher
+  (tools and knowledge documents), same search and type filter, SubmitButton for every
+  mutating action, `notPermitted` shown where it applies.
+- Authority: owner, admin and manager may assign and unassign resources. Creating,
+  renaming and deleting a Circle stays owner and admin. Enforced by the database, not the
+  screen — the existing `circle_resources_write` rule already covers this and will be
+  proven, not assumed.
+
+## Verification, live SQL, under the new harness
+
+Extending the self-test rather than writing a second one:
+
+- parity `pre_turn3` / `post_turn3` — expected byte-identical on both permission and
+  project access
+- a Circle member resolves the tool through `can_use_tool` and can read the row; a
+  non-member gets false and reads zero — as real signed-in users, not elevated
+- a direct `tool_assignment` still resolves after the change (regression guard)
+- a manager may assign and unassign a resource but still cannot create, rename or delete
+  the Circle
+- a tool belonging to one organisation is invisible from the other; a NULL-org tool is
+  visible from both
+- the Data Quality orphan check reads zero and the test leaves no rows behind
 
 ## Technical notes
 
-- Policy change: replace `circles_read` and `circle_members_read` predicates
-  with `has_role(admin) OR org_role_of(...) IN ('owner','admin','manager')`.
-  No change to insert/update/delete policies.
-- Soft delete follows the documented convention: `is_deleted` boolean, every
-  read filters `is_deleted = false`, and `scripts/lint-soft-delete.mjs` gets
-  `circles` added to its table map so a future query that forgets the filter
-  fails the lint.
-- Member counts come from one grouped count query on `circle_members`, not
-  N per-row queries.
-- Files: `src/components/circles/CirclesTab.tsx`,
-  `src/components/circles/TwoPaneMemberPicker.tsx`, one tab added to
-  `src/pages/WorkspaceSetup.tsx`, one line in the soft-delete lint map.
+- `can_use_tool` stays `SECURITY DEFINER STABLE` with a fixed search path; the new branch
+  joins `circle_resources` to `circles` to `circle_members`, filtered on `is_deleted = false`
+  and matching on `tools.id`, and is wrapped so a NULL never reads as true.
+- No change to `can_access_patient`, `can_access_plan`, or any clinical helper. If the
+  implementation turns out to need one, I stop and hand it to Turn 5.
+- `tools` and `kb_documents` gain `org_id uuid REFERENCES public.organisations(id)`, indexed.
+- Soft-delete registry and lint stay authoritative: the new query sites filter
+  `is_deleted`/`archived_at` per the documented convention.
