@@ -104,9 +104,13 @@ export default function EntityCircleBackfillPanel({ onApplied }: { onApplied?: (
                 <ul className="mt-2 space-y-1">
                   {items.map((r, i) => (
                     <li key={`${key}-${i}`} className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="font-medium">{r.subject}</span>
-                      <span className="text-muted-foreground">·</span>
-                      <span>{r.entity_name}</span>
+                      {r.subject && r.subject !== r.entity_name && (
+                        <>
+                          <span className="font-medium">{r.subject}</span>
+                          <span className="text-muted-foreground">·</span>
+                        </>
+                      )}
+                      <span className={r.subject === r.entity_name ? 'font-medium' : undefined}>{r.entity_name}</span>
                       {r.entity_type && (
                         <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{r.entity_type}</Badge>
                       )}
