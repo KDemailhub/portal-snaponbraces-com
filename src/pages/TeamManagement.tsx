@@ -252,12 +252,13 @@ export default function TeamManagement() {
                     <TableCell className="text-right text-xs text-muted-foreground">{formatDate(member.created_at)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-0.5">
-                        {member.user_id !== user?.id && member.role !== 'admin' && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => {
-                            startImpersonation(member.user_id, member.display_name, member.role);
+                        {/* View-as is platform-admin only, never another platform admin,
+                            never yourself. The database refuses all three regardless. */}
+                        {isAdmin && member.user_id !== user?.id && member.role !== 'admin' && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={async () => {
+                            await startImpersonation(member.user_id);
                             navigate('/');
-                            toast.success(`Now viewing as ${member.display_name}`);
-                          }} title="View as this user"><Eye className="w-3 h-3" /></Button>
+                          }} title="View as this user (read-only)"><Eye className="w-3 h-3" /></Button>
                         )}
                         {member.user_id !== user?.id && (
                           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setRoleMember(member); setNewRole(member.role); setRoleDialogOpen(true); }} title="Change role"><Shield className="w-3 h-3" /></Button>
