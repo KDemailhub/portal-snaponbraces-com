@@ -7657,6 +7657,14 @@ export type Database = {
           row_id: string
         }[]
       }
+      circle_turn1_selftest: {
+        Args: never
+        Returns: {
+          check_name: string
+          detail: string
+          passed: boolean
+        }[]
+      }
       claim_pending_events: {
         Args: { _limit?: number }
         Returns: {
