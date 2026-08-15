@@ -1,49 +1,89 @@
-# Turn 4 — Auto-Circle from Entity
+# Turn 5 — Circle branch in project access (plan only, plus the backfill run first)
 
-Scope is exactly one thing: a clinic / lab / company / doctor record can own a matching Circle, and the people linked to that record are kept in step with it. No patient membership. No contact with `can_access_patient`. Tools and knowledge only.
+## Step 0 — Run Apply on the backfill (must happen before anything else)
 
-## What the user sees
+Current live state, just checked: 13 records eligible (5 clinics, 7 doctors, 1 lab — all with an organisation), **0 live Circles, 0 memberships, 0 opt-outs**. So Turn 5 would otherwise be tested against an empty table, which proves nothing.
 
-1. **Creating a record** (Settings → Clinics / Doctors / Labs / Companies) gains one checkbox: *"Also create a Circle for this record"*, ticked by default, easy to untick. Ticked → a Circle named after the record appears in that record's organisation, marked as system-made. Unticked → nothing is created, then or ever.
-2. **Linking a person** to that record (Organisation membership card) adds them to its Circle. Unlinking removes the membership. Their login, their role and their direct assignments are never touched.
-3. **Existing records** get a one-off catch-up run in Workspace Setup → Circles: a **Preview** button lists, before anything is written, every Circle that would be created and every membership that would be added, per record. Nothing happens until *Apply* is pressed. What Apply writes is exactly what Preview showed.
-4. **System Circles are visually separable** from hand-made ones — a "Auto" badge in the Circles list, and a note that its membership follows the record.
-5. **Retiring an auto-Circle is final.** Once retired it does not come back when the record is next edited or when someone is linked to it. This is tested explicitly, because a system that silently undoes a deliberate deletion is a bug with no visible cause.
+`entity_circle_backfill()` gates every record on `has_role(auth.uid(),'admin')` or `org_lead_of(auth.uid(), org_id)`. A service-role SQL session has no `auth.uid()`, so it would process **zero** records and silently report success. The run therefore happens through the signed-in admin session — the **Apply** button in Workspace Setup → Circles (driven by a browser pass so I can read the returned counts).
 
-## Findings from the live data (before building)
+Confirmations to report immediately after:
 
-- 13 live records: 5 clinics, 7 doctors, 1 lab. All carry an `org_id`.
-- 13 `entity_users` memberships, 11 `user_assignments`, 0 `tool_assignments`, 2 Circles, 0 system Circles.
-- **The four dead assignments are real, and confirmed.** Counting live projects per assignment (`patients` matching `clinic_id` / `doctor_id` / `lab_id` / `company_id`) returns zero for exactly four: Anand rana (doctor), Dharmendrasinh Rana (doctor), Dr. Kavita Kumar (clinic), Whitestone Dental (clinic). The link resolves; the record simply has no projects attached. The preview's third section is therefore **"Assignments granting zero projects"**, and it states plainly — in the UI and in the report — that an auto-Circle does **not** fix this: a Circle grants tools and knowledge documents, not projects. Those four still see zero projects afterwards.
-- **All 13 records already carry an `org_id`** (0 NULL). But there is no column default and no trigger, so the Settings and InlineEntityCreate paths would produce NULL for every *new* record — and a record with no organisation can never own a Circle. The create path is therefore fixed at the database level: a BEFORE INSERT trigger fills `org_id` from the creator's organisation, or from the only organisation when just one exists. Every create path benefits, rather than patching each screen.
+- `select count(*) from circles where source_entity_id is not null and is_deleted=false` → expect **13**
+- `select count(*) from circle_members where member_type='user'` → expect **11**
+- one `run_id` in `identity_backfill_log`, with `source_table='circles'` rows (13) and `source_table='circle_members'` rows (11)
+- **How to reverse it**, exactly: `delete from circle_members where id in (select source_id from identity_backfill_log where run_id = '<run>' and source_table='circle_members'); update circles set is_deleted=true where id in (select source_id from identity_backfill_log where run_id='<run>' and source_table='circles');` — nothing outside those logged ids is touched, and no opt-out rows are written by a reversal (so a later Apply can legitimately re-create them).
 
-## Technical plan
+Then a fresh parity snapshot `post_backfill`, compared against `post_turn4`. Nothing reads Circles for project access yet, so both checksums must be **byte-identical**. If either moves, I stop and report before touching Turn 5.
 
-**Schema (one migration)**
-- `circles` gains `source_entity_id uuid references settings_entities(id)` plus a partial unique index on `(source_entity_id)` where `source_entity_id is not null and is_deleted = false`, so a record has at most one live auto-Circle.
-- New table `entity_circle_optout (entity_id uuid pk, reason text, created_by, created_at)` — written when an auto-Circle is retired or the box is unticked. Every auto-create path checks it first. This is the anti-resurrection mechanism, and it lives in the database, not the UI.
-- `settings_entities.org_id` is already present; the Settings create path does not currently set it, so the auto-Circle helper takes the organisation explicitly and refuses (plain refusal, no crash) when a record has none.
+## Step 1 — The exact branch, in full, before it is written
 
-**Logic (security definer, all under existing authority rules)**
-- `public.ensure_entity_circle(p_entity_id uuid)` — creates the Circle with `is_system = true, kind = 'entity'` if absent, respects the opt-out, and seeds membership from current `entity_users` (member_type `'user'`). Idempotent; safe to call twice.
-- `public.retire_entity_circle(p_entity_id uuid)` — sets `is_deleted = true` and records the opt-out in the same transaction.
-- Triggers on `entity_users` (AFTER INSERT, and AFTER UPDATE of `removed_at`, plus DELETE) sync `circle_members` for the record's live auto-Circle only. No-ops when there is no auto-Circle or when the record is opted out.
-- `public.entity_circle_backfill_preview()` — returns the three sections above, read-only.
-- `public.entity_circle_backfill(p_apply boolean default false)` — same computation; when applying, writes one row per change into `identity_backfill_log` (`source_table`, `source_id`, `column_name`, `old_value`, `new_value`, `matched_on`, shared `run_id`) so the run is reversible and auditable, following the existing pattern.
-- Authority: assigning members/resources stays owner / admin / manager; creating and retiring a Circle stays owner / admin — unchanged, enforced by the existing row policies. `can_access_patient` is not read or written by any of the above.
+`can_access_patient(_user_id, _patient_id)` today is a single `SELECT EXISTS (... patients p WHERE p.id = _patient_id AND ( direct-user-columns OR EXISTS(user_assignments ...) ))`. The new branch is one more `OR` arm inside that same `AND (...)` group:
 
-**UI**
-- `src/pages/Settings.tsx` — checkbox in the entity form; on create, call `ensure_entity_circle`; on untick, record the opt-out.
-- `src/components/admin/EntityMembershipCard.tsx` — no logic change needed (triggers do the sync) plus a line of copy explaining that linking also grants the record's Circle.
-- `src/components/circles/CirclesTab.tsx` — "Auto" badge for `is_system`, a note on auto-Circles that membership follows the record, and the Preview / Apply backfill panel driven through `SubmitButton` + `useSubmitGuard`.
+```sql
+OR EXISTS (
+  SELECT 1
+    FROM public.circles c
+    JOIN public.circle_members m ON m.circle_id = c.id
+   WHERE c.is_deleted = false
+     AND c.source_entity_id IS NOT NULL
+     AND c.source_entity_id IN (p.clinic_id, p.lab_id, p.company_id, p.doctor_id)
+     AND (
+          (m.member_type = 'user' AND m.member_id = _user_id)
+       OR (m.member_type = 'entity' AND EXISTS (
+             SELECT 1 FROM public.entity_users eu
+              WHERE eu.user_id = _user_id
+                AND eu.entity_id = m.member_id
+                AND eu.removed_at IS NULL))
+     )
+)
+```
 
-## Verification (live SQL under the signed-in harness, then a browser pass)
+Deliberately excluded: `member_type = 'patient'` is not read here. Patient membership in a Circle grants nothing clinical, per the standing decision.
 
-- `pre_turn4` / `post_turn4` parity snapshots — byte-identical on patient and permission grants.
-- Record created with the box ticked → Circle exists, `is_system` true, membership seeded; unticked → no Circle, opt-out row present.
-- Link a person to the record → membership appears; unlink → membership gone; login, role and assignments unchanged.
-- Retire the auto-Circle, then edit the record and link another person → **no resurrection**, and the new link is a no-op.
-- Preview output diffed against what Apply actually wrote — must match row for row.
-- Assignments-with-no-membership section reported, with a verdict on whether an auto-Circle resolves each.
-- `circle_integrity_report()` orphan count zero; extended self-test harness re-run; all test rows cleaned up.
-- Browser pass on Settings, Organisation membership and the Circles tab before I report — SQL alone has missed three real bugs so far.
+## Step 2 — Position, and why it does not matter
+
+The arm goes **last**, after the `user_assignments` block. Position is cosmetic for correctness: the arms are combined with `OR` inside one `EXISTS`, and every arm is a pure, side-effect-free, `STABLE` read. `OR` short-circuits only as an optimisation, so ordering can change plan cost, never the result. Last is chosen so the cheapest and most common paths (direct user columns, then direct assignments) are evaluated first and the Circle join is skipped for most callers.
+
+## Step 3 — Why it cannot return NULL
+
+Three independent reasons, each sufficient:
+
+1. The whole function is `SELECT EXISTS (...)`. `EXISTS` returns `true` or `false` — never NULL, whatever the rows contain.
+2. The new arm is itself an `EXISTS`, so it contributes `true`/`false` into the `OR`, never NULL.
+3. `IN (p.clinic_id, p.lab_id, ...)` with NULL entries can yield NULL *per row*, but that only fails to match the row — it cannot make `EXISTS` NULL. `c.source_entity_id IS NOT NULL` is asserted anyway, and the `IN` comparison is `=` against a NOT NULL left side.
+
+The two earlier NULL defects both came from a boolean **scalar subquery** returning no row (`(SELECT ...) = true` → NULL → treated as pass) — not from `EXISTS`. No scalar boolean subquery, no `COALESCE` crutch, is introduced here. The self-test will additionally assert `can_access_patient(...) IS NOT NULL` for a user with no rows anywhere.
+
+## Step 4 — The four zero-project people
+
+Anand rana (doctor), Dharmendrasinh Rana (doctor), Dr. Kavita Kumar (clinic), Whitestone Dental (clinic).
+
+**The Circle branch does not give them a single project.** It grants a patient only when the patient's own `clinic_id` / `doctor_id` / `lab_id` / `company_id` points at the entity whose Circle they belong to. Those four entities have zero patients pointing at them. Zero rows on the left of the join means zero grants. They will see the same empty application afterwards.
+
+The real fix for them is data, not access logic: either projects get attached to those records, or the records are duplicates that should be merged into the ones that do hold projects, or the assignments are stale and should be removed. That is a decision for you, and I will surface it as a named list — not something Turn 5 quietly resolves.
+
+**What the branch does change:** anyone in an entity's auto-Circle now sees that entity's projects, even without a `user_assignments` row. After Step 0 that is 11 memberships across 13 Circles, and those memberships were seeded from `entity_users` — i.e. from who is already linked to the record in Organisations. So the widening follows existing organisational links, and the parity diff below will list every newly granted cell by name before I accept it.
+
+## Step 5 — The exact parity comparison, and the stopping rule
+
+- `access_parity_take('pre_turn5')` immediately before the migration; `access_parity_take('post_turn5')` immediately after. Both cover every `auth.users` × `patients` pair and every `auth.users` × `permissions` triple.
+- Permission checksum must be **byte-identical**. Any movement there means I touched something I did not intend, and it is an immediate stop.
+- Project cells are compared **cell by cell**, not by checksum, because this branch is expected to grant more:
+
+```sql
+select a.granted as was, b.granted as now, count(*)
+  from access_parity_snapshots a
+  join access_parity_snapshots b
+    on b.label='post_turn5' and a.label='pre_turn5' and a.kind=b.kind
+   and a.user_id=b.user_id and a.patient_id is not distinct from b.patient_id
+ where a.granted is distinct from b.granted
+ group by 1,2;
+```
+
+Only one transition is permitted: `was=false → now=true`. Every such cell is listed with the person's name, the project, and which Circle granted it, and I report that list.
+
+**Stopping rule, stated plainly: if ANY cell moves from granted (`true`) to not-granted (`false`), I stop and revert the migration immediately, without asking.** Additive means additive. Same for any change in the permission checksum, and same for the total granted count dropping.
+
+Also run before reporting: `circle_integrity_report()` orphan count zero, the extended `circle_turn1_selftest()` harness (currently 27 checks, gaining the NULL assertion and a Circle-grants-project / non-member-does-not pair, run under the identity-switching harness), all test rows cleaned up, and a browser pass as a real Circle member confirming projects actually appear on screen.
+
+No code is written this turn beyond Step 0's Apply run; the branch above is exactly what I will implement once you approve it.
