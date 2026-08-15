@@ -1,89 +1,110 @@
-# Turn 5 — Circle branch in project access (plan only, plus the backfill run first)
+# Final Round — Close-Out Plan
 
-## Step 0 — Run Apply on the backfill (must happen before anything else)
+Scope: finishing only. No new capabilities, no Circle turns 6-14, no DPDP.
+Work strictly in the order below; stop cleanly at a completed item.
 
-Current live state, just checked: 13 records eligible (5 clinics, 7 doctors, 1 lab — all with an organisation), **0 live Circles, 0 memberships, 0 opt-outs**. So Turn 5 would otherwise be tested against an empty table, which proves nothing.
+## Verified starting facts (checked live, this session)
 
-`entity_circle_backfill()` gates every record on `has_role(auth.uid(),'admin')` or `org_lead_of(auth.uid(), org_id)`. A service-role SQL session has no `auth.uid()`, so it would process **zero** records and silently report success. The run therefore happens through the signed-in admin session — the **Apply** button in Workspace Setup → Circles (driven by a browser pass so I can read the returned counts).
+- 6 `procedure_records` with no clinician attributed; 9 identity review items open.
+- 8 (not 11) `@dummy.local` accounts exist in profiles today.
+- INV-2026-0027 has 13 receipt rows, including several obvious test entries
+  ("dummmy entry", "kjhkojb", "sejfhoewjfhn", "lihjoiho", "5+64", "checklj")
+  and 2 existing reversal rows from the earlier double-submit fix.
+- All 6 storage buckets have NO size limit and NO MIME restriction at the
+  storage layer; only app code enforces them.
+- 295 rows in `assets` overall (the 179 figure is a subset — the manifest will
+  report the true count rather than assume it).
 
-Confirmations to report immediately after:
+## 1. Data clean-up (first)
 
-- `select count(*) from circles where source_entity_id is not null and is_deleted=false` → expect **13**
-- `select count(*) from circle_members where member_type='user'` → expect **11**
-- one `run_id` in `identity_backfill_log`, with `source_table='circles'` rows (13) and `source_table='circle_members'` rows (11)
-- **How to reverse it**, exactly: `delete from circle_members where id in (select source_id from identity_backfill_log where run_id = '<run>' and source_table='circle_members'); update circles set is_deleted=true where id in (select source_id from identity_backfill_log where run_id='<run>' and source_table='circles');` — nothing outside those logged ids is touched, and no opt-out rows are written by a reversal (so a later Apply can legitimately re-create them).
+**1a — One-pass attribution screen.** New section on Admin → Data Quality:
+"Unattributed & unresolved identities". Two tables in one page:
+- The 6 procedures: patient, procedure, date, fee, and a clinician dropdown
+  built from plausible candidates (doctors linked to that project's clinic/lab,
+  then all active doctor entities). Save per row; no bulk auto-guessing.
+- The 9 identity review items: existing decision actions surfaced inline so all
+  nine can be cleared without leaving the page.
 
-Then a fresh parity snapshot `post_backfill`, compared against `post_turn4`. Nothing reads Circles for project access yet, so both checksums must be **byte-identical**. If either moves, I stop and report before touching Turn 5.
+**1b — Dummy account dry-run.** Run `cleanup-legacy-dummy-users` in dry-run and
+report per account: email, name, and counts of invoices / receipts / expenses /
+assignments / memberships attached. Nothing is deleted this session unless you
+reply approving the output. If any account has real attachments, it is excluded
+and flagged instead.
 
-## Step 1 — The exact branch, in full, before it is written
+**1c — Reverse the test receipts on INV-2026-0027.** Using the same
+audit-preserving reversal already built (original row kept, negative
+counter-entry with a reason). I will list the exact rows I classify as test
+entries and their total before writing anything, then show the invoice
+reconciling (paid, balance, credit lots) afterwards.
 
-`can_access_patient(_user_id, _patient_id)` today is a single `SELECT EXISTS (... patients p WHERE p.id = _patient_id AND ( direct-user-columns OR EXISTS(user_assignments ...) ))`. The new branch is one more `OR` arm inside that same `AND (...)` group:
+**1d — Zero-project people, surfaced.** A "People with no project access" panel
+on Data Quality (and a link from Organisations → People) listing the four
+assignments with the entity and entity type, and the three options stated
+plainly: attach projects, merge into a duplicate record, or remove the stale
+assignment. It states explicitly that a Circle does not fix this. No action is
+taken automatically.
 
-```sql
-OR EXISTS (
-  SELECT 1
-    FROM public.circles c
-    JOIN public.circle_members m ON m.circle_id = c.id
-   WHERE c.is_deleted = false
-     AND c.source_entity_id IS NOT NULL
-     AND c.source_entity_id IN (p.clinic_id, p.lab_id, p.company_id, p.doctor_id)
-     AND (
-          (m.member_type = 'user' AND m.member_id = _user_id)
-       OR (m.member_type = 'entity' AND EXISTS (
-             SELECT 1 FROM public.entity_users eu
-              WHERE eu.user_id = _user_id
-                AND eu.entity_id = m.member_id
-                AND eu.removed_at IS NULL))
-     )
-)
-```
+## 2. Storage backup + storage-layer limits
 
-Deliberately excluded: `member_type = 'patient'` is not read here. Patient membership in a Circle grants nothing clinical, per the standing decision.
+**Export action** on Admin → Exports: walks every bucket, produces
+`manifest.json` / CSV with path, bucket, size, SHA-256 checksum, content type,
+and the referencing row (asset id + linked project/case where known), plus
+signed download URLs valid long enough to fetch the set. Download runs in the
+browser so files never transit a size-limited server response. I will report
+measured wall time for the real file count and state plainly whether the same
+approach holds at 2,000 files (expected: yes for the manifest, with the
+download batched — I will say so only after timing it).
 
-## Step 2 — Position, and why it does not matter
+**Bucket policies** applied at the storage layer for all 6 buckets, mirroring
+`upload-limits.ts` exactly, so a direct API call cannot bypass them. Existing
+files are unaffected.
 
-The arm goes **last**, after the `user_assignments` block. Position is cosmetic for correctness: the arms are combined with `OR` inside one `EXISTS`, and every arm is a pure, side-effect-free, `STABLE` read. `OR` short-circuits only as an optimisation, so ordering can change plan cost, never the result. Last is chosen so the cheapest and most common paths (direct user columns, then direct assignments) are evaluated first and the Circle join is skipped for most callers.
+## 3. Layout and behaviour consistency
 
-## Step 3 — Why it cannot return NULL
+Order chosen so the cheap, visible work lands first.
 
-Three independent reasons, each sufficient:
+**3a — Chip audit.** Remove the 250ms hover-open from `RelationalChip`
+(hover never opens a pane). Audit every chip site: interactive chips keep
+pointer cursor + hover affordance, informational badges lose both.
 
-1. The whole function is `SELECT EXISTS (...)`. `EXISTS` returns `true` or `false` — never NULL, whatever the rows contain.
-2. The new arm is itself an `EXISTS`, so it contributes `true`/`false` into the `OR`, never NULL.
-3. `IN (p.clinic_id, p.lab_id, ...)` with NULL entries can yield NULL *per row*, but that only fails to match the row — it cannot make `EXISTS` NULL. `c.source_entity_id IS NOT NULL` is asserted anyway, and the `IN` comparison is `=` against a NOT NULL left side.
+**3d — Retire dead routes** `/client-dashboard`, `/doctor-dashboard`,
+`/user-dashboard`, after confirming no remaining links point at them.
 
-The two earlier NULL defects both came from a boolean **scalar subquery** returning no row (`(SELECT ...) = true` → NULL → treated as pass) — not from `EXISTS`. No scalar boolean subquery, no `COALESCE` crutch, is introduced here. The self-test will additionally assert `can_access_patient(...) IS NOT NULL` for a user with no rows anywhere.
+**3b — Slide-over rule** (budget permitting). Single click previews in
+`RelationalPreviewDrawer`; Cmd/Ctrl-click or an explicit Open button goes full
+screen. Route the local sheets in PatientDetail, CRMHub, BillingList,
+SubmittedCases, GlobalKanban and ConsentForms through the shared drawer; table
+rows in BillingList and ProductionDashboard preview instead of navigating.
 
-## Step 4 — The four zero-project people
+**3c — Floating layer** (budget permitting). One bottom-right host with shared
+enter/exit, Esc to dismiss, dismissal remembered per user; consolidate
+FloatingDock, PageQuickFab, ActionCenterPanel, MiniHubPill,
+RecentlyViewedStrip, ModuleAccentStrip and ImpersonationBanner, and fix the
+two that overlap at 384px.
 
-Anand rana (doctor), Dharmendrasinh Rana (doctor), Dr. Kavita Kumar (clinic), Whitestone Dental (clinic).
+If budget runs short after 3a and 3d, I stop there and say so.
 
-**The Circle branch does not give them a single project.** It grants a patient only when the patient's own `clinic_id` / `doctor_id` / `lab_id` / `company_id` points at the entity whose Circle they belong to. Those four entities have zero patients pointing at them. Zero rows on the left of the join means zero grants. They will see the same empty application afterwards.
+## 4. Progressive help
 
-The real fix for them is data, not access logic: either projects get attached to those records, or the records are duplicates that should be merged into the ones that do hold projects, or the assignments are stale and should be removed. That is a decision for you, and I will surface it as a named list — not something Turn 5 quietly resolves.
+Only if budget remains after 1-3 are genuinely complete. Otherwise skipped
+entirely, not rushed.
 
-**What the branch does change:** anyone in an entity's auto-Circle now sees that entity's projects, even without a `user_assignments` row. After Step 0 that is 11 memberships across 13 Circles, and those memberships were seeded from `entity_users` — i.e. from who is already linked to the record in Organisations. So the widening follows existing organisational links, and the parity diff below will list every newly granted cell by name before I accept it.
+## Verification
 
-## Step 5 — The exact parity comparison, and the stopping rule
+- Live SQL for every data change, before-and-after.
+- Parity snapshot around 1a and 1b (both can touch attribution/accounts);
+  stopping rule unchanged — any granted → not-granted flip and I revert
+  without asking.
+- Browser pass on every screen touched before I report.
+- `docs/PRODUCTION-STATUS.md` updated at the end with the honest remaining
+  list, including: storage files not covered by automated backup, Circle turns
+  6-14 deferred, DPDP deferred, and anything from item 3/4 left undone.
 
-- `access_parity_take('pre_turn5')` immediately before the migration; `access_parity_take('post_turn5')` immediately after. Both cover every `auth.users` × `patients` pair and every `auth.users` × `permissions` triple.
-- Permission checksum must be **byte-identical**. Any movement there means I touched something I did not intend, and it is an immediate stop.
-- Project cells are compared **cell by cell**, not by checksum, because this branch is expected to grant more:
+## Technical notes
 
-```sql
-select a.granted as was, b.granted as now, count(*)
-  from access_parity_snapshots a
-  join access_parity_snapshots b
-    on b.label='post_turn5' and a.label='pre_turn5' and a.kind=b.kind
-   and a.user_id=b.user_id and a.patient_id is not distinct from b.patient_id
- where a.granted is distinct from b.granted
- group by 1,2;
-```
-
-Only one transition is permitted: `was=false → now=true`. Every such cell is listed with the person's name, the project, and which Circle granted it, and I report that list.
-
-**Stopping rule, stated plainly: if ANY cell moves from granted (`true`) to not-granted (`false`), I stop and revert the migration immediately, without asking.** Additive means additive. Same for any change in the permission checksum, and same for the total granted count dropping.
-
-Also run before reporting: `circle_integrity_report()` orphan count zero, the extended `circle_turn1_selftest()` harness (currently 27 checks, gaining the NULL assertion and a Circle-grants-project / non-member-does-not pair, run under the identity-switching harness), all test rows cleaned up, and a browser pass as a real Circle member confirming projects actually appear on screen.
-
-No code is written this turn beyond Step 0's Apply run; the branch above is exactly what I will implement once you approve it.
+- 1a is read/write against `procedure_records.performed_by_entity_id` and the
+  existing identity review decision path; no schema change expected.
+- Storage-layer limits are applied to `storage.buckets` via the supported
+  bucket-update path, not raw SQL.
+- Checksums are computed client-side while streaming each object, so no server
+  memory ceiling applies.
