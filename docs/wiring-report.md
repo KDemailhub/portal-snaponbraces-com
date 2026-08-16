@@ -11,7 +11,7 @@ Date: 2026-05-22
 - `node scripts/lint-notification-coverage.mjs` → ✔ All 13 email-enabled events covered.
 
 ### Routes
-- Audit complete — no dead-ends. Legacy routes (`/doctor-dashboard`, `/client-dashboard`, `/user-dashboard`, `/command/classic`, `/inbox/next`, `/inbox/all`, `/production/pipeline`) all redirect cleanly via `App.tsx`.
+- Audit complete — no dead-ends. Legacy routes `/doctor-dashboard`, `/client-dashboard`, `/user-dashboard` were **retired on 16 Aug 2026** (stubs deleted, no inbound links; role landings remain at `/home`). The remaining legacy routes (`/command/classic`, `/inbox/next`, `/inbox/all`, `/production/pipeline`) all redirect cleanly via `App.tsx`.
 
 ### UI primitives
 - `PageHeader`, `EmptyState`, `ConfirmDialog`, `ListSkeleton` shipped and adopted across all list pages.

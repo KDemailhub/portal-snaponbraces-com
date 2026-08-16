@@ -6,7 +6,7 @@ import PatientPortal from './PatientPortal';
 
 // Hub-first landing: every non-patient role lands on the Conversational
 // Command Hub. Old role-specific dashboards remain reachable at their
-// classic URLs (/dashboard, /doctor-dashboard, /production, etc.).
+// classic URLs (/dashboard, /home, /production, etc.).
 const CommandHub = lazy(() => import('./CommandHub'));
 
 const Index = () => {

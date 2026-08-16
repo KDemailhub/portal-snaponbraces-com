@@ -26,12 +26,10 @@ import { Route as ShellAppointmentsRouteImport } from './routes/_shell/appointme
 import { Route as ShellArchivesRouteImport } from './routes/_shell/archives'
 import { Route as ShellAssetsRouteImport } from './routes/_shell/assets'
 import { Route as ShellAuditLogsRouteImport } from './routes/_shell/audit-logs'
-import { Route as ShellClientDashboardRouteImport } from './routes/_shell/client-dashboard'
 import { Route as ShellConsentFormsRouteImport } from './routes/_shell/consent-forms'
 import { Route as ShellCrmRouteImport } from './routes/_shell/crm'
 import { Route as ShellDashboardRouteImport } from './routes/_shell/dashboard'
 import { Route as ShellDispatchRouteImport } from './routes/_shell/dispatch'
-import { Route as ShellDoctorDashboardRouteImport } from './routes/_shell/doctor-dashboard'
 import { Route as ShellHomeRouteImport } from './routes/_shell/home'
 import { Route as ShellInventoryRouteImport } from './routes/_shell/inventory'
 import { Route as ShellMessagesRouteImport } from './routes/_shell/messages'
@@ -44,7 +42,6 @@ import { Route as ShellSettingsRouteImport } from './routes/_shell/settings'
 import { Route as ShellStorefrontRouteImport } from './routes/_shell/storefront'
 import { Route as ShellSubmittedCasesRouteImport } from './routes/_shell/submitted-cases'
 import { Route as ShellTeamRouteImport } from './routes/_shell/team'
-import { Route as ShellUserDashboardRouteImport } from './routes/_shell/user-dashboard'
 import { Route as ShellWorkspaceSetupRouteImport } from './routes/_shell/workspace-setup'
 import { Route as BTokenRouteImport } from './routes/b.$token'
 import { Route as BookTokenRouteImport } from './routes/book.$token'
@@ -210,11 +207,6 @@ const ShellAuditLogsRoute = ShellAuditLogsRouteImport.update({
   path: '/audit-logs',
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellClientDashboardRoute = ShellClientDashboardRouteImport.update({
-  id: '/client-dashboard',
-  path: '/client-dashboard',
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellConsentFormsRoute = ShellConsentFormsRouteImport.update({
   id: '/consent-forms',
   path: '/consent-forms',
@@ -233,11 +225,6 @@ const ShellDashboardRoute = ShellDashboardRouteImport.update({
 const ShellDispatchRoute = ShellDispatchRouteImport.update({
   id: '/dispatch',
   path: '/dispatch',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellDoctorDashboardRoute = ShellDoctorDashboardRouteImport.update({
-  id: '/doctor-dashboard',
-  path: '/doctor-dashboard',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellHomeRoute = ShellHomeRouteImport.update({
@@ -299,11 +286,6 @@ const ShellSubmittedCasesRoute = ShellSubmittedCasesRouteImport.update({
 const ShellTeamRoute = ShellTeamRouteImport.update({
   id: '/team',
   path: '/team',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellUserDashboardRoute = ShellUserDashboardRouteImport.update({
-  id: '/user-dashboard',
-  path: '/user-dashboard',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellWorkspaceSetupRoute = ShellWorkspaceSetupRouteImport.update({
@@ -725,12 +707,10 @@ export interface FileRoutesByFullPath {
   '/archives': typeof ShellArchivesRoute
   '/assets': typeof ShellAssetsRoute
   '/audit-logs': typeof ShellAuditLogsRoute
-  '/client-dashboard': typeof ShellClientDashboardRoute
   '/consent-forms': typeof ShellConsentFormsRoute
   '/crm': typeof ShellCrmRoute
   '/dashboard': typeof ShellDashboardRoute
   '/dispatch': typeof ShellDispatchRoute
-  '/doctor-dashboard': typeof ShellDoctorDashboardRoute
   '/home': typeof ShellHomeRoute
   '/inventory': typeof ShellInventoryRoute
   '/messages': typeof ShellMessagesRoute
@@ -743,7 +723,6 @@ export interface FileRoutesByFullPath {
   '/storefront': typeof ShellStorefrontRoute
   '/submitted-cases': typeof ShellSubmittedCasesRoute
   '/team': typeof ShellTeamRoute
-  '/user-dashboard': typeof ShellUserDashboardRoute
   '/workspace-setup': typeof ShellWorkspaceSetupRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
@@ -839,12 +818,10 @@ export interface FileRoutesByTo {
   '/archives': typeof ShellArchivesRoute
   '/assets': typeof ShellAssetsRoute
   '/audit-logs': typeof ShellAuditLogsRoute
-  '/client-dashboard': typeof ShellClientDashboardRoute
   '/consent-forms': typeof ShellConsentFormsRoute
   '/crm': typeof ShellCrmRoute
   '/dashboard': typeof ShellDashboardRoute
   '/dispatch': typeof ShellDispatchRoute
-  '/doctor-dashboard': typeof ShellDoctorDashboardRoute
   '/home': typeof ShellHomeRoute
   '/inventory': typeof ShellInventoryRoute
   '/messages': typeof ShellMessagesRoute
@@ -857,7 +834,6 @@ export interface FileRoutesByTo {
   '/storefront': typeof ShellStorefrontRoute
   '/submitted-cases': typeof ShellSubmittedCasesRoute
   '/team': typeof ShellTeamRoute
-  '/user-dashboard': typeof ShellUserDashboardRoute
   '/workspace-setup': typeof ShellWorkspaceSetupRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
@@ -956,12 +932,10 @@ export interface FileRoutesById {
   '/_shell/archives': typeof ShellArchivesRoute
   '/_shell/assets': typeof ShellAssetsRoute
   '/_shell/audit-logs': typeof ShellAuditLogsRoute
-  '/_shell/client-dashboard': typeof ShellClientDashboardRoute
   '/_shell/consent-forms': typeof ShellConsentFormsRoute
   '/_shell/crm': typeof ShellCrmRoute
   '/_shell/dashboard': typeof ShellDashboardRoute
   '/_shell/dispatch': typeof ShellDispatchRoute
-  '/_shell/doctor-dashboard': typeof ShellDoctorDashboardRoute
   '/_shell/home': typeof ShellHomeRoute
   '/_shell/inventory': typeof ShellInventoryRoute
   '/_shell/messages': typeof ShellMessagesRoute
@@ -974,7 +948,6 @@ export interface FileRoutesById {
   '/_shell/storefront': typeof ShellStorefrontRoute
   '/_shell/submitted-cases': typeof ShellSubmittedCasesRoute
   '/_shell/team': typeof ShellTeamRoute
-  '/_shell/user-dashboard': typeof ShellUserDashboardRoute
   '/_shell/workspace-setup': typeof ShellWorkspaceSetupRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
@@ -1074,12 +1047,10 @@ export interface FileRouteTypes {
     | '/archives'
     | '/assets'
     | '/audit-logs'
-    | '/client-dashboard'
     | '/consent-forms'
     | '/crm'
     | '/dashboard'
     | '/dispatch'
-    | '/doctor-dashboard'
     | '/home'
     | '/inventory'
     | '/messages'
@@ -1092,7 +1063,6 @@ export interface FileRouteTypes {
     | '/storefront'
     | '/submitted-cases'
     | '/team'
-    | '/user-dashboard'
     | '/workspace-setup'
     | '/b/$token'
     | '/book/$token'
@@ -1188,12 +1158,10 @@ export interface FileRouteTypes {
     | '/archives'
     | '/assets'
     | '/audit-logs'
-    | '/client-dashboard'
     | '/consent-forms'
     | '/crm'
     | '/dashboard'
     | '/dispatch'
-    | '/doctor-dashboard'
     | '/home'
     | '/inventory'
     | '/messages'
@@ -1206,7 +1174,6 @@ export interface FileRouteTypes {
     | '/storefront'
     | '/submitted-cases'
     | '/team'
-    | '/user-dashboard'
     | '/workspace-setup'
     | '/b/$token'
     | '/book/$token'
@@ -1304,12 +1271,10 @@ export interface FileRouteTypes {
     | '/_shell/archives'
     | '/_shell/assets'
     | '/_shell/audit-logs'
-    | '/_shell/client-dashboard'
     | '/_shell/consent-forms'
     | '/_shell/crm'
     | '/_shell/dashboard'
     | '/_shell/dispatch'
-    | '/_shell/doctor-dashboard'
     | '/_shell/home'
     | '/_shell/inventory'
     | '/_shell/messages'
@@ -1322,7 +1287,6 @@ export interface FileRouteTypes {
     | '/_shell/storefront'
     | '/_shell/submitted-cases'
     | '/_shell/team'
-    | '/_shell/user-dashboard'
     | '/_shell/workspace-setup'
     | '/b/$token'
     | '/book/$token'
@@ -1556,13 +1520,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellAuditLogsRouteImport
       parentRoute: typeof ShellRoute
     }
-    '/_shell/client-dashboard': {
-      id: '/_shell/client-dashboard'
-      path: '/client-dashboard'
-      fullPath: '/client-dashboard'
-      preLoaderRoute: typeof ShellClientDashboardRouteImport
-      parentRoute: typeof ShellRoute
-    }
     '/_shell/consent-forms': {
       id: '/_shell/consent-forms'
       path: '/consent-forms'
@@ -1589,13 +1546,6 @@ declare module '@tanstack/react-router' {
       path: '/dispatch'
       fullPath: '/dispatch'
       preLoaderRoute: typeof ShellDispatchRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/doctor-dashboard': {
-      id: '/_shell/doctor-dashboard'
-      path: '/doctor-dashboard'
-      fullPath: '/doctor-dashboard'
-      preLoaderRoute: typeof ShellDoctorDashboardRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/home': {
@@ -1680,13 +1630,6 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/team'
       preLoaderRoute: typeof ShellTeamRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/user-dashboard': {
-      id: '/_shell/user-dashboard'
-      path: '/user-dashboard'
-      fullPath: '/user-dashboard'
-      preLoaderRoute: typeof ShellUserDashboardRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/workspace-setup': {
@@ -2243,12 +2186,10 @@ interface ShellRouteChildren {
   ShellArchivesRoute: typeof ShellArchivesRoute
   ShellAssetsRoute: typeof ShellAssetsRoute
   ShellAuditLogsRoute: typeof ShellAuditLogsRoute
-  ShellClientDashboardRoute: typeof ShellClientDashboardRoute
   ShellConsentFormsRoute: typeof ShellConsentFormsRoute
   ShellCrmRoute: typeof ShellCrmRoute
   ShellDashboardRoute: typeof ShellDashboardRoute
   ShellDispatchRoute: typeof ShellDispatchRoute
-  ShellDoctorDashboardRoute: typeof ShellDoctorDashboardRoute
   ShellHomeRoute: typeof ShellHomeRoute
   ShellInventoryRoute: typeof ShellInventoryRoute
   ShellMessagesRoute: typeof ShellMessagesRoute
@@ -2261,7 +2202,6 @@ interface ShellRouteChildren {
   ShellStorefrontRoute: typeof ShellStorefrontRoute
   ShellSubmittedCasesRoute: typeof ShellSubmittedCasesRoute
   ShellTeamRoute: typeof ShellTeamRoute
-  ShellUserDashboardRoute: typeof ShellUserDashboardRoute
   ShellWorkspaceSetupRoute: typeof ShellWorkspaceSetupRoute
   ShellIndexRoute: typeof ShellIndexRoute
   ShellAdminAiUsageRoute: typeof ShellAdminAiUsageRoute
@@ -2332,12 +2272,10 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellArchivesRoute: ShellArchivesRoute,
   ShellAssetsRoute: ShellAssetsRoute,
   ShellAuditLogsRoute: ShellAuditLogsRoute,
-  ShellClientDashboardRoute: ShellClientDashboardRoute,
   ShellConsentFormsRoute: ShellConsentFormsRoute,
   ShellCrmRoute: ShellCrmRoute,
   ShellDashboardRoute: ShellDashboardRoute,
   ShellDispatchRoute: ShellDispatchRoute,
-  ShellDoctorDashboardRoute: ShellDoctorDashboardRoute,
   ShellHomeRoute: ShellHomeRoute,
   ShellInventoryRoute: ShellInventoryRoute,
   ShellMessagesRoute: ShellMessagesRoute,
@@ -2350,7 +2288,6 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellStorefrontRoute: ShellStorefrontRoute,
   ShellSubmittedCasesRoute: ShellSubmittedCasesRoute,
   ShellTeamRoute: ShellTeamRoute,
-  ShellUserDashboardRoute: ShellUserDashboardRoute,
   ShellWorkspaceSetupRoute: ShellWorkspaceSetupRoute,
   ShellIndexRoute: ShellIndexRoute,
   ShellAdminAiUsageRoute: ShellAdminAiUsageRoute,

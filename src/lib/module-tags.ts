@@ -12,7 +12,7 @@ export interface ModuleTag {
 
 export const MODULE_TAGS: ModuleTag[] = [
   { id: 'general', label: 'General', routes: [] },
-  { id: 'dashboard', label: 'Dashboard', routes: ['/', '/dashboard', '/doctor-dashboard', '/client-dashboard', '/user-dashboard'] },
+  { id: 'dashboard', label: 'Dashboard', routes: ['/', '/dashboard', '/home'] },
   { id: 'command', label: 'Command Hub', routes: ['/command'] },
   { id: 'patients', label: 'Patients / Projects', routes: ['/patient', '/case', '/graph'] },
   { id: 'case-submission', label: 'Case Submission', routes: ['/case-submission', '/submitted-cases', '/work-order'] },

@@ -377,3 +377,27 @@ The 8 orphan `patient_notes` rows (7 DEMO-INV- seed rows from 22 May, 1 "ZZ
 selftest procedure") were deleted; 81 real rows remain, all resolving.
 `patient_notes.patient_id → patients(id) ON DELETE CASCADE` is now in place, so
 all 14 clinical/billing tables audited in this pass enforce their project link.
+
+---
+
+## Deferred — deliberately not in this release (16 Aug 2026)
+
+Each of these is a known, scoped gap. None of them blocks day-to-day use, and
+each is listed here so it is a decision rather than an oversight.
+
+| Item | Why it is safe to defer | What is lost meanwhile |
+|---|---|---|
+| **Storage backup export** (clinical PDFs + manifest, ~166 unique files) | Point-in-time database recovery is enabled and CLOSED, and the files themselves live in managed object storage with its own durability. | No self-serve offline copy of the clinical files; a bulk export would have to be run on request. |
+| **Slide-over consolidation** | Every panel works today; the inconsistency is stylistic (some open as sheets, some as dialogs). | Minor visual inconsistency between modules. |
+| **Floating layer** (unified FAB / quick-action layer) | The per-page actions all exist and are reachable. | Extra clicks on mobile. |
+| **Progressive help hints** (`user_preferences`-backed first-run tips) | Nothing depends on it; the user manual covers the same ground. | New users lean on the manual instead of in-product hints. |
+| **Circle turns 6–14** | Turns 1–5 are complete and proven: circles exist, are administrable, grant tools/documents, auto-create from entities, and participate in project access with byte-identical parity. Later turns are additive reach, not corrections. | Circles cannot yet drive the remaining surfaces (finance scoping, notifications, reporting). |
+| **DPDP compliance programme** | Consent capture, audit logging, legal hold, retention columns and soft-delete convention are all in place as building blocks. | The formal programme (notices, data-principal request workflow, grievance officer, retention enforcement job) is not built. Note: the one failure mode with real DPDP consequence — cross-tenant visibility — was explicitly swept for and found clean; see `docs/role-access-matrix.md`. |
+
+### Open findings from the per-role sweep (see `docs/role-access-matrix.md`)
+
+- Three seats (`manager`, `sales`, `agent`) see **zero projects** because they hold
+  no record assignment. Contained, already surfaced in Admin → Data Quality as
+  "People whose access grants zero projects". A Circle does not fix it.
+- A finance-role **member** can list all organisation *names* (not their data).
+  Organisation-name disclosure only; recorded, not changed.
