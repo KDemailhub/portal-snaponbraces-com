@@ -7,7 +7,11 @@
  *   • shift+click    → opens the entity in a new tab (deep link)
  *   • ⌘/ctrl+click   → opens the entity in a new tab (deep link)
  *   • long-press     → opens the drawer (mobile equivalent of click)
- *   • hover (≥sm)    → 250ms debounce → opens the drawer for quick peek
+ *
+ * Hover NEVER opens anything: a panel that appears without being asked for is
+ * indistinguishable from a misclick. Interactive chips instead announce
+ * themselves visually (ring-able border, hover surface, pointer cursor) so an
+ * informational badge is never mistaken for something you can open.
  *
  * The chip is purely presentational glue around `useRelationalNav` and
  * the entity → route map below.  Add new entity types in one place.
@@ -61,7 +65,6 @@ export interface RelationalChipProps {
   inert?: boolean;
 }
 
-const HOVER_DELAY = 320;
 const LONG_PRESS_DELAY = 450;
 
 export function RelationalChip({
@@ -69,7 +72,6 @@ export function RelationalChip({
 }: RelationalChipProps) {
   const { openPreview } = useRelationalNav();
   const Icon = icon ?? ICONS[type];
-  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressedRef = useRef(false);
 
@@ -95,16 +97,6 @@ export function RelationalChip({
     openPreview(type, id);
   }, [inert, openPreview, type, id, openInNewTab]);
 
-  const handlePointerEnter = useCallback(() => {
-    if (inert) return;
-    if (hoverTimer.current) clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => openPreview(type, id), HOVER_DELAY);
-  }, [inert, openPreview, type, id]);
-
-  const handlePointerLeave = useCallback(() => {
-    if (hoverTimer.current) { clearTimeout(hoverTimer.current); hoverTimer.current = null; }
-  }, []);
-
   const handleTouchStart = useCallback(() => {
     if (inert) return;
     longPressedRef.current = false;
@@ -123,8 +115,6 @@ export function RelationalChip({
     <Badge
       variant={variant}
       onClick={handleClick}
-      onPointerEnter={handlePointerEnter}
-      onPointerLeave={handlePointerLeave}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
@@ -136,10 +126,15 @@ export function RelationalChip({
       }}
       className={cn(
         'gap-1 max-w-[180px] truncate font-normal',
-        !inert && 'cursor-pointer hover:bg-accent hover:text-accent-foreground select-none',
+        // Interactive: pointer cursor, live hover surface, visible focus ring.
+        !inert && 'cursor-pointer select-none border-border/80 underline-offset-2 '
+          + 'transition-colors hover:bg-accent hover:text-accent-foreground hover:decoration-dotted hover:underline '
+          + 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+        // Informational: flat, no cursor change, nothing to click.
+        inert && 'cursor-default border-dashed opacity-90',
         className,
       )}
-      title={`${type}: ${label}`}
+      title={inert ? `${type}: ${label}` : `${type}: ${label} — click to preview, ⇧/⌘-click to open`}
     >
       <Icon className="h-3 w-3 flex-shrink-0" />
       <span className="truncate">{label}</span>
