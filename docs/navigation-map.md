@@ -179,7 +179,7 @@ Reachable by URL, deep link, cmd-K, or an in-page link only.
 | `/kanban/board` | reached from `/kanban` |
 | `/home` | duplicate landing page of `/` |
 | `/inbox/next`, `/inbox/all` | redirects to `/inbox?view=next` / `?view=all` |
-| `/client-dashboard`, `/doctor-dashboard`, `/user-dashboard` | legacy role landings; all three redirect to `/home`. **Candidates for retirement.** |
+| ~~`/client-dashboard`, `/doctor-dashboard`, `/user-dashboard`~~ | **RETIRED 16 Aug 2026** — redirect stubs deleted; nothing linked to them. The role landings themselves live on at `/home` (RoleHome). |
 | `/production/pipeline` | redirects to `/production?view=kanban` |
 | `/admin/assignments` | redirects to `/organisations` |
 | `/tools/$slug` | reached from `/tools` or Tools Library |
