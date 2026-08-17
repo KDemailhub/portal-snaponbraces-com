@@ -451,3 +451,33 @@ baseline**, so a fifth instance fails the build instead of reaching an
 integration. Separately, 302 `?? []` / `|| []` sites were reviewed; the 24 on the
 MCP / API / server-function surface now propagate errors instead of swallowing
 them.
+
+## Release step: MCP / API changes require a publish
+
+**The MCP server is not a separate service.** `/mcp`, `/.mcp/invoke-tool/*`,
+`/.well-known/oauth-protected-resource` and every route under `src/routes/api/`
+are server routes inside this app's build. Each host therefore serves its own
+build:
+
+| Surface | Served from | Updates when |
+|---|---|---|
+| Preview host (`id-preview--…lovable.app`) | preview build | every saved change |
+| `inkd-portal-guardian.lovable.app` / `inkd.snaponbraces.com` | published build | **only on Publish** |
+| Database migrations, RPCs, RLS | live database | immediately |
+| Supabase edge functions | function runtime | immediately |
+
+Consequence, and it has bitten twice (email queue processor, MCP tool fixes):
+a fix can be correct, verified internally against preview, and still leave an
+external integration on stale behaviour — the app looks fixed while the API
+surface is not.
+
+**Release checklist for any MCP tool, server function or `src/routes/api/*` change**
+
+1. Land the change and run `bun run lint` (includes the schema-drift guard).
+2. Verify against the preview host.
+3. **Publish.**
+4. Re-verify against the *published* host with a token minted against that
+   host's OAuth issuer — never reuse a preview-minted token, and never treat a
+   preview pass as proof the integration is fixed.
+5. If the caller is an external connector, re-run its own call once after the
+   publish completes (~1 minute).
