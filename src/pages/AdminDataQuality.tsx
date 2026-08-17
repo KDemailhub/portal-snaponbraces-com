@@ -305,7 +305,8 @@ const checks: Check[] = [
         .from('phases')
         .select('id, patient_id')
         .in('id', phaseIds.length ? phaseIds : ['00000000-0000-0000-0000-000000000000'])
-        .eq('is_deleted', false);
+        .eq('is_deleted', false)
+        .limit(500);
       const livePhases = new Map((phaseRows ?? []).map((r: any) => [r.id, r.patient_id]));
       const offenders = plans.filter((p: any) => !p.phase_id || !livePhases.has(p.phase_id));
       return {
@@ -409,8 +410,8 @@ checks.push({
     const rows = (assignments ?? []) as any[];
     if (rows.length === 0) return { count: 0, samples: [] };
     const [{ data: profiles }, { data: entities }] = await Promise.all([
-      supabase.from('profiles').select('user_id, display_name, email').in('user_id', rows.map(r => r.user_id)),
-      supabase.from('settings_entities').select('id, entity_name').in('id', rows.map(r => r.assignment_entity_id)),
+      supabase.from('profiles').select('user_id, display_name, email').in('user_id', rows.map(r => r.user_id)).limit(500),
+      supabase.from('settings_entities').select('id, entity_name').in('id', rows.map(r => r.assignment_entity_id)).limit(500),
     ]);
     const nameOf = new Map((profiles ?? []).map((p: any) => [p.user_id, p.display_name || p.email]));
     const entityOf = new Map((entities ?? []).map((e: any) => [e.id, e.entity_name]));
