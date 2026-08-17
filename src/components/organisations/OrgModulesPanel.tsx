@@ -176,7 +176,6 @@ export default function OrgModulesPanel({
               Switch off
             </AlertDialogAction>
           </AlertDialogFooter>
-        </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
