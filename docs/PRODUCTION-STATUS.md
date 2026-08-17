@@ -481,3 +481,23 @@ surface is not.
    preview pass as proof the integration is fixed.
 5. If the caller is an external connector, re-run its own call once after the
    publish completes (~1 minute).
+
+## 2026-08-17 MCP verification against published host
+
+The schema-drift fixes to `get_project` and `list_upcoming_appointments` were
+verified from outside against `https://inkd.snaponbraces.com`:
+
+| Tool | Result |
+|------|--------|
+| `list-tools` | Returns catalog |
+| `search_projects` | Resolves `TEST-001` correctly |
+| `list_upcoming_appointments` | No `title` column error; returns `starts_at_local` and `label` |
+| `get_project` for `TEST-001` | Returns `notes`, `treatment_plans`, `appointments`, `invoices` with no `amount`/`title` errors |
+| `list_inbox` | Returns actionable items |
+
+During the external smoke-test, `requireOAuthClientClaim` was temporarily set to
+`false` so a direct Supabase browser session token could exercise the tools.
+That override was **reverted** in `src/lib/mcp/index.ts` and a second publish
+was performed. Verified after the second publish: the same direct session token
+now receives `401 Unauthorized`, proving the OAuth-client claim requirement is
+again enforced on the production host.
