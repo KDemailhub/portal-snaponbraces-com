@@ -1,48 +1,54 @@
-# Final Close-Out: Per-Role Proof, Chip Audit, Route Retirement
+# Fix the MCP API surface, then sweep for the same class of bug
 
-## 1. Per-role access proof (the real one)
+## What I confirmed against the live database (before planning)
 
-Run the identity-switching harness (headless browser signing in as each real test login, so every read goes through RLS exactly as that user experiences it) for all 14 `inkd-test.local` logins and record what each one actually gets back:
+The `appointments` table has `type`, `notes`, `status`, `appointment_date`, `start_time`, `end_time` — there is **no `title`** and no `start_at`/`end_at`. So `list_upcoming_appointments` errors exactly as you saw.
 
-| column | source |
-|---|---|
-| projects | project list read |
-| invoices | billing read |
-| production jobs | jobs read |
-| tools | tool access (Circle + direct grants) |
-| clinical records | notes / findings / procedures |
+Test Patient One (TEST-001) **does** have the seeded records: 1 appointment, 1 invoice, 1 treatment plan, 5 notes. The seeder was right; the reads are wrong. Three separate reasons:
 
-Output: a matrix table written to `docs/role-access-matrix.md`, plus a short verdict per role.
+1. Appointments — same `title` / `start_at` mistake as #1.
+2. Treatment plans — `treatment_plans` has **no `patient_id` column at all**; it hangs off `phase_id` → `phases.patient_id`. The filter can never match.
+3. Invoices — the table has `amount_usd`, `currency_local`, `invoice_number`; there is no `total` and no `currency`.
 
-Failure conditions checked explicitly and reported pass/fail:
-- any login seeing rows belonging to the other test organisation
-- viewer or sales seeing clinical detail
-- any login seeing zero of everything when its role should see something
+And the reason all three came back as `[]` instead of an error: `get_project` checks the error on the project row only, then reads `.data ?? []` on the four sub-queries and silently drops their errors. That is why a broken join looks like "no data" — the exact failure mode you flagged.
 
-If a failure appears, it is reported as a finding with the exact counts — no silent fixes to access logic in this session beyond obviously wrong client-side filters, and nothing that would loosen access.
+## What I will do
 
-## 2. Retire the three dead dashboard routes
+### 1. Fix the two tools correctly
 
-Confirmed nothing in the app links to them: the only references are the three redirect stubs themselves, one route list in `src/lib/module-tags.ts`, a comment, and docs.
+- `list_upcoming_appointments`: select real columns (`type`, `status`, `notes`, `appointment_date`, `start_time`, `end_time`, `patient_id`), build the upcoming-window filter on `appointment_date` (plus `start_time` for same-day ordering), exclude soft-deleted rows per the project convention, and return a derived display label from `type` so callers still get something human-readable.
+- `get_project`: fix appointments the same way, fetch treatment plans through the phase relationship for that project, use the real invoice money columns, and exclude soft-deleted rows.
 
-- delete `src/routes/_shell/client-dashboard.tsx`, `doctor-dashboard.tsx`, `user-dashboard.tsx`
-- drop the three paths from the dashboard entry in `src/lib/module-tags.ts`
-- update `docs/navigation-map.md` and `docs/wiring-report.md` to say they are retired (role landing stays at `/home`)
+### 2. Stop silently swallowing errors
 
-The underlying dashboard pages stay — `RoleHome` still renders them at `/home`.
+Every sub-query result in `get_project` (and any other multi-query tool) gets its error surfaced. If a join fails, the tool returns an error naming the failing section — never a misleading empty array. That is the change that prevents "the fifth instance" from looking like normal empty data.
 
-## 3. Chip audit
+### 3. Systematic schema audit, and a real number
 
-In `src/components/RelationalChip.tsx`:
-- remove the 250/320ms hover-open behaviour and its timer entirely (click, shift/cmd-click and long-press stay)
-- give interactive chips a distinct look: subtle interactive treatment (border + hover surface + focus ring, pointer cursor) versus informational badges which stay flat with default cursor and no ring
+Audit **every** `.select()`, `.eq()/.order()` column reference and every raw SQL statement in:
 
-No behaviour change for `inert` chips other than being visibly non-interactive.
+- the 5 MCP tools,
+- all client-reachable server functions (`src/lib/*.functions.ts`) and their server handlers (`*.server.ts`),
+- the API routes under `src/routes/api/`.
 
-## 4. Deferred items recorded
+Method: extract each table + column list mechanically, compare against `information_schema.columns` from the live database, and produce a list of every mismatch (wrong column, column on the wrong table, missing relationship). I will report the exact count of remaining wrong queries and fix the ones inside this surface; anything found in wider page code gets listed with its location so nothing is hidden.
 
-Append a "Deferred — not in this release" section to `docs/PRODUCTION-STATUS.md`: storage backup export, slide-over consolidation, floating layer, progressive help, Circle turns 6–14, DPDP. Each with one line on why it is safe to defer.
+Result recorded in `docs/mcp-api-audit.md` (endpoint, verdict, evidence).
 
-## 5. Close-out statement
+### 4. Exercise every endpoint live, as a signed-in user
 
-An honest final state summary in chat: what is proven, what is deferred, and confirmation of how the test world removes cleanly (the Remove button in Admin → Data Quality calls the same server function that created it and deletes only the labelled `ZZ TEST` / `inkd-test.local` records — verified by re-running the integrity report after removal is available on request).
+Using the existing signed-in harness, call all five tools over HTTP against the running app with a real token, and report per endpoint: returns data / returns empty (and why empty is legitimate) / errors. Specifically:
+
+- `search_projects` — expect TEST-xxx rows
+- `get_project` on TEST-001 — expect notes 5, plans 1, appointments 1, invoices 1
+- `list_inbox` — RPC signature verified as `_limit`; report actual items
+- `list_upcoming_appointments` — 14-day and 60-day windows
+- `add_project_note` — write a clearly-labelled test note, then remove it
+
+Verification is the endpoint responses pasted into the report, not a code reading.
+
+## Technical notes
+
+- No schema changes and no new capability. Read-path corrections plus error propagation only.
+- The manifest at `.lovable/mcp/manifest.json` is regenerated by the plugin; input schemas are unchanged so tool contracts stay stable.
+- Soft-delete follows the established convention (`is_deleted` on transactional tables, `archived_at` on projects).
