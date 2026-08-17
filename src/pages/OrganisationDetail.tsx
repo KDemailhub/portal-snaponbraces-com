@@ -1,7 +1,12 @@
 /**
- * OrganisationDetail — READ-ONLY view of one tenant (platform admin only).
+ * OrganisationDetail — one tenant, administered in place.
  *
- * Every tab is SELECT-only. Tables/functions touched, all reads:
+ * Profile and Modules are editable by a platform admin (Turn A):
+ *   public.update_organisation, public.set_org_module — both re-check the
+ *   caller, audit-log the before/after, and keep 'settings' ungateable so
+ *   Workspace Setup is always reachable.
+ *
+ * The remaining tabs read:
  *   organisations, org_modules, entity_users (via org_people_overview),
  *   user_assignments (via org_assignment_overview), fee_schedules,
  *   party_finance_terms, org_claim_types, audit_logs, settings_entities.
