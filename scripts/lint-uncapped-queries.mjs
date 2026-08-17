@@ -13,9 +13,14 @@
  * UP, so no new unbounded query can land while we pay the backlog down. When
  * the count goes DOWN, it tells you to lower the baseline.
  *
+ * The ratchet only turns one way. `--update-baseline` REFUSES to raise the
+ * number. Raising it needs a deliberate, recorded decision:
+ *   node scripts/lint-uncapped-queries.mjs --raise-baseline --reason "why"
+ * which stamps the reason, date and previous value into the baseline file.
+ *
  * Run:  node scripts/lint-uncapped-queries.mjs
  *       node scripts/lint-uncapped-queries.mjs --strict   (fail on any violation)
- *       node scripts/lint-uncapped-queries.mjs --update-baseline
+ *       node scripts/lint-uncapped-queries.mjs --update-baseline   (lower only)
  */
 import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -25,8 +30,16 @@ const SRC = join(ROOT, 'src');
 const BASELINE_FILE = join(ROOT, 'scripts/uncapped-queries.baseline.json');
 const STRICT = process.argv.includes('--strict');
 const UPDATE = process.argv.includes('--update-baseline');
+const RAISE = process.argv.includes('--raise-baseline');
+const REASON = (() => {
+  const i = process.argv.indexOf('--reason');
+  return i >= 0 ? (process.argv[i + 1] ?? '').trim() : '';
+})();
 const ALLOW_FILES = new Set([
   'src/lib/query-cap.ts',
+  // Builder pass-through helper: it receives a builder and returns it, so the
+  // cap belongs at the call site, not here.
+  'src/lib/soft-delete.ts',
   'src/integrations/supabase/client.ts',
   'src/integrations/supabase/types.ts',
 ]);
@@ -57,6 +70,12 @@ for (const file of walk(SRC)) {
   while ((m = re.exec(src))) {
     const tail = m[2] || '';
     const fullChain = m[0];
+    // `.insert(...).select('id')`, `.update(...).select('id')`,
+    // `.delete().select('id')` and `.upsert(...)` are writes that echo back the
+    // affected rows so the caller can detect an RLS refusal. Row limits do not
+    // apply to those; skip them instead of forcing a meaningless `.limit()`.
+    const head = fullChain.slice(0, fullChain.indexOf('.select('));
+    if (/\.(insert|update|upsert|delete)\s*\(/.test(head)) continue;
     const hasGuard =
       /\.limit\s*\(/.test(tail) ||
       /\.maybeSingle\s*\(/.test(tail) ||
@@ -75,20 +94,54 @@ for (const file of walk(SRC)) {
 
 const count = violations.length;
 
-if (UPDATE) {
-  writeFileSync(BASELINE_FILE, `${JSON.stringify({ max: count }, null, 2)}\n`);
-  console.log(`[lint-uncapped-queries] baseline updated to ${count}.`);
+let currentBaseline = Number.POSITIVE_INFINITY;
+if (existsSync(BASELINE_FILE)) {
+  try {
+    currentBaseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')).max ?? Number.POSITIVE_INFINITY;
+  } catch {
+    currentBaseline = Number.POSITIVE_INFINITY;
+  }
+}
+
+if (UPDATE || RAISE) {
+  const raising = Number.isFinite(currentBaseline) && count > currentBaseline;
+
+  if (raising && !RAISE) {
+    console.error(
+      `\n[lint-uncapped-queries] REFUSED — --update-baseline may only LOWER the baseline.` +
+        `\nBaseline is ${currentBaseline}; this run counts ${count}, i.e. ${count - currentBaseline} new unbounded ` +
+        `quer${count - currentBaseline === 1 ? 'y' : 'ies'}.` +
+        `\nBound them (see the list above), or, if they are genuinely unbounded, record the decision:` +
+        `\n  node scripts/lint-uncapped-queries.mjs --raise-baseline --reason "<why each one must be unbounded>"\n`,
+    );
+    process.exit(1);
+  }
+
+  if (RAISE && raising && REASON.length < 20) {
+    console.error(
+      '\n[lint-uncapped-queries] REFUSED — --raise-baseline needs --reason "<at least 20 chars>"' +
+        ' explaining why each new query must be unbounded.\n',
+    );
+    process.exit(1);
+  }
+
+  const payload = { max: count };
+  if (raising) {
+    payload.raisedFrom = currentBaseline;
+    payload.raisedOn = new Date().toISOString().slice(0, 10);
+    payload.reason = REASON;
+  }
+  writeFileSync(BASELINE_FILE, `${JSON.stringify(payload, null, 2)}\n`);
+  console.log(
+    raising
+      ? `[lint-uncapped-queries] baseline RAISED ${currentBaseline} → ${count}. Reason recorded: ${REASON}`
+      : `[lint-uncapped-queries] baseline updated to ${count}.`,
+  );
   process.exit(0);
 }
 
 let baseline = 0;
-if (!STRICT && existsSync(BASELINE_FILE)) {
-  try {
-    baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')).max ?? 0;
-  } catch {
-    baseline = 0;
-  }
-}
+if (!STRICT && Number.isFinite(currentBaseline)) baseline = currentBaseline;
 
 const FIX_HINT =
   'Fix: add .limit(N), .maybeSingle(), .single(), .range(), or wrap with capped() from src/lib/query-cap.ts.';
