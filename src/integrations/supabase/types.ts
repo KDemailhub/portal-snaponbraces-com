@@ -8146,6 +8146,10 @@ export type Database = {
         Args: { _module: string; _org: string; _user?: string }
         Returns: boolean
       }
+      org_module_live_count: {
+        Args: { _module: string; _org: string }
+        Returns: number
+      }
       org_people_overview: {
         Args: { _org: string }
         Returns: {
@@ -8158,6 +8162,12 @@ export type Database = {
           org_role: string
           projects_visible: number
           user_id: string
+        }[]
+      }
+      org_project_ids: {
+        Args: { _org: string }
+        Returns: {
+          id: string
         }[]
       }
       org_remove_member: {
@@ -8358,6 +8368,23 @@ export type Database = {
       }
       revert_org_role_backfill: { Args: never; Returns: number }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
+      set_org_module: {
+        Args: { _enabled: boolean; _module: string; _org_id: string }
+        Returns: {
+          created_at: string
+          enabled: boolean
+          id: string
+          module: string
+          org_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "org_modules"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_patient_portal_pin: {
         Args: { _patient_id: string; _pin: string }
         Returns: undefined
@@ -8413,6 +8440,31 @@ export type Database = {
           plan_name: string
           total_estimate: number
         }[]
+      }
+      update_organisation: {
+        Args: {
+          _is_default?: boolean
+          _kind?: string
+          _name?: string
+          _org_id: string
+          _slug?: string
+        }
+        Returns: {
+          created_at: string
+          credit_expiry_months: number
+          id: string
+          is_default: boolean
+          kind: string
+          name: string
+          slug: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "organisations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       upsert_booking_token: {
         Args: {
