@@ -76,16 +76,18 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
           )
         }
 
-        // Verify the caller is authorized with the service role key.
-        // In the TanStack stack, the pg_cron job sends the service role key as a Bearer token.
+        // Verify the caller is authorized.
+        // Accept either the service role key (Bearer) or the shared cron task key (x-task-key).
+        // pg_cron uses the shared cron key so the service role key never travels in SQL.
         const authHeader = request.headers.get('Authorization')
-        if (!authHeader?.startsWith('Bearer ')) {
-          return Response.json({ error: 'Unauthorized' }, { status: 401 })
-        }
+        const taskKey = request.headers.get('x-task-key')
+        const expectedTaskKey = process.env['CRON_TASK_KEY']
 
-        const token = authHeader.slice('Bearer '.length).trim()
-        if (token !== supabaseServiceKey) {
-          return Response.json({ error: 'Forbidden' }, { status: 403 })
+        const bearerOk = authHeader?.startsWith('Bearer ') && authHeader.slice('Bearer '.length).trim() === supabaseServiceKey
+        const taskKeyOk = Boolean(expectedTaskKey && taskKey && taskKey === expectedTaskKey)
+
+        if (!bearerOk && !taskKeyOk) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
         const supabase: SupabaseClient<any, any> = createClient(supabaseUrl, supabaseServiceKey)
