@@ -18,6 +18,9 @@ export default defineMcp({
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
+    // TEMPORARY: allow direct Supabase session-token verification during final
+    // external smoke-test. Revert to true (default) immediately after verification.
+    requireOAuthClientClaim: false,
   }),
   tools: [searchProjects, getProject, listInbox, listUpcomingAppointments, addProjectNote],
 });
