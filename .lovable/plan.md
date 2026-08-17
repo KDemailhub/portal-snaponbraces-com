@@ -1,54 +1,88 @@
-# Fix the MCP API surface, then sweep for the same class of bug
+# Production readiness: verdict and remaining punch list
 
-## What I confirmed against the live database (before planning)
+## Verdict
 
-The `appointments` table has `type`, `notes`, `status`, `appointment_date`, `start_time`, `end_time` — there is **no `title`** and no `start_at`/`end_at`. So `list_upcoming_appointments` errors exactly as you saw.
+The application is **functionally production-ready for real users**: no critical
+security findings, no cross-tenant leaks in the per-role sweep, RLS on all public
+tables, finance/clinical/production/inventory modules verified, MCP/API surface
+verified live against the published host, and build guards (schema drift, uncapped
+queries, soft-delete) in place.
 
-Test Patient One (TEST-001) **does** have the seeded records: 1 appointment, 1 invoice, 1 treatment plan, 5 notes. The seeder was right; the reads are wrong. Three separate reasons:
+It is **not yet clean for a public launch** on three counts, all verified just now
+against the live database, and all fixable in one pass:
 
-1. Appointments — same `title` / `start_at` mistake as #1.
-2. Treatment plans — `treatment_plans` has **no `patient_id` column at all**; it hangs off `phase_id` → `phases.patient_id`. The filter can never match.
-3. Invoices — the table has `amount_usd`, `currency_local`, `invoice_number`; there is no `total` and no `currency`.
+1. Test/demo data is still resident in the production database.
+2. The email queue has a backlog that nothing is draining.
+3. Three seat types can sign in and see nothing.
 
-And the reason all three came back as `[]` instead of an error: `get_project` checks the error on the project row only, then reads `.data ?? []` on the four sub-queries and silently drops their errors. That is why a broken join looks like "no data" — the exact failure mode you flagged.
+Everything else is polish or deliberately deferred.
 
-## What I will do
+## Blockers before real users (P1)
 
-### 1. Fix the two tools correctly
+**1. Remove the Test World from production data.**
+Live counts: 14 test logins (`*@inkd-test.local`), 8 `TEST%` projects out of 30 total,
+2 test organisations, and part of the 19 circles. Real users would see test clinics,
+test doctors and test projects in pickers, reports and the graph.
+Fix: run the existing "Remove test world" action in Admin -> Data Quality, then
+re-verify counts and confirm zero orphans. Keep the seed/remove buttons for future
+staging use.
 
-- `list_upcoming_appointments`: select real columns (`type`, `status`, `notes`, `appointment_date`, `start_time`, `end_time`, `patient_id`), build the upcoming-window filter on `appointment_date` (plus `start_time` for same-day ordering), exclude soft-deleted rows per the project convention, and return a derived display label from `type` so callers still get something human-readable.
-- `get_project`: fix appointments the same way, fetch treatment plans through the phase relationship for that project, use the real invoice money columns, and exclude soft-deleted rows.
+**2. Email queue is not draining.**
+`email_send_log`: 50 `pending` (oldest 25 May, newest 15 Aug), 21 `dlq`, 2 `bounced`,
+26 `suppressed`, 29 `sent`. Sending works when triggered, but nothing is processing
+the queue on a schedule, so notifications silently sit unsent.
+Fix: confirm the scheduled processor is actually invoking the queue endpoint, replay
+or expire the 50 pending rows deliberately (send / suppress / DLQ with a reason),
+triage the 21 DLQ rows into permanent-fail vs retryable, and surface queue depth +
+oldest-pending age in Admin so this cannot go unnoticed again.
 
-### 2. Stop silently swallowing errors
+**3. Seats that see nothing.**
+`manager` (coordinator), `sales` and `agent` each see zero projects because they hold
+no record assignment; `viewer` is indistinguishable from broken from the user's side.
+Fix: on sign-in with zero access, show an explicit "no records assigned yet - ask your
+administrator" state instead of empty tables, and make Admin -> Data Quality's
+"access grants zero projects" check the place that resolves it (assign or Circle).
 
-Every sub-query result in `get_project` (and any other multi-query tool) gets its error surfaced. If a join fails, the tool returns an error naming the failing section — never a misleading empty array. That is the change that prevents "the fifth instance" from looking like normal empty data.
+## Should fix soon (P2)
 
-### 3. Systematic schema audit, and a real number
+- **Staff profile exposure.** `profiles` is readable by every authenticated user
+  including patients (display name, email, clinic). Scope to internal roles and drop
+  email from the shared read.
+- **Partner contact exposure.** `settings_entities` (clinic/doctor/lab/vendor emails,
+  phones, GST, addresses) readable by every authenticated user. Scope to org/entity
+  relationship or admin.
+- **Realtime channels are open.** `realtime.messages` policies use `true`/`true`, so any
+  signed-in user could subscribe to any topic. Add topic-scoped policies.
+- **Organisation-name disclosure.** A finance-role member can list all organisation
+  names (no rows leak). Scope the org list to memberships.
+- **Clinical-notes read gap.** Assigned clinical staff who are not the original
+  provider cannot read notes; coordinators can. Align the policy with the intended
+  clinical team.
 
-Audit **every** `.select()`, `.eq()/.order()` column reference and every raw SQL statement in:
+## Deliberately deferred (no action asked)
 
-- the 5 MCP tools,
-- all client-reachable server functions (`src/lib/*.functions.ts`) and their server handlers (`*.server.ts`),
-- the API routes under `src/routes/api/`.
+Storage backup export, Circle turns 6-14, slide-over/FAB consolidation, progressive
+help hints, formal DPDP programme. Each is recorded in `docs/PRODUCTION-STATUS.md`
+with its trade-off.
 
-Method: extract each table + column list mechanically, compare against `information_schema.columns` from the live database, and produce a list of every mismatch (wrong column, column on the wrong table, missing relationship). I will report the exact count of remaining wrong queries and fix the ones inside this surface; anything found in wider page code gets listed with its location so nothing is hidden.
+## Verification for the pass
 
-Result recorded in `docs/mcp-api-audit.md` (endpoint, verdict, evidence).
-
-### 4. Exercise every endpoint live, as a signed-in user
-
-Using the existing signed-in harness, call all five tools over HTTP against the running app with a real token, and report per endpoint: returns data / returns empty (and why empty is legitimate) / errors. Specifically:
-
-- `search_projects` — expect TEST-xxx rows
-- `get_project` on TEST-001 — expect notes 5, plans 1, appointments 1, invoices 1
-- `list_inbox` — RPC signature verified as `_limit`; report actual items
-- `list_upcoming_appointments` — 14-day and 60-day windows
-- `add_project_note` — write a clearly-labelled test note, then remove it
-
-Verification is the endpoint responses pasted into the report, not a code reading.
+- Parity snapshot before and after the test-world removal; zero movement on real
+  tenant rows.
+- Post-removal counts: 0 `*@inkd-test.local` logins, 0 `TEST%` projects, Data Quality
+  clean, zero orphans.
+- Email: pending backlog resolved to a terminal state, queue-depth panel shows live
+  numbers, one fresh end-to-end send reaches `sent`.
+- Re-run the 14-seat access sweep after the zero-access fix; expect no seat showing a
+  bare empty screen.
+- Re-run the security scan; expect the four warn-level RLS findings cleared.
+- Publish afterwards (MCP/API/server routes only change on publish) and re-verify from
+  outside, per the release checklist.
 
 ## Technical notes
 
-- No schema changes and no new capability. Read-path corrections plus error propagation only.
-- The manifest at `.lovable/mcp/manifest.json` is regenerated by the plugin; input schemas are unchanged so tool contracts stay stable.
-- Soft-delete follows the established convention (`is_deleted` on transactional tables, `archived_at` on projects).
+Scoped changes only: migrations for the RLS tightening (`profiles`,
+`settings_entities`, `realtime.messages`, clinical notes, organisation list), one
+scheduled-invocation fix plus an admin queue panel for email, an empty-state component
+for zero-access seats, and the existing remove-test-world routine for data cleanup.
+No schema redesign, no finance-engine changes.
