@@ -7635,6 +7635,15 @@ export type Database = {
         }
         Returns: string
       }
+      assignment_grant_preview: {
+        Args: {
+          _entity_id: string
+          _type: string
+          _user: string
+          _value: string
+        }
+        Returns: number
+      }
       backup_manifest: { Args: { _tables?: string[] }; Returns: Json }
       bill_procedures: {
         Args: { _patient_id: string; _procedure_ids?: string[] }
@@ -8178,7 +8187,9 @@ export type Database = {
         Args: { _assignment: string; _reason?: string }
         Returns: Json
       }
+      org_role_cap: { Args: { _global_role: string }; Returns: string }
       org_role_of: { Args: { _org: string; _user: string }; Returns: string }
+      org_role_rank: { Args: { _role: string }; Returns: number }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
         Args: { _batch_size?: number; _treatment_id: string }
@@ -8312,6 +8323,10 @@ export type Database = {
         }
         Returns: Json
       }
+      remove_user_assignment: {
+        Args: { _assignment_id: string; _reason?: string }
+        Returns: Json
+      }
       request_production_from_report: {
         Args: {
           _device_type?: string
@@ -8385,6 +8400,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_org_role: {
+        Args: { _org: string; _reason?: string; _role: string; _user: string }
+        Returns: Json
+      }
       set_patient_portal_pin: {
         Args: { _patient_id: string; _pin: string }
         Returns: undefined
@@ -8392,6 +8411,20 @@ export type Database = {
       set_share_token_pin: {
         Args: { _id: string; _pin: string; _target: string }
         Returns: undefined
+      }
+      set_user_assignment: {
+        Args: {
+          _allow_zero?: boolean
+          _assignment_id?: string
+          _entity_id?: string
+          _expires?: string
+          _is_primary?: boolean
+          _reason?: string
+          _type: string
+          _user: string
+          _value?: string
+        }
+        Returns: Json
       }
       shadow_sync_invoice: { Args: { _invoice_id: string }; Returns: undefined }
       submit_patient_portal_action: {
