@@ -77,16 +77,16 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
         }
 
         // Verify the caller is authorized.
-        // Accept either the service role key (Bearer) or a dedicated cron key (x-cron-key).
-        // The dedicated cron key is used by pg_cron so the service role key never travels in SQL.
+        // Accept either the service role key (Bearer) or the shared cron task key (x-task-key).
+        // pg_cron uses the shared cron key so the service role key never travels in SQL.
         const authHeader = request.headers.get('Authorization')
-        const cronKey = request.headers.get('x-cron-key')
-        const expectedCronKey = process.env['EMAIL_QUEUE_CRON_KEY']
+        const taskKey = request.headers.get('x-task-key')
+        const expectedTaskKey = process.env['CRON_TASK_KEY']
 
         const bearerOk = authHeader?.startsWith('Bearer ') && authHeader.slice('Bearer '.length).trim() === supabaseServiceKey
-        const cronOk = Boolean(expectedCronKey && cronKey && cronKey === expectedCronKey)
+        const taskKeyOk = Boolean(expectedTaskKey && taskKey && taskKey === expectedTaskKey)
 
-        if (!bearerOk && !cronOk) {
+        if (!bearerOk && !taskKeyOk) {
           return Response.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
