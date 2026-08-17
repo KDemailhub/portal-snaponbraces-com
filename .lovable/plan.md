@@ -1,88 +1,55 @@
-# Production readiness: verdict and remaining punch list
+# Workspace Setup: audit, then make it the only place you need
 
-## Verdict
+## What I checked
+Read `src/pages/WorkspaceSetup.tsx`, `Organisations.tsx`, `OrganisationDetail.tsx`, `Settings.tsx`, `AdminRolePermissions.tsx`, `AdminIdentity.tsx`, `TeamManagement.tsx`, `CirclesTab.tsx`, `Sidebar.tsx`, and searched the whole app for `org_modules` writes.
 
-The application is **functionally production-ready for real users**: no critical
-security findings, no cross-tenant leaks in the per-role sweep, RLS on all public
-tables, finance/clinical/production/inventory modules verified, MCP/API surface
-verified live against the published host, and build guards (schema drift, uncapped
-queries, soft-delete) in place.
+Headline correction to your theory: the consolidation did **not** strip the editors. The tabs mount the real pages with their real dialogs, so People, Access & Roles, Records and Identity Links are fully editable inside `/workspace-setup` today. What *is* read-only is the **organisation layer itself** — the org list, the org detail page (explicitly marked "READ-ONLY" in its own header) and Modules, which has **no write path anywhere in the codebase** for anyone, admin included.
 
-It is **not yet clean for a public launch** on three counts, all verified just now
-against the live database, and all fixable in one pass:
+## Audit table — /workspace-setup tabs
 
-1. Test/demo data is still resident in the production database.
-2. The email queue has a backlog that nothing is draining.
-3. Three seat types can sign in and see nothing.
+| Tab | What a platform admin can edit today | Read-only part | Deliberate or artefact | Where the working editor lives | Reachable from nav? |
+|---|---|---|---|---|---|
+| Organisations | Create org (`NewOrganisationDialog` → `create_organisation`) | Rename, slug, kind, default-tenant, archive; module counts | Deliberate stub ("Provisioning, toggling and membership editing arrive in later steps") | Nowhere — no editor exists | n/a |
+| People | Everything: create user, edit profile, reset password, change global role, granular permissions, asset policy, add/remove assignments, set primary | nothing | — | This tab is `TeamManagement` itself | Yes: sidebar Workspace Setup; also `/team`, MoreDrawer, Command Palette |
+| Circles | Create/delete circles, add/remove members and resources (admin full, manager members-only) | nothing | — | in-tab | Yes |
+| Access & Roles | Toggle every permission per role, clone a role's grants, create custom roles, save | admin role row locked | Deliberate (admin short-circuits all checks) | in-tab (`AdminRolePermissions`) | Yes; `/admin/roles` still resolves |
+| Records | Full CRUD on doctors/clinics/labs/companies, plus jump-off buttons to exports, archives, presets, notifications, tools, automation, health | nothing | — | in-tab (`Settings`) | Yes; `/settings` still in MoreDrawer + Command Palette |
+| Identity Links | Link a review-queue row to a record, ignore a row | Bulk backfill controls | Deliberate | in-tab (`AdminIdentity`) | Yes; `/admin/identity` resolves |
 
-Everything else is polish or deliberately deferred.
+## Audit table — organisation detail (`/organisations/:id`)
 
-## Blockers before real users (P1)
+| Tab | Admin can edit | Read-only | Deliberate or artefact | Real editor | Reachable? |
+|---|---|---|---|---|---|
+| Profile | nothing | name, slug, kind, default flag, counts | Artefact — page shipped as a read-only viewer with a permanent "Read-only" badge | none exists | n/a |
+| People | Provision a new member (`ProvisionMemberDialog`), remove non-owner memberships | change someone's org role, promote to owner, set primary | Artefact | Global role/permissions only, in Workspace Setup → People | Yes |
+| Access | nothing — assignment table is a report | add/remove/expire assignments, fix "name only" grants | Artefact | Workspace Setup → People (per-person assignment chips) | Yes, but you must leave the org context and find the person |
+| Finance | nothing (credit ledger panel is a ledger) | rate cards, settlement terms, claim types | Half deliberate — these are Finance-module records | `/finance/rate-cards` (live module page, not a legacy admin route) | Yes, sidebar Finance |
+| Modules | **nothing** | every module toggle | Deliberate stub, and the reason your Modules tab feels dead: no `org_modules` write exists in the app at all | none | n/a |
+| Activity | Finish or cancel a stalled invite | event feed | Deliberate | in-tab | Yes |
 
-**1. Remove the Test World from production data.**
-Live counts: 14 test logins (`*@inkd-test.local`), 8 `TEST%` projects out of 30 total,
-2 test organisations, and part of the 19 circles. Real users would see test clinics,
-test doctors and test projects in pickers, reports and the graph.
-Fix: run the existing "Remove test world" action in Admin -> Data Quality, then
-re-verify counts and confirm zero orphans. Keep the seed/remove buttons for future
-staging use.
+Net: 4 of 6 Workspace Setup tabs are already full editors. The gap is the organisation object — profile, org roles, assignments-in-context, and modules.
 
-**2. Email queue is not draining.**
-`email_send_log`: 50 `pending` (oldest 25 May, newest 15 Aug), 21 `dlq`, 2 `bounced`,
-26 `suppressed`, 29 `sent`. Sending works when triggered, but nothing is processing
-the queue on a schedule, so notifications silently sit unsent.
-Fix: confirm the scheduled processor is actually invoking the queue endpoint, replay
-or expire the 50 pending rows deliberately (send / suppress / DLQ with a reason),
-triage the 21 DLQ rows into permanent-fail vs retryable, and surface queue depth +
-oldest-pending age in Admin so this cannot go unnoticed again.
+## The fix
 
-**3. Seats that see nothing.**
-`manager` (coordinator), `sales` and `agent` each see zero projects because they hold
-no record assignment; `viewer` is indistinguishable from broken from the user's side.
-Fix: on sign-in with zero access, show an explicit "no records assigned yet - ask your
-administrator" state instead of empty tables, and make Admin -> Data Quality's
-"access grants zero projects" check the place that resolves it (assign or Circle).
+**1. Modules become editable by you, visible to them.** Add an admin-only toggle per module on the org Modules tab, writing `org_modules` through a new `set_org_module` server function (admin-checked in the database, audit-logged, with a confirmation for disabling a module that has live records). Org owners keep exactly today's read-only list plus a "Request a change" action that notifies platform admins — your rule, preserved.
 
-## Should fix soon (P2)
+**2. Org Profile becomes editable.** Inline edit for name, slug, kind and default-tenant, admin only. The blanket "Read-only" badge is replaced by a role-aware badge: "Platform admin — full control" vs "Owner — read-only".
 
-- **Staff profile exposure.** `profiles` is readable by every authenticated user
-  including patients (display name, email, clinic). Scope to internal roles and drop
-  email from the shared read.
-- **Partner contact exposure.** `settings_entities` (clinic/doctor/lab/vendor emails,
-  phones, GST, addresses) readable by every authenticated user. Scope to org/entity
-  relationship or admin.
-- **Realtime channels are open.** `realtime.messages` policies use `true`/`true`, so any
-  signed-in user could subscribe to any topic. Add topic-scoped policies.
-- **Organisation-name disclosure.** A finance-role member can list all organisation
-  names (no rows leak). Scope the org list to memberships.
-- **Clinical-notes read gap.** Assigned clinical staff who are not the original
-  provider cannot read notes; coordinators can. Align the policy with the intended
-  clinical team.
+**3. Access edited in context.** Move the per-person assignment editor onto the org Access tab: add an assignment, change its target, set expiry, delete it — with the "Projects granted" number recomputing after each save so a zero is visible immediately. Same component reused, so Workspace Setup → People keeps working unchanged.
 
-## Deliberately deferred (no action asked)
+**4. Org roles editable on the org People tab.** Change org role, set primary, promote to owner — admin only, with the existing guard that owners are only removed by a platform admin.
 
-Storage backup export, Circle turns 6-14, slide-over/FAB consolidation, progressive
-help hints, formal DPDP programme. Each is recorded in `docs/PRODUCTION-STATUS.md`
-with its trade-off.
+**5. "View as" on every person row.** Wire the existing impersonation session straight into the People tables in both surfaces, so "why can't Priya see the case?" is one click from the row that already shows her zero.
 
-## Verification for the pass
+**6. One flow, made literal.** The numbered stepper becomes: 1 Organisation → 2 Owner → 3 People → 4 Access → 5 Modules, each step marked done/not-done from real data (org exists, owner membership exists, ≥1 member, ≥1 assignment resolving to >0 projects, modules explicitly configured). Creating an org drops you at step 2 in that org's detail rather than back on the list.
 
-- Parity snapshot before and after the test-world removal; zero movement on real
-  tenant rows.
-- Post-removal counts: 0 `*@inkd-test.local` logins, 0 `TEST%` projects, Data Quality
-  clean, zero orphans.
-- Email: pending backlog resolved to a terminal state, queue-depth panel shows live
-  numbers, one fresh end-to-end send reaches `sent`.
-- Re-run the 14-seat access sweep after the zero-access fix; expect no seat showing a
-  bare empty screen.
-- Re-run the security scan; expect the four warn-level RLS findings cleared.
-- Publish afterwards (MCP/API/server routes only change on publish) and re-verify from
-  outside, per the release checklist.
+**7. The empty state does real work.** A signed-in user whose access resolves to zero projects gets a plain panel — "You're not linked to a clinic or lab yet — ask your administrator" — with their name and the admin contact, instead of an empty dashboard. Same check the Data Quality "zero project access" audit uses.
+
+**8. Navigation honesty.** `/settings`, `/team`, `/admin/roles`, `/admin/identity` stay as aliases (bookmarks and audit links point at them), but each one gains a banner linking to its Workspace Setup home so there is one obvious place. Duplicate MoreDrawer and Command Palette entries are relabelled to point at the Workspace Setup tab.
 
 ## Technical notes
-
-Scoped changes only: migrations for the RLS tightening (`profiles`,
-`settings_entities`, `realtime.messages`, clinical notes, organisation list), one
-scheduled-invocation fix plus an admin queue panel for email, an empty-state component
-for zero-access seats, and the existing remove-test-world routine for data cleanup.
-No schema redesign, no finance-engine changes.
+- New DB function `public.set_org_module(_org_id uuid, _module text, _enabled boolean)`, `security definer`, admin-only, writes `org_modules` + `audit_logs`; `org_modules` write policy stays admin-only so an owner cannot self-enable.
+- New `public.update_organisation(...)` for profile edits, admin-only, audit-logged; slug uniqueness enforced.
+- Assignment editing reuses the existing `user_assignments` mutations from `TeamManagement`, extracted into a shared `AssignmentEditor` component so both surfaces share one code path.
+- Zero-access panel reuses the existing project-visibility count RPC; no new access logic.
+- Verification: parity snapshot before/after (zero granted→not-granted moves), a live module toggle proven to deny by direct URL, an owner-role refusal on `set_org_module`, and one assignment edit shown moving a person from 0 to non-zero projects visible.
