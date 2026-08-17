@@ -38,6 +38,8 @@ import { SubmitButton } from '@/components/ui/submit-button';
 import { finishProvisioning } from '@/lib/provision-org-member.functions';
 import OrgProfileEditor from '@/components/organisations/OrgProfileEditor';
 import OrgModulesPanel from '@/components/organisations/OrgModulesPanel';
+import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organisations/AssignmentEditorDialog';
+import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
@@ -115,6 +117,8 @@ export default function OrganisationDetail() {
   const [recon, setRecon] = useState<Reconcile | null>(null);
   const [fixing, setFixing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [assignDraft, setAssignDraft] = useState<AssignmentDraft | null>(null);
+  const [roleTarget, setRoleTarget] = useState<OrgRoleTarget | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -200,6 +204,9 @@ export default function OrganisationDetail() {
     (p.org_role === 'member' || p.org_role === 'viewer') && p.user_id !== undefined;
 
   const removePerson = async (p: Person) => {
+    // Assignments are separate from membership: removing a person does not
+    // touch their assignments, and removing an assignment does not touch their
+    // login. Both are audited with the before/after project counts.
     const { error } = await supabase.rpc('org_remove_member', {
       _org: orgId,
       _user: p.user_id,
@@ -207,6 +214,17 @@ export default function OrganisationDetail() {
     });
     if (error) { toast.error(error.message); return; }
     toast.success(`${p.display_name || p.email || 'Member'} removed from this organisation. Their login is untouched.`);
+    await load();
+  };
+
+  const removeAssignment = async (a: Assignment) => {
+    const { data, error } = await supabase.rpc('remove_user_assignment', {
+      _assignment_id: a.assignment_id,
+      _reason: 'Removed in Organisation → Access',
+    } as never);
+    if (error) { toast.error(error.message); return; }
+    const res = data as { projects_before?: number; projects_after?: number } | null;
+    toast.success(`Assignment removed — projects visible: ${res?.projects_before ?? '?'} → ${res?.projects_after ?? '?'}`);
     await load();
   };
 
@@ -306,7 +324,7 @@ export default function OrganisationDetail() {
                       <TableHead>Primary</TableHead>
                       <TableHead>Linked via</TableHead>
                       <TableHead className="text-right">Projects visible</TableHead>
-                      <TableHead className="text-right">Membership</TableHead>
+                      <TableHead className="text-right">Manage</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -331,6 +349,36 @@ export default function OrganisationDetail() {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              const existing = assignments.find((a) => a.user_id === x.user_id);
+                              setAssignDraft({
+                                assignment_id: existing?.assignment_id ?? null,
+                                user_id: x.user_id,
+                                person_label: x.display_name || x.email || x.user_id.slice(0, 8),
+                                assignment_type: existing?.assignment_type ?? null,
+                                assignment_entity_id: existing?.assignment_entity_id ?? null,
+                                expires_at: existing?.expires_at ?? null,
+                              });
+                            }}
+                          >
+                            Access
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setRoleTarget({
+                              user_id: x.user_id,
+                              label: x.display_name || x.email || x.user_id.slice(0, 8),
+                              org_role: x.org_role,
+                              global_role: x.global_role,
+                            })}
+                          >
+                            Role
+                          </Button>
                           {removablePerson(x) ? (
                             <SubmitButton
                               size="sm"
@@ -349,6 +397,7 @@ export default function OrganisationDetail() {
                               Remove
                             </SubmitButton>
                           )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -362,9 +411,23 @@ export default function OrganisationDetail() {
         <TabsContent value="access" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Access</CardTitle>
+              <div className="flex items-start justify-between gap-3">
+                <CardTitle className="text-base">Access</CardTitle>
+                {shownPeople.length > 0 && (
+                  <Button
+                    size="sm"
+                    onClick={() => setAssignDraft({
+                      assignment_id: null,
+                      user_id: shownPeople[0]!.user_id,
+                      person_label: shownPeople[0]!.display_name || shownPeople[0]!.email || 'Person',
+                    })}
+                  >
+                    Add assignment
+                  </Button>
+                )}
+              </div>
               <p className="text-sm text-muted-foreground">
-                Assignments that back this organisation. {deadAssignments.length > 0 && `${deadAssignments.length} grant no projects at all.`}
+                Assignments that back this organisation. Editing one changes what that person sees immediately — the "projects granted" number is recomputed from the same access function the database uses. {deadAssignments.length > 0 && `${deadAssignments.length} grant no projects at all.`}
               </p>
             </CardHeader>
             <CardContent>
@@ -380,6 +443,7 @@ export default function OrganisationDetail() {
                       <TableHead>Resolves</TableHead>
                       <TableHead>Expires</TableHead>
                       <TableHead className="text-right">Projects granted</TableHead>
+                      <TableHead className="text-right">Edit</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -400,6 +464,25 @@ export default function OrganisationDetail() {
                           ) : (
                             <span className="font-medium">{x.projects_granted}</span>
                           )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setAssignDraft({
+                                assignment_id: x.assignment_id,
+                                user_id: x.user_id,
+                                person_label: x.display_name || x.email || x.user_id.slice(0, 8),
+                                assignment_type: x.assignment_type,
+                                assignment_entity_id: x.assignment_entity_id,
+                                expires_at: x.expires_at,
+                              })}
+                            >
+                              Edit
+                            </Button>
+                            <SubmitButton size="sm" variant="outline" onClick={() => removeAssignment(x)}>Remove</SubmitButton>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -601,6 +684,23 @@ export default function OrganisationDetail() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <AssignmentEditorDialog
+        orgId={orgId}
+        draft={assignDraft}
+        people={shownPeople.map((p) => ({ user_id: p.user_id, label: p.display_name || p.email || p.user_id.slice(0, 8) }))}
+        onClose={() => setAssignDraft(null)}
+        onSaved={() => void load()}
+      />
+      {roleTarget && (
+        <OrgRoleDialog
+          orgId={orgId}
+          target={roleTarget}
+          isPlatformAdmin={isAdmin}
+          onClose={() => setRoleTarget(null)}
+          onSaved={() => void load()}
+        />
+      )}
     </div>
   );
 }
