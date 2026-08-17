@@ -86,7 +86,8 @@ export default function CirclesTab() {
       .select('id, org_id, name, kind, is_system, source_entity_id')
       .eq('org_id', orgId)
       .eq('is_deleted', false)
-      .order('created_at');
+      .order('created_at')
+      .limit(200);
     const rows = (data as CircleRow[]) ?? [];
     setCircles(rows);
 
