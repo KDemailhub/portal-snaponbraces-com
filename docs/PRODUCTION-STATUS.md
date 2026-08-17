@@ -144,6 +144,27 @@ and a handful of notification rules/templates are dormant. None of those lose th
 deleted record reappears in front of the wrong person. Close items 1, 4 and 5 from
 section 3 before onboarding a second clinic.
 
+## Email delivery — CLOSED (18 Aug 2026)
+
+- **Managed queue provisioned.** `pg_cron` job `email-queue-every-minute` calls
+  `POST /lovable/email/queue/process` with the shared `x-task-key` header.
+- **Queue helpers hardened.** `enqueue_email`, `delete_email`, `read_email_batch`, and
+  `move_to_dlq` were recreated with explicit `search_path = public, pgmq, extensions`.
+- **Orphaned backlog cleared.** 50 `email_send_log` rows stuck in `pending` since May
+  were marked `failed` with reason `Orphaned: no matching queue message at drain start`.
+- **End-to-end proof.** A test message with id `52f7d687-5758-42f7-ac27-30affb5113f1`
+  was enqueued and processed by the **published** endpoint at
+  `https://inkd.snaponbraces.com/lovable/email/queue/process`; it reached `sent` status
+  in `email_send_log`. The cron job is active and the queue is empty between cycles.
+
+## Release checklist — external API surface
+
+**MCP server changes require a publish to reach external callers.** The live MCP endpoint
+is served from the published deployment (`https://inkd.snaponbraces.com/mcp`), not from
+preview. After any fix to MCP tools, routes, or server handlers, you must publish before an
+external integration sees the new behaviour. Verify from outside with a real OAuth token
+minted against the published URL, not with a preview-dev token.
+
 ## Double-submit & stale-transition guards (current pass)
 
 - `src/lib/submit-guard.ts` — synchronous ref guard + `stage` reporter.
