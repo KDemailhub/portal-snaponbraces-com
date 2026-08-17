@@ -152,6 +152,18 @@ for (const file of walk(SRC)) {
 const count = violations.length;
 
 if (UPDATE) {
+  let prev = Number.POSITIVE_INFINITY;
+  if (existsSync(BASELINE_FILE)) {
+    try { prev = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')).max ?? Number.POSITIVE_INFINITY; } catch { /* ignore */ }
+  }
+  if (count > prev) {
+    console.error(
+      `\n[lint-schema-drift] REFUSED — --update-baseline may only LOWER the baseline.\n` +
+        `Current baseline is ${prev}; this run counts ${count}. Schema drift has a hard zero-drift\n` +
+        `baseline and cannot be raised: fix the column/table names instead.\n`,
+    );
+    process.exit(1);
+  }
   writeFileSync(BASELINE_FILE, `${JSON.stringify({ max: count }, null, 2)}\n`);
   console.log(`[lint-schema-drift] baseline updated to ${count}.`);
   process.exit(0);
