@@ -45,24 +45,23 @@ export async function whereUsed(kind: CatalogKind, rowId: string): Promise<Depen
   if (['procedure', 'service', 'fee', 'tax', 'discount'].includes(kind)) {
     await safeCount(
       'Invoice lines',
-      sb.from('invoices').select('id', { count: 'exact', head: true }).eq('is_deleted', false).contains('line_items', [{ preset_id: rowId }]),
+      sb.from('invoices').select('id', { count: 'exact', head: true }).eq('is_deleted', false).contains('items', [{ preset_id: rowId }]),
     );
   }
 
   // Procedures power procedure_records + production_jobs.
   if (kind === 'procedure') {
     await safeCount('Procedure records', sb.from('procedure_records').select('id', { count: 'exact', head: true }).eq('preset_id', rowId));
-    await safeCount('Production jobs', sb.from('production_jobs').select('id', { count: 'exact', head: true }).eq('procedure_preset_id', rowId));
   }
 
   // ICD-10 → clinical findings.
   if (kind === 'icd10') {
-    await safeCount('Clinical findings', sb.from('clinical_findings').select('id', { count: 'exact', head: true }).eq('is_deleted', false).eq('code_id', rowId));
+    await safeCount('Clinical findings', sb.from('clinical_findings').select('id', { count: 'exact', head: true }).eq('is_deleted', false).contains('icd10_codes', [rowId]));
   }
 
   // Inventory items → BOM lines (procedures), inventory_transactions, vendor_orders.
   if (kind === 'item') {
-    await safeCount('Stock transactions', sb.from('inventory_transactions').select('id', { count: 'exact', head: true }).eq('inventory_item_id', rowId));
+    await safeCount('Stock transactions', sb.from('inventory_transactions').select('id', { count: 'exact', head: true }).eq('item_id', rowId));
     // BOM references live inside presets.mappings.bom — counted client-side.
     try {
       const { data } = await sb.from('presets').select('id,mappings').eq('type', 'procedure').eq('is_deleted', false).limit(5000);
@@ -79,7 +78,8 @@ export async function whereUsed(kind: CatalogKind, rowId: string): Promise<Depen
 
   // Expense items → expenses.
   if (kind === 'expense_item') {
-    await safeCount('Expenses', sb.from('expenses').select('id', { count: 'exact', head: true }).eq('is_deleted', false).eq('expense_item_preset_id', rowId));
+    // expenses has no preset FK — line references live inside expenses.items.
+    await safeCount('Expenses', sb.from('expenses').select('id', { count: 'exact', head: true }).eq('is_deleted', false).contains('items', [{ preset_id: rowId }]));
   }
 
   const total = hits.reduce((s, h) => s + h.count, 0);

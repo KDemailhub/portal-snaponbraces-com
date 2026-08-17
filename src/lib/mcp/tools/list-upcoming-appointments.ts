@@ -2,6 +2,10 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser, notAuthenticated, errorResult } from "../supabase";
 
+function isoDate(d: Date) {
+  return d.toISOString().slice(0, 10);
+}
+
 export default defineTool({
   name: "list_upcoming_appointments",
   title: "List upcoming appointments",
@@ -19,17 +23,26 @@ export default defineTool({
     const until = new Date(now.getTime() + (days_ahead ?? 14) * 86400000);
     let query = supabase
       .from("appointments")
-      .select("id, patient_id, title, start_at, end_at, status, appointment_type")
-      .gte("start_at", now.toISOString())
-      .lte("start_at", until.toISOString())
-      .order("start_at", { ascending: true })
+      .select(
+        "id, patient_id, type, status, appointment_date, start_time, end_time, duration_minutes, room, provider_name, notes",
+      )
+      .eq("is_deleted", false)
+      .gte("appointment_date", isoDate(now))
+      .lte("appointment_date", isoDate(until))
+      .order("appointment_date", { ascending: true })
+      .order("start_time", { ascending: true })
       .limit(limit ?? 25);
     if (project_id) query = query.eq("patient_id", project_id);
     const { data, error } = await query;
-    if (error) return errorResult(error.message);
+    if (error) return errorResult(`appointments: ${error.message}`);
+    const appointments = (data ?? []).map((a) => ({
+      ...a,
+      label: a.type ?? "Appointment",
+      starts_at_local: `${a.appointment_date} ${a.start_time ?? ""}`.trim(),
+    }));
     return {
-      content: [{ type: "text", text: JSON.stringify(data ?? []) }],
-      structuredContent: { appointments: data ?? [] },
+      content: [{ type: "text", text: JSON.stringify(appointments) }],
+      structuredContent: { appointments },
     };
   },
 });

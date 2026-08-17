@@ -88,9 +88,9 @@ export default function ConsentGenerateDialog({
         // Resolve names for header chips.
         const ids = [r?.author_id, r?.printed_by].filter(Boolean);
         if (ids.length) {
-          const { data: profs } = await (supabase as any).from('profiles').select('id, full_name, email').in('id', ids);
+          const { data: profs } = await (supabase as any).from('profiles').select('user_id, display_name, email').in('user_id', ids);
           const byId: Record<string, string> = {};
-          (profs || []).forEach((p: any) => { byId[p.id] = p.full_name || p.email || ''; });
+          (profs || []).forEach((p: any) => { byId[p.user_id] = p.display_name || p.email || ''; });
           if (r?.author_id) setAuthorLabel(byId[r.author_id] || '');
           if (r?.printed_by) setPrinterLabel(byId[r.printed_by] || '');
         }

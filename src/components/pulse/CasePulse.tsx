@@ -91,9 +91,9 @@ export default function CasePulse({ patientId }: Props) {
               .maybeSingle()
           : Promise.resolve({ data: null as any }),
         supabase.from('domain_events')
-          .select('created_at')
+          .select('occurred_at')
           .eq('patient_id', patientId)
-          .order('created_at', { ascending: false })
+          .order('occurred_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
       ]);
@@ -115,7 +115,7 @@ export default function CasePulse({ patientId }: Props) {
         productionOpen: showProduction ? ((prodRes as any).count ?? 0) : null,
         invoiceOutstanding: showInvoices ? outstanding : null,
         nextAppointmentAt: (apptRes as any).data?.appointment_date ?? null,
-        lastActivityAt: (eventsRes as any).data?.created_at ?? null,
+        lastActivityAt: (eventsRes as any).data?.occurred_at ?? null,
       });
       setLoading(false);
     })();

@@ -65,13 +65,13 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
         const [{ data: templateNames }, { data: profs }] = await Promise.all([
           supabase.from('consent_templates').select('id, name, category').in('id', templateIds),
           userIds.length
-            ? (supabase as any).from('profiles').select('id, full_name, email').in('id', userIds)
+            ? (supabase as any).from('profiles').select('user_id, display_name, email').in('user_id', userIds)
             : Promise.resolve({ data: [] as any[] }),
         ]);
         const tMap: Record<string, { name: string; category: string | null }> = {};
         (templateNames || []).forEach(t => { tMap[t.id] = { name: t.name, category: t.category }; });
         const uMap: Record<string, string> = {};
-        (profs || []).forEach((p: any) => { uMap[p.id] = p.full_name || p.email || ''; });
+        (profs || []).forEach((p: any) => { uMap[p.user_id] = p.display_name || p.email || ''; });
         setConsents(consentData.map((c: any) => ({
           ...c,
           template_name: tMap[c.template_id]?.name || 'Consent Form',

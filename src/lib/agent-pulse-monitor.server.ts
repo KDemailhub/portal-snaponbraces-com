@@ -195,7 +195,7 @@ export async function handleAgentPulseMonitor(): Promise<Record<string, unknown>
       const { data: dup } = await admin.from('domain_events')
         .select('id').eq('event_type', 'vendor_order.ack_overdue')
         .eq('aggregate_id', v.id)
-        .gte('created_at', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+        .gte('occurred_at', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
         .limit(1);
       if (dup && dup.length) continue;
       await emit('vendor_order.ack_overdue', 'vendor_order', v.id, v.patient_id, {
@@ -215,7 +215,7 @@ export async function handleAgentPulseMonitor(): Promise<Record<string, unknown>
       const { data: dup } = await admin.from('domain_events')
         .select('id').eq('event_type', 'vendor_order.eta_overdue')
         .eq('aggregate_id', v.id)
-        .gte('created_at', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+        .gte('occurred_at', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
         .limit(1);
       if (dup && dup.length) continue;
       await emit('vendor_order.eta_overdue', 'vendor_order', v.id, v.patient_id, {

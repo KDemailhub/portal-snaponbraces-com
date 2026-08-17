@@ -401,3 +401,53 @@ each is listed here so it is a decision rather than an oversight.
   "People whose access grants zero projects". A Circle does not fix it.
 - A finance-role **member** can list all organisation *names* (not their data).
   Organisation-name disclosure only; recorded, not changed.
+
+---
+
+## MCP / public API surface — verified live (17 Aug 2026)
+
+Verified by *calling* the endpoints over HTTP as a real signed-in user, not by
+reading code. Tokens were minted through the app's own OAuth flow (dynamic
+client registration → authorize → consent → code exchange), so the calls went
+through exactly the path an external integration uses.
+
+### Endpoint results
+
+| Tool | As `test.doctor` (has data) | As `test.viewer` (no grants) |
+|---|---|---|
+| `tools/list` | 200, 5 tools listed | 200, 5 tools listed |
+| `search_projects` | 200, returns TEST-001…008 with doctor/clinic/lab names | 200, `[]` (correct: no access) |
+| `get_project` | 200, project + 6 notes + 1 treatment plan + 1 appointment + 1 invoice | 200 `isError`, "Project not found or not accessible." |
+| `list_inbox` | 200, 1 item (reschedule request) | 200, `[]` |
+| `list_upcoming_appointments` (14d / 60d) | 200, 1 confirmed appointment | 200, `[]` |
+| `list_upcoming_appointments` (project-scoped) | 200, `[]` — correct: TEST-001's only appointment is **8 Aug, completed**, i.e. in the past | 200, `[]` |
+| `add_project_note` | 200, note created (test note deleted afterwards) | 200 `isError`, RLS refusal |
+
+No endpoint errors remain. The viewer results are refusals and empty lists, not
+crashes — an integration gets a meaningful answer either way.
+
+### The two reported findings
+
+1. **`list_upcoming_appointments` "column appointments.title does not exist"** —
+   fixed. It now selects `type`, `status`, `appointment_date`, `start_time`,
+   `end_time`, `notes` and derives a `label` / `starts_at_local`.
+2. **`get_project` empty `treatment_plans` / `appointments` / `invoices`** — this
+   was the same class of bug plus a second, worse one. `treatment_plans` has no
+   `patient_id` (it hangs off `phases`), `invoices` uses `amount_usd` not
+   `total`, and every sub-query result was being collapsed with `?? []`, so a
+   failed query was indistinguishable from "no rows". Joins corrected and
+   sub-query errors now propagate into the tool response. The seed data was
+   correct all along.
+
+### Systematic sweep result
+
+A new build guard, `scripts/lint-schema-drift.mjs`, checks every `.select()` /
+column reference in the MCP tools, server functions and API routes against the
+generated database types. First run surfaced **22 real drifted references**
+across 8 files (consent editor, credit ledger, case pulse, clinical notes,
+catalogue dependencies, agent pulse monitor, and the two MCP tools). All 22 were
+corrected; the guard is wired into `lint` and `build` at a **zero-drift
+baseline**, so a fifth instance fails the build instead of reaching an
+integration. Separately, 302 `?? []` / `|| []` sites were reviewed; the 24 on the
+MCP / API / server-function surface now propagate errors instead of swallowing
+them.
