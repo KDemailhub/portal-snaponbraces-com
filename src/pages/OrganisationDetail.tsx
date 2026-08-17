@@ -474,32 +474,14 @@ export default function OrganisationDetail() {
         </TabsContent>
 
         <TabsContent value="modules" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Modules</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                Read-only this step. Toggling arrives in a later step; a disabled module denies access before any permission is consulted, including by direct URL.
-              </p>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader><TableRow><TableHead>Module</TableHead><TableHead>State</TableHead><TableHead>Last changed</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {modules.map((m) => (
-                    <TableRow key={m.module}>
-                      <TableCell className="capitalize">{m.module.replace(/_/g, ' ')}</TableCell>
-                      <TableCell>
-                        {m.module === 'settings'
-                          ? <Badge variant="outline">always on</Badge>
-                          : m.enabled ? <Badge variant="secondary">enabled</Badge> : <Badge variant="destructive">disabled</Badge>}
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{fmt(m.updated_at)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+          <OrgModulesPanel
+            orgId={orgId}
+            orgName={org.name}
+            modules={modules}
+            canToggle={isAdmin}
+            fmt={fmt}
+            onChanged={load}
+          />
         </TabsContent>
 
         <TabsContent value="activity" className="mt-4">
