@@ -80,26 +80,24 @@ a replace-mode restore whose second row was invalid rolled back completely —
 
 ## 3. Outstanding items, ranked by real-world impact
 
-1. **Email domain + queue not closed.** Nothing reliably reaches patients or doctors:
-   confirmations, reminders, invites and consent links are all inert. Highest business impact.
-2. **Plan → estimate and procedure → invoice re-keying.** Staff retype pricing from a
+1. **Plan → estimate and procedure → invoice re-keying.** Staff retype pricing from a
    treatment plan into an estimate, and clinical procedures into invoice lines. Daily
    manual effort and the main source of billing error. Deliberately deferred: it is a real
    build, not a patch.
-3. **31 email templates that cannot currently be fired.** They exist but have no trigger
+2. **31 email templates that cannot currently be fired.** They exist but have no trigger
    path. Misleading — the system looks more automated than it is.
-4. **8 orphan reaction rules** in `event_reactions` with no matching handler: events fire
+3. **8 orphan reaction rules** in `event_reactions` with no matching handler: events fire
    and silently do nothing.
-5. **Storage objects not backed up.** A bucket loss destroys scans, photos and signed PDFs
+4. **Storage objects not backed up.** A bucket loss destroys scans, photos and signed PDFs
    with no recovery path.
-6. **Soft-delete inconsistency** — 25 tables use `is_deleted`, 5 use `deleted_at`,
+5. **Soft-delete inconsistency** — 25 tables use `is_deleted`, 5 use `deleted_at`,
    2 use `archived_at`. Every query and every RLS policy has to remember which. This is
    how deleted records leak back into a list. Needs a documented convention plus an audit.
-7. **6 unattributed procedure records.** No credited clinician.
-8. **One possibly-shifted appointment on 16 May.** Not provable either way from the data;
+6. **6 unattributed procedure records.** No credited clinician.
+7. **One possibly-shifted appointment on 16 May.** Not provable either way from the data;
    confirm with the patient before relying on it.
-9. **11 legacy `@dummy.local` accounts**, 3 of which have no role at all (now correctly
-   denied everything). They should be archived or converted to real identities.
+8. **Test world data** — 14 test logins and 8 test projects are intentionally retained for
+   internal testing. They must be removed before onboarding a second real clinic.
 
 ---
 
@@ -133,17 +131,39 @@ attribution first, verify zero unattributed rows in live SQL, then activate pric
 
 ## 6. Honest readiness assessment
 
-**Not yet production-ready for real patient data at scale.** The access layer is now
-sound and provable: permissions deny by default, module gating cannot be bypassed by URL,
-provisioning is atomic and refuses to create a person who can see nothing, and restore can
-no longer destroy a table. Those were the catastrophic-risk items and they are closed.
+**Production-ready for controlled internal use; ready for a second clinic once the
+remaining operational items are closed.** The catastrophic-risk items are closed:
+permissions deny by default, module gating cannot be bypassed by URL, provisioning is
+atomic and refuses to create a person who can see nothing, restore can no longer destroy
+a table, and email delivery is now managed and verified.
 
-What blocks "at scale" is operational, not architectural: patients and doctors cannot be
-emailed, financial documents are re-keyed by hand, storage has no backup, and soft-delete
-semantics differ table to table. None of those lose the database — but the first loses
-appointments, the second loses money, the third loses images permanently, and the fourth
-is how a deleted record reappears in front of the wrong person. Close items 1, 2 and 5
-before onboarding a second clinic.
+What still blocks "at scale" is operational, not architectural: financial documents are
+re-keyed by hand, storage has no backup, soft-delete semantics differ table to table,
+and a handful of notification rules/templates are dormant. None of those lose the database
+— but the first loses money, the second loses images permanently, and the third is how a
+deleted record reappears in front of the wrong person. Close items 1, 4 and 5 from
+section 3 before onboarding a second clinic.
+
+## Email delivery — CLOSED (18 Aug 2026)
+
+- **Managed queue provisioned.** `pg_cron` job `email-queue-every-minute` calls
+  `POST /lovable/email/queue/process` with the shared `x-task-key` header.
+- **Queue helpers hardened.** `enqueue_email`, `delete_email`, `read_email_batch`, and
+  `move_to_dlq` were recreated with explicit `search_path = public, pgmq, extensions`.
+- **Orphaned backlog cleared.** 50 `email_send_log` rows stuck in `pending` since May
+  were marked `failed` with reason `Orphaned: no matching queue message at drain start`.
+- **End-to-end proof.** A test message with id `52f7d687-5758-42f7-ac27-30affb5113f1`
+  was enqueued and processed by the **published** endpoint at
+  `https://inkd.snaponbraces.com/lovable/email/queue/process`; it reached `sent` status
+  in `email_send_log`. The cron job is active and the queue is empty between cycles.
+
+## Release checklist — external API surface
+
+**MCP server changes require a publish to reach external callers.** The live MCP endpoint
+is served from the published deployment (`https://inkd.snaponbraces.com/mcp`), not from
+preview. After any fix to MCP tools, routes, or server handlers, you must publish before an
+external integration sees the new behaviour. Verify from outside with a real OAuth token
+minted against the published URL, not with a preview-dev token.
 
 ## Double-submit & stale-transition guards (current pass)
 
