@@ -76,7 +76,7 @@ export default function OrgProfileEditor({
     const { error } = await supabase.rpc('update_organisation', {
       _org_id: org.id,
       _name: name.trim(),
-      _slug: slug.trim() || null,
+      _slug: slug.trim() || undefined,
       _kind: kind,
       _is_default: isDefault,
     });
