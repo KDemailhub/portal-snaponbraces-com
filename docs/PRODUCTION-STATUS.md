@@ -80,26 +80,24 @@ a replace-mode restore whose second row was invalid rolled back completely —
 
 ## 3. Outstanding items, ranked by real-world impact
 
-1. **Email domain + queue not closed.** Nothing reliably reaches patients or doctors:
-   confirmations, reminders, invites and consent links are all inert. Highest business impact.
-2. **Plan → estimate and procedure → invoice re-keying.** Staff retype pricing from a
+1. **Plan → estimate and procedure → invoice re-keying.** Staff retype pricing from a
    treatment plan into an estimate, and clinical procedures into invoice lines. Daily
    manual effort and the main source of billing error. Deliberately deferred: it is a real
    build, not a patch.
-3. **31 email templates that cannot currently be fired.** They exist but have no trigger
+2. **31 email templates that cannot currently be fired.** They exist but have no trigger
    path. Misleading — the system looks more automated than it is.
-4. **8 orphan reaction rules** in `event_reactions` with no matching handler: events fire
+3. **8 orphan reaction rules** in `event_reactions` with no matching handler: events fire
    and silently do nothing.
-5. **Storage objects not backed up.** A bucket loss destroys scans, photos and signed PDFs
+4. **Storage objects not backed up.** A bucket loss destroys scans, photos and signed PDFs
    with no recovery path.
-6. **Soft-delete inconsistency** — 25 tables use `is_deleted`, 5 use `deleted_at`,
+5. **Soft-delete inconsistency** — 25 tables use `is_deleted`, 5 use `deleted_at`,
    2 use `archived_at`. Every query and every RLS policy has to remember which. This is
    how deleted records leak back into a list. Needs a documented convention plus an audit.
-7. **6 unattributed procedure records.** No credited clinician.
-8. **One possibly-shifted appointment on 16 May.** Not provable either way from the data;
+6. **6 unattributed procedure records.** No credited clinician.
+7. **One possibly-shifted appointment on 16 May.** Not provable either way from the data;
    confirm with the patient before relying on it.
-9. **11 legacy `@dummy.local` accounts**, 3 of which have no role at all (now correctly
-   denied everything). They should be archived or converted to real identities.
+8. **Test world data** — 14 test logins and 8 test projects are intentionally retained for
+   internal testing. They must be removed before onboarding a second real clinic.
 
 ---
 
