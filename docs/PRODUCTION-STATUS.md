@@ -131,17 +131,18 @@ attribution first, verify zero unattributed rows in live SQL, then activate pric
 
 ## 6. Honest readiness assessment
 
-**Not yet production-ready for real patient data at scale.** The access layer is now
-sound and provable: permissions deny by default, module gating cannot be bypassed by URL,
-provisioning is atomic and refuses to create a person who can see nothing, and restore can
-no longer destroy a table. Those were the catastrophic-risk items and they are closed.
+**Production-ready for controlled internal use; ready for a second clinic once the
+remaining operational items are closed.** The catastrophic-risk items are closed:
+permissions deny by default, module gating cannot be bypassed by URL, provisioning is
+atomic and refuses to create a person who can see nothing, restore can no longer destroy
+a table, and email delivery is now managed and verified.
 
-What blocks "at scale" is operational, not architectural: patients and doctors cannot be
-emailed, financial documents are re-keyed by hand, storage has no backup, and soft-delete
-semantics differ table to table. None of those lose the database — but the first loses
-appointments, the second loses money, the third loses images permanently, and the fourth
-is how a deleted record reappears in front of the wrong person. Close items 1, 2 and 5
-before onboarding a second clinic.
+What still blocks "at scale" is operational, not architectural: financial documents are
+re-keyed by hand, storage has no backup, soft-delete semantics differ table to table,
+and a handful of notification rules/templates are dormant. None of those lose the database
+— but the first loses money, the second loses images permanently, and the third is how a
+deleted record reappears in front of the wrong person. Close items 1, 4 and 5 from
+section 3 before onboarding a second clinic.
 
 ## Double-submit & stale-transition guards (current pass)
 
