@@ -56,6 +56,15 @@ export async function buildLexicon(opts: { patientId?: string | null } = {}): Pr
     supabaseAdmin.from('patients').select('patient_name').order('created_at', { ascending: false }).limit(120),
   ]);
 
+  // A failed lookup must not silently shrink the lexicon — surface it instead.
+  for (const [name, res] of [
+    ['kb_lexicon', lex], ['settings_entities', entities], ['clinical_codes', codes],
+    ['products', products], ['presets', presets], ['patients', recent],
+  ] as const) {
+    const err = (res as { error?: { message: string } | null }).error;
+    if (err) throw new Error(`buildLexicon ${name}: ${err.message}`);
+  }
+
   for (const r of lex.data ?? []) {
     uniqPush(out, {
       term: r.term,

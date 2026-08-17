@@ -24,10 +24,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { format, parseISO } from 'date-fns';
 import { useFocusTarget } from '@/hooks/useFocusTarget';
 
-interface Finding { id: string; created_at: string; tooth_numbers: string[] | null; severity: string | null; icd10_code: string | null; description: string | null; }
+interface Finding { id: string; created_at: string; tooth_numbers: string[] | null; severity: string | null; icd10_codes: string[] | null; finding_description: string | null; }
 interface PlanOpt  { id: string; created_at: string; option_name: string; status: string; total_estimate: number | null; procedures: any; }
 interface ProcRec  { id: string; created_at: string; procedure_name: string; procedure_code: string | null; tooth_numbers: string[] | null; status: string; fee: number | null; notes: string | null; completed_at: string | null; }
-interface Note     { id: string; created_at: string; note_type: string | null; subjective: string | null; objective: string | null; assessment: string | null; plan: string | null; }
+interface Note     { id: string; created_at: string; note_type: string | null; subjective: string | null; objective: string | null; assessment: string | null; plan_text: string | null; }
 
 const dateKey = (iso: string) => iso.slice(0, 10);
 
@@ -51,10 +51,10 @@ export default function ClinicalNotes() {
         supabase.from('patients').select('patient_name').eq('id', patientId).maybeSingle(),
         supabase.from('medical_history').select('*').eq('patient_id', patientId).maybeSingle(),
         supabase.from('dental_history').select('*').eq('patient_id', patientId).maybeSingle(),
-        supabase.from('clinical_findings').select('id, created_at, tooth_numbers, severity, icd10_code, description').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('clinical_findings').select('id, created_at, tooth_numbers, severity, icd10_codes, finding_description').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
         supabase.from('treatment_plan_options').select('id, created_at, option_name, status, total_estimate, procedures').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
         supabase.from('procedure_records').select('id, created_at, procedure_name, procedure_code, tooth_numbers, status, fee, notes, completed_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
-        supabase.from('clinical_notes').select('id, created_at, note_type, subjective, objective, assessment, plan').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('clinical_notes').select('id, created_at, note_type, subjective, objective, assessment, plan_text').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
       if (cancelled) return;
       setPatientName(pt.data?.patient_name || '');
@@ -143,8 +143,8 @@ export default function ClinicalNotes() {
                         <li key={f.id} data-focus-id={f.id} className="flex flex-wrap items-center gap-1.5">
                           {(f.tooth_numbers || []).map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
                           {f.severity && <Badge variant="outline" className="text-[9px]">{f.severity}</Badge>}
-                          {f.icd10_code && <Badge className="text-[9px] font-mono">{f.icd10_code}</Badge>}
-                          <span className="text-muted-foreground">{f.description || '—'}</span>
+                          {(f.icd10_codes || []).map((c) => <Badge key={c} className="text-[9px] font-mono">{c}</Badge>)}
+                          <span className="text-muted-foreground">{f.finding_description || '—'}</span>
                         </li>
                       ))}
                     </ul>
@@ -200,7 +200,7 @@ export default function ClinicalNotes() {
                     {n.subjective && <p><span className="font-medium">S:</span> {n.subjective}</p>}
                     {n.objective  && <p><span className="font-medium">O:</span> {n.objective}</p>}
                     {n.assessment && <p><span className="font-medium">A:</span> {n.assessment}</p>}
-                    {n.plan       && <p><span className="font-medium">P:</span> {n.plan}</p>}
+                    {n.plan_text  && <p><span className="font-medium">P:</span> {n.plan_text}</p>}
                   </div>
                 ))}
               </CardContent>

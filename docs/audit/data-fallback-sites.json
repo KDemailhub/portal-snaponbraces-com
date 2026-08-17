@@ -1,0 +1,1512 @@
+[
+ {
+  "file": "src/components/CommandPalette.tsx",
+  "line": 53,
+  "code": ".then(({ data }) => setPatients(data || []));"
+ },
+ {
+  "file": "src/components/CommunicationHub.tsx",
+  "line": 86,
+  "code": "supabase.from('profiles_public').select('user_id, display_name').limit(200).then(({ data }) => setMentionProfi"
+ },
+ {
+  "file": "src/components/CommunicationHub.tsx",
+  "line": 135,
+  "code": "const msgs = data || [];"
+ },
+ {
+  "file": "src/components/CreateUserDialog.tsx",
+  "line": 98,
+  "code": "setEntities(data || []);"
+ },
+ {
+  "file": "src/components/EntityRail.tsx",
+  "line": 31,
+  "code": "for (const r of rows ?? []) out.push({ ...map(r), group });"
+ },
+ {
+  "file": "src/components/EntityRail.tsx",
+  "line": 50,
+  "code": "const phaseIds = (phases.data ?? []).map((p: any) => p.id);"
+ },
+ {
+  "file": "src/components/EntityRail.tsx",
+  "line": 79,
+  "code": "const invoiceIds = (invoices.data ?? []).map((i: any) => i.id);"
+ },
+ {
+  "file": "src/components/EntityRail.tsx",
+  "line": 103,
+  "code": "const groups = (data ?? []).reduce<Record<string, RailItem[]>>((acc, item) => {"
+ },
+ {
+  "file": "src/components/FeatureFlagsCard.tsx",
+  "line": 27,
+  "code": "setFlags((data ?? []) as FlagRow[]);"
+ },
+ {
+  "file": "src/components/LifecycleTimeline.tsx",
+  "line": 146,
+  "code": "setEvents((data || []) as DomainEventRow[]);"
+ },
+ {
+  "file": "src/components/PatientNotesLedger.tsx",
+  "line": 88,
+  "code": "const rows = (data || []) as PatientNote[];"
+ },
+ {
+  "file": "src/components/PermissionMatrixDialog.tsx",
+  "line": 121,
+  "code": "setPerms((permsRes.data || []) as Perm[]);"
+ },
+ {
+  "file": "src/components/PermissionMatrixDialog.tsx",
+  "line": 122,
+  "code": "setRoleDefaults(new Set((roleRes.data || []).map((r: { permission_id: string }) => r.permission_id)));"
+ },
+ {
+  "file": "src/components/PermissionMatrixDialog.tsx",
+  "line": 124,
+  "code": "for (const o of (ovRes.data || []) as Override[]) ovMap.set(o.permission_id, o.granted);"
+ },
+ {
+  "file": "src/components/ProductionStatusStrip.tsx",
+  "line": 56,
+  "code": "setJobs((data || []) as JobRow[]);"
+ },
+ {
+  "file": "src/components/RecordHistoryPanel.tsx",
+  "line": 47,
+  "code": "...(edits.data ?? []).map((e: any) => e.edited_by),"
+ },
+ {
+  "file": "src/components/RecordHistoryPanel.tsx",
+  "line": 48,
+  "code": "...(audits.data ?? []).map((a: any) => a.user_id),"
+ },
+ {
+  "file": "src/components/RecordHistoryPanel.tsx",
+  "line": 58,
+  "code": "...(edits.data ?? []).map((e: any) => ({"
+ },
+ {
+  "file": "src/components/RecordHistoryPanel.tsx",
+  "line": 64,
+  "code": "...(audits.data ?? []).map((a: any) => ({"
+ },
+ {
+  "file": "src/components/RecordHistoryPanel.tsx",
+  "line": 93,
+  "code": "{(data ?? []).map((e) => ("
+ },
+ {
+  "file": "src/components/Sidebar.tsx",
+  "line": 69,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/components/Sidebar.tsx",
+  "line": 102,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/components/Sidebar.tsx",
+  "line": 114,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/components/Sidebar.tsx",
+  "line": 126,
+  "code": "return (data || []) as unknown as CaseRequest[];"
+ },
+ {
+  "file": "src/components/TagSelector.tsx",
+  "line": 28,
+  "code": "const custom = (data || []).map(d => d.name);"
+ },
+ {
+  "file": "src/components/ThumbnailPickerSheet.tsx",
+  "line": 57,
+  "code": "const imgs = (data || []).filter((r: any) => (r.file_type || '').startsWith('image/') && r.file_url);"
+ },
+ {
+  "file": "src/components/TodayStrip.tsx",
+  "line": 121,
+  "code": "const rows = data ?? [];"
+ },
+ {
+  "file": "src/components/UserMultiPicker.tsx",
+  "line": 181,
+  "code": "(data || []).forEach((r: any) => { out[r.role] = (out[r.role] || 0) + 1; });"
+ },
+ {
+  "file": "src/components/admin/AssetAccessPoliciesCard.tsx",
+  "line": 53,
+  "code": "(data || []).forEach((r) => byId.set(r.scope_id, r as Row));"
+ },
+ {
+  "file": "src/components/admin/ToolCategoryAccessCard.tsx",
+  "line": 38,
+  "code": "const cats = [...new Set(((t.data || []) as any[]).map(r => r.category || 'general'))].sort();"
+ },
+ {
+  "file": "src/components/admin/ToolCategoryAccessCard.tsx",
+  "line": 40,
+  "code": "setAssignments((a.data || []) as Assignment[]);"
+ },
+ {
+  "file": "src/components/aligner/PlanAlignerCTA.tsx",
+  "line": 48,
+  "code": "setActive((data ?? []) as ActiveRow[]);"
+ },
+ {
+  "file": "src/components/aligner/PlanTrackingChip.tsx",
+  "line": 36,
+  "code": "if (!cancelled) setItems((data ?? []) as Treatment[]);"
+ },
+ {
+  "file": "src/components/booking/BookingRequestsPanel.tsx",
+  "line": 65,
+  "code": ".then(({ data }) => setPatients(data || []));"
+ },
+ {
+  "file": "src/components/case-submission/CaseItemEditor.tsx",
+  "line": 105,
+  "code": "if (!cancelled) setAtts((data || []) as ServiceAtt[]);"
+ },
+ {
+  "file": "src/components/circles/EntityCircleBackfillPanel.tsx",
+  "line": 64,
+  "code": "const count = (k: PreviewRow['section']) => (rows ?? []).filter((r) => r.section === k).length;"
+ },
+ {
+  "file": "src/components/clinical/ClinicalExecutionDashboard.tsx",
+  "line": 107,
+  "code": "setFindings(findingsRes.data || []);"
+ },
+ {
+  "file": "src/components/clinical/ClinicalWorkflowPanel.tsx",
+  "line": 63,
+  "code": "const consents = consentRes.data || [];"
+ },
+ {
+  "file": "src/components/clinical/ClinicalWorkflowPanel.tsx",
+  "line": 65,
+  "code": "setProcedures(procRes.data ?? []);"
+ },
+ {
+  "file": "src/components/clinical/ClinicalWorkflowPanel.tsx",
+  "line": 81,
+  "code": "startTransition(() => setProcedures(data ?? []));"
+ },
+ {
+  "file": "src/components/clinical/ClinicalWorkflowPanel.tsx",
+  "line": 92,
+  "code": "const draft = (data || []).filter(c => c.status === 'draft').length;"
+ },
+ {
+  "file": "src/components/clinical/ClinicalWorkflowPanel.tsx",
+  "line": 93,
+  "code": "const signed = (data || []).filter(c => c.status === 'signed').length;"
+ },
+ {
+  "file": "src/components/clinical/ConsentFormEditor.tsx",
+  "line": 56,
+  "code": "setTemplates(templatesRes.data || []);"
+ },
+ {
+  "file": "src/components/clinical/ConsentFormEditor.tsx",
+  "line": 57,
+  "code": "setPlanOptions(plansRes.data || []);"
+ },
+ {
+  "file": "src/components/clinical/ConsentFormEditor.tsx",
+  "line": 58,
+  "code": "setFindings(findingsRes.data || []);"
+ },
+ {
+  "file": "src/components/clinical/ConsentFormEditor.tsx",
+  "line": 61,
+  "code": "const consentData = consentsRes.data || [];"
+ },
+ {
+  "file": "src/components/clinical/ProcedureExecutionInline.tsx",
+  "line": 102,
+  "code": ".then(({ data }) => setPresets((data || []) as any));"
+ },
+ {
+  "file": "src/components/clinical/ProcedureExecutionInline.tsx",
+  "line": 152,
+  "code": "const rows = data ?? [];"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 33,
+  "code": "rows: (data || []).map((r) => ({"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 48,
+  "code": "const filt = (data || []).filter((a) => {"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 70,
+  "code": "rows: (data || []).map((a) => ({"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 84,
+  "code": "rows: (data || []).map((f) => ({"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 98,
+  "code": "rows: (data || []).map((c) => ({"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 113,
+  "code": "rows: (data || []).map((i) => ({"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 130,
+  "code": "rows: (data || []).map((j) => ({"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 145,
+  "code": "rows: (data || []).map((p: any) => ({"
+ },
+ {
+  "file": "src/components/clinical/StageDetailDrawer.tsx",
+  "line": 162,
+  "code": "rows: (data || []).map((p) => ({"
+ },
+ {
+  "file": "src/components/clinical/TreatmentPlanOptionsPanel.tsx",
+  "line": 111,
+  "code": "const rows = data ?? [];"
+ },
+ {
+  "file": "src/components/clinical/TreatmentPlanOptionsPanel.tsx",
+  "line": 167,
+  "code": "setPresets((data || []) as any);"
+ },
+ {
+  "file": "src/components/crm/InquiryFunnel.tsx",
+  "line": 53,
+  "code": "for (const row of (data ?? []) as Array<{ status: string | null }>) {"
+ },
+ {
+  "file": "src/components/feed/RecentActivityFeed.tsx",
+  "line": 130,
+  "code": "setRows((data ?? []) as Row[]);"
+ },
+ {
+  "file": "src/components/hub/AlignerManageWidget.tsx",
+  "line": 186,
+  "code": "(data ?? []).forEach((row: { field_name: string }) => {"
+ },
+ {
+  "file": "src/components/hub/AlignerStartWidget.tsx",
+  "line": 90,
+  "code": "setMatches((data ?? []) as PatientLite[]);"
+ },
+ {
+  "file": "src/components/hub/AssetCheckWidget.tsx",
+  "line": 20,
+  "code": "const n = (data ?? []).filter((i: any) => (i.current_stock ?? 0) <= (i.min_stock ?? 0)).length;"
+ },
+ {
+  "file": "src/components/hub/ReportBuilderWidget.tsx",
+  "line": 93,
+  "code": "setPresets((data ?? []) as any);"
+ },
+ {
+  "file": "src/components/inbox/AllUsersCapturesView.tsx",
+  "line": 44,
+  "code": "setUserHits(((data ?? []) as unknown) as UserHit[]);"
+ },
+ {
+  "file": "src/components/inbox/AllUsersCapturesView.tsx",
+  "line": 55,
+  "code": "for (const r of ((data ?? []) as unknown) as UserHit[]) {"
+ },
+ {
+  "file": "src/components/inbox/NextActionsView.tsx",
+  "line": 55,
+  "code": "() => (data ?? []).filter((i) => filter === 'all' || i.source === filter),"
+ },
+ {
+  "file": "src/components/inbox/NextActionsView.tsx",
+  "line": 60,
+  "code": "(data ?? []).forEach((i) => { c[i.source] = (c[i.source] ?? 0) + 1; });"
+ },
+ {
+  "file": "src/components/inbox/TodayCheckInsTile.tsx",
+  "line": 34,
+  "code": "const rows = data ?? [];"
+ },
+ {
+  "file": "src/components/knowledge/KbLexiconManager.tsx",
+  "line": 67,
+  "code": "setRows((data ?? []) as LexRow[]);"
+ },
+ {
+  "file": "src/components/lots/OutsourceDialog.tsx",
+  "line": 51,
+  "code": "setVendors((data ?? []) as VendorOption[]);"
+ },
+ {
+  "file": "src/components/messages/AssetLibraryPicker.tsx",
+  "line": 78,
+  "code": "for (const r of (data || []) as AssetRow[]) if (!seen.has(r.id)) { seen.add(r.id); merged.push(r); }"
+ },
+ {
+  "file": "src/components/network/RelationshipNetwork.tsx",
+  "line": 149,
+  "code": "(profRes.data ?? []).forEach((u) => {"
+ },
+ {
+  "file": "src/components/network/RelationshipNetwork.tsx",
+  "line": 157,
+  "code": "(findings.data ?? []).forEach((f: { id: string; finding_description: string | null; severity: string | null })"
+ },
+ {
+  "file": "src/components/network/RelationshipNetwork.tsx",
+  "line": 163,
+  "code": "(plans.data ?? []).forEach((pl) => {"
+ },
+ {
+  "file": "src/components/network/RelationshipNetwork.tsx",
+  "line": 170,
+  "code": "(jobs.data ?? []).forEach((j) => {"
+ },
+ {
+  "file": "src/components/network/RelationshipNetwork.tsx",
+  "line": 175,
+  "code": "(lots.data ?? []).forEach((l: { id: string; device_type: string | null; device_subtype: string | null; status:"
+ },
+ {
+  "file": "src/components/network/RelationshipNetwork.tsx",
+  "line": 186,
+  "code": "(invoices.data ?? []).forEach((inv) => {"
+ },
+ {
+  "file": "src/components/network/RelationshipNetwork.tsx",
+  "line": 218,
+  "code": "(journeys.data ?? []).forEach((j) => {"
+ },
+ {
+  "file": "src/components/network/RelationshipNetwork.tsx",
+  "line": 225,
+  "code": "(links.data ?? []).forEach((l) => {"
+ },
+ {
+  "file": "src/components/network/WorkspaceForceGraph.tsx",
+  "line": 115,
+  "code": "const projectRows = (projects.data ?? []) as Array<{ id: string; patient_name: string; clinic_name: string|nul"
+ },
+ {
+  "file": "src/components/network/WorkspaceForceGraph.tsx",
+  "line": 126,
+  "code": "((jobs.data ?? []) as Array<{ id: string; display_id: string|null; job_type: string|null; current_stage: strin"
+ },
+ {
+  "file": "src/components/network/WorkspaceForceGraph.tsx",
+  "line": 133,
+  "code": "((invoices.data ?? []) as Array<{ id: string; invoice_number: string|null; status: string|null; balance_due: n"
+ },
+ {
+  "file": "src/components/network/WorkspaceForceGraph.tsx",
+  "line": 141,
+  "code": "((inv.data ?? []) as Array<{ id: string; name: string|null; category: string|null; current_stock: number|null "
+ },
+ {
+  "file": "src/components/network/WorkspaceForceGraph.tsx",
+  "line": 146,
+  "code": "((inbox.data ?? []) as Array<Record<string, unknown>>).forEach((row, i) => {"
+ },
+ {
+  "file": "src/components/portal/PatientJourneyTimeline.tsx",
+  "line": 70,
+  "code": "setEvents((data || []) as JourneyEvent[]);"
+ },
+ {
+  "file": "src/components/pulse/CasePulse.tsx",
+  "line": 103,
+  "code": "const invoices = ((invRes as any).data ?? []) as Array<{ balance_due: number | null; status: string | null; cu"
+ },
+ {
+  "file": "src/components/quick-capture/AttachToDialog.tsx",
+  "line": 186,
+  "code": "setHits((data ?? []) as PatientHit[]);"
+ },
+ {
+  "file": "src/components/quick-capture/QuickCaptureSheet.tsx",
+  "line": 147,
+  "code": "setPatientHits((data ?? []) as PatientHit[]);"
+ },
+ {
+  "file": "src/hooks/useActionCenter.ts",
+  "line": 89,
+  "code": "for (const p of (data || []) as any[]) {"
+ },
+ {
+  "file": "src/hooks/useActionCenter.ts",
+  "line": 117,
+  "code": "for (const r of (data || []) as any[]) {"
+ },
+ {
+  "file": "src/hooks/useActionCenter.ts",
+  "line": 141,
+  "code": "for (const m of (data || []) as any[]) {"
+ },
+ {
+  "file": "src/hooks/useActionCenter.ts",
+  "line": 169,
+  "code": "for (const j of (data || []) as any[]) {"
+ },
+ {
+  "file": "src/hooks/useActionCenter.ts",
+  "line": 198,
+  "code": "for (const i of (data || []) as any[]) {"
+ },
+ {
+  "file": "src/hooks/useActionCenter.ts",
+  "line": 222,
+  "code": "for (const a of (data || []) as any[]) {"
+ },
+ {
+  "file": "src/hooks/useActionCenter.ts",
+  "line": 248,
+  "code": "for (const c of (data || []) as any[]) {"
+ },
+ {
+  "file": "src/hooks/useClinicalColorMap.ts",
+  "line": 36,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/hooks/useClinicalColorMap.ts",
+  "line": 40,
+  "code": "const presets = data || [];"
+ },
+ {
+  "file": "src/hooks/useClinicalData.ts",
+  "line": 35,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/hooks/useClinicalData.ts",
+  "line": 56,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/hooks/useClinicalData.ts",
+  "line": 77,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/hooks/useClinicalData.ts",
+  "line": 97,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/hooks/useClinicalData.ts",
+  "line": 127,
+  "code": "return (data || []).map((p: any) => ({"
+ },
+ {
+  "file": "src/hooks/useEntityDirectory.tsx",
+  "line": 35,
+  "code": "(data || []).forEach((row: { id: string; entity_name: string | null; entity_type: string | null }) => {"
+ },
+ {
+  "file": "src/hooks/useInbox.tsx",
+  "line": 74,
+  "code": "return (data ?? []) as InboxItem[];"
+ },
+ {
+  "file": "src/hooks/useNotifications.tsx",
+  "line": 44,
+  "code": "setNotifications((data || []) as NotificationItem[]);"
+ },
+ {
+  "file": "src/hooks/useOrgModules.tsx",
+  "line": 66,
+  "code": "(asOrg.data || []).forEach((r) => orgIds.add(r.id as string));"
+ },
+ {
+  "file": "src/hooks/useOrgModules.tsx",
+  "line": 67,
+  "code": "(viaEntity.data || []).forEach((r) => { if (r.org_id) orgIds.add(r.org_id as string); });"
+ },
+ {
+  "file": "src/hooks/useOrgModules.tsx",
+  "line": 94,
+  "code": "(data || []).forEach((r) => {"
+ },
+ {
+  "file": "src/hooks/usePermissions.tsx",
+  "line": 87,
+  "code": "const allPerms = (permsRes.data || []) as PermRow[];"
+ },
+ {
+  "file": "src/hooks/usePermissions.tsx",
+  "line": 95,
+  "code": "for (const r of (roleRes.data || []) as Array<{ permission_id: string }>) {"
+ },
+ {
+  "file": "src/hooks/usePermissions.tsx",
+  "line": 99,
+  "code": "for (const o of (overrideRes.data || []) as Array<{ permission_id: string; granted: boolean }>) {"
+ },
+ {
+  "file": "src/hooks/useQuickCaptures.ts",
+  "line": 69,
+  "code": "return (data ?? []) as unknown as QuickCapture[];"
+ },
+ {
+  "file": "src/hooks/useQuickCaptures.ts",
+  "line": 183,
+  "code": "captures: query.data ?? [],"
+ },
+ {
+  "file": "src/lib/access-control.ts",
+  "line": 17,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/lib/ai-brain.server.ts",
+  "line": 59,
+  "code": "for (const r of lex.data ?? []) {"
+ },
+ {
+  "file": "src/lib/ai-brain.server.ts",
+  "line": 79,
+  "code": "for (const r of entities.data ?? []) uniqPush(out, { term: r.entity_name, category: r.entity_type || 'entity' "
+ },
+ {
+  "file": "src/lib/ai-brain.server.ts",
+  "line": 80,
+  "code": "for (const r of products.data ?? []) uniqPush(out, { term: r.name, category: 'product' });"
+ },
+ {
+  "file": "src/lib/ai-brain.server.ts",
+  "line": 81,
+  "code": "for (const r of presets.data ?? []) uniqPush(out, { term: (r as { name: string }).name, category: 'preset' });"
+ },
+ {
+  "file": "src/lib/ai-brain.server.ts",
+  "line": 82,
+  "code": "for (const r of codes.data ?? []) uniqPush(out, { term: `${r.code} \u2014 ${r.description}`, category: 'code' });"
+ },
+ {
+  "file": "src/lib/ai-brain.server.ts",
+  "line": 83,
+  "code": "for (const r of recent.data ?? []) uniqPush(out, { term: r.patient_name, category: 'project' });"
+ },
+ {
+  "file": "src/lib/apply-clinical-proposal.ts",
+  "line": 90,
+  "code": "(data ?? []).forEach((r: { id: string }) => findingIds.push(r.id));"
+ },
+ {
+  "file": "src/lib/asset-dedup-backfill.server.ts",
+  "line": 49,
+  "code": "for (const row of rows || []) {"
+ },
+ {
+  "file": "src/lib/capture-offline.ts",
+  "line": 65,
+  "code": "return rows ?? [];"
+ },
+ {
+  "file": "src/lib/catalog-xlsx.ts",
+  "line": 310,
+  "code": "return data || [];"
+ },
+ {
+  "file": "src/lib/catalog-xlsx.ts",
+  "line": 529,
+  "code": "(data || []).forEach((row: any) => map.set(String(row[def.keyCol]), row));"
+ },
+ {
+  "file": "src/lib/catalog-xlsx.ts",
+  "line": 540,
+  "code": "(data || []).forEach((row: any) => map.set(String(row.id), row));"
+ },
+ {
+  "file": "src/lib/catalog-xlsx.ts",
+  "line": 557,
+  "code": "(data || []).forEach((p: any) => { if (p.code) knownCodes.add(p.code); });"
+ },
+ {
+  "file": "src/lib/catalogue-dependencies.ts",
+  "line": 68,
+  "code": "const used = (data || []).filter((p: any) => Array.isArray(p.mappings?.bom) && p.mappings.bom.some((l: any) =>"
+ },
+ {
+  "file": "src/lib/cleanup-legacy-dummy-users.server.ts",
+  "line": 61,
+  "code": "const invoiceIds = (inv.data ?? []).map((r: any) => r.id);"
+ },
+ {
+  "file": "src/lib/cleanup-legacy-dummy-users.server.ts",
+  "line": 68,
+  "code": "invoices: inv.data || [],"
+ },
+ {
+  "file": "src/lib/cleanup-legacy-dummy-users.server.ts",
+  "line": 69,
+  "code": "receipts: rec.data || [],"
+ },
+ {
+  "file": "src/lib/cleanup-legacy-dummy-users.server.ts",
+  "line": 70,
+  "code": "expenses: exp.data || [],"
+ },
+ {
+  "file": "src/lib/conflict-resolver.ts",
+  "line": 41,
+  "code": "for (const p of data ?? []) {"
+ },
+ {
+  "file": "src/lib/conflict-resolver.ts",
+  "line": 85,
+  "code": "for (const a of data ?? []) {"
+ },
+ {
+  "file": "src/lib/conflict-resolver.ts",
+  "line": 116,
+  "code": "for (const inv of data ?? []) {"
+ },
+ {
+  "file": "src/lib/conflict-resolver.ts",
+  "line": 145,
+  "code": "for (const f of data ?? []) {"
+ },
+ {
+  "file": "src/lib/consent-placeholders.ts",
+  "line": 88,
+  "code": "const findings = findingsRes.data || [];"
+ },
+ {
+  "file": "src/lib/consent-placeholders.ts",
+  "line": 89,
+  "code": "const procedures = proceduresRes.data || [];"
+ },
+ {
+  "file": "src/lib/extract-clinical-from-voice.server.ts",
+  "line": 154,
+  "code": "const knownProcs: string[] = data.known_procedures ?? [];"
+ },
+ {
+  "file": "src/lib/feature-flags.ts",
+  "line": 15,
+  "code": "for (const row of data ?? []) map[row.name] = !!row.enabled;"
+ },
+ {
+  "file": "src/lib/invoice-scope.ts",
+  "line": 23,
+  "code": "return (rows || []).filter((r) => !isEstimateRow(r));"
+ },
+ {
+  "file": "src/lib/kb-embeddings.server.ts",
+  "line": 25,
+  "code": "for (const row of json.data ?? []) out[row.index] = row.embedding;"
+ },
+ {
+  "file": "src/lib/notify.ts",
+  "line": 42,
+  "code": "for (const r of data ?? []) userIds.add(r.user_id);"
+ },
+ {
+  "file": "src/lib/plan-preset-resolver.ts",
+  "line": 60,
+  "code": "for (const row of rows || []) {"
+ },
+ {
+  "file": "src/lib/preset-catalog.ts",
+  "line": 162,
+  "code": "const rows = ((data ?? []) as any[]).map(normalizePresetRow) as unknown as PresetRow[];"
+ },
+ {
+  "file": "src/lib/share-tokens.ts",
+  "line": 94,
+  "code": "return (data || []) as ShareViewRow[];"
+ },
+ {
+  "file": "src/lib/soft-delete.ts",
+  "line": 91,
+  "code": "return (rows ?? []).filter((r) => !isRowDeleted(table, r));"
+ },
+ {
+  "file": "src/lib/test-world.server.ts",
+  "line": 303,
+  "code": "return (data ?? []).map((r: any) => r[col]);"
+ },
+ {
+  "file": "src/lib/visual-guides.ts",
+  "line": 35,
+  "code": "return (data ?? []) as VisualGuide[];"
+ },
+ {
+  "file": "src/lib/visual-guides.ts",
+  "line": 49,
+  "code": "return (data ?? []) as VisualGuide[];"
+ },
+ {
+  "file": "src/lib/mcp/tools/get-project.ts",
+  "line": 36,
+  "code": "const phaseIds = (phases.data ?? []).map((p) => p.id);"
+ },
+ {
+  "file": "src/lib/mcp/tools/get-project.ts",
+  "line": 86,
+  "code": "notes: notes.data ?? [],"
+ },
+ {
+  "file": "src/lib/mcp/tools/get-project.ts",
+  "line": 87,
+  "code": "treatment_plans: plans.data ?? [],"
+ },
+ {
+  "file": "src/lib/mcp/tools/get-project.ts",
+  "line": 88,
+  "code": "appointments: appts.data ?? [],"
+ },
+ {
+  "file": "src/lib/mcp/tools/get-project.ts",
+  "line": 89,
+  "code": "invoices: invs.data ?? [],"
+ },
+ {
+  "file": "src/lib/mcp/tools/list-inbox.ts",
+  "line": 19,
+  "code": "content: [{ type: \"text\", text: JSON.stringify(data ?? []) }],"
+ },
+ {
+  "file": "src/lib/mcp/tools/list-inbox.ts",
+  "line": 20,
+  "code": "structuredContent: { items: data ?? [] },"
+ },
+ {
+  "file": "src/lib/mcp/tools/list-upcoming-appointments.ts",
+  "line": 38,
+  "code": "const appointments = (data ?? []).map((a) => ({"
+ },
+ {
+  "file": "src/lib/mcp/tools/search-projects.ts",
+  "line": 39,
+  "code": "content: [{ type: \"text\", text: JSON.stringify(data ?? []) }],"
+ },
+ {
+  "file": "src/lib/mcp/tools/search-projects.ts",
+  "line": 40,
+  "code": "structuredContent: { projects: data ?? [] },"
+ },
+ {
+  "file": "src/pages/AdminCatalogIO.tsx",
+  "line": 96,
+  "code": "(data || []).forEach((r: any) => {"
+ },
+ {
+  "file": "src/pages/AdminCriticalTransitions.tsx",
+  "line": 51,
+  "code": "setRows((data ?? []) as Row[]);"
+ },
+ {
+  "file": "src/pages/AdminDataQuality.tsx",
+  "line": 87,
+  "code": "samples: (data ?? []).map((p: any) => ({"
+ },
+ {
+  "file": "src/pages/AdminDataQuality.tsx",
+  "line": 110,
+  "code": "samples: (data ?? []).map((p: any) => ({"
+ },
+ {
+  "file": "src/pages/AdminDataQuality.tsx",
+  "line": 137,
+  "code": "samples: (data ?? []).map((i: any) => ({"
+ },
+ {
+  "file": "src/pages/AdminDataQuality.tsx",
+  "line": 203,
+  "code": "samples: (data ?? []).map((a: any) => ({"
+ },
+ {
+  "file": "src/pages/AdminDataQuality.tsx",
+  "line": 259,
+  "code": "samples: (data ?? []).map((j: any) => ({"
+ },
+ {
+  "file": "src/pages/AdminDataQuality.tsx",
+  "line": 282,
+  "code": "samples: (data ?? []).map((l: any) => ({"
+ },
+ {
+  "file": "src/pages/AdminDataQuality.tsx",
+  "line": 335,
+  "code": "samples: (data ?? []).map((p: any) => ({"
+ },
+ {
+  "file": "src/pages/AdminDataQuality.tsx",
+  "line": 380,
+  "code": "samples: (data ?? []).map((r: any) => ({"
+ },
+ {
+  "file": "src/pages/AdminExports.tsx",
+  "line": 137,
+  "code": "const batch = data ?? [];"
+ },
+ {
+  "file": "src/pages/AdminKnowledgeBase.tsx",
+  "line": 76,
+  "code": "setDocs((data ?? []) as KbDoc[]);"
+ },
+ {
+  "file": "src/pages/AdminRolePermissions.tsx",
+  "line": 62,
+  "code": "setPerms((pRes.data || []) as Perm[]);"
+ },
+ {
+  "file": "src/pages/AdminRolePermissions.tsx",
+  "line": 63,
+  "code": "setRolePerms((rpRes.data || []) as RP[]);"
+ },
+ {
+  "file": "src/pages/AdminShareAudit.tsx",
+  "line": 59,
+  "code": "setRows((data || []) as ViewRow[]);"
+ },
+ {
+  "file": "src/pages/AgentIngest.tsx",
+  "line": 158,
+  "code": "{(docs.data ?? []).length === 0 && <p className=\"text-sm text-muted-foreground\">Nothing yet \u2014 ingest a manual,"
+ },
+ {
+  "file": "src/pages/AgentIngest.tsx",
+  "line": 160,
+  "code": "{(docs.data ?? []).map((d: any) => {"
+ },
+ {
+  "file": "src/pages/AppointmentCalendar.tsx",
+  "line": 189,
+  "code": "setAppointments(apptRes.data || []);"
+ },
+ {
+  "file": "src/pages/AppointmentCalendar.tsx",
+  "line": 190,
+  "code": "setPatients(ptsRes.data || []);"
+ },
+ {
+  "file": "src/pages/AppointmentCalendar.tsx",
+  "line": 197,
+  "code": "const doctorUserIds = [...new Set((doctorRolesRes.data || []).map(r => r.user_id))];"
+ },
+ {
+  "file": "src/pages/AuditLogs.tsx",
+  "line": 61,
+  "code": "setLogs((data || []) as unknown as AuditLog[]);"
+ },
+ {
+  "file": "src/pages/Billing.tsx",
+  "line": 205,
+  "code": "const all = (data || []) as unknown as Preset[];"
+ },
+ {
+  "file": "src/pages/Billing.tsx",
+  "line": 259,
+  "code": "(rows || []).forEach(r => { priceMap[r.id] = { unit_price: r.unit_price, tax_rate: r.tax_rate }; });"
+ },
+ {
+  "file": "src/pages/Billing.tsx",
+  "line": 435,
+  "code": "const results = (data || []).filter(p => canAccessPatient(p));"
+ },
+ {
+  "file": "src/pages/BillingList.tsx",
+  "line": 163,
+  "code": "const patientIds = [...new Set((data || []).filter((d: any) => d.patient_id).map((d: any) => d.patient_id))];"
+ },
+ {
+  "file": "src/pages/BillingList.tsx",
+  "line": 174,
+  "code": "let rows: InvoiceRow[] = (data || []).map((d: any) => {"
+ },
+ {
+  "file": "src/pages/BillingList.tsx",
+  "line": 641,
+  "code": "setInvoices((data || []).map((d: any) => ({"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 185,
+  "code": "setLinkedProjects(projects.data || []);"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 186,
+  "code": "setLinkedInvoices(invoices.data || []);"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 187,
+  "code": "setLinkedAssignments(assignments.data || []);"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 188,
+  "code": "setLinkedActivity(activity.data || []);"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 189,
+  "code": "setLinkedExpenses(expenses.data || []);"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 190,
+  "code": "setLinkedComms(comms.data || []);"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 192,
+  "code": "const projectIds = new Set((projects.data || []).map((p: any) => p.id));"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 193,
+  "code": "setLinkedAssets((assets.data || []).filter((a: any) => a.case_id && projectIds.has(a.case_id)));"
+ },
+ {
+  "file": "src/pages/CRMHub.tsx",
+  "line": 196,
+  "code": "const invIds = (invoices.data || []).map((i: any) => i.id);"
+ },
+ {
+  "file": "src/pages/CaseGraph.tsx",
+  "line": 81,
+  "code": "const invoices = (rest[2] as { data: { amount_usd: number; balance_due: number | null; status: string }[] | nu"
+ },
+ {
+  "file": "src/pages/CaseSubmission.tsx",
+  "line": 192,
+  "code": "const p = ((data || []) as any[]).map(normalizePresetForCaseRequest);"
+ },
+ {
+  "file": "src/pages/CaseSubmission.tsx",
+  "line": 203,
+  "code": "setSettingsEntities(data || []);"
+ },
+ {
+  "file": "src/pages/CaseSubmission.tsx",
+  "line": 447,
+  "code": "const results = (data || []).filter(p => canAccessPatient(p));"
+ },
+ {
+  "file": "src/pages/ClinicalNotes.tsx",
+  "line": 62,
+  "code": "setFindings((fnd.data || []) as any);"
+ },
+ {
+  "file": "src/pages/ClinicalNotes.tsx",
+  "line": 63,
+  "code": "setPlans((pln.data || []) as any);"
+ },
+ {
+  "file": "src/pages/ClinicalNotes.tsx",
+  "line": 64,
+  "code": "setProcs((prc.data || []) as any);"
+ },
+ {
+  "file": "src/pages/ClinicalNotes.tsx",
+  "line": 65,
+  "code": "setLegacyNotes((nts.data || []) as any);"
+ },
+ {
+  "file": "src/pages/ClinicalNotesIndex.tsx",
+  "line": 29,
+  "code": "setRows((data ?? []) as Row[]);"
+ },
+ {
+  "file": "src/pages/CommandCenter.tsx",
+  "line": 43,
+  "code": "return data ?? [];"
+ },
+ {
+  "file": "src/pages/CommandCenter.tsx",
+  "line": 56,
+  "code": "for (const j of data ?? []) {"
+ },
+ {
+  "file": "src/pages/CommandCenter.tsx",
+  "line": 197,
+  "code": "{(alerts.data ?? []).length === 0 && <p className=\"text-sm text-muted-foreground\">No open alerts.</p>}"
+ },
+ {
+  "file": "src/pages/CommandCenter.tsx",
+  "line": 198,
+  "code": "{(alerts.data ?? []).map((a) => ("
+ },
+ {
+  "file": "src/pages/ConsentForms.tsx",
+  "line": 117,
+  "code": "setTemplates(data || []);"
+ },
+ {
+  "file": "src/pages/ConsentForms.tsx",
+  "line": 122,
+  "code": "setPatients((data || []) as PatientOption[]);"
+ },
+ {
+  "file": "src/pages/ConsentForms.tsx",
+  "line": 223,
+  "code": "const findings = findingsRes.data || [];"
+ },
+ {
+  "file": "src/pages/ConsentForms.tsx",
+  "line": 224,
+  "code": "const procedures = proceduresRes.data || [];"
+ },
+ {
+  "file": "src/pages/DoctorDashboard.tsx",
+  "line": 79,
+  "code": "setSearchResults(data || []);"
+ },
+ {
+  "file": "src/pages/DoctorDashboard.tsx",
+  "line": 107,
+  "code": "setAppointments(apptRes.data || []);"
+ },
+ {
+  "file": "src/pages/DoctorDashboard.tsx",
+  "line": 111,
+  "code": "setRecentProcedures(procRes.data || []);"
+ },
+ {
+  "file": "src/pages/ExpensesList.tsx",
+  "line": 124,
+  "code": "let rows = (data || []) as unknown as ExpenseRow[];"
+ },
+ {
+  "file": "src/pages/ExpensesList.tsx",
+  "line": 166,
+  "code": "setClientResults((data || []) as any);"
+ },
+ {
+  "file": "src/pages/GlobalNetworkLegacy.tsx",
+  "line": 110,
+  "code": "(projects.data ?? []).forEach((p: any) => out.push({"
+ },
+ {
+  "file": "src/pages/GlobalNetworkLegacy.tsx",
+  "line": 115,
+  "code": "uniq(clinicAgg.data ?? [], 'clinic_name').forEach(name => out.push({"
+ },
+ {
+  "file": "src/pages/GlobalNetworkLegacy.tsx",
+  "line": 118,
+  "code": "uniq(labAgg.data ?? [], 'lab_name').forEach(name => out.push({"
+ },
+ {
+  "file": "src/pages/GlobalNetworkLegacy.tsx",
+  "line": 121,
+  "code": "uniq(doctors.data ?? [], 'doctor_name').forEach(name => out.push({"
+ },
+ {
+  "file": "src/pages/GlobalNetworkLegacy.tsx",
+  "line": 124,
+  "code": "(jobs.data ?? []).forEach((j: any) => out.push({"
+ },
+ {
+  "file": "src/pages/GlobalNetworkLegacy.tsx",
+  "line": 129,
+  "code": "(invoices.data ?? []).forEach((iv: any) => {"
+ },
+ {
+  "file": "src/pages/GlobalNetworkLegacy.tsx",
+  "line": 138,
+  "code": "(inv.data ?? []).forEach((it: any) => out.push({"
+ },
+ {
+  "file": "src/pages/GlobalNetworkLegacy.tsx",
+  "line": 144,
+  "code": "(inbox.data ?? []).forEach((row: any, i: number) => out.push({"
+ },
+ {
+  "file": "src/pages/GlobalSearch.tsx",
+  "line": 63,
+  "code": "for (const p of data ?? []) {"
+ },
+ {
+  "file": "src/pages/GlobalSearch.tsx",
+  "line": 112,
+  "code": "for (const p of data ?? []) {"
+ },
+ {
+  "file": "src/pages/GlobalSearch.tsx",
+  "line": 130,
+  "code": "for (const j of data ?? []) {"
+ },
+ {
+  "file": "src/pages/GlobalSearch.tsx",
+  "line": 149,
+  "code": "for (const inv of data ?? []) {"
+ },
+ {
+  "file": "src/pages/GlobalSearch.tsx",
+  "line": 167,
+  "code": "for (const n of data ?? []) {"
+ },
+ {
+  "file": "src/pages/GlobalSearch.tsx",
+  "line": 185,
+  "code": "for (const a of data ?? []) {"
+ },
+ {
+  "file": "src/pages/GraphIndex.tsx",
+  "line": 29,
+  "code": "setRows((data ?? []) as Row[]);"
+ },
+ {
+  "file": "src/pages/NotificationSettings.tsx",
+  "line": 165,
+  "code": "setTemplates(((data || []) as Template[]).map((t) => ({ ...t, recipient_roles: asRoles(t.recipient_roles) })))"
+ },
+ {
+  "file": "src/pages/Notifications.tsx",
+  "line": 122,
+  "code": "setBillingNotifications((data || []) as NotificationItem[]);"
+ },
+ {
+  "file": "src/pages/OrganisationDetail.tsx",
+  "line": 132,
+  "code": "setFinance({ rates: rates.data ?? [], terms: terms.data ?? [], claims: claims.data ?? [] });"
+ },
+ {
+  "file": "src/pages/PatientDetail.tsx",
+  "line": 412,
+  "code": "setSettingsEntities(data || []);"
+ },
+ {
+  "file": "src/pages/PatientDetail.tsx",
+  "line": 588,
+  "code": "(commsRes.data || []).forEach((c: any) => {"
+ },
+ {
+  "file": "src/pages/PatientDetail.tsx",
+  "line": 602,
+  "code": "(caseHistoryRes.data || []).forEach((cr: any) => {"
+ },
+ {
+  "file": "src/pages/PatientDetail.tsx",
+  "line": 2085,
+  "code": "setJobs(data || []);"
+ },
+ {
+  "file": "src/pages/PatientDetail.tsx",
+  "line": 2202,
+  "code": ".then(({ data }) => { setAppts(data || []); setLoading(false); });"
+ },
+ {
+  "file": "src/pages/PatientDetail.tsx",
+  "line": 2214,
+  "code": "const docIds = [...new Set((rolesRes.data || []).map(r => r.user_id))];"
+ },
+ {
+  "file": "src/pages/PatientLedger.tsx",
+  "line": 91,
+  "code": "(rows || []).forEach(r => {"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 103,
+  "code": "setPatients(patientsRes.data || []);"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 104,
+  "code": "setAppointments(appts.data || []);"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 105,
+  "code": "setTreatmentPlans(plans.data || []);"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 106,
+  "code": "setProcedures(procs.data || []);"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 107,
+  "code": "setInvoices(invoicesRes.data || []);"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 108,
+  "code": "setReceipts(receiptsRes.data || []);"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 109,
+  "code": "setClinicalNotes(notesRes.data || []);"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 110,
+  "code": "setProgressAssets(assetsRes.data || []);"
+ },
+ {
+  "file": "src/pages/PatientPortal.tsx",
+  "line": 134,
+  "code": "const consentData = consentsRes.data || [];"
+ },
+ {
+  "file": "src/pages/PlanEditor.tsx",
+  "line": 203,
+  "code": "setPlanPresets((data || []).map((d: any) => ({ ...d, fields: d.fields || [] })));"
+ },
+ {
+  "file": "src/pages/PresetForms.tsx",
+  "line": 278,
+  "code": "setPresets((data || []).map((d: any) => ({"
+ },
+ {
+  "file": "src/pages/PresetForms.tsx",
+  "line": 289,
+  "code": "setEmailTemplates((data || []).map((d: any) => ({"
+ },
+ {
+  "file": "src/pages/PresetForms.tsx",
+  "line": 1573,
+  "code": "setPresets((data || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));"
+ },
+ {
+  "file": "src/pages/PresetForms.tsx",
+  "line": 1586,
+  "code": "setPresets((data || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));"
+ },
+ {
+  "file": "src/pages/ProcedureExecution.tsx",
+  "line": 57,
+  "code": "setProcedures(data || []);"
+ },
+ {
+  "file": "src/pages/Settings.tsx",
+  "line": 114,
+  "code": "setEntities(data || []);"
+ },
+ {
+  "file": "src/pages/SubmittedCases.tsx",
+  "line": 67,
+  "code": "setPresets((data || []) as unknown as Preset[]);"
+ },
+ {
+  "file": "src/pages/SubmittedCases.tsx",
+  "line": 81,
+  "code": "let allCases = (data || []) as unknown as CaseRequest[];"
+ },
+ {
+  "file": "src/pages/TeamManagement.tsx",
+  "line": 78,
+  "code": "setPatients(data || []);"
+ },
+ {
+  "file": "src/pages/Tools.tsx",
+  "line": 31,
+  "code": "return (data || []) as Tool[];"
+ },
+ {
+  "file": "src/pages/ToolsLibrary.tsx",
+  "line": 95,
+  "code": "return (data || []) as Tool[];"
+ },
+ {
+  "file": "src/pages/admin/CatalogueTabList.tsx",
+  "line": 57,
+  "code": "const itemById = new Map<string, string>((items.data || []).map((i: any) => [i.id, i.name]));"
+ },
+ {
+  "file": "src/pages/admin/CatalogueTabList.tsx",
+  "line": 59,
+  "code": "(procs.data || []).forEach((p: any) => {"
+ },
+ {
+  "file": "src/pages/admin/CatalogueTabList.tsx",
+  "line": 88,
+  "code": "const mapped: Row[] = (data || []).map((r: any) => ({ id: r.id, raw: r, sheet: def.toSheet(r) }));"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 68,
+  "code": "const itemById = new Map<string, any>((items.data || []).map((i: any) => [i.id, i]));"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 72,
+  "code": "(procs.data || []).forEach((p: any) => {"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 107,
+  "code": "(items.data || []).forEach((i: any) => {"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 113,
+  "code": "(lowStock.data || []).forEach((i: any) => {"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 119,
+  "code": "(services.data || []).forEach((s: any) => {"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 129,
+  "code": "(requestTypes.data || []).forEach((r: any) => {"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 135,
+  "code": "(consents.data || []).forEach((c: any) => {"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 144,
+  "code": "(tags.data || []).forEach((t: any) => {"
+ },
+ {
+  "file": "src/pages/admin/CatalogueUnresolved.tsx",
+  "line": 151,
+  "code": "(expenseItems.data || []).forEach((e: any) => {"
+ },
+ {
+  "file": "src/services/aligner-lots.ts",
+  "line": 46,
+  "code": "return (data ?? []) as unknown as AlignerLot[];"
+ },
+ {
+  "file": "src/services/aligner-lots.ts",
+  "line": 56,
+  "code": "return (data ?? []) as unknown as AlignerLot[];"
+ },
+ {
+  "file": "src/services/aligner.ts",
+  "line": 150,
+  "code": "return (data ?? []) as unknown as AlignerTreatment[];"
+ },
+ {
+  "file": "src/services/aligner.ts",
+  "line": 161,
+  "code": "return (data ?? []) as unknown as AlignerTreatment[];"
+ },
+ {
+  "file": "src/services/aligner.ts",
+  "line": 185,
+  "code": "return (data ?? []) as Array<{ id: string; plan_name: string; status: string | null }>;"
+ },
+ {
+  "file": "src/services/aligner.ts",
+  "line": 197,
+  "code": "return data ?? [];"
+ },
+ {
+  "file": "src/services/aligner.ts",
+  "line": 217,
+  "code": "return (data ?? []) as AlignerChange[];"
+ },
+ {
+  "file": "src/services/billing-bridge.ts",
+  "line": 49,
+  "code": "return { rows: (data ?? []) as unknown as UnbilledProcedure[] };"
+ },
+ {
+  "file": "src/services/billing.ts",
+  "line": 316,
+  "code": "return { rows: data ?? [] };"
+ },
+ {
+  "file": "src/services/device-lots.ts",
+  "line": 65,
+  "code": "return (data ?? []) as unknown as UnifiedLot[];"
+ },
+ {
+  "file": "src/services/device-lots.ts",
+  "line": 75,
+  "code": "return (data ?? []) as unknown as DeviceLot[];"
+ },
+ {
+  "file": "src/services/estimate-bridge.ts",
+  "line": 55,
+  "code": "return { rows: (data ?? []) as unknown as UnquotedPlanOption[] };"
+ },
+ {
+  "file": "src/services/estimates.ts",
+  "line": 224,
+  "code": "const rows = (data || []) as EstimateRow[];"
+ },
+ {
+  "file": "src/services/knowledge.ts",
+  "line": 16,
+  "code": "return data ?? [];"
+ },
+ {
+  "file": "src/services/knowledge.ts",
+  "line": 30,
+  "code": "return data ?? [];"
+ },
+ {
+  "file": "src/services/lot-financials.ts",
+  "line": 35,
+  "code": "return (data ?? []) as unknown as LotFinancials[];"
+ },
+ {
+  "file": "src/services/lot-financials.ts",
+  "line": 91,
+  "code": "return data ?? [];"
+ },
+ {
+  "file": "src/services/production.ts",
+  "line": 29,
+  "code": "return data ?? [];"
+ },
+ {
+  "file": "src/services/storefront.ts",
+  "line": 61,
+  "code": "return (data || []) as ProductCategory[];"
+ },
+ {
+  "file": "src/services/storefront.ts",
+  "line": 83,
+  "code": "return (data || []) as Product[];"
+ },
+ {
+  "file": "src/services/storefront.ts",
+  "line": 113,
+  "code": "return (data || []) as ProductVariant[];"
+ },
+ {
+  "file": "src/services/vendor-orders.ts",
+  "line": 40,
+  "code": "return (data ?? []) as unknown as VendorOrder[];"
+ },
+ {
+  "file": "src/services/vendor-orders.ts",
+  "line": 50,
+  "code": "return (data ?? []) as unknown as VendorOrder[];"
+ },
+ {
+  "file": "src/services/vendor-performance.ts",
+  "line": 27,
+  "code": "return (data ?? []) as unknown as VendorPerformance[];"
+ }
+]

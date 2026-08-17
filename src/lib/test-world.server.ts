@@ -299,7 +299,8 @@ export async function removeTestWorld(admin: any) {
   };
 
   const ids = async (table: string, apply: (q: any) => any, col = 'id') => {
-    const { data } = await apply(admin.from(table).select(col));
+    const { data, error } = await apply(admin.from(table).select(col));
+    if (error) throw new Error(`${table} (id scan): ${error.message}`);
     return (data ?? []).map((r: any) => r[col]);
   };
 

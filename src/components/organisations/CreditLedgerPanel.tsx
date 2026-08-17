@@ -17,13 +17,13 @@ import { toast } from 'sonner';
 
 type Lot = {
   id: string;
-  amount: number;
+  original_amount: number;
   remaining_amount: number | null;
   currency: string | null;
   created_via: string | null;
   is_void: boolean | null;
-  void_reason: string | null;
-  expires_on: string | null;
+  notes: string | null;
+  expires_at: string | null;
   created_at: string;
   source_invoice_id: string | null;
   source_receipt_id: string | null;
@@ -42,7 +42,7 @@ export default function CreditLedgerPanel() {
     setLoading(true);
     const { data, error } = await supabase
       .from('credit_lots')
-      .select('id, amount, remaining_amount, currency, created_via, is_void, void_reason, expires_on, created_at, source_invoice_id, source_receipt_id')
+      .select('id, original_amount, remaining_amount, currency, created_via, is_void, notes, expires_at, created_at, source_invoice_id, source_receipt_id')
       .order('created_at', { ascending: false })
       .limit(200);
     if (error) toast.error(error.message);
@@ -53,7 +53,7 @@ export default function CreditLedgerPanel() {
   useEffect(() => { void load(); }, []);
 
   const live = lots.filter((l) => !l.is_void);
-  const held = live.reduce((s, l) => s + Number(l.remaining_amount ?? l.amount ?? 0), 0);
+  const held = live.reduce((s, l) => s + Number(l.remaining_amount ?? l.original_amount ?? 0), 0);
 
   const doVoid = async () => {
     if (!voidTarget) return;
@@ -99,13 +99,13 @@ export default function CreditLedgerPanel() {
               {lots.map((l) => (
                 <TableRow key={l.id}>
                   <TableCell>{new Date(l.created_at).toLocaleDateString('en-GB')}</TableCell>
-                  <TableCell>{money(l.amount, l.currency)}</TableCell>
-                  <TableCell>{money(Number(l.remaining_amount ?? l.amount), l.currency)}</TableCell>
+                  <TableCell>{money(l.original_amount, l.currency)}</TableCell>
+                  <TableCell>{money(Number(l.remaining_amount ?? l.original_amount), l.currency)}</TableCell>
                   <TableCell><Badge variant="outline">{l.created_via || 'auto'}</Badge></TableCell>
-                  <TableCell>{l.expires_on ? new Date(l.expires_on).toLocaleDateString('en-GB') : '—'}</TableCell>
+                  <TableCell>{l.expires_at ? new Date(l.expires_at).toLocaleDateString('en-GB') : '—'}</TableCell>
                   <TableCell>
                     {l.is_void
-                      ? <Badge variant="outline" title={l.void_reason || undefined}>Void</Badge>
+                      ? <Badge variant="outline" title={l.notes || undefined}>Void</Badge>
                       : <Badge variant="secondary">Live</Badge>}
                   </TableCell>
                   <TableCell className="text-right">
@@ -126,7 +126,7 @@ export default function CreditLedgerPanel() {
         <DialogContent>
           <DialogHeader><DialogTitle>Void credit lot</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
-            This removes {voidTarget ? money(Number(voidTarget.remaining_amount ?? voidTarget.amount), voidTarget.currency) : ''} of
+            This removes {voidTarget ? money(Number(voidTarget.remaining_amount ?? voidTarget.original_amount), voidTarget.currency) : ''} of
             available credit. Receipts are left untouched and the original lot is retained for audit.
           </p>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (recorded on the lot)" />

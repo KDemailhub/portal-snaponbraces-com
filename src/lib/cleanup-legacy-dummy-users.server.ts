@@ -63,6 +63,11 @@ export async function handleCleanupLegacyDummyUsers(data: CleanupLegacyDummyUser
       // soft-delete-ok: cleanup snapshot must capture deleted rows too
       ? await admin.from('receipts').select('*').in('invoice_id', invoiceIds)
       : { data: [] as any[] };
+    // The snapshot is the only record after deletion: a swallowed read error
+    // would archive an incomplete history.
+    if (inv.error) throw new Error(`invoices snapshot (${t.email}): ${inv.error.message}`);
+    if (exp.error) throw new Error(`expenses snapshot (${t.email}): ${exp.error.message}`);
+    if ('error' in rec && rec.error) throw new Error(`receipts snapshot (${t.email}): ${(rec.error as { message: string }).message}`);
     const snapshot = {
       reason: 'legacy_dummy_cleanup',
       invoices: inv.data || [],
