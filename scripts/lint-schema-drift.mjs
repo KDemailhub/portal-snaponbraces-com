@@ -82,25 +82,33 @@ function buildFunctionArgs() {
   if (start === -1) return new Map();
   const section = src.slice(start, end === -1 ? src.length : end);
   const map = new Map();
-  const fnRe = /^ {6}([a-z0-9_]+): \{([\s\S]*?)\n? {6}\}$/gm;
-  let m;
-  while ((m = fnRe.exec(section))) {
-    const body = m[2];
+  // Line-oriented parse: each function starts at indent 6 and its body ends at
+  // the next indent-6 `}`. Regex spanning is unreliable here because Returns
+  // blocks contain their own closing braces at deeper indents.
+  const lines = section.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const one = /^ {6}([a-z0-9_]+): \{ Args: (.*?); Returns:/.exec(lines[i]);
+    if (one) {
+      const names = new Set();
+      for (const c of one[2].matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
+      map.set(one[1], names);
+      continue;
+    }
+    const open = /^ {6}([a-z0-9_]+): \{$/.exec(lines[i]);
+    if (!open) continue;
+    let body = '';
+    for (let j = i + 1; j < lines.length; j++) {
+      if (/^ {6}\}/.test(lines[j])) break;
+      body += `${lines[j]}\n`;
+    }
+    const names = new Set();
     const ai = body.indexOf('Args:');
-    if (ai === -1) continue;
-    const ri = body.indexOf('Returns:', ai);
-    const argsText = body.slice(ai + 5, ri === -1 ? body.length : ri);
-    const names = new Set();
-    for (const c of argsText.matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
-    map.set(m[1], names);
-  }
-  // single-line signatures: `name: { Args: { a: string }; Returns: ... }`
-  const oneLineRe = /^ {6}([a-z0-9_]+): \{ Args: ([\s\S]*?); Returns:/gm;
-  let o;
-  while ((o = oneLineRe.exec(section))) {
-    const names = new Set();
-    for (const c of o[2].matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
-    map.set(o[1], names);
+    if (ai !== -1) {
+      const ri = body.indexOf('Returns:', ai);
+      const argsText = body.slice(ai + 5, ri === -1 ? body.length : ri);
+      for (const c of argsText.matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
+    }
+    map.set(open[1], names);
   }
   return map;
 }
