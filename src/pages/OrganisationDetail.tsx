@@ -18,7 +18,7 @@
  */
 import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from '@/lib/router-compat';
+import { useParams, useSearchParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,6 +40,7 @@ import OrgProfileEditor from '@/components/organisations/OrgProfileEditor';
 import OrgModulesPanel from '@/components/organisations/OrgModulesPanel';
 import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organisations/AssignmentEditorDialog';
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
+import ViewAsButton from '@/components/ViewAsButton';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
@@ -101,6 +102,9 @@ function collapsePeople(rows: Person[]): Array<Person & { linked_paths: string[]
 export default function OrganisationDetail() {
   const { id } = useParams<{ id: string }>();
   const orgId = id as string;
+  const [searchParams] = useSearchParams();
+  // Arriving from "New organisation" lands on People — step 2 of setup.
+  const initialTab = searchParams.get('tab') || 'profile';
   const { isAdmin } = useRole();
   const { roleFor, isLeadOf, loading: orgRoleLoading } = useOrgRole();
   // Platform admin reaches every tenant; anyone else must be owner/admin of
@@ -275,7 +279,7 @@ export default function OrganisationDetail() {
         }
       />
 
-      <Tabs defaultValue="profile">
+      <Tabs defaultValue={initialTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="people">People</TabsTrigger>
@@ -350,6 +354,12 @@ export default function OrganisationDetail() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
+                          <ViewAsButton
+                            variant="icon"
+                            userId={x.user_id}
+                            label={x.display_name || x.email}
+                            globalRole={x.global_role}
+                          />
                           <Button
                             size="sm"
                             variant="outline"
