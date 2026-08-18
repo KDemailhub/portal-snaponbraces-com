@@ -521,3 +521,31 @@ That override was **reverted** in `src/lib/mcp/index.ts` and a second publish
 was performed. Verified after the second publish: the same direct session token
 now receives `401 Unauthorized`, proving the OAuth-client claim requirement is
 again enforced on the production host.
+
+## 2026-08-18 Turn C — Workspace Setup coherence (presentational)
+
+All four items are read-path / navigation work. No policy, RPC or grant changed,
+so access parity is expected byte-identical and no snapshot pair was taken.
+
+| Item | What shipped | Where |
+|---|---|---|
+| 7 — Zero-access panel (highest value) | A signed-in non-admin, non-patient user whose access resolves to **zero projects** now sees a named explanation — "You're not linked to a clinic or lab yet — ask your administrator" — with their own name and the administrator contact from `app_settings.org_profile`, instead of an empty dashboard. Nine of fourteen test logins were in exactly this state. | `src/components/ZeroAccessPanel.tsx`, `src/components/ZeroAccessGate.tsx`, wrapped in `src/pages/RoleHome.tsx` |
+| 5 — "View as" on every person row | One shared control replaces the inline impersonation code, present on both People surfaces. Read-only by default; the banner and the write opt-in are unchanged. | `src/components/ViewAsButton.tsx`, `src/pages/TeamManagement.tsx`, `src/pages/OrganisationDetail.tsx` (People tab) |
+| 6 — Numbered stepper from real data | Organisation → Owner → People → Access → Modules. Each step is marked done/not-done by **counting live rows** (`organisations`, `entity_users` owner/member rows, `user_assignments`, `org_modules`) and names the organisations still missing it, rather than reporting an aggregate that could hide a half-finished tenant. Creating an organisation now lands on that organisation's People tab (step 2) instead of returning to the list. | `src/components/workspace/SetupStepper.tsx`, `src/pages/WorkspaceSetup.tsx`, `src/pages/Organisations.tsx`, `src/components/organisations/NewOrganisationDialog.tsx` |
+| 8 — Navigation honesty banners | `/settings`, `/team`, `/admin/roles` and `/admin/identity` state that they are one tab of Workspace Setup and link to their home there. Hidden automatically when the same page is mounted *inside* Workspace Setup, so the banner never appears twice. | `src/components/WorkspaceSetupBanner.tsx` + the four pages |
+
+**Verification, stated honestly.** Typecheck clean; all three build guards green
+(schema-drift 0 with write-path coverage, uncapped queries 243 at baseline,
+soft-delete 77 below baseline 78). A signed-in browser pass was **not** possible
+this turn: the workspace has no injected preview session
+(`LOVABLE_BROWSER_AUTH_STATUS=signed_out`) and session minting is disabled for
+this project, so `/workspace-setup` and `/team` both render the sign-in screen to
+the harness. The stepper's done/not-done marks and the zero-access panel
+therefore rest on static verification only and should be eyeballed once while
+signed in as an admin, and once as one of the four zero-project logins.
+
+**Email domain note.** No email configuration was touched this turn. Delivery
+remains bound to `info.inkd.snaponbraces.com`, which belongs to the original
+workspace; while working from the current workspace, expect auth and
+notification sends to fail until the domain is reconfigured there. Nothing in
+Turn C depends on email.

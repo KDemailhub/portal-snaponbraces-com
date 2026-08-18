@@ -7,7 +7,7 @@
  * places where changes are made today.
  */
 import { useEffect, useState } from 'react';
-import { Link } from '@/lib/router-compat';
+import { Link, useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/card';
@@ -24,6 +24,7 @@ type Org = { id: string; name: string; slug: string | null; kind: string; is_def
 
 export default function Organisations() {
   const { isAdmin } = useRole();
+  const navigate = useNavigate();
   const { memberships, loading: orgRoleLoading } = useOrgRole();
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
@@ -59,7 +60,18 @@ export default function Organisations() {
         title="Organisations"
         description="Every tenant in this deployment, with the modules each one has enabled."
         breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations' }]}
-        actions={isAdmin ? <NewOrganisationDialog onCreated={() => setReloadKey((k) => k + 1)} /> : undefined}
+        actions={
+          isAdmin ? (
+            <NewOrganisationDialog
+              onCreated={(orgId) => {
+                setReloadKey((k) => k + 1);
+                // Step 2 is "Owner", inside the organisation just created — not
+                // back on the list, which loses the thread.
+                if (orgId) navigate(`/organisations/${orgId}?tab=people`);
+              }}
+            />
+          ) : undefined
+        }
       />
 
       {loading || orgRoleLoading ? (
