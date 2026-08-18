@@ -21,7 +21,7 @@ import { Plus } from 'lucide-react';
 
 type Person = { user_id: string; email: string | null; display_name: string | null };
 
-export function NewOrganisationDialog({ onCreated }: { onCreated?: () => void }) {
+export function NewOrganisationDialog({ onCreated }: { onCreated?: (orgId?: string) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [kind, setKind] = useState('clinic');
@@ -50,11 +50,12 @@ export function NewOrganisationDialog({ onCreated }: { onCreated?: () => void })
         toast.error(error.message);
         return;
       }
-      toast.success(`Organisation "${(data as { name?: string } | null)?.name ?? name}" created`);
+      const created = data as { id?: string; name?: string } | null;
+      toast.success(`Organisation "${created?.name ?? name}" created — next: name its owner`);
       setOpen(false);
       setName('');
       setOwnerId('');
-      onCreated?.();
+      onCreated?.(created?.id);
     });
 
   return (
