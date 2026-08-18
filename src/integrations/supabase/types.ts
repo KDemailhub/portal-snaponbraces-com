@@ -8085,6 +8085,10 @@ export type Database = {
         Args: { _notes?: string; _vendor_order_id: string }
         Returns: undefined
       }
+      message_platform_admins: {
+        Args: { _body: string; _subject: string }
+        Returns: number
+      }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -8302,6 +8306,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      reachable_admin_count: { Args: never; Returns: number }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {

@@ -3,6 +3,7 @@ import { useRole } from '@/hooks/useRole';
 import { Navigate } from '@/lib/router-compat';
 import { lazy, Suspense } from 'react';
 import PatientPortal from './PatientPortal';
+import ZeroAccessGate from '@/components/ZeroAccessGate';
 
 // Hub-first landing: every non-patient role lands on the Conversational
 // Command Hub. Old role-specific dashboards remain reachable at their
@@ -22,7 +23,11 @@ const Index = () => {
   // Everyone else gets the Conversational Clinical OS as the front door.
   return (
     <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading hub…</div>}>
-      <CommandHub />
+      {/* The front door needs the same zero-access explanation as /home:
+          an empty hub reads as a broken app. */}
+      <ZeroAccessGate>
+        <CommandHub />
+      </ZeroAccessGate>
     </Suspense>
   );
 };

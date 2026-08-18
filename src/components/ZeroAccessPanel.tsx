@@ -6,10 +6,14 @@
  * It replaces an empty dashboard, which reads as a broken app, with one
  * sentence that names the actual cause and who can fix it.
  */
+import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { Link } from '@tanstack/react-router';
-import { Link2Off, Mail, LifeBuoy, RefreshCw } from 'lucide-react';
+import { Link2Off, Mail, LifeBuoy, RefreshCw, Send } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 interface Props {
   /** The signed-in person, in their own words — display name, else email. */
@@ -20,9 +24,30 @@ interface Props {
   adminEmail?: string | null;
   adminPhone?: string | null;
   onRecheck?: () => void;
+  /** How many platform administrators the message action will reach. */
+  reachableAdmins?: number;
 }
 
-export default function ZeroAccessPanel({ personName, role, adminEmail, adminPhone, onRecheck }: Props) {
+export default function ZeroAccessPanel({ personName, role, adminEmail, adminPhone, onRecheck, reachableAdmins = 0 }: Props) {
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState(
+    `My account (${personName}${role ? `, role ${role}` : ''}) is not linked to a clinic or lab, so I see no projects. Could you link it?`
+  );
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const send = async () => {
+    setSending(true);
+    const { data, error } = await supabase.rpc('message_platform_admins', {
+      _subject: 'Access request',
+      _body: note.trim(),
+    } as never);
+    setSending(false);
+    if (error) { toast.error(error.message); return; }
+    setSent(true);
+    toast.success(`Sent to ${data as number} administrator${(data as number) === 1 ? '' : 's'}`);
+  };
+
   return (
     <div className="container max-w-xl py-12">
       <Card className="p-6 space-y-5 text-center">
@@ -73,9 +98,15 @@ export default function ZeroAccessPanel({ personName, role, adminEmail, adminPho
               </a>
             </Button>
           )}
-          <Button asChild size="sm" variant="outline" className="gap-1">
+          {reachableAdmins > 0 && !sent && (
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setAsking(v => !v)}>
+              <LifeBuoy className="h-3.5 w-3.5" />
+              Message the administrator{reachableAdmins === 1 ? '' : `s (${reachableAdmins})`}
+            </Button>
+          )}
+          <Button asChild size="sm" variant="ghost" className="gap-1">
             <Link to="/messages">
-              <LifeBuoy className="h-3.5 w-3.5" /> Ask in messages
+              <Mail className="h-3.5 w-3.5" /> Open messages
             </Link>
           </Button>
           {onRecheck && (
@@ -84,6 +115,24 @@ export default function ZeroAccessPanel({ personName, role, adminEmail, adminPho
             </Button>
           )}
         </div>
+
+        {asking && !sent && (
+          <div className="space-y-2 text-left">
+            <Textarea rows={4} value={note} onChange={e => setNote(e.target.value)} />
+            <p className="text-xs text-muted-foreground">
+              This goes to every administrator on the account, so it does not depend on any one person being available.
+            </p>
+            <Button size="sm" className="gap-1" disabled={sending || !note.trim()} onClick={() => void send()}>
+              <Send className="h-3.5 w-3.5" /> {sending ? 'Sending…' : 'Send request'}
+            </Button>
+          </div>
+        )}
+
+        {sent && (
+          <p className="text-sm text-muted-foreground">
+            Your request has been sent to the administrators. You can follow it up in Messages.
+          </p>
+        )}
       </Card>
     </div>
   );

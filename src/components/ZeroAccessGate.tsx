@@ -28,18 +28,21 @@ export default function ZeroAccessGate({ children }: { children: ReactNode }) {
   const [count, setCount] = useState<number | null>(null);
   const [name, setName] = useState<string>('');
   const [contact, setContact] = useState<Contact>({});
+  const [admins, setAdmins] = useState(0);
 
   const check = useCallback(async () => {
     if (skip) { setCount(null); return; }
-    const [projects, profile, settings] = await Promise.all([
+    const [projects, profile, settings, adminCount] = await Promise.all([
       supabase.rpc('user_visible_project_count', { _user: user!.id } as never),
       supabase.from('profiles').select('display_name').eq('user_id', user!.id).maybeSingle(),
       supabase.from('app_settings').select('value').eq('key', 'org_profile').maybeSingle(),
+      supabase.rpc('reachable_admin_count' as never),
     ]);
     // One shared definition (Circle access included). A failed read must never lock the page.
     setCount(projects.error ? 1 : ((projects.data as number | null) ?? 0));
     setName((profile.data?.display_name as string | null) || user!.email || 'your account');
     setContact(((settings.data?.value as Contact | null) ?? {}) as Contact);
+    setAdmins(adminCount.error ? 0 : ((adminCount.data as number | null) ?? 0));
   }, [skip, user]);
 
   useEffect(() => { void check(); }, [check]);
@@ -52,6 +55,7 @@ export default function ZeroAccessGate({ children }: { children: ReactNode }) {
       role={role}
       adminEmail={contact.email ?? null}
       adminPhone={contact.phone ?? null}
+      reachableAdmins={admins}
       onRecheck={() => void check()}
     />
   );
