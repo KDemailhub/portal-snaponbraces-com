@@ -9,9 +9,18 @@
  * Coverage (stated plainly, see docs/mcp-api-audit.md):
  *   - Covers `.from("literal")` chains whose column references are string
  *     literals: `.select("a, b")` and filter/order columns.
+ *   - Covers WRITE paths: object-literal keys passed to `.insert()`,
+ *     `.update()` and `.upsert()`, checked against the generated Insert/Update
+ *     column union for that table (only the first argument; upsert option
+ *     objects such as `{ onConflict }` are not columns and are ignored).
+ *   - Covers `.rpc("literal", { ... })`: the function name must exist in
+ *     Database['public']['Functions'], and every literal argument key must be
+ *     accepted by at least one overload.
  *   - Does NOT cover: dynamic table/column names built from variables or
- *     template literals, columns inside raw SQL strings, or columns referenced
- *     only through RPC payloads. Those are counted and reported as `skipped`.
+ *     template literals, columns inside raw SQL strings, spread payloads
+ *     (`{ ...row }`), computed keys, payloads passed as a variable, nested
+ *     jsonb sub-keys, and rpc names built at runtime. Those are counted and
+ *     reported as `skipped` in the summary line so the blind spot is visible.
  *
  * Ratchet: scripts/schema-drift.baseline.json — fails when the count goes UP.
  *
