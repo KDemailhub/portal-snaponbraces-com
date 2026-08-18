@@ -577,3 +577,82 @@ Org Profile). Blank email means the panel's "Email the administrator" button doe
 not render. Messages remains reachable at zero access: `/messages` allows every
 non-patient role, `profiles` SELECT exposes the internal staff directory, and
 `communications` INSERT only requires `sender_id = auth.uid()` with `case_id` null.
+
+## 2026-08-18 Final verification pass (verify-only, nothing built)
+
+Executed as real signed-in sessions (server-minted tokens through the Data API,
+RLS on) and as service-role SQL where noted. No policy, function, grant or row
+was changed in this turn.
+
+### 1. Stranded-login render (test.sales@inkd-test.local, live)
+Renders the not-linked state on `/`:
+> "You're not linked to a clinic or lab yet — Ask your administrator to link your
+> account so your projects appear here." … "Administrator: info@snaponbraces.com"
+
+The org profile email is now published, so the **Email the administrator** button
+renders and points at
+`mailto:info@snaponbraces.com?subject=Access%20request&body=…(ZZ TEST Sales, role sales) is not linked to a clinic or lab, so I see no projects…`
+The "Message the administrator" action (server-side `message_platform_admins`)
+also renders alongside it.
+
+### 2. Dr. Kavita — linked-but-idle state (real account 007.kavita@gmail.com, live)
+`user_visible_project_count` = 0, `user_access_links` = `[circle: Dr. Kavita Kumar, clinic: Dr. Kavita Kumar]`.
+Her session renders the idle state, not the fault state:
+> "No cases yet — You're linked to **Dr. Kavita Kumar**, but there are no cases
+> under it yet. Cases will appear here as they are created." … "Nothing is wrong
+> and nothing needs doing — your account and its link are set up correctly."
+
+### 3. Self-tests and guards — all green
+| Check | Result |
+|---|---|
+| `circle_turn1_selftest` | all checks passed (member validation, duplicate refusal, orphan report 0, manager can add but cannot create/rename, non-lead reads 0 rows) |
+| `circle_turn5_checks` | 5/5 passed (never NULL, join grants, leave revokes, cleanup clean) |
+| `invoice_transition_selftest` | 12/12 as expected; `scratch_rows_remaining: 0` |
+| `credit_note_selftest` | all as expected; original invoice byte-identical (md5 51ef5e1a…), over-credit / draft-credit / edit-issued / bypass all blocked |
+| `identity_writes_selftest` | patients, appointments, case_requests, user_assignments all ok; resolver blank→null, exact→match, unknown→null |
+| `bill_procedures_selftest` | pass; re-bill blocked, attribution enforced, run2 `nothing_to_bill` |
+| `credit_lot_selftest` | pass; lot created in the receipt transaction, `void_credit_lot` never writes receipts |
+| `invoice_reconciliation_report` | 2 rows, both **unnumbered `draft`** test-world documents (12,000 and 45,000) where `balance_due` is still 0 because nothing has been issued. **Zero issued/numbered documents drift.** |
+| `lint-schema-drift` | OK — 4557 read refs, 1230 write payload keys, 251 rpc args |
+| `lint-uncapped-queries` | OK — 243, at baseline |
+| `lint-soft-delete` | OK — 77 unfiltered reads, below baseline 78 |
+
+### 4. Live SQL invariants
+`tables_without_rls = 0`, `rls_enabled_but_no_policies = 0`,
+`security_definer_functions_without_search_path = 0`,
+`paid/partially_paid invoices unlocked = 0`, issued-document reconciliation drift = 0.
+
+### 5. Open finding — CRM Hub is not org-scoped (reported, not changed)
+Measured through RLS as real logins:
+
+| login | settings_entities | staff profiles | case_requests | visible projects |
+|---|---|---|---|---|
+| test.sales | 16 | 7 | 26 (draft 10 / submitted 1 / completed 15) | **0** |
+| test.agent | 16 | 7 | 26 (same) | 0 |
+| test.coordinator | 16 | 7 | 26 (same) | 8 |
+| test.admin (platform admin) | 16 | 20 | 26 (same) | 31 |
+
+- `settings_entities` has policy `Authenticated can read entities` — `USING (true)`.
+  Every authenticated account reads every clinic, doctor and lab **including the
+  `email` column**. The 23 rows in the UI are 16 entities + 7 internal profiles.
+- `case_requests` has `Staff can read case requests` — unconditional for
+  `sales`, `customer_agent`, `coordinator`. The funnel's "Filtered by RLS" label
+  is technically true (RLS is on) but **the numbers are identical to the
+  administrator's**, so the label implies a tenant filter that does not exist.
+- Consequence today: a login with **0 visible projects** sees the zero-access
+  panel on the front door and the complete contact directory in CRM Hub.
+- No leak today (one real organisation); this breaks on the second tenant.
+
+### Deferred list (agreed, not done)
+1. **Email delivery** — domain belongs to the original workspace; the four PGMQ
+   helpers (`enqueue_email`, `delete_email`, `move_to_dlq`, `read_email_batch`)
+   lose `search_path` on every reprovisioning and must be re-applied **after**
+   provisioning, never by migration alone.
+2. **CRM org scoping** — replace `USING (true)` on `settings_entities` with an
+   org/Circle-derived predicate, scope `case_requests` staff reads the same way,
+   and either scope or relabel the funnel. Access-parity snapshot required
+   before and after; this moves grants, so it is a one-change turn.
+3. **Test-world data** — retained deliberately in the live database for internal
+   testing (14 `ZZ TEST` logins, 8 projects, 2 draft documents).
+4. **Cosmetic** — 10 `settings_entities` rows still carry `@dummy.local`
+   addresses from deleted logins; they read as real contacts in CRM.
