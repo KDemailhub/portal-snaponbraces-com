@@ -364,7 +364,12 @@ if (!STRICT && existsSync(BASELINE_FILE)) {
   try { baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')).max ?? 0; } catch { baseline = 0; }
 }
 
-const summary = `${checkedRefs} literal column references checked across ${schema.size} tables/views; ${skippedDynamic} dynamic references not statically checkable`;
+const summary =
+  `${checkedRefs} read-path column references, ${checkedWriteKeys} write payload keys ` +
+  `(insert/update/upsert) and ${checkedRpcArgs} rpc argument names checked across ` +
+  `${schema.size} tables/views and ${fnArgs.size} functions; ` +
+  `${skippedDynamic} dynamic read references and ${skippedWrites} dynamic write references ` +
+  `(spreads, computed keys, variable payloads) not statically checkable`;
 
 if (LIST || count > baseline) {
   for (const v of violations) {
