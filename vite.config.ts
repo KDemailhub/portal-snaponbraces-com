@@ -37,6 +37,18 @@ const NEVER_CACHE = [
   /^\/reset-password/,
 ];
 
+/**
+ * The same list as one SELF-CONTAINED regex literal.
+ *
+ * Workbox serialises a `urlPattern` function into the generated worker by
+ * stringifying it, so the function body may NOT close over build-time values:
+ * referencing `NEVER_CACHE` there emitted `NEVER_CACHE.some(...)` into sw.js
+ * where that name does not exist, and the matcher threw a ReferenceError at
+ * runtime — the route silently stopped matching, so API/share-link traffic was
+ * neither routed as NetworkOnly nor covered by the worker's hard timeout.
+ */
+const NEVER_CACHE_RE = new RegExp(NEVER_CACHE.map((re) => re.source).join("|"));
+
 export default defineConfig({
   plugins: [
     mcpPlugin(),
