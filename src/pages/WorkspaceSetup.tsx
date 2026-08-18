@@ -13,6 +13,7 @@ import { Building2, Users, ShieldCheck, BookUser, Link2, CircleDot } from 'lucid
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import SetupStepper from '@/components/workspace/SetupStepper';
 
 const Organisations = lazy(() => import('@/pages/Organisations'));
 const TeamManagement = lazy(() => import('@/pages/TeamManagement'));
@@ -22,13 +23,6 @@ const AdminIdentity = lazy(() => import('@/pages/AdminIdentity'));
 const CirclesTab = lazy(() => import('@/components/circles/CirclesTab'));
 
 type TabKey = 'organisations' | 'people' | 'circles' | 'access' | 'records' | 'identity';
-
-const STEPS = [
-  { n: 1, label: 'Organisation', tab: 'organisations' as TabKey },
-  { n: 2, label: 'Owner', tab: 'organisations' as TabKey },
-  { n: 3, label: 'People', tab: 'people' as TabKey },
-  { n: 4, label: 'Access', tab: 'access' as TabKey },
-];
 
 export default function WorkspaceSetup() {
   useDocumentTitle('Workspace Setup');
@@ -52,23 +46,10 @@ export default function WorkspaceSetup() {
         description="Organisation, its owner, its people and their access — in that order."
       />
 
-      {isAdmin && (
-        <nav aria-label="Setup order" className="flex flex-wrap items-center gap-2 text-xs">
-          {STEPS.map((s, i) => (
-            <span key={s.n} className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setTab(s.tab)}
-                className="cursor-pointer rounded-full border px-3 py-1 hover:ring-1 hover:ring-ring"
-                title={`Go to ${s.label}`}
-              >
-                <span className="text-muted-foreground">{s.n}.</span> {s.label}
-              </button>
-              {i < STEPS.length - 1 && <span className="text-muted-foreground">→</span>}
-            </span>
-          ))}
-        </nav>
-      )}
+      <SetupStepper
+        visibleOrgIds={isAdmin ? [] : memberships.map((m) => m.org_id)}
+        onGo={setTab}
+      />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
