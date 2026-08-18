@@ -121,6 +121,60 @@ const FILTERS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is', '
 const violations = [];
 let checkedRefs = 0;
 let skippedDynamic = 0;
+let checkedWriteKeys = 0;
+let checkedRpcArgs = 0;
+let skippedWrites = 0;
+
+/** Text of the balanced call argument starting at the '(' index. */
+function argText(src, openParen) {
+  let depth = 0;
+  let quote = null;
+  for (let i = openParen; i < src.length && i < openParen + 6000; i++) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '(') depth++;
+    else if (ch === ')') { depth--; if (depth === 0) return src.slice(openParen + 1, i); }
+  }
+  return null;
+}
+
+/**
+ * Top-level keys of an object literal (or array of object literals).
+ * Nested object values are ignored. Spreads and computed keys are reported as
+ * `skipped` — the guard cannot see through them.
+ */
+function payloadKeys(text) {
+  const keys = [];
+  let skipped = 0;
+  let depth = 0;
+  let quote = null;
+  let dynamic = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '{') { depth++; continue; }
+    if (ch === '}') { depth--; continue; }
+    if (depth !== 1) continue;
+    if (text.startsWith('...', i)) { skipped++; dynamic = true; i += 2; continue; }
+    if (ch === '[') { skipped++; dynamic = true; continue; }
+    const m = /^(?:["']([A-Za-z0-9_]+)["']|([A-Za-z0-9_$]+))\s*:/.exec(text.slice(i));
+    if (m && (i === 0 || /[{,\s]/.test(text[i - 1]))) {
+      keys.push(m[1] || m[2]);
+      i += m[0].length - 1;
+    }
+  }
+  return { keys, skipped, dynamic };
+}
 
 function columnTokens(selectArg) {
   // strip embedded resource bodies: "a, rel(x, y)" → "a, rel"
@@ -148,6 +202,36 @@ for (const file of walk(SRC)) {
   const rel = relative(ROOT, file).replace(/\\/g, '/');
   if (IGNORE_FILES.has(rel)) continue;
   const src = readFileSync(file, 'utf8');
+  const lineOfSrc = (idx) => src.slice(0, idx).split('\n').length;
+
+  /* ---- RPC argument names ---- */
+  const rpcRe = /\.rpc\(\s*(['"`])([^'"`$]*)\1\s*(,)?/g;
+  let r;
+  while ((r = rpcRe.exec(src))) {
+    const name = r[2];
+    if (!/^[a-z0-9_]+$/.test(name)) { skippedWrites++; continue; }
+    const accepted = fnArgs.get(name);
+    if (!accepted) {
+      violations.push({ file: rel, line: lineOfSrc(r.index), kind: 'rpc', table: 'rpc', ref: name });
+      continue;
+    }
+    if (!r[3]) continue; // no-arg call
+    const open = src.indexOf('(', r.index);
+    const text = argText(src, open);
+    if (!text) { skippedWrites++; continue; }
+    const comma = text.indexOf(',');
+    const payload = comma === -1 ? '' : text.slice(comma + 1).trim();
+    if (!payload.startsWith('{')) { if (payload) skippedWrites++; continue; }
+    const { keys, skipped } = payloadKeys(payload);
+    skippedWrites += skipped;
+    for (const k of keys) {
+      checkedRpcArgs++;
+      if (!accepted.has(k)) {
+        violations.push({ file: rel, line: lineOfSrc(r.index), kind: 'rpc-arg', table: name, ref: k });
+      }
+    }
+  }
+
   if (!src.includes('.from(')) continue;
 
   const fromRe = /\.from\(\s*(['"`])([^'"`$]*)\1\s*\)/g;
@@ -196,6 +280,25 @@ for (const file of walk(SRC)) {
       checkedRefs++;
       if (!cols.has(ref)) {
         violations.push({ file: rel, line: lineOf(f.index + g.index), kind: 'filter', table, ref });
+      }
+    }
+
+    /* ---- write payload keys: .insert() / .update() / .upsert() ---- */
+    const wcols = writable.get(table) ?? cols;
+    const writeRe = /\.(insert|update|upsert)\(/g;
+    let w;
+    while ((w = writeRe.exec(chain))) {
+      const text = argText(chain, w.index + w[0].length - 1);
+      if (text === null) { skippedWrites++; continue; }
+      const trimmed = text.trim();
+      if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) { skippedWrites++; continue; }
+      const { keys, skipped } = payloadKeys(trimmed.startsWith('[') ? trimmed.slice(1) : trimmed);
+      skippedWrites += skipped;
+      for (const k of keys) {
+        checkedWriteKeys++;
+        if (!wcols.has(k)) {
+          violations.push({ file: rel, line: lineOf(f.index + w.index), kind: w[1], table, ref: k });
+        }
       }
     }
   }
