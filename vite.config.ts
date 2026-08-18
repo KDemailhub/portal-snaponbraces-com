@@ -6,13 +6,104 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
+import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Routes that must NEVER be served from cache.
+ * Share links can be revoked server-side; a cached copy would keep replaying
+ * content after revocation. API/server-function/MCP traffic is always live.
+ */
+const NEVER_CACHE = [
+  /^\/api\//,
+  /^\/_serverFn\//,
+  /^\/\.mcp/,
+  /^\/mcp/,
+  /^\/lovable\//,
+  /^\/p\//,
+  /^\/b\//,
+  /^\/estimate\//,
+  /^\/report\//,
+  /^\/journey\//,
+  /^\/phase\//,
+  /^\/snap\//,
+  /^\/book\//,
+  /^\/v\//,
+  /^\/kiosk/,
+  /^\/auth/,
+  /^\/reset-password/,
+];
+
 export default defineConfig({
-  plugins: [mcpPlugin()],
+  plugins: [
+    mcpPlugin(),
+    VitePWA({
+      strategies: "generateSW",
+      // The wrapper in src/lib/pwa.ts is the ONLY registrar (it refuses to
+      // register in dev, in the Lovable preview iframe, and on ?sw=off).
+      injectRegister: null,
+      registerType: "prompt",
+      filename: "sw.js",
+      // public/manifest.json is hand-maintained; the plugin must not emit one.
+      manifest: false,
+      devOptions: { enabled: false },
+      workbox: {
+        globPatterns: ["**/*.{js,css,ico,png,svg,woff,woff2}"],
+        globIgnores: ["**/license-generator.html"],
+        cleanupOutdatedCaches: true,
+        clientsClaim: false,
+        skipWaiting: false,
+        // SSR: there is no built index.html. Navigations are network-first at
+        // runtime; this precached shell is only the last-resort offline page.
+        navigateFallback: "/offline.html",
+        navigateFallbackDenylist: NEVER_CACHE,
+        runtimeCaching: [
+          {
+            // Connectivity probe + anything explicitly marked uncacheable.
+            urlPattern: ({ url }) => url.searchParams.has("_p"),
+            handler: "NetworkOnly",
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              !sameOrigin || NEVER_CACHE.some((re) => re.test(url.pathname)),
+            handler: "NetworkOnly",
+          },
+          {
+            // Server-rendered HTML: always try the network first so a deploy is
+            // picked up immediately; fall back to the last good copy offline.
+            urlPattern: ({ request }) => request.mode === "navigate",
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "html-shell",
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 7 },
+            },
+          },
+          {
+            // Content-hashed build output is immutable.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/assets/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "build-assets",
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+          {
+            urlPattern: ({ url, sameOrigin, request }) =>
+              sameOrigin && ["image", "font", "style", "script"].includes(request.destination),
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "static-misc",
+              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 7 },
+            },
+          },
+        ],
+      },
+    }),
+  ],
   vite: {
     resolve: {
       alias: {
