@@ -94,6 +94,14 @@ function buildFunctionArgs() {
     for (const c of argsText.matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
     map.set(m[1], names);
   }
+  // single-line signatures: `name: { Args: { a: string }; Returns: ... }`
+  const oneLineRe = /^ {6}([a-z0-9_]+): \{ Args: ([\s\S]*?); Returns:/gm;
+  let o;
+  while ((o = oneLineRe.exec(section))) {
+    const names = new Set();
+    for (const c of o[2].matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
+    map.set(o[1], names);
+  }
   return map;
 }
 const fnArgs = buildFunctionArgs();
@@ -163,12 +171,15 @@ function payloadKeys(text) {
     }
     if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
     if (ch === '{') { depth++; continue; }
-    if (ch === '}') { depth--; continue; }
+    if (ch === '}') { depth--; if (depth === 0) break; continue; }
     if (depth !== 1) continue;
     if (text.startsWith('...', i)) { skipped++; dynamic = true; i += 2; continue; }
     if (ch === '[') { skipped++; dynamic = true; continue; }
     const m = /^(?:["']([A-Za-z0-9_]+)["']|([A-Za-z0-9_$]+))\s*:/.exec(text.slice(i));
-    if (m && (i === 0 || /[{,\s]/.test(text[i - 1]))) {
+    // a key only follows `{` or `,` — this rejects ternary `cond ? a : b` colons
+    let j = i - 1;
+    while (j >= 0 && /\s/.test(text[j])) j--;
+    if (m && (j < 0 || text[j] === '{' || text[j] === ',')) {
       keys.push(m[1] || m[2]);
       i += m[0].length - 1;
     }
