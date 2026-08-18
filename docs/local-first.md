@@ -423,3 +423,31 @@ you reconnect." `/install` states plainly what does and does not work offline.
 **Remaining before Tier 1** — nothing typed offline survives: Tier 1 is the local
 read store plus the intents outbox (Waves A–E), starting with the eight corrected
 defects listed above.
+
+---
+
+## Stale-intent policy (DECIDED before Wave A — binding on the outbox design)
+
+iOS may clear a site's storage without warning (eviction under pressure, and the
+~7-day unused-site clearance). The app cannot prevent that; it can only make
+certain the clinician was told loudly, well before the deadline. Therefore the
+outbox is designed around **queue age**, not queue count, from the first line of
+Wave A:
+
+1. **Always show the oldest item's age**, never a bare count. "3 pending" is not
+   information; "3 pending, oldest 6 hours" is. `useOutboxStatus` exposes
+   `oldestQueuedAt`; `SyncBadge` renders the age alongside the count.
+2. **48 hours → persistent visible warning.** Any intent unsynced for more than
+   48h raises a warning that names the count and the oldest item and does not
+   collapse or auto-dismiss (the same honesty rule as `OfflineBanner`).
+3. **5 days → blocking.** New offline capture is refused until the device
+   reconnects and the queue drains, with a plain explanation: work recorded but
+   not sent for this long can be erased by the phone itself, so the app will not
+   take more of it until what is already queued is safe.
+
+Age is measured from `client_timestamp` (device time) because that is the only
+clock available while offline; it is used **only** for this warning ladder, never
+for clinical ordering (see §2, "Time").
+
+Blocking is deliberately harsher than a warning: refusing capture is visible and
+recoverable, whereas silent loss of a week of charting is neither.
