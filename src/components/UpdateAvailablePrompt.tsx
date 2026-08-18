@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { onUpdateAvailable, applyPendingUpdate, registerAppServiceWorker } from '@/lib/pwa';
+import { installNetSensor } from '@/lib/net-sensor';
 
 /**
  * Registers the offline shell worker and surfaces a new deploy as an explicit
@@ -12,6 +13,9 @@ export default function UpdateAvailablePrompt() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    // In-page half of the network sensor: hard timeouts + failure reporting
+    // work even where the service worker refuses to register (dev, preview).
+    installNetSensor();
     registerAppServiceWorker();
     return onUpdateAvailable(() => setReady(true));
   }, []);
