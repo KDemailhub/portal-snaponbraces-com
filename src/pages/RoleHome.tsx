@@ -14,6 +14,7 @@ import { Navigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import TodayStrip from '@/components/TodayStrip';
+import ZeroAccessGate from '@/components/ZeroAccessGate';
 
 const CommandHub          = lazy(() => import('@/pages/CommandHub'));
 const DoctorDashboard     = lazy(() => import('@/pages/DoctorDashboard'));
@@ -66,12 +67,14 @@ export default function RoleHome() {
 function wrap(node: React.ReactNode, withToday = false) {
   return (
     <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
-      {withToday && (
-        <div className="px-4 pt-4 md:px-6">
-          <TodayStrip />
-        </div>
-      )}
-      {node}
+      <ZeroAccessGate>
+        {withToday && (
+          <div className="px-4 pt-4 md:px-6">
+            <TodayStrip />
+          </div>
+        )}
+        {node}
+      </ZeroAccessGate>
     </Suspense>
   );
 }
