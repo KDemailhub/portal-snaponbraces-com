@@ -6,6 +6,7 @@ import ModuleAccentStrip from '@/components/ModuleAccentStrip';
 import TabBar from '@/components/TabBar';
 import RecentlyViewedStrip from '@/components/RecentlyViewedStrip';
 import CaptureQueueBadge from '@/components/quick-capture/CaptureQueueBadge';
+import RouteProgressBar from '@/components/RouteProgressBar';
 import { useAuth } from '@/hooks/useAuth';
 
 // Heavy chrome: lazy-mount on first interaction.
@@ -17,6 +18,8 @@ export default function Layout() {
 
   return (
     <div className="flex h-screen relative overflow-hidden">
+      {/* Navigation is now as legible as a button press: any pending route shows a bar. */}
+      <RouteProgressBar />
       {/* Desktop sidebar — owns its own data via react-query */}
       <div className="hidden md:block">
         <Sidebar />

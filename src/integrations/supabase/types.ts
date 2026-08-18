@@ -8518,6 +8518,7 @@ export type Database = {
         }
         Returns: string
       }
+      user_access_links: { Args: { _user: string }; Returns: Json }
       user_has_any_role: {
         Args: { _roles: string[]; _user_id: string }
         Returns: boolean
