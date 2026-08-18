@@ -8518,6 +8518,7 @@ export type Database = {
         Returns: boolean
       }
       user_org_ids: { Args: { _user: string }; Returns: string[] }
+      user_visible_project_count: { Args: { _user: string }; Returns: number }
       verify_signed_consent: { Args: { _id: string }; Returns: Json }
       void_credit_lot: {
         Args: { _lot_id: string; _reason?: string }

@@ -549,3 +549,31 @@ remains bound to `info.inkd.snaponbraces.com`, which belongs to the original
 workspace; while working from the current workspace, expect auth and
 notification sends to fail until the domain is reconfigured there. Nothing in
 Turn C depends on email.
+
+## One definition of "does this person have access" (2026-08-18)
+
+`public.user_visible_project_count(uuid)` is now the single answer, used by all
+four surfaces: the zero-access gate/panel, the Access step of the setup stepper,
+and the Data Quality audit `assignments_zero_projects`. It counts projects via
+`can_access_patient`, so Circle-derived access counts; platform admins short-circuit
+to all live projects. `assignment_grant_preview` remains only for the pre-save
+preview of an assignment that does not exist yet.
+
+Old narrow rule (assignment record has projects) vs new shared rule, all 20 accounts:
+- Old reported 1 offender (Dr. Kavita). New reports 7 accounts at zero projects:
+  ZZ TEST Dispatch, ZZ TEST Customer Agent, ZZ TEST Manager, ZZ TEST Sales,
+  ZZ TEST Viewer, Dr. Kavita, Legacy Account (retired login).
+- Four accounts the old audit under-reported as having "no granting assignment"
+  in fact reach projects through a Circle: ZZ TEST Coordinator (8),
+  ZZ TEST Production (8), ZZ TEST Designer (8), testkd (1).
+- Three platform admins were mis-classified by the old rule (0 assignments, 31 projects).
+
+Parity: `turnb_post2` vs `post_shared_visibility_definition` — 2060 comparable rows,
+0 differences. The definition change is reporting only; no grant moved.
+
+Administrator contact for stranded users: `app_settings.key='org_profile'` (email +
+phone), edited at Workspace Setup → Organisations → Org Profile (also Settings →
+Org Profile). Blank email means the panel's "Email the administrator" button does
+not render. Messages remains reachable at zero access: `/messages` allows every
+non-patient role, `profiles` SELECT exposes the internal staff directory, and
+`communications` INSERT only requires `sender_id = auth.uid()` with `case_id` null.

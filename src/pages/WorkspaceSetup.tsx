@@ -14,6 +14,7 @@ import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import SetupStepper from '@/components/workspace/SetupStepper';
+import OrgProfileCard from '@/components/admin/OrgProfileCard';
 
 const Organisations = lazy(() => import('@/pages/Organisations'));
 const TeamManagement = lazy(() => import('@/pages/TeamManagement'));
@@ -62,7 +63,18 @@ export default function WorkspaceSetup() {
         </TabsList>
 
         <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
-          <TabsContent value="organisations" className="mt-4"><Organisations /></TabsContent>
+          <TabsContent value="organisations" className="mt-4 space-y-6">
+            {isAdmin && (
+              <div className="space-y-2">
+                <OrgProfileCard />
+                <p className="text-xs text-muted-foreground">
+                  The email and phone saved here are the administrator contact a stranded person sees when
+                  they sign in with no projects linked — leave them blank and that person has nobody to write to.
+                </p>
+              </div>
+            )}
+            <Organisations />
+          </TabsContent>
           {isAdmin && <TabsContent value="people" className="mt-4"><TeamManagement /></TabsContent>}
           {canSeeCircles && <TabsContent value="circles" className="mt-4"><CirclesTab /></TabsContent>}
           {isAdmin && (
