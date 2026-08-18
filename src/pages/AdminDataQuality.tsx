@@ -391,41 +391,29 @@ checks.push({
   key: 'assignments_zero_projects',
   title: 'People whose access grants zero projects',
   description:
-    'These accounts are correctly linked to a real clinic, doctor, lab or company — but that record has no projects attached, so the person signs in to an empty application with nothing explaining why. A Circle does not fix this: a Circle grants tools and documents, never projects. Either attach projects to the record, or change what the person is linked to.',
+    'Every signed-in account whose access resolves to zero projects, counted with user_visible_project_count — the one definition also used by the zero-access panel and by the Access step of Workspace Setup. It counts access arriving through a Circle as well as through an assignment, so an account listed here really does sign in to an empty application. Either attach projects to the record it is linked to, change what it is linked to, or add it to a Circle that reaches projects.',
   severity: 'warning',
   icon: UserMinus,
   run: async () => {
-    const [{ data: assignments }, { data: patients }] = await Promise.all([
-      supabase
-        .from('user_assignments')
-        .select('id, user_id, assignment_type, assignment_entity_id')
-        .not('assignment_entity_id', 'is', null)
-        .limit(500),
-      supabase
-        .from('patients')
-        .select('clinic_id, doctor_id, lab_id, company_id')
-        .is('archived_at', null)
-        .limit(5000),
-    ]);
-    const rows = (assignments ?? []) as any[];
-    if (rows.length === 0) return { count: 0, samples: [] };
-    const [{ data: profiles }, { data: entities }] = await Promise.all([
-      supabase.from('profiles').select('user_id, display_name, email').in('user_id', rows.map(r => r.user_id)).limit(500),
-      supabase.from('settings_entities').select('id, entity_name').in('id', rows.map(r => r.assignment_entity_id)).limit(500),
-    ]);
-    const nameOf = new Map((profiles ?? []).map((p: any) => [p.user_id, p.display_name || p.email]));
-    const entityOf = new Map((entities ?? []).map((e: any) => [e.id, e.entity_name]));
-    const col: Record<string, string> = { clinic: 'clinic_id', doctor: 'doctor_id', lab: 'lab_id', company: 'company_id' };
-    const offenders = rows.filter((r) => {
-      const field = col[r.assignment_type];
-      if (!field) return false;
-      return !(patients ?? []).some((p: any) => p[field] === r.assignment_entity_id);
-    });
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('user_id, display_name, email')
+      .limit(500);
+    const people = (profiles ?? []) as any[];
+    if (people.length === 0) return { count: 0, samples: [] };
+    const counted = await Promise.all(
+      people.map(async (p) => {
+        const { data, error } = await supabase.rpc('user_visible_project_count', { _user: p.user_id } as never);
+        // A refused read is reported as unknown, never silently as "has access".
+        return { p, n: error ? null : ((data as number | null) ?? 0) };
+      }),
+    );
+    const offenders = counted.filter((c) => c.n === 0);
     return {
       count: offenders.length,
-      samples: offenders.slice(0, 10).map((r) => ({
-        id: r.id,
-        label: `${nameOf.get(r.user_id) ?? r.user_id.slice(0, 8)} · ${r.assignment_type} ${entityOf.get(r.assignment_entity_id) ?? '—'} · 0 projects`,
+      samples: offenders.slice(0, 10).map(({ p }) => ({
+        id: p.user_id,
+        label: `${p.display_name || p.email || p.user_id.slice(0, 8)} · 0 projects visible`,
         to: '/organisations?tab=people',
       })),
     };
