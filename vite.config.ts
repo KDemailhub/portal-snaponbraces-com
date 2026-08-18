@@ -47,12 +47,18 @@ export default defineConfig({
       injectRegister: null,
       registerType: "prompt",
       filename: "sw.js",
+      // SSR build: the browser-served files live in dist/client, so the worker
+      // must be emitted (and glob its precache) from there.
+      outDir: "dist/client",
       // public/manifest.json is hand-maintained; the plugin must not emit one.
       manifest: false,
       devOptions: { enabled: false },
       workbox: {
-        globPatterns: ["**/*.{js,css,ico,png,svg,woff,woff2}"],
+        // Only the tiny always-needed files are precached; JS chunks are cached
+        // at runtime as pages are visited, so installing stays fast.
+        globPatterns: ["offline.html", "manifest.json", "favicon.ico", "icons/*.png", "**/*.css"],
         globIgnores: ["**/license-generator.html"],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         clientsClaim: false,
         skipWaiting: false,

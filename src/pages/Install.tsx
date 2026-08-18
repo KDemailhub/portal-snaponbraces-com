@@ -42,7 +42,10 @@ export default function Install() {
         <Card className="max-w-md w-full p-8 text-center space-y-4">
           <CheckCircle2 className="h-14 w-14 text-primary mx-auto" />
           <h1 className="text-2xl font-bold">You're all set</h1>
-          <p className="text-muted-foreground">Snap-on is installed on this device. You can launch it from your home screen.</p>
+          <p className="text-muted-foreground">
+            Snap-on is installed on this device. You can launch it from your home screen — and it will
+            still open without a connection, showing the last screens you visited.
+          </p>
           <Button asChild className="w-full"><a href="/">Open the app</a></Button>
         </Card>
       </main>
@@ -84,9 +87,23 @@ export default function Install() {
           </ol>
         </Card>
 
-        <p className="text-xs text-center text-muted-foreground">
-          Installing does not store any patient data offline. The app always loads fresh data when opened.
-        </p>
+        <Card className="p-6 space-y-2">
+          <h2 className="font-semibold">What works without a connection</h2>
+          <ul className="text-sm text-muted-foreground space-y-1.5 list-disc list-inside">
+            <li>The app opens instead of showing a blank screen — no white page in a basement operatory.</li>
+            <li>Pages you already opened on this device can be read again from the saved copy.</li>
+            <li>An orange-red banner tells you clearly that you are offline and looking at saved data.</li>
+          </ul>
+          <h2 className="font-semibold pt-2">What does not work yet</h2>
+          <ul className="text-sm text-muted-foreground space-y-1.5 list-disc list-inside">
+            <li><strong>Nothing can be saved while offline.</strong> Every save button is disabled and says so.</li>
+            <li>Screens you have never opened on this device cannot be shown offline.</li>
+            <li>Shared links (patient plans, estimates, reports) are always fetched live and never saved on the device.</li>
+          </ul>
+          <p className="text-xs text-muted-foreground pt-1">
+            The app keeps a copy of its own screens on this device. Reconnect to save any work.
+          </p>
+        </Card>
       </div>
     </main>
   );
