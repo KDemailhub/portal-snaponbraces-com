@@ -95,6 +95,22 @@ function buildFunctionArgs() {
       continue;
     }
     const open = /^ {6}([a-z0-9_]+): \{$/.exec(lines[i]);
+    // overloaded function: `name:` followed by `| { Args: ... }` union members
+    const union = /^ {6}([a-z0-9_]+):$/.exec(lines[i]);
+    if (union) {
+      let body = '';
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^ {6}[a-z0-9_]+:/.test(lines[j]) || /^ {4}\}/.test(lines[j])) break;
+        body += `${lines[j]}\n`;
+      }
+      const names = new Set();
+      for (const seg of body.split(/Args:/).slice(1)) {
+        const head = seg.split(/Returns:/)[0];
+        for (const c of head.matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
+      }
+      map.set(union[1], names);
+      continue;
+    }
     if (!open) continue;
     let body = '';
     for (let j = i + 1; j < lines.length; j++) {
