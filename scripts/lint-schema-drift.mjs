@@ -45,6 +45,58 @@ function buildSchema() {
   return map;
 }
 const schema = buildSchema();
+
+/**
+ * Writable column map: union of the generated `Insert:` and `Update:` blocks per
+ * table. A write payload key must exist in one of those (Row is not enough —
+ * generated columns appear in Row but not Insert; conversely Insert/Update are
+ * what PostgREST accepts).
+ */
+function buildWritable() {
+  const src = readFileSync(TYPES, 'utf8');
+  const map = new Map();
+  const blockRe = /^ {6}([a-z0-9_]+): \{\n([\s\S]*?)\n {6}\}/gm;
+  let m;
+  while ((m = blockRe.exec(src))) {
+    const body = m[2];
+    const cols = new Set();
+    for (const key of ['Insert', 'Update']) {
+      const b = new RegExp(`^ {8}${key}: \\{\\n([\\s\\S]*?)\\n {8}\\}`, 'm').exec(body);
+      if (!b) continue;
+      for (const line of b[1].split('\n')) {
+        const c = /^\s{10}"?([a-z0-9_]+)"?\??:/.exec(line);
+        if (c) cols.add(c[1]);
+      }
+    }
+    if (cols.size) map.set(m[1], cols);
+  }
+  return map;
+}
+const writable = buildWritable();
+
+/** RPC name -> set of accepted argument names (union across overloads). */
+function buildFunctionArgs() {
+  const src = readFileSync(TYPES, 'utf8');
+  const start = src.indexOf('    Functions: {');
+  const end = src.indexOf('    Enums: {', start);
+  if (start === -1) return new Map();
+  const section = src.slice(start, end === -1 ? src.length : end);
+  const map = new Map();
+  const fnRe = /^ {6}([a-z0-9_]+): \{([\s\S]*?)\n? {6}\}$/gm;
+  let m;
+  while ((m = fnRe.exec(section))) {
+    const body = m[2];
+    const ai = body.indexOf('Args:');
+    if (ai === -1) continue;
+    const ri = body.indexOf('Returns:', ai);
+    const argsText = body.slice(ai + 5, ri === -1 ? body.length : ri);
+    const names = new Set();
+    for (const c of argsText.matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
+    map.set(m[1], names);
+  }
+  return map;
+}
+const fnArgs = buildFunctionArgs();
 if (schema.size === 0) {
   console.error('[lint-schema-drift] could not parse types.ts — aborting without a verdict.');
   process.exit(1);
