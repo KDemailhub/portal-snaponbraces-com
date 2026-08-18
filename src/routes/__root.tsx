@@ -31,8 +31,6 @@ import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
 import ScrollToTop from "@/components/ScrollToTop";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ConnectionPill from "@/components/ConnectionPill";
-import OfflineBanner from "@/components/OfflineBanner";
-import UpdateAvailablePrompt from "@/components/UpdateAvailablePrompt";
 import ShortcutsOverlay from "@/components/ShortcutsOverlay";
 import FloatingDock from "@/components/FloatingDock";
 import SessionGuard from "@/components/SessionGuard";
@@ -191,11 +189,9 @@ function RootComponent() {
                           <Sonner />
                           <SessionGuard>
                             <ScrollToTop />
-                            <OfflineBanner />
                             <ImpersonationBanner />
                             <RelationalPreviewDrawer />
                             <ConnectionPill />
-                            <UpdateAvailablePrompt />
                             <ShortcutsOverlay />
                             <FloatingDock />
                             <Suspense fallback={<PageLoader />}>

@@ -22,7 +22,6 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useImpersonation } from '@/hooks/useImpersonation';
-import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 
 const GERUND: Record<string, string> = {
   record: 'Recording', submit: 'Submitting', approve: 'Approving', reject: 'Rejecting',
@@ -77,19 +76,10 @@ export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProp
     // one place every mutating action already routes through, so the refusal
     // lives here rather than in 24 call sites.
     const { readOnly, impersonatedUserName } = useImpersonation();
-    // Tier 0 offline honesty: there is no outbox, so a write attempted with no
-    // connection would simply fail. Refuse it up front, in plain language, using
-    // the same locked look as any other "this cannot happen for you" state —
-    // never a spinner that never resolves.
-    const online = useConnectionStatus();
     const blockedByViewAs = readOnly && !notPermitted;
     if (blockedByViewAs) {
       notPermitted = true;
       notPermittedReason = `Read-only while viewing as ${impersonatedUserName ?? 'another user'} — use "Allow writes" in the banner first.`;
-    }
-    if (!online && !notPermitted) {
-      notPermitted = true;
-      notPermittedReason = "You're offline. This will be available when you reconnect.";
     }
 
     const idle = labelText(children);

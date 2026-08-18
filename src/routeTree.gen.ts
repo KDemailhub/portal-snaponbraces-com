@@ -112,7 +112,6 @@ import { Route as ShellToolsIndexRouteImport } from './routes/_shell/tools.index
 import { Route as ShellToolsSlugRouteImport } from './routes/_shell/tools.$slug'
 import { Route as ShellVisitAppointmentIdRouteImport } from './routes/_shell/visit.$appointmentId'
 import { Route as ShellWorkOrderIdRouteImport } from './routes/_shell/work-order.$id'
-import { Route as ApiPublicPingRouteImport } from './routes/api/public/ping'
 import { Route as ShellBillingEstimateEstimateIdRouteImport } from './routes/_shell/billing.estimate.$estimateId'
 import { Route as ShellBillingEstimateNewRouteImport } from './routes/_shell/billing.estimate.new'
 import { Route as ShellProductionJobIdRouteImport } from './routes/_shell/production.job.$id'
@@ -646,11 +645,6 @@ const ShellWorkOrderIdRoute = ShellWorkOrderIdRouteImport.update({
   path: '/work-order/$id',
   getParentRoute: () => ShellRoute,
 } as any)
-const ApiPublicPingRoute = ApiPublicPingRouteImport.update({
-  id: '/api/public/ping',
-  path: '/api/public/ping',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ShellBillingEstimateEstimateIdRoute =
   ShellBillingEstimateEstimateIdRouteImport.update({
     id: '/billing/estimate/$estimateId',
@@ -786,7 +780,6 @@ export interface FileRoutesByFullPath {
   '/tools/$slug': typeof ShellToolsSlugRoute
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
-  '/api/public/ping': typeof ApiPublicPingRoute
   '/analytics/': typeof ShellAnalyticsIndexRoute
   '/billing/': typeof ShellBillingIndexRoute
   '/case-submission/': typeof ShellCaseSubmissionIndexRoute
@@ -899,7 +892,6 @@ export interface FileRoutesByTo {
   '/tools/$slug': typeof ShellToolsSlugRoute
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
-  '/api/public/ping': typeof ApiPublicPingRoute
   '/analytics': typeof ShellAnalyticsIndexRoute
   '/billing': typeof ShellBillingIndexRoute
   '/case-submission': typeof ShellCaseSubmissionIndexRoute
@@ -1014,7 +1006,6 @@ export interface FileRoutesById {
   '/_shell/tools/$slug': typeof ShellToolsSlugRoute
   '/_shell/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/_shell/work-order/$id': typeof ShellWorkOrderIdRoute
-  '/api/public/ping': typeof ApiPublicPingRoute
   '/_shell/analytics/': typeof ShellAnalyticsIndexRoute
   '/_shell/billing/': typeof ShellBillingIndexRoute
   '/_shell/case-submission/': typeof ShellCaseSubmissionIndexRoute
@@ -1129,7 +1120,6 @@ export interface FileRouteTypes {
     | '/tools/$slug'
     | '/visit/$appointmentId'
     | '/work-order/$id'
-    | '/api/public/ping'
     | '/analytics/'
     | '/billing/'
     | '/case-submission/'
@@ -1242,7 +1232,6 @@ export interface FileRouteTypes {
     | '/tools/$slug'
     | '/visit/$appointmentId'
     | '/work-order/$id'
-    | '/api/public/ping'
     | '/analytics'
     | '/billing'
     | '/case-submission'
@@ -1356,7 +1345,6 @@ export interface FileRouteTypes {
     | '/_shell/tools/$slug'
     | '/_shell/visit/$appointmentId'
     | '/_shell/work-order/$id'
-    | '/api/public/ping'
     | '/_shell/analytics/'
     | '/_shell/billing/'
     | '/_shell/case-submission/'
@@ -1404,7 +1392,6 @@ export interface RootRouteChildren {
   VIdRoute: typeof VIdRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
-  ApiPublicPingRoute: typeof ApiPublicPingRoute
   ApiPublicTasksAgentPulseRoute: typeof ApiPublicTasksAgentPulseRoute
   ApiPublicTasksEventDispatcherRoute: typeof ApiPublicTasksEventDispatcherRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -2135,13 +2122,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellWorkOrderIdRouteImport
       parentRoute: typeof ShellRoute
     }
-    '/api/public/ping': {
-      id: '/api/public/ping'
-      path: '/api/public/ping'
-      fullPath: '/api/public/ping'
-      preLoaderRoute: typeof ApiPublicPingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_shell/billing/estimate/$estimateId': {
       id: '/_shell/billing/estimate/$estimateId'
       path: '/billing/estimate/$estimateId'
@@ -2400,7 +2380,6 @@ const rootRouteChildren: RootRouteChildren = {
   VIdRoute: VIdRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
-  ApiPublicPingRoute: ApiPublicPingRoute,
   ApiPublicTasksAgentPulseRoute: ApiPublicTasksAgentPulseRoute,
   ApiPublicTasksEventDispatcherRoute: ApiPublicTasksEventDispatcherRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
