@@ -89,8 +89,11 @@ export default defineConfig({
             handler: "NetworkOnly",
           },
           {
-            urlPattern: ({ url, sameOrigin }) =>
-              !sameOrigin || NEVER_CACHE.some((re) => re.test(url.pathname)),
+            // Inlined literal, not a captured array — see NEVER_CACHE_RE above.
+            urlPattern: new Function(
+              "ctx",
+              `const re = ${NEVER_CACHE_RE.toString()}; return !ctx.sameOrigin || re.test(ctx.url.pathname);`,
+            ) as (ctx: { url: URL; sameOrigin: boolean }) => boolean,
             handler: "NetworkOnly",
           },
           {
