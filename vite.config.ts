@@ -54,6 +54,10 @@ export default defineConfig({
       manifest: false,
       devOptions: { enabled: false },
       workbox: {
+        // Loaded before any Workbox route is registered, so the patched fetch
+        // wraps every strategy: hard timeouts for uncacheable traffic plus the
+        // failure/timeout reports the UI uses to trigger a verified probe.
+        importScripts: ["/sw-sensor.js"],
         // Only the tiny always-needed files are precached; JS chunks are cached
         // at runtime as pages are visited, so installing stays fast.
         globPatterns: ["offline.html", "manifest.json", "favicon.ico", "icons/*.png", "**/*.css"],
