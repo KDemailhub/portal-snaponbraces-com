@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { CheckCircle2, Link2, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
+import WorkspaceSetupBanner from '@/components/WorkspaceSetupBanner';
 
 type Health = {
   projects_total: number;
@@ -140,6 +141,7 @@ export default function AdminIdentity() {
 
   return (
     <div className="space-y-4">
+      <WorkspaceSetupBanner tab="identity" label="Identity Links" />
       <PageHeader
         title="Identity links"
         description="Every clinic, doctor and lab reference should point at a real record — not just a typed name."

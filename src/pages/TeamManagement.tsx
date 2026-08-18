@@ -29,6 +29,8 @@ import { Lock } from 'lucide-react';
 import type { AppRole } from '@/hooks/useRole';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { COUNTRIES, tzForCountry } from '@/lib/countries';
+import ViewAsButton from '@/components/ViewAsButton';
+import WorkspaceSetupBanner from '@/components/WorkspaceSetupBanner';
 
 interface TeamMember {
   user_id: string;
@@ -199,6 +201,7 @@ export default function TeamManagement() {
       </header>
 
       <main className="container mx-auto px-4 py-8 max-w-4xl space-y-6">
+        <WorkspaceSetupBanner tab="people" label="People" />
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">Team Members</h1>
@@ -256,12 +259,12 @@ export default function TeamManagement() {
                       <div className="flex items-center justify-end gap-0.5">
                         {/* View-as is platform-admin only, never another platform admin,
                             never yourself. The database refuses all three regardless. */}
-                        {isAdmin && member.user_id !== user?.id && member.role !== 'admin' && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={async () => {
-                            await startImpersonation(member.user_id);
-                            navigate('/');
-                          }} title="View as this user (read-only)"><Eye className="w-3 h-3" /></Button>
-                        )}
+                        <ViewAsButton
+                          variant="icon"
+                          userId={member.user_id}
+                          label={member.display_name}
+                          globalRole={member.role}
+                        />
                         {member.user_id !== user?.id && (
                           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setRoleMember(member); setNewRole(member.role); setRoleDialogOpen(true); }} title="Change role"><Shield className="w-3 h-3" /></Button>
                         )}

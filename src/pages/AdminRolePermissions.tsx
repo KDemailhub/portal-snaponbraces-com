@@ -165,6 +165,7 @@ export default function AdminRolePermissions() {
 
   return (
     <div className="container max-w-full py-6 space-y-4">
+      <WorkspaceSetupBanner tab="access" label="Access & Roles" />
       <header className="flex items-center gap-3">
         <ShieldCheck className="w-6 h-6 text-primary" />
         <div className="flex-1">
