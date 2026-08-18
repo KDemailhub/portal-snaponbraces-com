@@ -2,9 +2,10 @@
  * InquiryFunnel — case_requests stage funnel for CRM/Sales.
  *
  * Renders a horizontal funnel bar (draft → submitted → in_review → converted)
- * with counts and conversion %. Counts are scoped by RLS (sales/coordinator/
- * customer_agent/admin can see all per existing policies; others see only their
- * own rows). Hidden entirely when the viewer lacks `crm.view`.
+ * with counts and conversion %. Counts are scoped by RLS: staff roles see an
+ * inquiry only when it is their own, when its project is accessible, or when it
+ * names a clinic / doctor / lab they can read (`can_read_entity`). Platform
+ * admins see all. Hidden entirely when the viewer lacks `crm.view`.
  */
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -104,7 +105,9 @@ export default function InquiryFunnel() {
             })}
           </div>
         )}
-        <p className="mt-2 text-[10px] text-muted-foreground/70">Filtered by RLS · live counts</p>
+        <p className="mt-2 text-[10px] text-muted-foreground/70">
+          Scoped to the clinics, doctors and labs you can see · live counts
+        </p>
       </CardContent>
     </Card>
   );
