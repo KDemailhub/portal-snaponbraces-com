@@ -656,3 +656,82 @@ Measured through RLS as real logins:
    testing (14 `ZZ TEST` logins, 8 projects, 2 draft documents).
 4. **Cosmetic** — 10 `settings_entities` rows still carry `@dummy.local`
    addresses from deleted logins; they read as real contacts in CRM.
+
+## CRM tenant scoping — DONE (18 Aug 2026)
+
+The blocking prerequisite for onboarding a second organisation. Three parts, one boundary.
+
+### What changed
+
+- `public.can_read_entity(_user, _entity)` — one shared, `SECURITY DEFINER`, `search_path=public`
+  definition of directory visibility: platform admin, live `entity_users` membership,
+  `user_assignments.assignment_entity_id`, Circle (resource or `source_entity_id`), or same
+  `org_id` as one of the viewer's live memberships.
+- `settings_entities`: `Authenticated can read entities USING (true)` **dropped**, replaced by
+  `Scoped read of entities USING (can_read_entity(auth.uid(), id))`. Admin policies untouched.
+- `case_requests`: `Staff can read case requests` (unconditional role check) **dropped**, replaced
+  by `Staff can read scoped case requests` — own row, accessible project, or a readable
+  clinic/doctor/lab.
+- Inquiry funnel: no logic change (it is one RLS-bound query); footer relabelled from
+  "Filtered by RLS" to "Scoped to the clinics, doctors and labs you can see".
+
+### Legacy text-match fallbacks — counted before shipping
+
+| Fallback | Rows relying on it | Decision |
+|---|---|---|
+| `user_assignments.assignment_value` text match | **0** | **dropped** — FK only |
+| `case_requests.clinic_name` (no `clinic_id`) | **0** | **dropped** |
+| `case_requests.doctor_name` (no `doctor_id`) | **16** | kept, to be removed after backfill |
+| `case_requests.lab_name` (no `lab_id`) | **14** | kept, to be removed after backfill |
+
+18 distinct rows carry the doctor/lab text identity (mostly `Mr. Pan Dental Admin Pan Dental` /
+`Pan Dental Surgery`, plus `Apeksha Anand` and `Hasnein Rashid`). Backfill those FKs and the two
+remaining text branches can be deleted from the tenant predicate.
+
+### Measured counts per real signed-in session (password grant, through RLS)
+
+| Login | entities before | entities after | staff profiles | case_requests before | after |
+|---|---|---|---|---|---|
+| test.sales | 16 | **0** | 7 | 26 | **0** |
+| test.agent | 16 | **0** | 7 | 26 | **0** |
+| test.coordinator | 16 | **2** | 7 | 26 | **1** |
+| test.admin | 16 | **16** | 20 | 26 | **26** |
+
+Numbers now differ by role. Platform admin still sees all 16 entities and all 26 live inquiries.
+
+### Parity — direction check passed
+
+`pre_crm_scoping` vs `post_crm_scoping`: permission 1440 rows / 331 granted, project 620 / 93,
+checksums byte-identical (`a7605cc8…`, `f7fd19cb…`). The migration itself asserts 0 cells moving
+`false → true` and would have aborted otherwise. Cells removed here are CRM reads, which the
+parity probe does not model — they are evidenced by the measured table above.
+
+### Case creation still works
+
+Proven live after the change, both logins, insert → readback → cleanup:
+
+- `test.coordinator` picker resolved `clinic:ZZ TEST Northgate Dental Clinic`,
+  `doctor:ZZ TEST Dr. Doctor`; insert wrote `clinic_id 579b5134…`, `doctor_id cc770255…`.
+- `test.admin` picker resolved 10 records; insert wrote `clinic_id ae0f0bb3…`,
+  `doctor_id f9b7bfd4…`.
+
+Non-admin pickers in `CaseSubmission.tsx` already build from the assignment-derived **name** list,
+not from a table read, so scoping the directory cannot starve them.
+
+### `profiles` — NOT closed, and it is a blocking prerequisite too
+
+Measured after this change: all three non-admin logins still see **7** profile rows; admin sees 20.
+The policy is `Authenticated can read staff directory USING (is_internal = true)` — 6 internal
+profiles plus the viewer's own row — and `profiles` carries `email`, `display_name` and
+`clinic_name`. That is the same leak one table over: once organisation B exists, an org-A sales
+user will read org-B staff names and emails.
+
+Answer to the direct question: a shared staff directory is **not** acceptable by design here.
+`profiles` must be org-scoped (or reduced to `display_name` only for cross-org viewers) before a
+second real organisation is onboarded. After this turn the CRM boundary is drawn; the staff
+directory boundary is not. Half unblocked, and this is the remaining half.
+
+### Guards after the change
+
+`lint-schema-drift` OK · `lint-uncapped-queries` 243 at baseline · `lint-soft-delete` 77 (baseline
+78) · `tsgo` clean.

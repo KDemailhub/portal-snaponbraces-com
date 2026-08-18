@@ -7686,6 +7686,10 @@ export type Database = {
         Args: { _org: string; _user: string }
         Returns: boolean
       }
+      can_read_entity: {
+        Args: { _entity: string; _user: string }
+        Returns: boolean
+      }
       can_use_tool: {
         Args: { _tool_slug: string; _user_id: string }
         Returns: boolean
