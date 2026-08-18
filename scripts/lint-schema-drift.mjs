@@ -9,9 +9,18 @@
  * Coverage (stated plainly, see docs/mcp-api-audit.md):
  *   - Covers `.from("literal")` chains whose column references are string
  *     literals: `.select("a, b")` and filter/order columns.
+ *   - Covers WRITE paths: object-literal keys passed to `.insert()`,
+ *     `.update()` and `.upsert()`, checked against the generated Insert/Update
+ *     column union for that table (only the first argument; upsert option
+ *     objects such as `{ onConflict }` are not columns and are ignored).
+ *   - Covers `.rpc("literal", { ... })`: the function name must exist in
+ *     Database['public']['Functions'], and every literal argument key must be
+ *     accepted by at least one overload.
  *   - Does NOT cover: dynamic table/column names built from variables or
- *     template literals, columns inside raw SQL strings, or columns referenced
- *     only through RPC payloads. Those are counted and reported as `skipped`.
+ *     template literals, columns inside raw SQL strings, spread payloads
+ *     (`{ ...row }`), computed keys, payloads passed as a variable, nested
+ *     jsonb sub-keys, and rpc names built at runtime. Those are counted and
+ *     reported as `skipped` in the summary line so the blind spot is visible.
  *
  * Ratchet: scripts/schema-drift.baseline.json — fails when the count goes UP.
  *
@@ -45,6 +54,90 @@ function buildSchema() {
   return map;
 }
 const schema = buildSchema();
+
+/**
+ * Writable column map: union of the generated `Insert:` and `Update:` blocks per
+ * table. A write payload key must exist in one of those (Row is not enough —
+ * generated columns appear in Row but not Insert; conversely Insert/Update are
+ * what PostgREST accepts).
+ */
+function buildWritable() {
+  const src = readFileSync(TYPES, 'utf8');
+  const map = new Map();
+  const blockRe = /^ {6}([a-z0-9_]+): \{\n([\s\S]*?)\n {6}\}/gm;
+  let m;
+  while ((m = blockRe.exec(src))) {
+    const body = m[2];
+    const cols = new Set();
+    for (const key of ['Insert', 'Update']) {
+      const b = new RegExp(`^ {8}${key}: \\{\\n([\\s\\S]*?)\\n {8}\\}`, 'm').exec(body);
+      if (!b) continue;
+      for (const line of b[1].split('\n')) {
+        const c = /^\s{10}"?([a-z0-9_]+)"?\??:/.exec(line);
+        if (c) cols.add(c[1]);
+      }
+    }
+    if (cols.size) map.set(m[1], cols);
+  }
+  return map;
+}
+const writable = buildWritable();
+
+/** RPC name -> set of accepted argument names (union across overloads). */
+function buildFunctionArgs() {
+  const src = readFileSync(TYPES, 'utf8');
+  const start = src.indexOf('    Functions: {');
+  const end = src.indexOf('    Enums: {', start);
+  if (start === -1) return new Map();
+  const section = src.slice(start, end === -1 ? src.length : end);
+  const map = new Map();
+  // Line-oriented parse: each function starts at indent 6 and its body ends at
+  // the next indent-6 `}`. Regex spanning is unreliable here because Returns
+  // blocks contain their own closing braces at deeper indents.
+  const lines = section.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const one = /^ {6}([a-z0-9_]+): \{ Args: (.*?); Returns:/.exec(lines[i]);
+    if (one) {
+      const names = new Set();
+      for (const c of one[2].matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
+      map.set(one[1], names);
+      continue;
+    }
+    const open = /^ {6}([a-z0-9_]+): \{$/.exec(lines[i]);
+    // overloaded function: `name:` followed by `| { Args: ... }` union members
+    const union = /^ {6}([a-z0-9_]+):$/.exec(lines[i]);
+    if (union) {
+      let body = '';
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^ {6}[a-z0-9_]+:/.test(lines[j]) || /^ {4}\}/.test(lines[j])) break;
+        body += `${lines[j]}\n`;
+      }
+      const names = new Set();
+      for (const seg of body.split(/Args:/).slice(1)) {
+        const head = seg.split(/Returns:/)[0];
+        for (const c of head.matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
+      }
+      map.set(union[1], names);
+      continue;
+    }
+    if (!open) continue;
+    let body = '';
+    for (let j = i + 1; j < lines.length; j++) {
+      if (/^ {6}\}/.test(lines[j])) break;
+      body += `${lines[j]}\n`;
+    }
+    const names = new Set();
+    const ai = body.indexOf('Args:');
+    if (ai !== -1) {
+      const ri = body.indexOf('Returns:', ai);
+      const argsText = body.slice(ai + 5, ri === -1 ? body.length : ri);
+      for (const c of argsText.matchAll(/([a-z0-9_]+)\??:/gi)) names.add(c[1]);
+    }
+    map.set(open[1], names);
+  }
+  return map;
+}
+const fnArgs = buildFunctionArgs();
 if (schema.size === 0) {
   console.error('[lint-schema-drift] could not parse types.ts — aborting without a verdict.');
   process.exit(1);
@@ -69,6 +162,63 @@ const FILTERS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is', '
 const violations = [];
 let checkedRefs = 0;
 let skippedDynamic = 0;
+let checkedWriteKeys = 0;
+let checkedRpcArgs = 0;
+let skippedWrites = 0;
+
+/** Text of the balanced call argument starting at the '(' index. */
+function argText(src, openParen) {
+  let depth = 0;
+  let quote = null;
+  for (let i = openParen; i < src.length && i < openParen + 6000; i++) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '(') depth++;
+    else if (ch === ')') { depth--; if (depth === 0) return src.slice(openParen + 1, i); }
+  }
+  return null;
+}
+
+/**
+ * Top-level keys of an object literal (or array of object literals).
+ * Nested object values are ignored. Spreads and computed keys are reported as
+ * `skipped` — the guard cannot see through them.
+ */
+function payloadKeys(text) {
+  const keys = [];
+  let skipped = 0;
+  let depth = 0;
+  let quote = null;
+  let dynamic = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '{') { depth++; continue; }
+    if (ch === '}') { depth--; if (depth === 0) break; continue; }
+    if (depth !== 1) continue;
+    if (text.startsWith('...', i)) { skipped++; dynamic = true; i += 2; continue; }
+    if (ch === '[') { skipped++; dynamic = true; continue; }
+    const m = /^(?:["']([A-Za-z0-9_]+)["']|([A-Za-z0-9_$]+))\s*:/.exec(text.slice(i));
+    // a key only follows `{` or `,` — this rejects ternary `cond ? a : b` colons
+    let j = i - 1;
+    while (j >= 0 && /\s/.test(text[j])) j--;
+    if (m && (j < 0 || text[j] === '{' || text[j] === ',')) {
+      keys.push(m[1] || m[2]);
+      i += m[0].length - 1;
+    }
+  }
+  return { keys, skipped, dynamic };
+}
 
 function columnTokens(selectArg) {
   // strip embedded resource bodies: "a, rel(x, y)" → "a, rel"
@@ -96,6 +246,36 @@ for (const file of walk(SRC)) {
   const rel = relative(ROOT, file).replace(/\\/g, '/');
   if (IGNORE_FILES.has(rel)) continue;
   const src = readFileSync(file, 'utf8');
+  const lineOfSrc = (idx) => src.slice(0, idx).split('\n').length;
+
+  /* ---- RPC argument names ---- */
+  const rpcRe = /\.rpc\(\s*(['"`])([^'"`$]*)\1\s*(,)?/g;
+  let r;
+  while ((r = rpcRe.exec(src))) {
+    const name = r[2];
+    if (!/^[a-z0-9_]+$/.test(name)) { skippedWrites++; continue; }
+    const accepted = fnArgs.get(name);
+    if (!accepted) {
+      violations.push({ file: rel, line: lineOfSrc(r.index), kind: 'rpc', table: 'rpc', ref: name });
+      continue;
+    }
+    if (!r[3]) continue; // no-arg call
+    const open = src.indexOf('(', r.index);
+    const text = argText(src, open);
+    if (!text) { skippedWrites++; continue; }
+    const comma = text.indexOf(',');
+    const payload = comma === -1 ? '' : text.slice(comma + 1).trim();
+    if (!payload.startsWith('{')) { if (payload) skippedWrites++; continue; }
+    const { keys, skipped } = payloadKeys(payload);
+    skippedWrites += skipped;
+    for (const k of keys) {
+      checkedRpcArgs++;
+      if (!accepted.has(k)) {
+        violations.push({ file: rel, line: lineOfSrc(r.index), kind: 'rpc-arg', table: name, ref: k });
+      }
+    }
+  }
+
   if (!src.includes('.from(')) continue;
 
   const fromRe = /\.from\(\s*(['"`])([^'"`$]*)\1\s*\)/g;
@@ -146,6 +326,25 @@ for (const file of walk(SRC)) {
         violations.push({ file: rel, line: lineOf(f.index + g.index), kind: 'filter', table, ref });
       }
     }
+
+    /* ---- write payload keys: .insert() / .update() / .upsert() ---- */
+    const wcols = writable.get(table) ?? cols;
+    const writeRe = /\.(insert|update|upsert)\(/g;
+    let w;
+    while ((w = writeRe.exec(chain))) {
+      const text = argText(chain, w.index + w[0].length - 1);
+      if (text === null) { skippedWrites++; continue; }
+      const trimmed = text.trim();
+      if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) { skippedWrites++; continue; }
+      const { keys, skipped } = payloadKeys(trimmed.startsWith('[') ? trimmed.slice(1) : trimmed);
+      skippedWrites += skipped;
+      for (const k of keys) {
+        checkedWriteKeys++;
+        if (!wcols.has(k)) {
+          violations.push({ file: rel, line: lineOf(f.index + w.index), kind: w[1], table, ref: k });
+        }
+      }
+    }
   }
 }
 
@@ -174,7 +373,12 @@ if (!STRICT && existsSync(BASELINE_FILE)) {
   try { baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')).max ?? 0; } catch { baseline = 0; }
 }
 
-const summary = `${checkedRefs} literal column references checked across ${schema.size} tables/views; ${skippedDynamic} dynamic references not statically checkable`;
+const summary =
+  `${checkedRefs} read-path column references, ${checkedWriteKeys} write payload keys ` +
+  `(insert/update/upsert) and ${checkedRpcArgs} rpc argument names checked across ` +
+  `${schema.size} tables/views and ${fnArgs.size} functions; ` +
+  `${skippedDynamic} dynamic read references and ${skippedWrites} dynamic write references ` +
+  `(spreads, computed keys, variable payloads) not statically checkable`;
 
 if (LIST || count > baseline) {
   for (const v of violations) {
