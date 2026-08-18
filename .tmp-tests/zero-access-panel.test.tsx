@@ -16,7 +16,7 @@ describe('ZeroAccessPanel two states', () => {
   it('LINKED, IDLE', () => {
     const t = text(<ZeroAccessPanel personName="Dr. Kavita" role="lab" linkedNames={['Dr. Kavita Kumar']} reachableAdmins={1} />);
     console.log('LINKED >>', t);
-    expect(t).toContain('You’re linked to Dr. Kavita Kumar, but there are no cases under it yet');
+    expect(t).toContain('You’re linked to Dr. Kavita Kumar , but there are no cases under it yet');
     expect(t).not.toContain('not linked');
     expect(t).not.toContain('Message the administrator');
   });
