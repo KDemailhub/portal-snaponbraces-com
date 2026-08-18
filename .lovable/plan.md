@@ -1,55 +1,82 @@
-# Workspace Setup: audit, then make it the only place you need
+# CRM Tenant Scoping — one boundary, three parts
 
-## What I checked
-Read `src/pages/WorkspaceSetup.tsx`, `Organisations.tsx`, `OrganisationDetail.tsx`, `Settings.tsx`, `AdminRolePermissions.tsx`, `AdminIdentity.tsx`, `TeamManagement.tsx`, `CirclesTab.tsx`, `Sidebar.tsx`, and searched the whole app for `org_modules` writes.
+Today, measured live: `settings_entities` has a `SELECT` policy `USING (true)`, so every
+authenticated login reads all 16 entity records including emails. `case_requests` has
+`Staff can read case requests` with `USING (has_role(sales) OR has_role(customer_agent) OR
+has_role(coordinator))` — no row predicate at all, so all 28 inquiries are visible to those
+roles regardless of any org, assignment or Circle link. The Inquiry funnel is a plain
+`select status from case_requests` and inherits whatever those policies allow, which is why
+a 0-project login sees the full funnel.
 
-Headline correction to your theory: the consolidation did **not** strip the editors. The tabs mount the real pages with their real dialogs, so People, Access & Roles, Records and Identity Links are fully editable inside `/workspace-setup` today. What *is* read-only is the **organisation layer itself** — the org list, the org detail page (explicitly marked "READ-ONLY" in its own header) and Modules, which has **no write path anywhere in the codebase** for anyone, admin included.
+## What gets built
 
-## Audit table — /workspace-setup tabs
+### (a) Entity read predicate — `public.can_read_entity(_user, _entity)`
+One SECURITY DEFINER, STABLE helper, `search_path = public`, so all four surfaces share one
+definition (Rule: one definition of visibility). An entity is readable when any of:
 
-| Tab | What a platform admin can edit today | Read-only part | Deliberate or artefact | Where the working editor lives | Reachable from nav? |
-|---|---|---|---|---|---|
-| Organisations | Create org (`NewOrganisationDialog` → `create_organisation`) | Rename, slug, kind, default-tenant, archive; module counts | Deliberate stub ("Provisioning, toggling and membership editing arrive in later steps") | Nowhere — no editor exists | n/a |
-| People | Everything: create user, edit profile, reset password, change global role, granular permissions, asset policy, add/remove assignments, set primary | nothing | — | This tab is `TeamManagement` itself | Yes: sidebar Workspace Setup; also `/team`, MoreDrawer, Command Palette |
-| Circles | Create/delete circles, add/remove members and resources (admin full, manager members-only) | nothing | — | in-tab | Yes |
-| Access & Roles | Toggle every permission per role, clone a role's grants, create custom roles, save | admin role row locked | Deliberate (admin short-circuits all checks) | in-tab (`AdminRolePermissions`) | Yes; `/admin/roles` still resolves |
-| Records | Full CRUD on doctors/clinics/labs/companies, plus jump-off buttons to exports, archives, presets, notifications, tools, automation, health | nothing | — | in-tab (`Settings`) | Yes; `/settings` still in MoreDrawer + Command Palette |
-| Identity Links | Link a review-queue row to a record, ignore a row | Bulk backfill controls | Deliberate | in-tab (`AdminIdentity`) | Yes; `/admin/identity` resolves |
+1. viewer is a platform admin (`has_role(uid,'admin')`) — deliberate exception, sees all 16;
+2. viewer is a live member of that entity: `entity_users` row with `removed_at IS NULL`;
+3. viewer is assigned to it: `user_assignments.assignment_entity_id = entity.id`, or a
+   name-match on `assignment_value` for the legacy text assignments, unexpired;
+4. Circle-derived: the entity is a `circle_resources` row, or the `source_entity_id` of a
+   circle, where the viewer is a `circle_members` member;
+5. same-org: `entity.org_id` is an org where the viewer has a live `entity_users` row
+   (this is what keeps org A staff seeing org A's directory and not org B's).
 
-## Audit table — organisation detail (`/organisations/:id`)
+Then replace `Authenticated can read entities USING (true)` with
+`USING (public.can_read_entity(auth.uid(), id))`. `Admins can read entities` and
+`Admins can manage entities` stay untouched.
 
-| Tab | Admin can edit | Read-only | Deliberate or artefact | Real editor | Reachable? |
-|---|---|---|---|---|---|
-| Profile | nothing | name, slug, kind, default flag, counts | Artefact — page shipped as a read-only viewer with a permanent "Read-only" badge | none exists | n/a |
-| People | Provision a new member (`ProvisionMemberDialog`), remove non-owner memberships | change someone's org role, promote to owner, set primary | Artefact | Global role/permissions only, in Workspace Setup → People | Yes |
-| Access | nothing — assignment table is a report | add/remove/expire assignments, fix "name only" grants | Artefact | Workspace Setup → People (per-person assignment chips) | Yes, but you must leave the org context and find the person |
-| Finance | nothing (credit ledger panel is a ledger) | rate cards, settlement terms, claim types | Half deliberate — these are Finance-module records | `/finance/rate-cards` (live module page, not a legacy admin route) | Yes, sidebar Finance |
-| Modules | **nothing** | every module toggle | Deliberate stub, and the reason your Modules tab feels dead: no `org_modules` write exists in the app at all | none | n/a |
-| Activity | Finish or cancel a stalled invite | event feed | Deliberate | in-tab | Yes |
+### Case-creation safety (the exception that must survive)
+Verified before writing the predicate: `CaseSubmission.tsx:856-863` already branches — admins
+pick from the full `settings_entities` list, non-admins pick from their **assignment-derived
+name list**, not from the table. So the picker for non-admins does not depend on the broad
+read. Two follow-ups so nothing silently degrades:
 
-Net: 4 of 6 Workspace Setup tabs are already full editors. The gap is the organisation object — profile, org roles, assignments-in-context, and modules.
+- `useEntityDirectory` (name → id resolution for chips and identity links) stays as-is; rows
+  the viewer cannot read simply resolve to `null` and the chip renders as text instead of a
+  link. It never blocks a save.
+- Case creation is then proven end-to-end after the change: submit a case as `test.sales`
+  through a real signed-in session and confirm the clinic/doctor/lab names resolve and the
+  row lands with the right `clinic_id`/`doctor_id`.
 
-## The fix
+If that proof fails, (a) is rolled back in the same turn and reported unfinished — (b) and
+(c) ship regardless.
 
-**1. Modules become editable by you, visible to them.** Add an admin-only toggle per module on the org Modules tab, writing `org_modules` through a new `set_org_module` server function (admin-checked in the database, audit-logged, with a confirmation for disabling a module that has live records). Org owners keep exactly today's read-only list plus a "Request a change" action that notifies platform admins — your rule, preserved.
+### (b) `case_requests` staff read
+Drop the unconditional role check. Replace with a scoped version: staff roles read a request
+when it is theirs (`user_id = uid`), when its patient is accessible
+(`can_access_patient`), or when its `clinic_id` / `doctor_id` / `lab_id` (falling back to the
+legacy `clinic_name` / `doctor_name` / `lab_name` text) points at an entity the viewer can
+read via `can_read_entity`. Admins keep the existing `Users can read accessible case requests`
+path, which already short-circuits on `has_role(admin)`. Insert / update / delete policies are
+not touched, so nobody loses the ability to create or edit their own inquiry.
 
-**2. Org Profile becomes editable.** Inline edit for name, slug, kind and default-tenant, admin only. The blanket "Read-only" badge is replaced by a role-aware badge: "Platform admin — full control" vs "Owner — read-only".
+### (c) Inquiry funnel
+The funnel is one RLS-bound query, so scoping (b) scopes the funnel with no logic change. The
+footer label changes from `Filtered by RLS · live counts` to a statement that is true after the
+change — "Scoped to your organisation · live counts" — and the header keeps "Inquiry funnel".
+No relabel-to-"All inquiries" fallback needed, because it is genuinely a predicate change.
 
-**3. Access edited in context.** Move the per-person assignment editor onto the org Access tab: add an assignment, change its target, set expiry, delete it — with the "Projects granted" number recomputing after each save so a zero is visible immediately. Same component reused, so Workspace Setup → People keeps working unchanged.
+## Verification (Turn 5 standard)
 
-**4. Org roles editable on the org People tab.** Change org role, set primary, promote to owner — admin only, with the existing guard that owners are only removed by a platform admin.
-
-**5. "View as" on every person row.** Wire the existing impersonation session straight into the People tables in both surfaces, so "why can't Priya see the case?" is one click from the row that already shows her zero.
-
-**6. One flow, made literal.** The numbered stepper becomes: 1 Organisation → 2 Owner → 3 People → 4 Access → 5 Modules, each step marked done/not-done from real data (org exists, owner membership exists, ≥1 member, ≥1 assignment resolving to >0 projects, modules explicitly configured). Creating an org drops you at step 2 in that org's detail rather than back on the list.
-
-**7. The empty state does real work.** A signed-in user whose access resolves to zero projects gets a plain panel — "You're not linked to a clinic or lab yet — ask your administrator" — with their name and the admin contact, instead of an empty dashboard. Same check the Data Quality "zero project access" audit uses.
-
-**8. Navigation honesty.** `/settings`, `/team`, `/admin/roles`, `/admin/identity` stay as aliases (bookmarks and audit links point at them), but each one gains a banner linking to its Workspace Setup home so there is one obvious place. Duplicate MoreDrawer and Command Palette entries are relabelled to point at the Workspace Setup tab.
+1. `access_parity_take('pre_crm_scoping')` before any DDL; `post_crm_scoping` after, with
+   per-cell attribution diff.
+2. Direction check: every changed cell must move **true → false**. Any `false → true` cell
+   stops the turn and gets reported, not shipped.
+3. Measured counts per real signed-in session (server-minted tokens, same method as the last
+   pass) for `test.sales`, `test.agent`, `test.coordinator`, `test.admin` — entities visible,
+   staff profiles visible, `case_requests` visible — presented as the same table as before so
+   the numbers can be compared row by row against today's uniform 16 / 7 / 28.
+4. Case creation proof as described above, including the resolved entity ids.
+5. Platform admin re-count: must still be 16 entities and 28 requests.
+6. Guards: `lint-schema-drift`, `lint-uncapped-queries` (243), `lint-soft-delete` (77), `tsgo`.
+7. `docs/PRODUCTION-STATUS.md` updated with the measured before/after table.
 
 ## Technical notes
-- New DB function `public.set_org_module(_org_id uuid, _module text, _enabled boolean)`, `security definer`, admin-only, writes `org_modules` + `audit_logs`; `org_modules` write policy stays admin-only so an owner cannot self-enable.
-- New `public.update_organisation(...)` for profile edits, admin-only, audit-logged; slug uniqueness enforced.
-- Assignment editing reuses the existing `user_assignments` mutations from `TeamManagement`, extracted into a shared `AssignmentEditor` component so both surfaces share one code path.
-- Zero-access panel reuses the existing project-visibility count RPC; no new access logic.
-- Verification: parity snapshot before/after (zero granted→not-granted moves), a live module toggle proven to deny by direct URL, an owner-role refusal on `set_org_module`, and one assignment edit shown moving a person from 0 to non-zero projects visible.
+
+- Two migrations: one creating `can_read_entity`, one swapping the two policies, so the helper
+  exists and is testable before any grant moves.
+- `profiles` visibility is **not** in scope this turn; if the staff-profile count stays at 7 for
+  every role, that is reported as a known remaining gap rather than quietly fixed.
+- `@dummy.local` entity emails are left alone (separate clean-up item).
