@@ -100,9 +100,45 @@ the same server call as a 300 MB one. What changes is the fetch:
 | 5 GB | ~26 min at the measured 3.2 MB/s, ~70 min on a 10 Mbit clinic line; within the 6 h URL life | refused |
 
 Folder mode is the only supported path above 1 GB, and needs Chrome or Edge.
-Closing the tab mid-run leaves the already-written files on disk but restarts
-the run (per-file skip-if-present is not implemented). Individual failures are
-listed rather than aborting the set, and `storage-manifest.json` records them.
+While a run is in progress the tab warns before closing, so a close is
+deliberate. If a run is interrupted anyway, re-run it into the **same folder**:
+the card reads the existing `storage-manifest.json`, re-hashes each file still on
+disk, skips every object whose SHA-256 still matches, and fetches only the
+remainder. It reports `resumed — N of M already present` and records
+`resumed_from_existing` / `newly_fetched` in the new manifest. A file that was
+half-written when the tab closed fails its hash check and is re-fetched.
+Individual failures are listed rather than aborting the set, and
+`storage-manifest.json` records them.
+
+## What to do with the exported folder — the operating instruction
+
+This is a **manual** backup. Nothing runs it on a schedule. It protects the
+practice only on the days somebody runs it.
+
+**Cadence:** run *Storage backup (files)* **every Monday**, and additionally
+**before** any risky change (a migration, a bulk import, a bucket or policy
+change). Run the database backup ZIP in the same sitting — the two are only
+useful as a pair, since the rows point at the files.
+
+**Where to keep it:** name the folder `inkd-backup-YYYY-MM-DD/` and keep both
+the storage folder and the database ZIP together inside it. Then:
+
+1. **Primary copy** — an external drive or NAS kept at the clinic, not the
+   laptop that made it.
+2. **Off-site copy** — the same folder synced to cloud storage the practice
+   controls (Google Drive / OneDrive / S3). One copy in one building is not a
+   backup.
+3. **Retention** — keep the last 4 weekly folders, plus the first backup of each
+   month for 12 months. Delete nothing newer than that.
+
+**Prove it works, quarterly:** pick one file from `storage-manifest.json`,
+re-hash it locally (`sha256sum <file>`) and confirm it matches its recorded
+digest; then run a **dry-run restore** of the database ZIP and read the
+per-table counts. A backup nobody has ever restored is an assumption.
+
+Keep a one-line log — date, who ran it, object count, wall time — next to the
+backups. It is the only way to notice that the weekly run has quietly stopped
+happening.
 
 ## Storage-layer upload limits (2026-08-19)
 
