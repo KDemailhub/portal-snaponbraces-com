@@ -1,98 +1,138 @@
-# Scope the staff directory (`profiles`) — the second half of the boundary
+# Where you are, and how to spend 5 + 15 credits
 
-Measured live before writing this:
+## Honest read of the current state
 
-- `profiles` SELECT policies today: `Users can read own profile (user_id = auth.uid())`,
-  `Admin can read all profiles (has_role(admin))`, and
-  `Authenticated can read staff directory USING (is_internal = true)` — the last one is the leak.
-- `is_internal`: 6 true, 14 false. So the "7 profiles" every non-admin sees is those 6 plus self.
-- `profiles_public` is `security_invoker=true` over `profiles`, exposing
-  `user_id, display_name, clinic_name, thumbnail_url, is_internal` (no email).
+The application is published, the sender domain is configured in this workspace, and the
+hard-risk work is closed: deny-by-default permissions, one shared definition of project
+visibility, tenant-scoped CRM and staff directory, atomic provisioning, safe restore,
+locked settled invoices, verified email delivery, and three build guards (schema drift,
+uncapped queries, soft-delete).
 
-## The four known readers — what actually breaks
+Two corrections before we plan, because planning on false state is how the earlier
+"completion reports" went wrong:
 
-1. **The `profiles` policy itself** — replaced. This is the change.
-2. **`profiles_public` (security_invoker)** — this is the real blast radius, larger than the ask
-   implies. 20 call sites read it purely to turn an actor id into a name: appointments,
-   dashboard, patient detail, expenses, patient portal, notes ledger, edit history, record
-   history, mentions in CommunicationHub, procedure execution, treatment plan options,
-   `UserMultiPicker`, `CirclesTab`. Scoping the base table alone would silently turn out-of-scope
-   actor names into "Unknown" across all of them.
-3. **`TeamManagement.tsx:86-87`** — reads `profiles` with `.neq('is_internal', false)`. That filter
-   becomes meaningless once the policy stops keying on `is_internal`; the row set becomes
-   whatever RLS allows. The route is already `settings.administer`-gated, so in practice admins
-   and org leads.
-4. **test-world (`test-world.server.ts:81`)** — sets `is_internal: false` on the 14 ZZ TEST
-   accounts. Once the policy no longer reads `is_internal`, that flag stops hiding them; they are
-   hidden or shown by the same scoping rule as everyone else. The column stays (it still marks
-   internal staff vs external contacts), it just stops being a security control.
+- `docs/PRODUCTION-STATUS.md` section 3 is stale. It still lists plan→estimate,
+  procedure→invoice and soft-delete convention as open; all three were built and verified
+  in later turns. Anything read off that section today is misleading.
+- There is no `docs/local-first.md` in this workspace, even though project memory
+  references a Tier A/B/C spec with eight outstanding corrections. The only offline code
+  that actually exists is `src/lib/capture-offline.ts` — one IndexedDB queue for quick
+  capture. There is no service worker, no app manifest, no general outbox, no sync engine.
+  So "offline-first is integrated" is not a small finish; it is a new subsystem.
 
-**Recipient picker:** `Messages.tsx:86` (`loadProfiles`) reads `profiles_public`, so a naive scoping
-would empty the picker for a stranded user. `message_platform_admins()` and
-`reachable_admin_count()` are both SECURITY DEFINER and read `profiles` internally, so the Zero
-Access Panel "Message the administrator" path is unaffected by any policy change — that is proven
-by their definitions, and will be re-proven live.
+Genuinely still open: storage/binary backup (a bucket loss is unrecoverable), dormant
+notification templates/reaction rules, six unattributed procedure records (which block
+rate-card activation), and the retained test world.
 
-## What gets built
+## Offline-first: the options, plainly
 
-### 1. `public.can_read_profile(_viewer uuid, _target uuid)`
-SECURITY DEFINER, STABLE, `search_path = public` — same shape as `can_read_entity`, reusing its
-branches rather than inventing a second vocabulary. True when:
+The app is a relational, permission-heavy, multi-tenant clinical/lab system: RLS decides
+who sees what, and money documents (invoices, receipts, credit lots) must be provably
+correct. That shape makes full offline-first the most dangerous option available, because
+an offline client cannot evaluate RLS and cannot hold a database lock.
 
-1. `_viewer = _target` (own profile);
-2. `has_role(_viewer,'admin')` — platform admin sees all;
-3. the two share a live `entity_users` membership on the same entity;
-4. the two are members of entities in the same `org_id`;
-5. the two share a Circle (`circle_members.member_type='user'` on the same circle, via
-   `circle_has_member`).
+**Option A — Offline-tolerant (recommended).** Read caching plus a durable write outbox
+for a short, explicit list of low-risk actions: quick capture (already built), clinical
+notes and findings, appointment status ticks, photo uploads, stage/kanban moves. Money,
+provisioning, access changes and lot voiding stay strictly online. Every queued write
+replays through the same server function the online path uses, so RLS is the referee, and
+a rejected replay parks in a visible "needs attention" tray rather than silently vanishing.
 
-Then replace `Authenticated can read staff directory` with
-`USING (public.can_read_profile(auth.uid(), user_id))`. The self and admin policies stay
-untouched, so nothing can strand a user from their own row.
+**Option B — Full local-first with bidirectional sync.** Mirror a per-user slice of the
+database locally and reconcile changes. Implication: you must reimplement your permission
+model client-side to decide what to mirror, invent conflict resolution for every table,
+and accept that a device holding stale rows is a data-leak surface if a user's access is
+revoked while offline. For a system where access rules changed several times this month,
+this is a permanent maintenance tax.
 
-### 2. Keep name resolution alive: `profiles_public` becomes SECURITY DEFINER, names only
-`profiles_public` is redefined with `security_invoker = false` and narrowed to
-`user_id, display_name, thumbnail_url` — `clinic_name`, `email` and `is_internal` come off the
-view. All 20 actor-name call sites keep working unchanged; the identity leak that matters
-(email, clinic affiliation, an enumerable staff list with contact details) closes on the base
-table.
+**Option C — Read-only offline.** Cache the shell and recently-viewed projects for
+viewing; block writes when offline. Cheapest, safest, but does not help a clinician
+working in a room with no signal.
 
-This is a deliberate, stated trade-off: **display names remain resolvable platform-wide; contact
-details and the directory itself become org-scoped.** The alternative — scoping names too —
-means rewriting 20 call sites onto a definer RPC in the same turn as an access change, which
-violates the one-change-per-turn rule for access.
+### Risks, and what mitigates them
 
-### 3. Directory + picker surfaces
-- `TeamManagement.tsx`: drop the `.neq('is_internal', false)` security-by-filter and rely on RLS;
-  keep an explicit internal/external display filter only as a UI toggle.
-- `Messages.tsx` recipient picker: read the scoped `profiles` (not the definer view) **union** the
-  admins already exposed by `reachable_admin_count()` logic, via a new definer RPC
-  `list_message_recipients()` returning readable profiles plus non-test platform admins. This
-  guarantees the invariant the ask names: no signed-in user can end up with an empty picker.
-  If that RPC cannot be proven working in this turn, the profiles policy change is rolled back
-  in the same turn and reported unfinished.
+- *Silent data loss* — queued write never lands. Mitigate: outbox rows are only deleted
+  after server confirmation, plus a visible pending/failed count in the header.
+- *Stale permissions on device* — mitigate by never caching cross-tenant lists, expiring
+  the cache on sign-out and on any role/assignment change, and gating replay through the
+  authenticated server path.
+- *Duplicate documents on replay* — mitigate with client-generated idempotency keys, the
+  same discipline already used by `useSubmitGuard` and the advisory-lock receipt path.
+- *Conflicts* — mitigate by keeping offline writes append-only (notes, photos, status
+  events). Never allow offline edits to a row someone else may also edit.
+- *A quiet regression while offline work is added* — mitigate with the existing guards and
+  a parity snapshot around anything touching access.
 
-## Verification (Turn 5 standard)
+Benefit, concretely: chairside and lab-floor staff stop losing work when signal drops, the
+app installs to a phone home screen, and perceived speed improves because reads come from
+cache first. That is real, and Option A buys most of it.
 
-1. `access_parity_take('pre_profile_scoping')` before any DDL, `post_profile_scoping` after.
-2. Direction check per cell: any `false → true` aborts the turn and gets reported, not shipped.
-3. Measured per-login table from real signed-in sessions (`test.sales`, `test.agent`,
-   `test.coordinator`, `test.admin`, plus Dr. Kavita's real account): staff profiles visible,
-   recipient-picker options, entities visible — shown against today's uniform 7 so the numbers
-   differ by role rather than being asserted to.
-4. Stranded-user proof: sign in as an account with zero access, render the Zero Access Panel,
-   click through "Message the administrator" / "Message the administrators", and show the
-   resulting `communications` row with its admin `recipient_ids`.
-5. Actor-name spot check on a page whose actors sit outside the viewer's org (patient detail
-   history / record history) to confirm no "Unknown" regression from step 2.
-6. Guards: `lint-schema-drift`, `lint-uncapped-queries` (243), `lint-soft-delete` (77), `tsgo`.
-7. `docs/PRODUCTION-STATUS.md` updated with the measured before/after table and the explicit
-   names-visible / contacts-scoped trade-off.
+## Recommended sequence for 5 credits here, 15 after migration
+
+Spend the remaining credits in this workspace only on things that must be true before a
+move, then do the build work where the budget is.
+
+### In this workspace (~4 turns, 1 held in reserve)
+
+1. **Truth pass.** Rewrite `PRODUCTION-STATUS.md` section 3 from live SQL so the next
+   workspace starts from facts, and write `docs/local-first.md` as the actual spec (tiers,
+   allowed offline actions, idempotency rules, replay/failure UX).
+2. **Storage backup.** The one remaining catastrophic gap: a manifest + export path for
+   clinical binaries, so scans and signed PDFs survive a bucket loss.
+3. **Migration readiness.** Capture a parity snapshot and an invariant baseline (RLS
+   coverage, search_path coverage, locked-invoice count, reconciliation drift, guard
+   baselines) so the same checks can be re-run after the move and diffed to zero.
+4. Reserve.
+
+### After migration, in the 15-credit workspace
+
+5. **Re-verify after the move** — run the guards and self-tests, diff against the baseline
+   from step 3, and re-provision the sender domain and queue last (email is the final step,
+   as you said; nothing else depends on it).
+6. **Offline foundation** — app manifest, service worker with a cache strategy that never
+   caches authenticated data responses, install prompt, and an honest online/offline
+   indicator.
+7. **Generalise the outbox** — promote `capture-offline.ts` into one durable queue with
+   idempotency keys, retry/backoff, and a pending/failed tray.
+8. **Wire the allowed offline actions** — notes, findings, photos, appointment status,
+   stage moves. One surface per turn, each proved by going offline, writing, coming back
+   and confirming exactly one row landed.
+9. **Close the dormant notification templates and reaction rules**, so the system stops
+   looking more automated than it is.
+10. **Resolve the six unattributed procedures**, then rate cards become safe to activate.
+11. **Remove the test world** when you are done using it internally, and re-run the
+    stranded-login and scoping checks.
+12. Reserve for fallout.
+
+That is roughly 4 here and 8 there, leaving genuine slack in both. Option B would roughly
+triple the second half and I would advise against it for this system.
+
+## Easy wins that improve daily work without new risk
+
+These are presentation-and-wiring only, so they cannot create access or money defects:
+
+- **A single "needs my attention" surface** built from work already in the database:
+  unbilled procedures, unquoted plan options, stranded accounts, failed emails, pending
+  outbox items. Every one of these registers exists; they are just in different places.
+- **Consistent chip behaviour** — you already have the resolver; the win is that every
+  chip everywhere either navigates or explains why it cannot.
+- **Admin: one provisioning path**, with "projects visible" beside every person and the
+  zero-grant confirmation — mostly built; the remaining work is removing the older
+  read-only surfaces that still tempt people into the wrong flow.
+- **Keyboard-first search across projects, people and documents**, which removes most
+  navigation clicks for power users.
+- **Print/export parity** so every money document prints identically from every surface.
+
+Each is one turn or less, and none of them adds a redundant path — they consolidate paths
+that already exist.
 
 ## Technical notes
 
-- Two migrations: helper first, policy + view swap second, so the predicate is testable before
-  any grant moves.
-- `is_internal` is retained as a classification column; a comment on it records that it is no
-  longer an access control.
-- `@dummy.local` entity emails remain a separate clean-up item.
+- Offline writes go through existing `createServerFn` paths; no new anonymous endpoints,
+  no client-side permission decisions.
+- Service worker must exclude `/lovable/*`, `/api/*` and any authenticated data response
+  from caching; cache the shell and static assets only.
+- Idempotency: client-generated UUID per queued action, enforced server-side by a unique
+  constraint or advisory lock, matching the receipt path already in place.
+- Any turn touching access takes a parity snapshot before and after and aborts on any
+  `false → true` cell.
