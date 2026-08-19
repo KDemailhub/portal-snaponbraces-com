@@ -8,6 +8,25 @@ numbers. Any difference is either explained or a defect — nothing is assumed.
 Do not "refresh" a number in this file to make a check pass. If a value legitimately
 changes, add a dated line underneath saying what changed and why.
 
+## TIMING — read this first
+
+**This baseline must be re-captured minutes before the migration, not days before.**
+A baseline you have to explain is one you cannot diff cleanly. The 19 Aug capture
+already drifted while still in this workspace: invoices recorded as 101 were 104 by
+20 Aug, because the app is live and people keep working in it. Row counts, parity
+checksums and per-login visibility counts are all live-moving values.
+
+Procedure: freeze writes (or accept that you cannot), re-run every check in sections
+A–E, overwrite the numbers, commit, and migrate as the very next action.
+
+### Re-capture log
+
+- **19 Aug 2026** — initial capture (invoices 101).
+- **19 Aug 2026, later** — name-fallback branch removed from `can_access_patient`;
+  project parity 620 pairs / 93 granted, checksum `bdd245ef36dc59a801ae373898562c39`
+  identical before and after. Invoices now 104. **Superseded by the pre-move capture.**
+- _(pending)_ **pre-move capture** — to be taken immediately before migrating.
+
 ## A. Security invariants
 
 | Invariant | Value at capture | How to re-check |

@@ -442,6 +442,14 @@ each is listed here so it is a decision rather than an oversight.
 
 ## MCP / public API surface — verified live (17 Aug 2026)
 
+> **Read this before reporting "missing data" from the API.** The MCP surface returns a
+> **tenant-scoped view**, not the whole database. Projects outside the token holder's
+> scope do not appear at all, and an entity name the token holder may not read
+> (`clinic_name`, `doctor_name`, `lab_name`) resolves to `null` rather than being
+> disclosed. Both behaviours are the scoping working as designed — they are not gaps in
+> the data. To tell them apart, query the same rows with a platform-admin token or with
+> live SQL: if the row and the name are present there, scoping is the explanation.
+
 Verified by *calling* the endpoints over HTTP as a real signed-in user, not by
 reading code. Tokens were minted through the app's own OAuth flow (dynamic
 client registration → authorize → consent → code exchange), so the calls went
