@@ -115,23 +115,29 @@ move, then do the build work where the budget is.
 5. **Re-verify after the move** — run the guards and self-tests, diff against the baseline
    from step 3, and re-provision the sender domain and queue last (email is the final step,
    as you said; nothing else depends on it).
-6. **Offline foundation** — app manifest, service worker with a cache strategy that never
-   caches authenticated data responses, install prompt, and an honest online/offline
-   indicator.
-7. **Generalise the outbox** — promote `capture-offline.ts` into one durable queue with
-   idempotency keys, retry/backoff, and a pending/failed tray.
-8. **Wire the allowed offline actions** — notes, findings, photos, appointment status,
-   stage moves. One surface per turn, each proved by going offline, writing, coming back
-   and confirming exactly one row landed.
-9. **Close the dormant notification templates and reaction rules**, so the system stops
+6. **Tier C foundation** — versioned service worker (shell and static assets only, never
+   `/lovable/*`, `/api/*` or authenticated data responses), update prompt, and the offline
+   banner wired to the existing `useConnectionStatus`. Proof: airplane mode, app still opens.
+7. **Tier C read cache** — persist the explicit "my work" query set per user, with "as of"
+   stamps, stale banners, and cache teardown on sign-out and on any access change. Proof:
+   offline, inbox and a recent project still render, correctly stamped.
+8. **Tier A outbox** — generalise `capture-offline.ts` into one durable queue with
+   idempotency keys, retry/backoff, pending count and a failed tray; migrate the existing
+   capture queue onto it rather than leaving two queues.
+9. **Tier A allow-list, one surface per turn** — notes and findings, then photos, then
+   appointment status and stage moves. Each proved by writing offline, reconnecting, and
+   confirming exactly one row landed. In the same turns, online-only controls disable with
+   a stated reason.
+10. **Close the dormant notification templates and reaction rules**, so the system stops
    looking more automated than it is.
-10. **Resolve the six unattributed procedures**, then rate cards become safe to activate.
-11. **Remove the test world** when you are done using it internally, and re-run the
+11. **Resolve the six unattributed procedures**, then rate cards become safe to activate.
+12. **Remove the test world** when you are done using it internally, and re-run the
     stranded-login and scoping checks.
-12. Reserve for fallout.
+13. Reserve for fallout.
 
-That is roughly 4 here and 8 there, leaving genuine slack in both. Option B would roughly
-triple the second half and I would advise against it for this system.
+Tier A step 9 is the only part that scales with surfaces, so it is where you stop when
+credits run low — Tiers C plus quick capture already deliver most of the daily benefit.
+That is roughly 4 turns here and 9 there, leaving slack in both.
 
 ## Easy wins that improve daily work without new risk
 
