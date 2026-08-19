@@ -78,26 +78,42 @@ a replace-mode restore whose second row was invalid rolled back completely —
 
 ---
 
-## 3. Outstanding items, ranked by real-world impact
+## 3. Outstanding items — re-derived from live SQL, 19 Aug 2026
 
-1. **Plan → estimate and procedure → invoice re-keying.** Staff retype pricing from a
-   treatment plan into an estimate, and clinical procedures into invoice lines. Daily
-   manual effort and the main source of billing error. Deliberately deferred: it is a real
-   build, not a patch.
-2. **31 email templates that cannot currently be fired.** They exist but have no trigger
-   path. Misleading — the system looks more automated than it is.
-3. **8 orphan reaction rules** in `event_reactions` with no matching handler: events fire
-   and silently do nothing.
-4. **Storage objects not backed up.** A bucket loss destroys scans, photos and signed PDFs
-   with no recovery path.
-5. **Soft-delete inconsistency** — 25 tables use `is_deleted`, 5 use `deleted_at`,
-   2 use `archived_at`. Every query and every RLS policy has to remember which. This is
-   how deleted records leak back into a list. Needs a documented convention plus an audit.
-6. **6 unattributed procedure records.** No credited clinician.
+> This section was stale. It previously listed plan→estimate, procedure→invoice and the
+> soft-delete convention as open; all three were built and verified in later turns, and
+> anything read off the old list was misleading. Rewritten from live queries, not memory.
+> The measured numbers behind it are in `docs/migration-baseline.md`.
+
+**Closed since the old list was written:** procedure → invoice bridge (`bill_procedures`
+plus the unbilled register), plan → estimate carry-over (`estimate_from_plan_option` plus
+the unquoted register), the soft-delete convention (`docs/soft-delete-convention.md`, a
+`lint-soft-delete` guard, 36 query sites fixed), settled-invoice locking (0 of 67 paid
+invoices unlocked), and managed email delivery.
+
+**Genuinely open, ranked by real-world impact:**
+
+1. **Storage objects are not backed up.** Only database rows are covered. A bucket loss
+   destroys scans, photos and signed PDFs with no recovery path. Highest remaining risk.
+2. **59 notification templates have no active reaction rule for their event type.** They
+   exist and look wired; they cannot fire. (The old figure of 31 was measured against a
+   different join and is not comparable.) `active_reactions_without_template` is now **0**,
+   so the reverse orphan class is closed.
+3. **35 dead-lettered emails.** Permanently failed and not retried automatically. Anything
+   that still matters must be re-triggered by hand.
+4. **6 unattributed procedure records.** No credited clinician. Hard blocker on activating
+   any rate card — see section 5.
+5. **Offline capability is one narrow path, not a feature.** Only quick capture is
+   offline-tolerant. There is no service worker, no read cache and no general outbox. The
+   corrected specification, including the eight defects the earlier implementation found
+   the hard way, is `docs/local-first.md`.
+6. **PGMQ `search_path` hardening is fragile.** Re-provisioning the email domain silently
+   re-created the four queue helpers without `search_path`. Detected and re-applied on
+   19 Aug. Re-check after every email provisioning.
 7. **One possibly-shifted appointment on 16 May.** Not provable either way from the data;
    confirm with the patient before relying on it.
-8. **Test world data** — 14 test logins and 8 test projects are intentionally retained for
-   internal testing. They must be removed before onboarding a second real clinic.
+8. **Test world data** — test logins and projects are intentionally retained for internal
+   testing. They must be removed before onboarding a second real clinic.
 
 ---
 
