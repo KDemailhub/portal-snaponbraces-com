@@ -100,6 +100,7 @@ export default function StorageBackupCard() {
     const t0 = performance.now();
     const digests: Array<Record<string, unknown>> = [];
     const problems: string[] = [];
+    let reused = 0;
     const dirCache = new Map<string, any>();
 
     const getDir = async (segments: string[]) => {
@@ -128,6 +129,9 @@ export default function StorageBackupCard() {
           }
         }
       } catch { /* first run in this folder */ }
+      if (prior.size) {
+        toast.info(`Earlier run found in this folder — ${prior.size} of ${manifest.total_objects} objects will be verified and skipped if unchanged.`);
+      }
     }
 
     const alreadyPresent = async (entry: typeof manifest.entries[number]) => {
@@ -157,6 +161,7 @@ export default function StorageBackupCard() {
           if (present) {
             digests.push(present.rec);
             setBytesDone(b => b + present.bytes);
+            reused += 1;
             setSkipped(s => s + 1);
             setDone(d => d + 1);
             continue;
@@ -201,7 +206,8 @@ export default function StorageBackupCard() {
         mode,
         total_objects: manifest.total_objects,
         total_bytes: manifest.total_bytes,
-        resumed_from_existing: digests.length - (manifest.total_objects - queueSkipCount(problems, digests)) >= 0 ? undefined : undefined,
+        resumed_from_existing: reused,
+        newly_fetched: digests.length - reused,
         buckets: manifest.buckets,
         files: digests,
         failures: problems,
@@ -227,6 +233,7 @@ export default function StorageBackupCard() {
       setElapsed(Math.round(ms));
       setFailed(problems);
       if (problems.length) toast.warning(`${problems.length} object(s) could not be copied — see the list below.`);
+      else if (reused) toast.success(`Resumed — ${reused} of ${manifest.total_objects} already present, ${digests.length - reused} fetched, ${(ms / 1000).toFixed(1)}s`);
       else toast.success(`Copied ${digests.length} objects in ${(ms / 1000).toFixed(1)}s`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Storage backup failed');
