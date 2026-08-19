@@ -24,6 +24,7 @@ import { restoreTransactional, backupManifest } from '@/lib/backup-restore.funct
 import { computeFileChecksums, verifyBackupIntegrity, type IntegrityResult } from '@/lib/backup-integrity';
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
+import StorageBackupCard from '@/components/admin/StorageBackupCard';
 
 type TableName =
   | 'patients' | 'case_requests' | 'case_request_items' | 'phases'
@@ -524,6 +525,8 @@ export default function AdminExports() {
           </CardContent>
         </Card>
       )}
+
+      <StorageBackupCard />
 
       <Card>
         <CardHeader>
