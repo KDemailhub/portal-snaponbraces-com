@@ -1,0 +1,199 @@
+# Local-first / offline design — the CORRECTED spec
+
+Status: specification only. Nothing in Tier C or the general Tier A outbox is built yet
+in this workspace. What exists today is listed under "Already built".
+
+> **Read this warning first.** An earlier implementation of this design (in the archived
+> `portal1sb` workspace) shipped and then had to be corrected eight times, each correction
+> found through a live defect rather than review. Those eight corrections are recorded in
+> section 5 and are **binding requirements, not advice**. Building the "clean" version of
+> this spec re-creates all eight defects. The corrections were supplied by the project
+> owner and are reproduced verbatim in intent; where this document expands them, the
+> expansion is marked as such.
+
+---
+
+## 1. The chosen shape: Tier C + Tier A (A+C combined)
+
+Full bidirectional local-first ("Tier B") is rejected permanently. An offline client cannot
+evaluate RLS and cannot hold a database lock, so mirroring a slice of the database would
+mean re-implementing the access model client-side — in a system whose access rules have
+changed repeatedly. The accepted design is two halves of one thing:
+
+| Tier | What it does | Who gets it |
+| --- | --- | --- |
+| **C — read offline** | App shell + static assets cached by a generated service worker; a small explicit set of "my work" queries persisted per user | all users |
+| **A — write offline** | A short allow-list of append-only actions queued in IndexedDB and replayed through the normal server path | all users, allow-listed actions only |
+| **Online only** | Everything touching money, access, or bulk data | enforced by disabling the control with a stated reason |
+
+### Tier C cached read set (exhaustive — do not extend without a decision)
+
+- my inbox
+- my projects list
+- recently-viewed project detail (bounded: recent N, size cap, oldest-first eviction)
+- today's and this week's appointments
+
+Never cached: staff directory, entity/CRM directory, any money document, any admin surface,
+anything cross-tenant. Every cached surface renders an "as of <time>" stamp, and a stale
+banner past threshold.
+
+### Tier A allow-list (exhaustive)
+
+- quick capture (already built)
+- clinical notes and clinical findings
+- photo / scan uploads
+- appointment status ticks
+- production stage moves
+- messages
+
+All append-only. No offline edit of a row another person may be editing concurrently.
+
+### Online-only list (blocked offline, with a visible reason)
+
+Invoices, receipts, credit notes, credit-lot voiding; provisioning, assignments, roles,
+modules, Circles; restore and exports; impersonation. Copy: *"Needs a connection: money and
+access changes are never queued."*
+
+---
+
+## 2. The intents contract
+
+Every offline write is an **intent**, not a row. An intent is:
+
+```
+id              uuid   client-generated, the idempotency key
+supersedes      uuid   null, or the id of the intent this retry replaces
+kind            text   must exist in the intent registry
+owner_user_id   uuid   stamped at enqueue time, always
+payload         jsonb  bounded (see correction 7)
+state           text   pending | confirmed | rejected
+retryable       bool   persisted column, never recomputed at render time
+attempts        int
+last_error      text
+created_at      timestamptz
+```
+
+Lifecycle: `pending` → (`confirmed` and removed from the device) or (`rejected` and moved to
+the rejected store, visible to its owner only).
+
+Replay always goes through the *same* server function the online path uses. There is no
+offline-only endpoint, and no client-side permission decision anywhere.
+
+---
+
+## 3. Already built (build on these, do not duplicate)
+
+- `public/manifest.json` + head links in `src/routes/__root.tsx` — the app is installable.
+  There is no service worker yet, so it installs but does not open offline.
+- `src/hooks/useConnectionStatus.tsx` — probe-confirmed online/offline signal, already
+  hardened against false "offline" states from preview iframes, VPNs and captive portals.
+- `src/lib/capture-offline.ts` + `src/components/quick-capture/CaptureQueueBadge.tsx` — a
+  working IndexedDB queue that replays through the normal save path and shows
+  "N waiting to upload". This is the pattern to generalise; the capture queue must be
+  **migrated onto** the general outbox, not left running alongside it.
+- `src/hooks/useDraftAutosave.ts`, `src/lib/prefetch.ts` — become materially more useful
+  once Tier C reads are cached.
+
+Note the gap the current capture queue has relative to section 5: it has no
+`owner_user_id`, no `supersedes`, no persisted `retryable`, no payload cap, and it deletes
+on a bare insert success rather than a verified read-back. Migrating it onto the outbox is
+what closes those.
+
+---
+
+## 4. Service worker rules
+
+Generated with `vite-plugin-pwa` (`generateSW`). Never hand-written.
+
+- Registration only from one guarded wrapper module; refuses in dev, in an iframe, and on
+  any Lovable preview host; supports `?sw=off` to unregister.
+- `injectRegister: null`, `devOptions.enabled: false`, `registerType: "autoUpdate"`,
+  worker served at `/sw.js`.
+- HTML navigations: `NetworkFirst`. Never cache-first.
+- `CacheFirst` only for same-origin hashed build assets.
+- **Never cached, must be excluded explicitly:** `/lovable/*`, `/api/*`, `/_serverFn/*`,
+  the Supabase origin, `/~oauth`, and every public share-link route
+  (`/p/*`, `/phase/*`, `/journey/*`, `/report/*`, `/b/*`, `/book/*`, `/estimate/*`,
+  `/snap/*`, `/v/*`, `/kiosk`).
+- Versioned cache, skip-waiting on deploy, explicit "update available — reload" prompt.
+
+### Build guard (fourth guard — required)
+
+The service worker is code we do not write and do not review, and it can fail silently at
+runtime with nothing failing at build. This has already happened once: a stringified
+`urlPattern` referenced a build-time array that did not exist at runtime, the never-cache
+matcher threw, and API plus share-link traffic fell through the worker entirely — which
+made a "nothing is cached" check pass **for the wrong reason**.
+
+`scripts/lint-service-worker.mjs` must therefore, against the *emitted* `dist/sw.js`:
+
+1. assert the file exists and is non-empty;
+2. assert every never-cache pattern above appears in the emitted worker;
+3. assert no `urlPattern` references an identifier that is not defined inside the emitted
+   worker (this is the exact defect above);
+4. assert navigation handling is `NetworkFirst` and no HTML route uses `CacheFirst`;
+5. fail the build on any miss, with a baseline that cannot be raised without an explicit
+   `--allow-regression --reason "..."` flag, matching the other guards.
+
+A runtime smoke check ("nothing cached") is not a substitute: it passes when the matcher
+throws.
+
+---
+
+## 5. THE EIGHT CORRECTIONS — binding
+
+These are the defects the earlier implementation shipped. Each is a requirement.
+
+1. **Rejected store needs `owner_user_id` stamping and per-user filtering.** Without it, one
+   user's rejected intents appear in another user's tray on a shared device, and a rejected
+   payload leaks content across accounts.
+2. **A retry mints a NEW id with `supersedes`, never reuses the burned id.** Reusing the id
+   collides with the server-side idempotency record from the failed attempt, so the retry is
+   silently discarded as a duplicate and the work is lost with no error.
+3. **An unconfirmed write returns `pending`, not `rejected`.** Timeout, offline, or an
+   ambiguous response means *unknown*, not failed. Marking it rejected either loses a write
+   that actually landed or produces a duplicate when the user retries.
+4. **Read-back verifies `patient_id` and `created_by`, not mere existence.** "A row exists"
+   is not proof the *intended* row landed — the earlier version confirmed against existence
+   and confirmed writes that had attached to the wrong project.
+5. **Intent finalisation is a `SECURITY DEFINER` RPC; direct `UPDATE` on the intent table is
+   restricted to `service_role`.** If clients can update state, a client can mark its own
+   rejected intent confirmed, and the queue stops being a record of truth.
+6. **`retryable` is persisted as a column.** Deriving it at render time from the last error
+   string means the tray's buttons change behaviour between reloads and after a code change.
+7. **Payload byte cap and batch cap, both enforced.** No cap means one oversized capture
+   blocks the queue head forever (the existing capture flush stops on first failure) and a
+   large batch times out as a unit, so nothing ever drains.
+8. **The intent registry carries REQUIRED columns, not only allowed ones.** An allow-list
+   alone accepts an intent missing a mandatory field; it then fails server-side on every
+   replay and lands in the rejected store as a permanent, unfixable item.
+
+---
+
+## 6. Risks and mitigations (summary)
+
+| Risk | Mitigation |
+| --- | --- |
+| Cached page read as current | "as of" stamp everywhere; stale banner; money/access never cached |
+| Revoked access still on device | cache keyed per user; cleared on sign-out and on any role/assignment/Circle change; reconnect always revalidates |
+| Silent write loss | outbox survives reload; deletes only on verified read-back (correction 4); pending count in header; rejects visible with the server's reason |
+| Duplicate documents | idempotency key per intent, enforced server-side; corrections 2 and 3 |
+| Conflicts | allow-list append-only by construction |
+| Stale worker serving old code | versioned cache, skip-waiting, update prompt, guard in §4 |
+| Phone storage pressure | bounded read cache; blobs live in the outbox only until replayed |
+| Quiet access regression during the build | existing guards plus a parity snapshot around any turn touching access |
+
+---
+
+## 7. Build order
+
+1. Tier C foundation — service worker + guard (§4) + update prompt + offline banner wired to
+   `useConnectionStatus`. Proof: airplane mode, app still opens.
+2. Tier C read cache — the exhaustive set in §1, with "as of" stamps and teardown rules.
+3. Tier A outbox — intents table + registry + finalisation RPC, all eight corrections in the
+   first cut, capture queue migrated onto it.
+4. Tier A allow-list, one surface per turn. Each proved by writing offline, reconnecting, and
+   confirming exactly one row landed with the right `patient_id`.
+
+Stop point if credits run short: after step 2 plus the existing capture queue. That already
+delivers most of the daily benefit.
