@@ -1,10 +1,14 @@
 /**
  * upload-limits — one place that defines what may be uploaded to each bucket.
  *
- * Supabase bucket-level `file_size_limit` / `allowed_mime_types` cannot be set
- * from a migration in this environment, so the same rules are enforced in code
- * on every upload path. Server-side paths (companion links, aligner confirm)
- * enforce the *same* table, so an anonymous caller cannot bypass the UI check.
+ * As of 2026-08-19 the SAME rules are also set at the storage layer on all six
+ * buckets (`file_size_limit` + `allowed_mime_types`), so a direct API call that
+ * skips this table is still refused by storage. This table exists to fail fast
+ * and with a readable message BEFORE any bytes transfer; storage is the
+ * backstop. Keep the two in step — this table must never be more permissive
+ * than the bucket. Uploads above ~6 MB go through `resumable-upload.ts`, whose
+ * creation request declares size and type, so storage rejects an oversize file
+ * up front rather than after the whole transfer.
  *
  * Limits apply to new uploads only — existing files are untouched.
  */
