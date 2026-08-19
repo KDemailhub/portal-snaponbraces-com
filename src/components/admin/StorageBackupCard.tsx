@@ -254,6 +254,8 @@ export default function StorageBackupCard() {
           Clinical PDFs, radiographs, scans and 3D files live in storage, not in the database, and are
           not part of the full backup ZIP. Build the manifest, then copy the files to a folder on this
           machine. Files are fetched straight from storage by this browser and hashed as they arrive.
+          Re-running into the same folder resumes: objects already written whose SHA-256 still matches
+          are skipped, so an interrupted run only costs the objects it had not reached.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -301,6 +303,7 @@ export default function StorageBackupCard() {
             <Progress value={pct} />
             <p className="text-xs text-muted-foreground">
               {done} / {manifest.total_objects} objects · {fmt(bytesDone)} copied
+              {skipped > 0 ? ` · ${skipped} already present (skipped)` : ''}
               {elapsed !== null ? ` · finished in ${(elapsed / 1000).toFixed(1)}s` : ''}
             </p>
           </div>
