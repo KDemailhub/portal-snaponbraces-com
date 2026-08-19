@@ -1,82 +1,98 @@
-# CRM Tenant Scoping — one boundary, three parts
+# Scope the staff directory (`profiles`) — the second half of the boundary
 
-Today, measured live: `settings_entities` has a `SELECT` policy `USING (true)`, so every
-authenticated login reads all 16 entity records including emails. `case_requests` has
-`Staff can read case requests` with `USING (has_role(sales) OR has_role(customer_agent) OR
-has_role(coordinator))` — no row predicate at all, so all 28 inquiries are visible to those
-roles regardless of any org, assignment or Circle link. The Inquiry funnel is a plain
-`select status from case_requests` and inherits whatever those policies allow, which is why
-a 0-project login sees the full funnel.
+Measured live before writing this:
+
+- `profiles` SELECT policies today: `Users can read own profile (user_id = auth.uid())`,
+  `Admin can read all profiles (has_role(admin))`, and
+  `Authenticated can read staff directory USING (is_internal = true)` — the last one is the leak.
+- `is_internal`: 6 true, 14 false. So the "7 profiles" every non-admin sees is those 6 plus self.
+- `profiles_public` is `security_invoker=true` over `profiles`, exposing
+  `user_id, display_name, clinic_name, thumbnail_url, is_internal` (no email).
+
+## The four known readers — what actually breaks
+
+1. **The `profiles` policy itself** — replaced. This is the change.
+2. **`profiles_public` (security_invoker)** — this is the real blast radius, larger than the ask
+   implies. 20 call sites read it purely to turn an actor id into a name: appointments,
+   dashboard, patient detail, expenses, patient portal, notes ledger, edit history, record
+   history, mentions in CommunicationHub, procedure execution, treatment plan options,
+   `UserMultiPicker`, `CirclesTab`. Scoping the base table alone would silently turn out-of-scope
+   actor names into "Unknown" across all of them.
+3. **`TeamManagement.tsx:86-87`** — reads `profiles` with `.neq('is_internal', false)`. That filter
+   becomes meaningless once the policy stops keying on `is_internal`; the row set becomes
+   whatever RLS allows. The route is already `settings.administer`-gated, so in practice admins
+   and org leads.
+4. **test-world (`test-world.server.ts:81`)** — sets `is_internal: false` on the 14 ZZ TEST
+   accounts. Once the policy no longer reads `is_internal`, that flag stops hiding them; they are
+   hidden or shown by the same scoping rule as everyone else. The column stays (it still marks
+   internal staff vs external contacts), it just stops being a security control.
+
+**Recipient picker:** `Messages.tsx:86` (`loadProfiles`) reads `profiles_public`, so a naive scoping
+would empty the picker for a stranded user. `message_platform_admins()` and
+`reachable_admin_count()` are both SECURITY DEFINER and read `profiles` internally, so the Zero
+Access Panel "Message the administrator" path is unaffected by any policy change — that is proven
+by their definitions, and will be re-proven live.
 
 ## What gets built
 
-### (a) Entity read predicate — `public.can_read_entity(_user, _entity)`
-One SECURITY DEFINER, STABLE helper, `search_path = public`, so all four surfaces share one
-definition (Rule: one definition of visibility). An entity is readable when any of:
+### 1. `public.can_read_profile(_viewer uuid, _target uuid)`
+SECURITY DEFINER, STABLE, `search_path = public` — same shape as `can_read_entity`, reusing its
+branches rather than inventing a second vocabulary. True when:
 
-1. viewer is a platform admin (`has_role(uid,'admin')`) — deliberate exception, sees all 16;
-2. viewer is a live member of that entity: `entity_users` row with `removed_at IS NULL`;
-3. viewer is assigned to it: `user_assignments.assignment_entity_id = entity.id`, or a
-   name-match on `assignment_value` for the legacy text assignments, unexpired;
-4. Circle-derived: the entity is a `circle_resources` row, or the `source_entity_id` of a
-   circle, where the viewer is a `circle_members` member;
-5. same-org: `entity.org_id` is an org where the viewer has a live `entity_users` row
-   (this is what keeps org A staff seeing org A's directory and not org B's).
+1. `_viewer = _target` (own profile);
+2. `has_role(_viewer,'admin')` — platform admin sees all;
+3. the two share a live `entity_users` membership on the same entity;
+4. the two are members of entities in the same `org_id`;
+5. the two share a Circle (`circle_members.member_type='user'` on the same circle, via
+   `circle_has_member`).
 
-Then replace `Authenticated can read entities USING (true)` with
-`USING (public.can_read_entity(auth.uid(), id))`. `Admins can read entities` and
-`Admins can manage entities` stay untouched.
+Then replace `Authenticated can read staff directory` with
+`USING (public.can_read_profile(auth.uid(), user_id))`. The self and admin policies stay
+untouched, so nothing can strand a user from their own row.
 
-### Case-creation safety (the exception that must survive)
-Verified before writing the predicate: `CaseSubmission.tsx:856-863` already branches — admins
-pick from the full `settings_entities` list, non-admins pick from their **assignment-derived
-name list**, not from the table. So the picker for non-admins does not depend on the broad
-read. Two follow-ups so nothing silently degrades:
+### 2. Keep name resolution alive: `profiles_public` becomes SECURITY DEFINER, names only
+`profiles_public` is redefined with `security_invoker = false` and narrowed to
+`user_id, display_name, thumbnail_url` — `clinic_name`, `email` and `is_internal` come off the
+view. All 20 actor-name call sites keep working unchanged; the identity leak that matters
+(email, clinic affiliation, an enumerable staff list with contact details) closes on the base
+table.
 
-- `useEntityDirectory` (name → id resolution for chips and identity links) stays as-is; rows
-  the viewer cannot read simply resolve to `null` and the chip renders as text instead of a
-  link. It never blocks a save.
-- Case creation is then proven end-to-end after the change: submit a case as `test.sales`
-  through a real signed-in session and confirm the clinic/doctor/lab names resolve and the
-  row lands with the right `clinic_id`/`doctor_id`.
+This is a deliberate, stated trade-off: **display names remain resolvable platform-wide; contact
+details and the directory itself become org-scoped.** The alternative — scoping names too —
+means rewriting 20 call sites onto a definer RPC in the same turn as an access change, which
+violates the one-change-per-turn rule for access.
 
-If that proof fails, (a) is rolled back in the same turn and reported unfinished — (b) and
-(c) ship regardless.
-
-### (b) `case_requests` staff read
-Drop the unconditional role check. Replace with a scoped version: staff roles read a request
-when it is theirs (`user_id = uid`), when its patient is accessible
-(`can_access_patient`), or when its `clinic_id` / `doctor_id` / `lab_id` (falling back to the
-legacy `clinic_name` / `doctor_name` / `lab_name` text) points at an entity the viewer can
-read via `can_read_entity`. Admins keep the existing `Users can read accessible case requests`
-path, which already short-circuits on `has_role(admin)`. Insert / update / delete policies are
-not touched, so nobody loses the ability to create or edit their own inquiry.
-
-### (c) Inquiry funnel
-The funnel is one RLS-bound query, so scoping (b) scopes the funnel with no logic change. The
-footer label changes from `Filtered by RLS · live counts` to a statement that is true after the
-change — "Scoped to your organisation · live counts" — and the header keeps "Inquiry funnel".
-No relabel-to-"All inquiries" fallback needed, because it is genuinely a predicate change.
+### 3. Directory + picker surfaces
+- `TeamManagement.tsx`: drop the `.neq('is_internal', false)` security-by-filter and rely on RLS;
+  keep an explicit internal/external display filter only as a UI toggle.
+- `Messages.tsx` recipient picker: read the scoped `profiles` (not the definer view) **union** the
+  admins already exposed by `reachable_admin_count()` logic, via a new definer RPC
+  `list_message_recipients()` returning readable profiles plus non-test platform admins. This
+  guarantees the invariant the ask names: no signed-in user can end up with an empty picker.
+  If that RPC cannot be proven working in this turn, the profiles policy change is rolled back
+  in the same turn and reported unfinished.
 
 ## Verification (Turn 5 standard)
 
-1. `access_parity_take('pre_crm_scoping')` before any DDL; `post_crm_scoping` after, with
-   per-cell attribution diff.
-2. Direction check: every changed cell must move **true → false**. Any `false → true` cell
-   stops the turn and gets reported, not shipped.
-3. Measured counts per real signed-in session (server-minted tokens, same method as the last
-   pass) for `test.sales`, `test.agent`, `test.coordinator`, `test.admin` — entities visible,
-   staff profiles visible, `case_requests` visible — presented as the same table as before so
-   the numbers can be compared row by row against today's uniform 16 / 7 / 28.
-4. Case creation proof as described above, including the resolved entity ids.
-5. Platform admin re-count: must still be 16 entities and 28 requests.
+1. `access_parity_take('pre_profile_scoping')` before any DDL, `post_profile_scoping` after.
+2. Direction check per cell: any `false → true` aborts the turn and gets reported, not shipped.
+3. Measured per-login table from real signed-in sessions (`test.sales`, `test.agent`,
+   `test.coordinator`, `test.admin`, plus Dr. Kavita's real account): staff profiles visible,
+   recipient-picker options, entities visible — shown against today's uniform 7 so the numbers
+   differ by role rather than being asserted to.
+4. Stranded-user proof: sign in as an account with zero access, render the Zero Access Panel,
+   click through "Message the administrator" / "Message the administrators", and show the
+   resulting `communications` row with its admin `recipient_ids`.
+5. Actor-name spot check on a page whose actors sit outside the viewer's org (patient detail
+   history / record history) to confirm no "Unknown" regression from step 2.
 6. Guards: `lint-schema-drift`, `lint-uncapped-queries` (243), `lint-soft-delete` (77), `tsgo`.
-7. `docs/PRODUCTION-STATUS.md` updated with the measured before/after table.
+7. `docs/PRODUCTION-STATUS.md` updated with the measured before/after table and the explicit
+   names-visible / contacts-scoped trade-off.
 
 ## Technical notes
 
-- Two migrations: one creating `can_read_entity`, one swapping the two policies, so the helper
-  exists and is testable before any grant moves.
-- `profiles` visibility is **not** in scope this turn; if the staff-profile count stays at 7 for
-  every role, that is reported as a known remaining gap rather than quietly fixed.
-- `@dummy.local` entity emails are left alone (separate clean-up item).
+- Two migrations: helper first, policy + view swap second, so the predicate is testable before
+  any grant moves.
+- `is_internal` is retained as a classification column; a comment on it records that it is no
+  longer an access control.
+- `@dummy.local` entity emails remain a separate clean-up item.
