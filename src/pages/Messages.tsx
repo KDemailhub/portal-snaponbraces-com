@@ -83,7 +83,9 @@ export default function Messages() {
 
   const loadProfiles = async () => {
     const [{ data: profiles }, { data: assignments }] = await Promise.all([
-      supabase.from('profiles_public').select('user_id, display_name'),
+      // Recipient picker reads the scoped directory plus reachable platform
+      // admins, so a stranded user can always reach someone.
+      supabase.rpc('list_message_recipients'),
       supabase.from('user_assignments').select('user_id, assignment_type, assignment_value'),
     ]);
     const assignMap = new Map<string, string>();
@@ -94,8 +96,13 @@ export default function Messages() {
     });
     setAllProfiles(
       (profiles || [])
-        .filter((p): p is { user_id: string; display_name: string | null } => !!p.user_id && p.user_id !== (effectiveUserId || user?.id))
-        .map(p => ({ ...p, email: null, badge: assignMap.get(p.user_id) || '' }))
+        .filter(p => !!p.user_id && p.user_id !== (effectiveUserId || user?.id))
+        .map(p => ({
+          user_id: p.user_id,
+          display_name: p.display_name,
+          email: null,
+          badge: p.is_admin ? 'Platform administrator' : (assignMap.get(p.user_id) || ''),
+        }))
     );
   };
 
