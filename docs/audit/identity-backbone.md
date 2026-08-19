@@ -56,7 +56,36 @@ than being linked to a guess. Clearing a name clears the link.
 
 ## Turning the name fallback off
 
-1. Clear **Admin → Identity Links**.
-2. Set `app_settings.identity_name_fallback` to `false`.
-3. Re-run `select * from public.access_snapshot()` and confirm the grant count
-   is unchanged.
+**Done — 19 Aug 2026. The name branches are deleted, not merely switched off.**
+
+Backfill pass 3 (logged in `identity_backfill_log` as `pass3_noop`, reversible):
+
+- **(a) exact single match → auto-link: 0 rows.** Nothing qualified.
+- **(b) blank field, nothing to match: 30 rows** — 16 clinic, 12 lab, 2 doctor.
+  `company_name` is null on all 31 projects, so a null `company_id` is correct.
+- **(c) review queue: 2 rows**, both already open and both demo data — project
+  "Liam Hayes" with `clinic_name = "Demo Clinic"` and `doctor_name = "Dr. Demo"`.
+  No entity of any type matches either name, case- and whitespace-insensitively.
+
+All 7 `user_assignments` rows already carry `assignment_entity_id`. Measured over
+every login × project pair, the ID branch and the name branch granted the **same
+46 pairs**, so the fallback covered zero unique rows.
+
+`can_access_patient` was then rewritten without the `clinic_name` / `doctor_name` /
+`lab_name` / `company_name` comparisons, inside a transaction that took a parity
+snapshot before and after and would have rolled back on any difference:
+
+| Snapshot | Pairs | Granted | Checksum |
+| --- | --- | --- | --- |
+| `pre_fallback_delete` | 620 | 93 | `bdd245ef36dc59a801ae373898562c39` |
+| `post_fallback_delete` | 620 | 93 | `bdd245ef36dc59a801ae373898562c39` |
+
+Per-login visibility after the change: Inkd Admin 22, Pan Dental Surgery 11,
+six ZZ TEST logins 8 each, Dr. Apeksha Anand 3, testkd 1 — unchanged.
+
+Note: `can_read_entity` (the CRM/tenant-boundary predicate) never contained string
+matching; it has always been ID-, membership- and Circle-derived.
+
+`app_settings.identity_name_fallback` and `identity_name_fallback_enabled()` are now
+inert for project access. The 11 projects carrying `lab_name = "Pan Dental Surgery"`
+already had `lab_id` set; only their `clinic_name` is blank.
