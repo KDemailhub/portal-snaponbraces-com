@@ -84,7 +84,10 @@ export default function TeamManagement() {
     const { data: profiles } = await supabase
       .from('profiles')
       .select('user_id, display_name, created_at, country, timezone, is_internal')
-      .neq('is_internal', false); // internal staff only; external contacts live in the CRM
+      .limit(500);
+    // Row visibility is decided by RLS (can_read_profile): own profile, plus
+    // people sharing an entity, organisation or Circle. `is_internal` is a
+    // classification flag only and is no longer used as an access filter.
     const { data: roles } = await supabase.from('user_roles').select('user_id, role');
     const { data: assignments } = await supabase.from('user_assignments').select('*');
 

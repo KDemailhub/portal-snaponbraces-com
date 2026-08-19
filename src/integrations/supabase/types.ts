@@ -7452,25 +7452,9 @@ export type Database = {
       }
       profiles_public: {
         Row: {
-          clinic_name: string | null
           display_name: string | null
-          is_internal: boolean | null
           thumbnail_url: string | null
           user_id: string | null
-        }
-        Insert: {
-          clinic_name?: string | null
-          display_name?: string | null
-          is_internal?: boolean | null
-          thumbnail_url?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          clinic_name?: string | null
-          display_name?: string | null
-          is_internal?: boolean | null
-          thumbnail_url?: string | null
-          user_id?: string | null
         }
         Relationships: []
       }
@@ -7688,6 +7672,10 @@ export type Database = {
       }
       can_read_entity: {
         Args: { _entity: string; _user: string }
+        Returns: boolean
+      }
+      can_read_profile: {
+        Args: { _target: string; _viewer: string }
         Returns: boolean
       }
       can_use_tool: {
@@ -8058,6 +8046,14 @@ export type Database = {
         }
         Returns: Json
       }
+      list_message_recipients: {
+        Args: never
+        Returns: {
+          display_name: string
+          is_admin: boolean
+          user_id: string
+        }[]
+      }
       lock_backfill_selftest: { Args: never; Returns: Json }
       log_impersonated_action: {
         Args: {
@@ -8369,6 +8365,14 @@ export type Database = {
         Returns: string
       }
       resolve_event: { Args: { _event_id: string }; Returns: undefined }
+      resolve_profile_names: {
+        Args: never
+        Returns: {
+          display_name: string
+          thumbnail_url: string
+          user_id: string
+        }[]
+      }
       restore_blocked_for_replace: { Args: never; Returns: string[] }
       restore_schema_version: { Args: never; Returns: string }
       restore_table_order: { Args: never; Returns: string[] }
