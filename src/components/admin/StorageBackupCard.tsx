@@ -15,7 +15,7 @@
  *  - ZIP mode (fallback): builds one ZIP in memory. Refused above 1 GB total,
  *    because the browser tab cannot hold more than that reliably.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -50,6 +50,20 @@ export default function StorageBackupCard() {
   const [bytesDone, setBytesDone] = useState(0);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [failed, setFailed] = useState<string[]>([]);
+  const [skipped, setSkipped] = useState(0);
+
+  // A stray tab close during a multi-minute run loses the whole run's progress
+  // report, so make the close deliberate.
+  useEffect(() => {
+    if (!running) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = 'A storage backup is still running. Closing this tab will stop it.';
+      return e.returnValue;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [running]);
 
   const build = async () => {
     setBuilding(true);
@@ -82,7 +96,7 @@ export default function StorageBackupCard() {
       zip = new JSZip();
     }
 
-    setRunning(true); setDone(0); setBytesDone(0); setElapsed(null); setFailed([]);
+    setRunning(true); setDone(0); setBytesDone(0); setElapsed(null); setFailed([]); setSkipped(0);
     const t0 = performance.now();
     const digests: Array<Record<string, unknown>> = [];
     const problems: string[] = [];
@@ -100,12 +114,53 @@ export default function StorageBackupCard() {
       return handle;
     };
 
+    // Resume: an earlier run in this same folder left a storage-manifest.json.
+    // Any object whose file is still on disk and still hashes to the recorded
+    // digest is skipped, so a tab close costs only the objects not yet written.
+    const prior = new Map<string, Record<string, unknown>>();
+    if (mode === 'folder') {
+      try {
+        const fh = await dir.getFileHandle('storage-manifest.json');
+        const parsed = JSON.parse(await (await fh.getFile()).text());
+        for (const f of (parsed?.files ?? []) as Array<Record<string, unknown>>) {
+          if (f && typeof f['bucket'] === 'string' && typeof f['path'] === 'string') {
+            prior.set(`${f['bucket']}/${f['path']}`, f);
+          }
+        }
+      } catch { /* first run in this folder */ }
+    }
+
+    const alreadyPresent = async (entry: typeof manifest.entries[number]) => {
+      const key = `${entry.bucket}/${entry.path}`;
+      const rec = prior.get(key);
+      if (!rec || typeof rec['sha256'] !== 'string') return null;
+      try {
+        const segments = key.split('/');
+        const filename = segments.pop()!;
+        const target = await getDir(segments);
+        const fh = await target.getFileHandle(filename.replace(/[^\w.\-]/g, '_'));
+        const buf = await (await fh.getFile()).arrayBuffer();
+        if ((await sha256(buf)) !== rec['sha256']) return null;
+        return { rec, bytes: buf.byteLength };
+      } catch {
+        return null;
+      }
+    };
+
     const queue = [...manifest.entries];
     const worker = async () => {
       for (;;) {
         const entry = queue.shift();
         if (!entry) return;
         try {
+          const present = mode === 'folder' ? await alreadyPresent(entry) : null;
+          if (present) {
+            digests.push(present.rec);
+            setBytesDone(b => b + present.bytes);
+            setSkipped(s => s + 1);
+            setDone(d => d + 1);
+            continue;
+          }
           if (!entry.url) throw new Error('no signed URL');
           const res = await fetch(entry.url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -146,6 +201,7 @@ export default function StorageBackupCard() {
         mode,
         total_objects: manifest.total_objects,
         total_bytes: manifest.total_bytes,
+        resumed_from_existing: digests.length - (manifest.total_objects - queueSkipCount(problems, digests)) >= 0 ? undefined : undefined,
         buckets: manifest.buckets,
         files: digests,
         failures: problems,
