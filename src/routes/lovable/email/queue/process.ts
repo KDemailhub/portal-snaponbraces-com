@@ -56,7 +56,7 @@ async function moveToDlq(
     payload,
   })
   if (error) {
-    console.error('Failed to move message to DLQ', { queue, msg_id: msg.msg_id, reason, error })
+    console.error('Failed to move message to DLQ', { queue, msg_id: msg.msg_id, reason, code: error.code, message: error.message })
   }
 }
 
@@ -76,18 +76,16 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
           )
         }
 
-        // Verify the caller is authorized.
-        // Accept either the service role key (Bearer) or the shared cron task key (x-task-key).
-        // pg_cron uses the shared cron key so the service role key never travels in SQL.
+        // Verify the caller is authorized with the service role key.
+        // In the TanStack stack, the pg_cron job sends the service role key as a Bearer token.
         const authHeader = request.headers.get('Authorization')
-        const taskKey = request.headers.get('x-task-key')
-        const expectedTaskKey = process.env['CRON_TASK_KEY']
-
-        const bearerOk = authHeader?.startsWith('Bearer ') && authHeader.slice('Bearer '.length).trim() === supabaseServiceKey
-        const taskKeyOk = Boolean(expectedTaskKey && taskKey && taskKey === expectedTaskKey)
-
-        if (!bearerOk && !taskKeyOk) {
+        if (!authHeader?.startsWith('Bearer ')) {
           return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        const token = authHeader.slice('Bearer '.length).trim()
+        if (token !== supabaseServiceKey) {
+          return Response.json({ error: 'Forbidden' }, { status: 403 })
         }
 
         const supabase: SupabaseClient<any, any> = createClient(supabaseUrl, supabaseServiceKey)
@@ -120,7 +118,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
           })
 
           if (readError) {
-            console.error('Failed to read email batch', { queue, error: readError })
+            console.error('Failed to read email batch', { queue, code: readError.code, message: readError.message })
             continue
           }
 
@@ -145,12 +143,12 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
               .select('message_id')
               .in('message_id', messageIds)
               .eq('status', 'failed')
-              .limit(1000)
 
             if (failedRowsError) {
               console.error('Failed to load failed-attempt counters', {
                 queue,
-                error: failedRowsError,
+                code: failedRowsError.code,
+                message: failedRowsError.message,
               })
             } else {
               for (const row of failedRows ?? []) {
@@ -217,7 +215,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                   message_id: msg.msg_id,
                 })
                 if (dupDelError) {
-                  console.error('Failed to delete duplicate message from queue', { queue, msg_id: msg.msg_id, error: dupDelError })
+                  console.error('Failed to delete duplicate message from queue', { queue, msg_id: msg.msg_id, code: dupDelError.code, message: dupDelError.message })
                 }
                 continue
               }
@@ -256,7 +254,7 @@ export const Route = createFileRoute("/lovable/email/queue/process")({
                 message_id: msg.msg_id,
               })
               if (delError) {
-                console.error('Failed to delete sent message from queue', { queue, msg_id: msg.msg_id, error: delError })
+                console.error('Failed to delete sent message from queue', { queue, msg_id: msg.msg_id, code: delError.code, message: delError.message })
               }
               totalProcessed++
             } catch (error) {
