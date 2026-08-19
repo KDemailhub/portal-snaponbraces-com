@@ -162,8 +162,10 @@ that already exist.
 
 - Offline writes go through existing `createServerFn` paths; no new anonymous endpoints,
   no client-side permission decisions.
-- Service worker must exclude `/lovable/*`, `/api/*` and any authenticated data response
-  from caching; cache the shell and static assets only.
+- Service worker excludes `/lovable/*`, `/api/*` and any authenticated data response;
+  shell and static assets only, versioned cache with an explicit update prompt.
+- The read cache is TanStack Query persistence keyed by user id, not a mirrored database —
+  no client-side permission evaluation anywhere.
 - Idempotency: client-generated UUID per queued action, enforced server-side by a unique
   constraint or advisory lock, matching the receipt path already in place.
 - Any turn touching access takes a parity snapshot before and after and aborts on any
