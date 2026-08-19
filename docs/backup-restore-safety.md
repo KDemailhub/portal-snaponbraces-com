@@ -69,10 +69,18 @@ transaction:
 
 ## Known limits — read before relying on this
 
-- **Storage objects are not covered.** Asset *binaries* are never exported or
-  restored; only the `assets` rows with their `file_url` paths. Mirror the
-  storage bucket separately. Both the manifest and the restore result carry
-  `covers_storage_objects: false` so this is never implied.
+- **Storage objects are covered by a separate action, not by this ZIP.** The
+  database ZIP still carries `covers_storage_objects: false`. Admin → Backup &
+  Restore → *Storage backup (files)* is the path for binaries: the server lists
+  every object in every bucket and returns metadata plus a 6-hour signed URL per
+  object; the browser fetches each object straight from storage, computes its
+  SHA-256, writes it to a folder you pick (or a ZIP under 1 GB), and saves
+  `storage-manifest.json` with path, bucket, size, digest, content type and the
+  referencing row where one is known. File bytes never pass through a server
+  response. Restore of binaries is manual re-upload — there is no automated
+  storage restore.
+  Measured 2026-08-19: 189 objects / 293 MB — 22.6 s to build the manifest,
+  88.6 s to fetch and hash, 111 s wall total at 4 concurrent fetches.
 - **Auth users are not covered.** `profiles` and `user_roles` rows can be
   restored, but the underlying login records cannot. A restore into an empty
   project produces rows without logins.
