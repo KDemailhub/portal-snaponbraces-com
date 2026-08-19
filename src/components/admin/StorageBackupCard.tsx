@@ -15,7 +15,7 @@
  *  - ZIP mode (fallback): builds one ZIP in memory. Refused above 1 GB total,
  *    because the browser tab cannot hold more than that reliably.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -50,6 +50,20 @@ export default function StorageBackupCard() {
   const [bytesDone, setBytesDone] = useState(0);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [failed, setFailed] = useState<string[]>([]);
+  const [skipped, setSkipped] = useState(0);
+
+  // A stray tab close during a multi-minute run loses the whole run's progress
+  // report, so make the close deliberate.
+  useEffect(() => {
+    if (!running) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = 'A storage backup is still running. Closing this tab will stop it.';
+      return e.returnValue;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [running]);
 
   const build = async () => {
     setBuilding(true);
@@ -82,10 +96,11 @@ export default function StorageBackupCard() {
       zip = new JSZip();
     }
 
-    setRunning(true); setDone(0); setBytesDone(0); setElapsed(null); setFailed([]);
+    setRunning(true); setDone(0); setBytesDone(0); setElapsed(null); setFailed([]); setSkipped(0);
     const t0 = performance.now();
     const digests: Array<Record<string, unknown>> = [];
     const problems: string[] = [];
+    let reused = 0;
     const dirCache = new Map<string, any>();
 
     const getDir = async (segments: string[]) => {
@@ -100,12 +115,57 @@ export default function StorageBackupCard() {
       return handle;
     };
 
+    // Resume: an earlier run in this same folder left a storage-manifest.json.
+    // Any object whose file is still on disk and still hashes to the recorded
+    // digest is skipped, so a tab close costs only the objects not yet written.
+    const prior = new Map<string, Record<string, unknown>>();
+    if (mode === 'folder') {
+      try {
+        const fh = await dir.getFileHandle('storage-manifest.json');
+        const parsed = JSON.parse(await (await fh.getFile()).text());
+        for (const f of (parsed?.files ?? []) as Array<Record<string, unknown>>) {
+          if (f && typeof f['bucket'] === 'string' && typeof f['path'] === 'string') {
+            prior.set(`${f['bucket']}/${f['path']}`, f);
+          }
+        }
+      } catch { /* first run in this folder */ }
+      if (prior.size) {
+        toast.info(`Earlier run found in this folder — ${prior.size} of ${manifest.total_objects} objects will be verified and skipped if unchanged.`);
+      }
+    }
+
+    const alreadyPresent = async (entry: typeof manifest.entries[number]) => {
+      const key = `${entry.bucket}/${entry.path}`;
+      const rec = prior.get(key);
+      if (!rec || typeof rec['sha256'] !== 'string') return null;
+      try {
+        const segments = key.split('/');
+        const filename = segments.pop()!;
+        const target = await getDir(segments);
+        const fh = await target.getFileHandle(filename.replace(/[^\w.\-]/g, '_'));
+        const buf = await (await fh.getFile()).arrayBuffer();
+        if ((await sha256(buf)) !== rec['sha256']) return null;
+        return { rec, bytes: buf.byteLength };
+      } catch {
+        return null;
+      }
+    };
+
     const queue = [...manifest.entries];
     const worker = async () => {
       for (;;) {
         const entry = queue.shift();
         if (!entry) return;
         try {
+          const present = mode === 'folder' ? await alreadyPresent(entry) : null;
+          if (present) {
+            digests.push(present.rec);
+            setBytesDone(b => b + present.bytes);
+            reused += 1;
+            setSkipped(s => s + 1);
+            setDone(d => d + 1);
+            continue;
+          }
           if (!entry.url) throw new Error('no signed URL');
           const res = await fetch(entry.url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -146,6 +206,8 @@ export default function StorageBackupCard() {
         mode,
         total_objects: manifest.total_objects,
         total_bytes: manifest.total_bytes,
+        resumed_from_existing: reused,
+        newly_fetched: digests.length - reused,
         buckets: manifest.buckets,
         files: digests,
         failures: problems,
@@ -171,6 +233,7 @@ export default function StorageBackupCard() {
       setElapsed(Math.round(ms));
       setFailed(problems);
       if (problems.length) toast.warning(`${problems.length} object(s) could not be copied — see the list below.`);
+      else if (reused) toast.success(`Resumed — ${reused} of ${manifest.total_objects} already present, ${digests.length - reused} fetched, ${(ms / 1000).toFixed(1)}s`);
       else toast.success(`Copied ${digests.length} objects in ${(ms / 1000).toFixed(1)}s`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Storage backup failed');
@@ -191,6 +254,8 @@ export default function StorageBackupCard() {
           Clinical PDFs, radiographs, scans and 3D files live in storage, not in the database, and are
           not part of the full backup ZIP. Build the manifest, then copy the files to a folder on this
           machine. Files are fetched straight from storage by this browser and hashed as they arrive.
+          Re-running into the same folder resumes: objects already written whose SHA-256 still matches
+          are skipped, so an interrupted run only costs the objects it had not reached.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -238,6 +303,7 @@ export default function StorageBackupCard() {
             <Progress value={pct} />
             <p className="text-xs text-muted-foreground">
               {done} / {manifest.total_objects} objects · {fmt(bytesDone)} copied
+              {skipped > 0 ? ` · ${skipped} already present (skipped)` : ''}
               {elapsed !== null ? ` · finished in ${(elapsed / 1000).toFixed(1)}s` : ''}
             </p>
           </div>
