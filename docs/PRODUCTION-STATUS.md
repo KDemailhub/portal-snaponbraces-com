@@ -153,12 +153,12 @@ permissions deny by default, module gating cannot be bypassed by URL, provisioni
 atomic and refuses to create a person who can see nothing, restore can no longer destroy
 a table, and email delivery is now managed and verified.
 
-What still blocks "at scale" is operational, not architectural: financial documents are
-re-keyed by hand, storage has no backup, soft-delete semantics differ table to table,
-and a handful of notification rules/templates are dormant. None of those lose the database
-— but the first loses money, the second loses images permanently, and the third is how a
-deleted record reappears in front of the wrong person. Close items 1, 4 and 5 from
-section 3 before onboarding a second clinic.
+What still blocks "at scale" is operational, not architectural. Re-derived 19 Aug 2026:
+financial re-keying and soft-delete semantics are now closed; storage still has no backup,
+59 templates are dormant, 35 emails are dead-lettered, and 6 procedures are unattributed.
+None of those lose the database — but the first loses images permanently and the last makes
+every contribution figure wrong the moment a rate card is switched on. Close items 1 and 4
+from section 3 before onboarding a second clinic, and treat item 6 as a standing check.
 
 ## Email delivery — CLOSED (18 Aug 2026)
 
