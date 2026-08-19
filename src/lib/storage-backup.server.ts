@@ -106,9 +106,9 @@ async function buildReferenceIndex(): Promise<Map<string, { table: string; id: s
 
   const { data: sections } = await supabaseAdmin
     .from('plan_sections')
-    .select('id, file_url, title')
+    .select('id, file_url, caption')
     .limit(20000);
-  for (const s of sections ?? []) add((s as any).file_url, 'case-files', 'plan_sections', (s as any).id, (s as any).title ?? null);
+  for (const s of sections ?? []) add((s as any).file_url, 'case-files', 'plan_sections', (s as any).id, (s as any).caption ?? null);
 
   return index;
 }
