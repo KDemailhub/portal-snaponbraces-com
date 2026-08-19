@@ -87,3 +87,41 @@ transaction:
 - **Redacted columns stay null** after a restore (see above).
 - **Schema drift is fatal, deliberately.** A backup taken before a migration
   cannot be restored after it. Keep a fresh export alongside any risky change.
+
+## Behaviour at large totals
+
+The manifest is O(objects), not O(bytes) — signed URLs only, so a 5 GB set costs
+the same server call as a 300 MB one. What changes is the fetch:
+
+| total | folder mode | ZIP mode |
+| --- | --- | --- |
+| 293 MB (today, 189 objects) | 111 s measured | works |
+| ~1 GB | fine, one file in memory at a time | at the ceiling; refused above 1 GB |
+| 5 GB | ~26 min at the measured 3.2 MB/s, ~70 min on a 10 Mbit clinic line; within the 6 h URL life | refused |
+
+Folder mode is the only supported path above 1 GB, and needs Chrome or Edge.
+Closing the tab mid-run leaves the already-written files on disk but restarts
+the run (per-file skip-if-present is not implemented). Individual failures are
+listed rather than aborting the set, and `storage-manifest.json` records them.
+
+## Storage-layer upload limits (2026-08-19)
+
+App-code limits in `src/lib/upload-limits.ts` are now mirrored on the buckets
+themselves, so a direct API call cannot bypass them:
+
+| bucket | cap | notes |
+| --- | --- | --- |
+| case-files | 200 MB | STL/PLY/OBJ/3MF/DAE, DICOM, ZIP/TAR/GZ, RAW (CR2/DNG), images, docs, A/V, plus `application/octet-stream` for unlabelled scanner exports |
+| patient-portal-photos | 50 MB | images + TIFF/DNG |
+| kb-assets / tools | 25 MB | images + documents (tools also archives) |
+| product-images | 10 MB | images |
+| branding | 5 MB | images + icons |
+
+Proven live: 6 MB PNG into `branding` → 413 `EntityTooLarge`; `text/plain` into
+`product-images` → 415 `InvalidMimeType`; `model/stl` and `application/dicom`
+into `case-files` → 200.
+
+Uploads above ~6 MB go through `src/lib/resumable-upload.ts` (TUS). The creation
+request declares size and content type, so an oversize or wrong-type file is
+refused **before** the bytes transfer, and a dropped connection resumes instead
+of restarting.

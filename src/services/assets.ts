@@ -13,6 +13,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { assertUpload } from '@/lib/upload-limits';
+import { uploadFile } from '@/lib/resumable-upload';
 
 export type AssetContextType =
   | 'message' | 'plan' | 'patient' | 'invoice'
@@ -107,10 +108,9 @@ export async function uploadAsset(
   const folder = opts.folder ?? `${opts.context}/${caseId ?? user.id}`;
   const path = `${folder}/${sha}.${ext}`;
 
-  const { error: upErr } = await supabase.storage.from('case-files').upload(path, file, {
-    cacheControl: '3600', upsert: true, contentType: file.type || undefined,
-  });
-  if (upErr) throw upErr;
+  // Resumable above ~6 MB: oversize/wrong-type files are refused before the
+  // bytes transfer, and an interrupted upload resumes.
+  await uploadFile('case-files', path, file, { upsert: true, contentType: file.type || undefined });
 
   const fileUrl = path;
 

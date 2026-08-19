@@ -1,10 +1,14 @@
 /**
  * upload-limits — one place that defines what may be uploaded to each bucket.
  *
- * Supabase bucket-level `file_size_limit` / `allowed_mime_types` cannot be set
- * from a migration in this environment, so the same rules are enforced in code
- * on every upload path. Server-side paths (companion links, aligner confirm)
- * enforce the *same* table, so an anonymous caller cannot bypass the UI check.
+ * As of 2026-08-19 the SAME rules are also set at the storage layer on all six
+ * buckets (`file_size_limit` + `allowed_mime_types`), so a direct API call that
+ * skips this table is still refused by storage. This table exists to fail fast
+ * and with a readable message BEFORE any bytes transfer; storage is the
+ * backstop. Keep the two in step — this table must never be more permissive
+ * than the bucket. Uploads above ~6 MB go through `resumable-upload.ts`, whose
+ * creation request declares size and type, so storage rejects an oversize file
+ * up front rather than after the whole transfer.
  *
  * Limits apply to new uploads only — existing files are untouched.
  */
@@ -22,9 +26,20 @@ const DOC = [
   'application/json',
 ];
 
-const ARCHIVE = ['application/zip', 'application/x-zip-compressed'];
+const ARCHIVE = ['application/zip', 'application/x-zip-compressed', 'application/gzip', 'application/x-tar'];
 
-const SCAN_3D = ['model/stl', 'application/sla', 'model/obj', 'application/vnd.ms-pki.stl', 'application/octet-stream'];
+/** 3D scan/print formats a lab actually receives. octet-stream stays because
+ *  scanners and DICOM exporters frequently send files with no type at all. */
+const SCAN_3D = [
+  'model/stl', 'application/sla', 'model/obj', 'application/vnd.ms-pki.stl',
+  'model/ply', 'application/ply',
+  'model/3mf', 'application/vnd.ms-package.3dmanufacturing-3dmodel+xml',
+  'model/vnd.collada+xml',
+  'application/octet-stream',
+];
+
+/** CBCT and radiography exports. */
+const DICOM = ['application/dicom', 'application/dicom+json', 'image/dicom', 'image/dicom-rle'];
 
 const MEDIA = [
   'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg',
@@ -43,10 +58,14 @@ export interface BucketPolicy {
 }
 
 export const BUCKET_POLICIES: Record<string, BucketPolicy> = {
-  'patient-portal-photos': { maxBytes: 15 * MB, mimes: IMAGE, label: 'patient photo' },
+  'patient-portal-photos': { maxBytes: 50 * MB, mimes: [...IMAGE, 'image/tiff', 'image/x-adobe-dng'], label: 'patient photo' },
   'case-files': {
-    maxBytes: 50 * MB,
-    mimes: [...IMAGE, 'image/tiff', 'image/bmp', 'image/svg+xml', ...DOC, ...ARCHIVE, ...SCAN_3D, ...MEDIA],
+    maxBytes: 200 * MB,
+    mimes: [
+      ...IMAGE, 'image/tiff', 'image/bmp', 'image/svg+xml',
+      'image/cr2', 'image/x-canon-cr2', 'image/x-adobe-dng',
+      ...DOC, ...ARCHIVE, ...SCAN_3D, ...DICOM, ...MEDIA,
+    ],
     label: 'case file',
   },
   'product-images': { maxBytes: 10 * MB, mimes: [...IMAGE, 'image/svg+xml'], label: 'product image' },

@@ -12,6 +12,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { assertUpload } from '@/lib/upload-limits';
+import { uploadFile } from '@/lib/resumable-upload';
 
 export interface MessageAttachment {
   asset_id: string;
@@ -76,12 +77,9 @@ export async function uploadMessageAttachment(
   const folder = opts.caseId ? `messages/${opts.caseId}` : `messages/global`;
   const path = `${folder}/${sha}.${ext}`;
 
-  const { error: upErr } = await supabase.storage.from('case-files').upload(path, file, {
-    cacheControl: '3600',
-    upsert: true,
-    contentType: file.type || undefined,
-  });
-  if (upErr) throw upErr;
+  // Large files go resumable so an oversize/wrong-type file is refused before
+  // the bytes transfer, and a dropped connection resumes.
+  await uploadFile('case-files', path, file, { upsert: true, contentType: file.type || undefined });
 
   // Build a signed URL just so the assets row has a working file_url; consumers
   // re-sign on demand via useAssetUrl.
