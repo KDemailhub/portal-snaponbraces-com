@@ -12,6 +12,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { assertUpload } from '@/lib/upload-limits';
+import { uploadFile } from '@/lib/resumable-upload';
 
 export interface MessageAttachment {
   asset_id: string;
