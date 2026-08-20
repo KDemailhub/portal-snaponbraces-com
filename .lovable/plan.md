@@ -1,172 +1,26 @@
-# Where you are, and how to spend 5 + 15 credits
+# Tier C, Step 1 — App-shell service worker (honesty, not capability)
 
-## Honest read of the current state
+Goal: a clinician in a dead zone sees a legible "you are offline" app instead of a white screen. No data caching, no outbox, no background sync. One turn.
 
-The application is published, the sender domain is configured in this workspace, and the
-hard-risk work is closed: deny-by-default permissions, one shared definition of project
-visibility, tenant-scoped CRM and staff directory, atomic provisioning, safe restore,
-locked settled invoices, verified email delivery, and three build guards (schema drift,
-uncapped queries, soft-delete).
+## What gets built
 
-Two corrections before we plan, because planning on false state is how the earlier
-"completion reports" went wrong:
+1. **Generated, versioned worker** — `vite-plugin-pwa` in `generateSW` mode emitting `/sw.js`. Only the app shell and same-origin hashed build assets are precached. Nothing else.
+2. **Guarded registration wrapper** — one module, the only registrar. Refuses to register in dev, inside an iframe, on Lovable preview hosts, and when the URL carries `?sw=off` (kill switch, which also unregisters). `injectRegister: null`, `devOptions.enabled: false`.
+3. **Never-cache list, written as self-contained regex literals** — every runtime-caching `urlPattern` is a standalone `RegExp` literal so it survives Workbox stringification. No shared arrays, no helper functions, no closure variables inside a `urlPattern`. Denied paths: `/api/*`, `/lovable/*`, server-function calls (`/_serverFn/*`), the Supabase origin, `/auth`, `/kiosk`, `/~oauth`, and all share routes: `/p`, `/b`, `/book`, `/estimate`, `/report`, `/journey`, `/phase`, `/snap`, `/v`. A revoked share link can never replay from cache because those paths are excluded from both the precache manifest and the navigation fallback, so the worker does not answer them at all — the request goes to network or fails.
+4. **HTML: network-first with shell fallback** — SSR HTML is always fetched from the network first, so a signed-in user always gets fresh server-rendered markup and per-user data never lands in a cache bucket. Only when the network fails does the worker serve the precached shell document, which boots the client router and renders the offline banner. Because the shell is the unauthenticated skeleton, a fallback render shows chrome plus the offline state, never another user's SSR payload.
+5. **No silent swap** — `registerType` update flow with `skipWaiting: false`; a waiting worker surfaces a small "A new version is available — Reload" prompt. Nothing changes under a clinician mid-form.
+6. **Offline banner** — reuse the existing `useConnectionStatus` probe (already verified-probe based) and the existing `ConnectionPill`; extend it to a persistent, non-blocking offline strip while offline, since offline is now a supported state rather than a transient blip.
+7. **Mutating buttons refuse offline** — `SubmitButton` gains an offline check in the same place the view-as read-only refusal already lives, so all call sites inherit it: `notPermitted` with reason "You're offline — this change can't be saved until you're back online." No queuing implied, because there is no outbox yet.
+8. **Build guard (part of this turn)** — `scripts/lint-service-worker.mjs` runs after build and asserts against the emitted `dist` worker: (a) every expected deny pattern is present as a literal regex source string; (b) the file contains no reference to a build-time identifier such as `NEVER_CACHE`; (c) no `urlPattern` is a stringified function body referencing a free variable; (d) HTML routing is `NetworkFirst`. Added to the `build` and `lint` scripts, failing the build on violation.
 
-- `docs/PRODUCTION-STATUS.md` section 3 is stale. It still lists plan→estimate,
-  procedure→invoice and soft-delete convention as open; all three were built and verified
-  in later turns. Anything read off that section today is misleading.
-- There is no `docs/local-first.md` in this workspace, even though project memory
-  references a Tier A/B/C spec with eight outstanding corrections. The only offline code
-  that actually exists is `src/lib/capture-offline.ts` — one IndexedDB queue for quick
-  capture. There is no service worker, no app manifest, no general outbox, no sync engine.
-  So "offline-first is integrated" is not a small finish; it is a new subsystem.
+## Verification, stated as mechanism
 
-Genuinely still open: storage/binary backup (a bucket loss is unrecoverable), dormant
-notification templates/reaction rules, six unattributed procedure records (which block
-rate-card activation), and the retained test world.
+- **Guard passes because** the patterns are asserted as literal text in the emitted bytes — the exact failure mode of the previous attempt (an array that existed at build time and not at runtime) is what check (b) forbids by name.
+- **Share links do not replay because** the worker has no route matching them: shown by grepping the emitted worker for the deny sources plus a runtime check that `caches.keys()` holds only the precache bucket and that no share URL appears in `cache.keys()` after visiting one.
+- **Offline test uses a socket-destroying proxy**, not devtools offline mode: the app is loaded through a local proxy which is then killed, because devtools emulated offline does not apply to worker-initiated fetches and would prove nothing. Expected observation: shell renders, offline strip visible, submit buttons locked with the reason, no white screen.
+- **Update prompt proven** by building twice with a changed asset and observing a waiting worker plus the reload prompt, with the old worker still controlling the page.
+- **Parity/guards**: existing guards (uncapped-queries 243, soft-delete, schema-drift) must remain unchanged; no SQL and no data changes in this turn.
 
-## Offline: combine A and C — yes, and that is the right answer
+## Explicit non-goals
 
-A and C are not rival options; they are the two halves of one design. C is the read half
-(the app opens and shows what you last saw), A is the write half (a short allow-list of
-safe actions queue and replay). Together they give you "works in a room with no signal"
-without B's danger, because no permission decision and no money document moves off the
-server. B stays off the table: an offline client cannot evaluate RLS and cannot hold a
-database lock, and mirroring a slice of the database would mean re-implementing the access
-model client-side — in a system whose access rules changed several times this month.
-
-What already exists here, verified, so we extend it rather than build beside it:
-
-- `public/manifest.json` with icons, shortcuts and standalone display, linked from
-  `__root.tsx` — the app is already installable. There is no service worker yet, so it
-  installs but does not open offline.
-- `src/hooks/useConnectionStatus.tsx` — probe-confirmed online/offline signal, already
-  hardened against false "offline" states.
-- `src/lib/capture-offline.ts` + `CaptureQueueBadge.tsx` — a working IndexedDB queue that
-  replays through the normal save path and shows "N waiting to upload". This is the
-  pattern to generalise, not to duplicate.
-- `src/hooks/useDraftAutosave.ts` and `src/lib/prefetch.ts` — draft and prefetch behaviour
-  that gets considerably more useful once reads are cached.
-
-### The combined shape, in three tiers
-
-**Tier C — read offline (all users).** A versioned service worker caches the app shell and
-static assets so the app boots with no network. On top of that, a small explicit set of
-"my work" queries is persisted per user: my inbox, my projects list, recently-viewed
-project detail, today's and this week's appointments. Every cached surface is stamped
-"as of <time>" so nobody mistakes it for live truth. Nothing cross-tenant, no staff or
-entity directories, no money documents.
-
-**Tier A — write offline (short allow-list).** Append-only, low-conflict actions only:
-quick capture (built), clinical notes and findings, photo/scan uploads, appointment status
-ticks, production stage moves, and messages. Each queues with a client-generated
-idempotency key, replays through the same server path the online flow uses — so RLS stays
-the referee — and only leaves the queue once the server confirms.
-
-**Tier "online only" — deliberately blocked offline.** Invoices, receipts, credit notes,
-lot voiding; provisioning, assignments, roles, modules, Circles; restore and exports;
-impersonation. Offline, these controls disable with a plain reason — "Needs a connection:
-money and access changes are never queued" — instead of failing silently.
-
-### Implications, risks, mitigations
-
-- *A cached page read as current* → "as of" stamp on every cached surface, a stale banner
-  past a threshold, and money/access surfaces never cached at all.
-- *Revoked access still visible on a device* → cache keyed per user, cleared on sign-out
-  and on any role/assignment/Circle change; nothing cross-tenant stored; reconnect always
-  revalidates.
-- *Silent write loss* → outbox survives reload, deletes only on confirmation, shows a
-  pending count, and parks permanent rejections in a visible "needs attention" tray with
-  the server's own reason.
-- *Duplicate documents on replay* → idempotency key per queued action enforced
-  server-side, matching the advisory-lock discipline already used on receipts, plus the
-  existing `useSubmitGuard`.
-- *Conflicts* → the allow-list is append-only by construction; no offline edit of a row
-  another person may be editing.
-- *A stale service worker serving old code* → versioned cache, skip-waiting on deploy, and
-  an "update available — reload" prompt.
-- *Storage pressure on a phone* → bounded cache (recent N projects, size cap, oldest-first
-  eviction); blobs live in the outbox only until replayed.
-- *A quiet access regression while this lands* → existing guards plus a parity snapshot
-  around any turn that touches access.
-
-Benefit, concretely: chairside and lab-floor staff stop losing work when signal drops, the
-app opens instantly from the home screen, and every screen feels faster because reads come
-from cache first.
-
-## Recommended sequence for 5 credits here, 15 after migration
-
-Spend the remaining credits in this workspace only on things that must be true before a
-move, then do the build work where the budget is.
-
-### In this workspace (~4 turns, 1 held in reserve)
-
-1. **Truth pass.** Rewrite `PRODUCTION-STATUS.md` section 3 from live SQL so the next
-   workspace starts from facts, and write `docs/local-first.md` as the actual spec (tiers,
-   allowed offline actions, idempotency rules, replay/failure UX).
-2. **Storage backup.** The one remaining catastrophic gap: a manifest + export path for
-   clinical binaries, so scans and signed PDFs survive a bucket loss.
-3. **Migration readiness.** Capture a parity snapshot and an invariant baseline (RLS
-   coverage, search_path coverage, locked-invoice count, reconciliation drift, guard
-   baselines) so the same checks can be re-run after the move and diffed to zero.
-4. Reserve.
-
-### After migration, in the 15-credit workspace
-
-5. **Re-verify after the move** — run the guards and self-tests, diff against the baseline
-   from step 3, and re-provision the sender domain and queue last (email is the final step,
-   as you said; nothing else depends on it).
-6. **Tier C foundation** — versioned service worker (shell and static assets only, never
-   `/lovable/*`, `/api/*` or authenticated data responses), update prompt, and the offline
-   banner wired to the existing `useConnectionStatus`. Proof: airplane mode, app still opens.
-7. **Tier C read cache** — persist the explicit "my work" query set per user, with "as of"
-   stamps, stale banners, and cache teardown on sign-out and on any access change. Proof:
-   offline, inbox and a recent project still render, correctly stamped.
-8. **Tier A outbox** — generalise `capture-offline.ts` into one durable queue with
-   idempotency keys, retry/backoff, pending count and a failed tray; migrate the existing
-   capture queue onto it rather than leaving two queues.
-9. **Tier A allow-list, one surface per turn** — notes and findings, then photos, then
-   appointment status and stage moves. Each proved by writing offline, reconnecting, and
-   confirming exactly one row landed. In the same turns, online-only controls disable with
-   a stated reason.
-10. **Close the dormant notification templates and reaction rules**, so the system stops
-   looking more automated than it is.
-11. **Resolve the six unattributed procedures**, then rate cards become safe to activate.
-12. **Remove the test world** when you are done using it internally, and re-run the
-    stranded-login and scoping checks.
-13. Reserve for fallout.
-
-Tier A step 9 is the only part that scales with surfaces, so it is where you stop when
-credits run low — Tiers C plus quick capture already deliver most of the daily benefit.
-That is roughly 4 turns here and 9 there, leaving slack in both.
-
-## Easy wins that improve daily work without new risk
-
-These are presentation-and-wiring only, so they cannot create access or money defects:
-
-- **A single "needs my attention" surface** built from work already in the database:
-  unbilled procedures, unquoted plan options, stranded accounts, failed emails, pending
-  outbox items. Every one of these registers exists; they are just in different places.
-- **Consistent chip behaviour** — you already have the resolver; the win is that every
-  chip everywhere either navigates or explains why it cannot.
-- **Admin: one provisioning path**, with "projects visible" beside every person and the
-  zero-grant confirmation — mostly built; the remaining work is removing the older
-  read-only surfaces that still tempt people into the wrong flow.
-- **Keyboard-first search across projects, people and documents**, which removes most
-  navigation clicks for power users.
-- **Print/export parity** so every money document prints identically from every surface.
-
-Each is one turn or less, and none of them adds a redundant path — they consolidate paths
-that already exist.
-
-## Technical notes
-
-- Offline writes go through existing `createServerFn` paths; no new anonymous endpoints,
-  no client-side permission decisions.
-- Service worker excludes `/lovable/*`, `/api/*` and any authenticated data response;
-  shell and static assets only, versioned cache with an explicit update prompt.
-- The read cache is TanStack Query persistence keyed by user id, not a mirrored database —
-  no client-side permission evaluation anywhere.
-- Idempotency: client-generated UUID per queued action, enforced server-side by a unique
-  constraint or advisory lock, matching the receipt path already in place.
-- Any turn touching access takes a parity snapshot before and after and aborts on any
-  `false → true` cell.
+No API/data caching, no IndexedDB outbox, no background sync, no offline reads of "my work" — those are later Tier C/A steps in `docs/local-first.md`. Offline behaviour exists only in the published app, not in the Lovable editor preview.
