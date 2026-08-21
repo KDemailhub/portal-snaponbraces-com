@@ -140,7 +140,8 @@ export function AuthBootstrapProvider({ children }: { children: ReactNode }) {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'circle_members', filter: `user_id=eq.${effectiveUserId}` },
+        // circle_members is polymorphic — a user membership is member_id = user id.
+        { event: '*', schema: 'public', table: 'circle_members', filter: `member_id=eq.${effectiveUserId}` },
         () => { void revalidateAccessFingerprint(effectiveUserId); load(); }
       )
       .subscribe();
