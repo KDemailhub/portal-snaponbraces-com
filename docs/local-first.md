@@ -239,3 +239,84 @@ the only registrar. What ships:
   consecutive failed probes at a 20s interval, so the worker may already be
   serving from cache up to ~40s before the strip appears. Step 2 (SW as sensor)
   closes this by having the worker report a cache-fallback to the page.
+
+---
+
+## Tier C step 2 — offline read cache (built)
+
+Read-only device snapshots of a **narrow allow-list** of "my work" surfaces, so
+those screens render something when the network is gone. No outbox, no merge, no
+writes. Everything is per-user and per-access-shape.
+
+### What is cached (the allow-list — `src/lib/offline-cache-registry.ts`)
+
+| kind | param | cap | contents |
+|---|---|---|---|
+| `inbox` | `limit-N` | 1 | `get_my_inbox()` rows |
+| `projects-list` | `mine` | 1 | the caller's RLS-scoped projects + phases + plans |
+| `project-detail` | patient id | 10 (LRU) | patient row, phases, plans, plan sections, remarks, tasks |
+| `appointments-week` | week start | 3 | the plain week view: appointments, patient names, provider names |
+
+Anything not in that table is **offline-invisible by default**. Money documents
+(invoices, receipts, credit notes, estimates, expenses, ledgers), audit logs,
+the staff directory and CRM entities are excluded by rule, and Guard #7
+(`scripts/lint-offline-cache.mjs`, wired into `npm run build`) fails the build if
+a call site uses a kind that is not declared, uses a computed kind, or if a kind
+name contains a forbidden term. Calendar searches and custom ranges are never
+persisted.
+
+Every cached render carries `AsOfStamp`: *"Offline copy — shown as of
+DD/MM/YYYY HH:mm. It may have changed since."* On project detail it also says
+that billing, assets and history are not on the device.
+
+### Teardown on access change — proven, with its limit stated
+
+Each snapshot stores the writer's **access fingerprint**: SHA-256 over the
+caller's roles + `user_assignments` (type/value/expiry) + `circle_members` rows.
+
+- Boot, and every realtime event on `user_roles`, `user_assignments` or
+  `circle_members` for this user, recomputes the fingerprint from the server. Any
+  difference **wipes the whole IndexedDB store** before a screen can replay it.
+- A read whose stored fingerprint differs from the current one is refused and the
+  row is evicted, so a crash between "pointer updated" and "store wiped" still
+  fails safe.
+- Sign-out wipes the store and forgets the pointer, before the Supabase call, so
+  a failed network sign-out still leaves nothing behind.
+- A different login on the same device wipes the previous owner's snapshots.
+- Nothing is persisted before a fingerprint exists.
+
+Proof: `src/lib/offline-cache.test.ts` asserts against the raw IndexedDB store
+(not a hook return value) that removing an assignment, removing a Circle
+membership, or changing a role leaves **zero** rows. Mutation-checked: with the
+`clearOfflineCache()` call removed from `revalidateAccessFingerprint`, exactly
+those three tests fail; restored, all ten pass.
+
+**The limit, stated plainly.** The signal is client-side. It fires when the tab
+is open, or at next boot **while online**. A clinician whose access is revoked
+while their laptop is shut keeps the last snapshot readable until that device
+next reaches the network — at which point boot revalidation wipes it before
+render. There is no server-side push to a powered-off device; that is the
+residual risk of any device cache, and it is the reason the allow-list is narrow
+and excludes money documents. Anyone needing a harder guarantee must not enable
+offline reads for that role.
+
+### Deleted or archived projects — intended behaviour
+
+- **Server says the project is gone** (row missing on a successful read): the
+  project-detail snapshot is evicted immediately and the user is returned to the
+  list. Deletion therefore propagates on the next online visit.
+- **Server says the project is archived** (`archived_at` set): it remains
+  viewable online, but the snapshot is evicted and no new snapshot is written, so
+  it stops being offline-readable from that point.
+- **Offline**: a project deleted or archived server-side **still renders from the
+  device copy**, and the `as of` stamp is the only signal. There is no
+  offline tombstone; a device that never reconnects never learns. Reconnect
+  revalidation is the eviction mechanism.
+- The projects list snapshot is rewritten wholesale on each successful load, so a
+  removed project drops out of the list at the first successful online load.
+
+### Not changed in step 2
+
+Writes still refuse offline (`SubmitButton` shows the offline reason); the
+~40s worst-case lag before the offline strip appears stands until the sensor
+work. Neither is bundled into this step.
