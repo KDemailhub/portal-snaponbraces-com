@@ -215,7 +215,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
           <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/profile')}>
             <User className="h-4 w-4 text-primary" /> Profile
           </Button>
-          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm md:hidden" onClick={() => go('/install')}>
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/install')}>
             <Sparkles className="h-4 w-4 text-primary" /> Install App
           </Button>
           {/* Sign-out lives in the Header overflow popover to avoid duplicate UX */}
