@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useImpersonation } from '@/hooks/useImpersonation';
+import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 
 const GERUND: Record<string, string> = {
   record: 'Recording', submit: 'Submitting', approve: 'Approving', reject: 'Rejecting',
