@@ -1,5 +1,5 @@
 import BackButton from '@/components/BackButton';
-import { useEffect, useState, lazy, Suspense } from 'react';
+import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import PatientQRSticker from '@/components/PatientQRSticker';
 import CasePulse from '@/components/pulse/CasePulse';
 import OwnerChips from '@/components/OwnerChips';
@@ -63,6 +63,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from
 '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
+import { readSnapshot, saveSnapshot, evictSnapshot } from '@/lib/offline-cache';
+import AsOfStamp from '@/components/AsOfStamp';
 import { format } from 'date-fns';
 import { sanitizeSvg } from '@/lib/sanitize';
 import {
@@ -264,6 +266,23 @@ export default function PatientDetail() {
   const { filterEntities: scopeFilterEntities } = useUserScope();
   const navigate = useNavigate();
 
+  // Offline read snapshot (allow-listed kind 'project-detail', LRU-capped to 10
+  // projects per user). Clinical shape only — never money documents.
+  const [offlineAsOf, setOfflineAsOf] = useState<string | null>(null);
+  const readProjectSnapshot = useCallback(async (patientId: string) => {
+    if (!user) return null;
+    const row = await readSnapshot<any>('project-detail', patientId, user.id);
+    return row ? { ...(row.payload as any), savedAt: row.savedAt } : null;
+  }, [user]);
+  const writeProjectSnapshot = useCallback(async (patientId: string, payload: any) => {
+    if (!user) return;
+    await saveSnapshot('project-detail', patientId, user.id, payload);
+  }, [user]);
+  const evictProjectSnapshot = useCallback(async (patientId: string) => {
+    if (!user) return;
+    await evictSnapshot('project-detail', patientId, user.id);
+  }, [user]);
+
   const [patient, setPatient] = useState<PatientData | null>(null);
   const [sendToProductionPlan, setSendToProductionPlan] = useState<{ id: string; name: string; phaseId: string | null; isAligner: boolean } | null>(null);
   const [patientName, setPatientName] = useState('');
@@ -419,8 +438,38 @@ export default function PatientDetail() {
 
   const loadPatient = async (patientId: string) => {
     setLoading(true);
-    const { data: p } = await supabase.from('patients').select('*').eq('id', patientId).single();
-    if (!p) {toast.error('Case not found');navigate('/');return;}
+    const { data: p, error: pErr } = await supabase.from('patients').select('*').eq('id', patientId).maybeSingle();
+    if (!p) {
+      if (pErr) {
+        // Read failed (typically offline). Replay the clinical snapshot if we
+        // hold one; money documents are never cached, so those tabs stay empty.
+        const snap = await readProjectSnapshot(patientId);
+        if (snap) {
+          setPatient(snap.patient as any);
+          setPatientName(snap.patient?.patient_name || '');
+          setPhases(snap.phases as any[]);
+          setPlans(snap.plans as any[]);
+          setSections(snap.sections as any[]);
+          setRemarks(snap.remarks as any[]);
+          setTasks(snap.tasks as any[]);
+          setOfflineAsOf(snap.savedAt);
+          setLoading(false);
+          return;
+        }
+        toast.error('Could not load this project — you appear to be offline.');
+        setLoading(false);
+        return;
+      }
+      // Server answered and the project is gone (deleted). Evict the device copy.
+      void evictProjectSnapshot(patientId);
+      toast.error('Case not found');
+      navigate('/');
+      return;
+    }
+    setOfflineAsOf(null);
+    // Archived server-side: keep it viewable online, but never leave an offline
+    // copy of a project that has been withdrawn from the active set.
+    if (p.archived_at) void evictProjectSnapshot(patientId);
     setPatient(p);
     setPatientName(p.patient_name);
     setPatientIdLabel(p.patient_id_label || '');
@@ -549,6 +598,20 @@ export default function PatientDetail() {
     setSections(allSections);
     setRemarks(fetchedRemarkData);
     setLoading(false);
+
+    // Offline snapshot: clinical shape only — patient, phases, plans, sections,
+    // remarks, tasks. Invoices, estimates, expenses and receipts are money
+    // documents and are deliberately excluded from the allow-list.
+    if (!p.archived_at) {
+      void writeProjectSnapshot(patientId, {
+        patient: p,
+        phases: phaseData || [],
+        plans: fetchedPlanData,
+        sections: allSections,
+        remarks: fetchedRemarkData,
+        tasks: taskData || [],
+      });
+    }
 
     // Resolve renamed preset section titles in the background so legacy plans
     // (created before builder metadata existed) still render with the current
@@ -872,6 +935,14 @@ export default function PatientDetail() {
   // ==================== EXISTING PATIENT DETAIL - 4-TAB HUB ====================
   return (
     <div className="min-h-screen bg-background">
+      {offlineAsOf && (
+        <div className="container mx-auto px-4 pt-3">
+          <AsOfStamp
+            asOf={offlineAsOf}
+            note="Billing, assets and history are not stored on this device and stay empty until you reconnect."
+          />
+        </div>
+      )}
       {/* Header */}
       <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex flex-col md:flex-row md:items-center md:justify-between md:h-14 px-4 py-2 md:py-0 gap-2">

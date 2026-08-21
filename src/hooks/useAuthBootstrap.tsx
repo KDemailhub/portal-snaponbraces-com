@@ -16,6 +16,7 @@ import { useAuth } from './useAuth';
 import { useImpersonation } from './useImpersonation';
 import type { AppRole } from './useRole';
 import type { UserAssignment } from '@/lib/access-control';
+import { revalidateAccessFingerprint, enforceCacheOwner, clearOfflineCache } from '@/lib/offline-cache';
 
 interface BootstrapState {
   role: AppRole | null;
@@ -109,6 +110,19 @@ export function AuthBootstrapProvider({ children }: { children: ReactNode }) {
     load();
   }, [authLoading, load]);
 
+  // Offline read-cache teardown (Tier C step 2). Runs BEFORE any screen can
+  // replay a snapshot: a different owner on this device, or any change to the
+  // caller's role/assignment/Circle shape, wipes the cache outright.
+  useEffect(() => {
+    if (authLoading) return;
+    const uid = user?.id;
+    if (!uid) { void clearOfflineCache(); return; }
+    void (async () => {
+      await enforceCacheOwner(uid);
+      await revalidateAccessFingerprint(uid);
+    })();
+  }, [authLoading, user]);
+
   // Realtime: keep role/assignments fresh without polling.
   useEffect(() => {
     if (!effectiveUserId) return;
@@ -117,12 +131,17 @@ export function AuthBootstrapProvider({ children }: { children: ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_roles', filter: `user_id=eq.${effectiveUserId}` },
-        () => load()
+        () => { void revalidateAccessFingerprint(effectiveUserId); load(); }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_assignments', filter: `user_id=eq.${effectiveUserId}` },
-        () => load()
+        () => { void revalidateAccessFingerprint(effectiveUserId); load(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'circle_members', filter: `user_id=eq.${effectiveUserId}` },
+        () => { void revalidateAccessFingerprint(effectiveUserId); load(); }
       )
       .subscribe();
     return () => {

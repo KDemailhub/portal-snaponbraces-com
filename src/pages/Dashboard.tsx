@@ -27,6 +27,8 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import BulkImportDialog from '@/components/BulkImportDialog';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
+import { useOfflineSnapshot } from '@/hooks/useOfflineSnapshot';
+import AsOfStamp from '@/components/AsOfStamp';
 
 interface PatientRow {
   id: string;
@@ -89,6 +91,8 @@ export default function Dashboard() {
   const [dueThisWeekCount, setDueThisWeekCount] = useState(0);
   const [activityLogs, setActivityLogs] = useState<{ id: string; action: string; target_name: string; user_name: string; created_at: string; details: string }[]>([]);
   const [profileMap, setProfileMap] = useState<Record<string, string>>({});
+  const [usingOfflineCopy, setUsingOfflineCopy] = useState(false);
+  const offline = useOfflineSnapshot<{ patients: PatientRow[]; phases: PhaseRow[]; plans: PlanRow[] }>('projects-list', 'mine');
 
   // Delete confirmation dialog
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -122,12 +126,30 @@ export default function Dashboard() {
       .order('created_at', { ascending: false })
       .limit(500);
 
-    if (error) { toast.error('Failed to load cases'); setLoading(false); return; }
+    if (error) {
+      // Offline / failed read: replay the last snapshot of this user's own
+      // project list rather than showing an empty screen. Read-only; the
+      // AsOfStamp is the reader's only signal that this is a device copy.
+      if (offline.cached) {
+        setPatients(offline.cached.patients as PatientRow[]);
+        setPhases(offline.cached.phases as PhaseRow[]);
+        setPlans(offline.cached.plans as PlanRow[]);
+        setUsingOfflineCopy(true);
+        setLoading(false);
+        return;
+      }
+      toast.error('Failed to load cases');
+      setLoading(false);
+      return;
+    }
+    setUsingOfflineCopy(false);
 
     // RBAC: filter patients for non-admin users
     const scopedPatients = isAdmin ? (patientData || []) : (patientData || []).filter(p => canAccessPatient(p));
     setPatients(scopedPatients);
 
+    let phasesForCache: PhaseRow[] = [];
+    let plansForCache: PlanRow[] = [];
     if (scopedPatients.length > 0) {
       const patientIds = scopedPatients.map(p => p.id);
       const { data: phaseData } = await supabase
@@ -138,6 +160,7 @@ export default function Dashboard() {
         .order('phase_order')
         .limit(2000);
       setPhases(phaseData || []);
+      phasesForCache = (phaseData || []) as PhaseRow[];
 
       if (phaseData && phaseData.length > 0) {
         const phaseIds = phaseData.map(ph => ph.id);
@@ -149,8 +172,12 @@ export default function Dashboard() {
           .order('sort_order')
           .limit(2000);
         setPlans(planData || []);
+        plansForCache = (planData || []) as PlanRow[];
       }
     }
+    // Persist the scoped project list for offline reading (allow-listed kind).
+    offline.remember({ patients: scopedPatients as PatientRow[], phases: phasesForCache, plans: plansForCache });
+
     // Fetch KPI data — windowed and bounded to keep payload small.
     const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
     const [{ count: pendingCount }, { data: invoiceData }, { data: caseData }] = await Promise.all([
@@ -192,7 +219,7 @@ export default function Dashboard() {
     setActivityLogs(combined);
 
     setLoading(false);
-  }, [isAdmin, effectiveUserId, user, canAccessPatient]);
+  }, [isAdmin, effectiveUserId, user, canAccessPatient, offline.remember, offline.cached]);
 
   useEffect(() => { if (!scopeLoading) fetchData(); }, [scopeLoading, fetchData]);
 
@@ -515,6 +542,9 @@ export default function Dashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8 space-y-5">
+        {usingOfflineCopy && (
+          <AsOfStamp asOf={offline.asOf} note="Counts and new projects will refresh when you reconnect." />
+        )}
         {/* Agentic Command Center banner — entry point to the Fluidic Workspace */}
         <Card
           className="relative overflow-hidden cursor-pointer border-primary/30 bg-gradient-to-r from-primary/5 via-background to-accent/5 hover:border-primary/60 hover:shadow-lg transition-all group"

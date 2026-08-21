@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useOfflineSnapshot } from '@/hooks/useOfflineSnapshot';
 
 export type InboxSource =
   | 'journey_step'
@@ -32,6 +33,8 @@ export interface InboxItem {
 
 export function useInbox(limit = 100) {
   const { user } = useAuth();
+  // Offline snapshot of the caller's own inbox (allow-listed kind 'inbox').
+  const offline = useOfflineSnapshot<InboxItem[]>('inbox', `limit-${limit}`);
   const qc = useQueryClient();
   // Unique per hook instance — two mounted consumers must not share one channel
   // name, otherwise the second .on() lands after .subscribe() and throws
@@ -63,15 +66,26 @@ export function useInbox(limit = 100) {
     };
   }, [user, qc]);
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ['inbox', user?.id, limit],
     enabled: !!user,
     staleTime: 30_000,
     refetchInterval: 60_000,
     queryFn: async (): Promise<InboxItem[]> => {
       const { data, error } = await supabase.rpc('get_my_inbox', { _limit: limit });
-      if (error) throw error;
-      return (data ?? []) as InboxItem[];
+      if (error) {
+        // Offline: fall back to the last snapshot rather than an empty inbox.
+        if (offline.cached) return offline.cached;
+        throw error;
+      }
+      const rows = (data ?? []) as InboxItem[];
+      offline.remember(rows);
+      return rows;
     },
   });
+
+  /** True when the rows on screen came from the device snapshot, not the wire. */
+  const isOfflineCopy = query.isError === false && query.isFetched && !!offline.asOf && query.isPaused === true;
+
+  return Object.assign(query, { offlineAsOf: offline.asOf, isOfflineCopy });
 }
