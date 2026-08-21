@@ -82,6 +82,18 @@ export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProp
       notPermittedReason = `Read-only while viewing as ${impersonatedUserName ?? 'another user'} — use "Allow writes" in the banner first.`;
     }
 
+    // Offline refusal. There is NO outbox yet (Tier C step 1 caches the app
+    // shell only), so a mutating click offline would silently fail — refuse it
+    // with a plain reason instead.
+    // COPY NOTE: when the Tier A outbox lands (docs/local-first.md §7 step 4)
+    // this sentence becomes false and MUST be re-worded to "saved on this
+    // device and sent when you reconnect".
+    const online = useConnectionStatus();
+    if (!online && !notPermitted) {
+      notPermitted = true;
+      notPermittedReason = "You're offline — this change can't be saved until you're back online.";
+    }
+
     const idle = labelText(children);
     const busyText = stage || busyLabel || (idle ? toPresentTense(idle) : 'Working…');
 
