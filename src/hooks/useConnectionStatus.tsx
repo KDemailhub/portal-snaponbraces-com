@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /**
- * Verified connectivity.
+ * Verified connectivity — ONE shared probe for the whole app.
  *
  * `navigator.onLine` produces false "offline" states (preview iframes, service
  * workers, VPNs, captive portals) and sometimes never fires the matching
@@ -9,6 +9,9 @@ import { useEffect, useRef, useState } from 'react';
  * We therefore treat the browser signal as a *hint* and confirm with a cheap
  * same-origin reachability probe: offline is only declared after two
  * consecutive failed probes, and recovery is automatic on the first success.
+ *
+ * The store is module-level on purpose: `SubmitButton` now reads connectivity,
+ * and a per-component interval would mean one probe per rendered button.
  */
 const PROBE_URL = '/favicon.ico';
 const PROBE_INTERVAL_MS = 20_000;
@@ -30,45 +33,57 @@ async function probe(): Promise<boolean> {
   }
 }
 
+let online = true;
+let failures = 0;
+let started = false;
+const listeners = new Set<(v: boolean) => void>();
+
+function set(v: boolean) {
+  if (online === v) return;
+  online = v;
+  listeners.forEach((l) => l(v));
+}
+
+async function check() {
+  const ok = await probe();
+  if (ok) {
+    failures = 0;
+    set(true);
+    return;
+  }
+  failures += 1;
+  if (failures >= FAILURES_BEFORE_OFFLINE) set(false);
+}
+
+/** Callable from anywhere that has a stronger signal than the timer (e.g. a failed fetch). */
+export function recheckConnection() {
+  void check();
+}
+
+function start() {
+  if (started || typeof window === 'undefined') return;
+  started = true;
+
+  // Browser hints only *trigger* a verification, they never decide alone.
+  window.addEventListener('online', () => { failures = 0; set(true); void check(); });
+  window.addEventListener('offline', () => { void check(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void check();
+  });
+  setInterval(() => { if (document.visibilityState === 'visible') void check(); }, PROBE_INTERVAL_MS);
+
+  if (!navigator.onLine) void check();
+}
+
 export function useConnectionStatus() {
-  const [online, setOnline] = useState(true);
-  const failures = useRef(0);
+  const [value, setValue] = useState(online);
 
   useEffect(() => {
-    let cancelled = false;
-
-    const check = async () => {
-      const ok = await probe();
-      if (cancelled) return;
-      if (ok) {
-        failures.current = 0;
-        setOnline(true);
-        return;
-      }
-      failures.current += 1;
-      if (failures.current >= FAILURES_BEFORE_OFFLINE) setOnline(false);
-    };
-
-    // Browser hints only *trigger* a verification, they never decide alone.
-    const onUp = () => { failures.current = 0; setOnline(true); void check(); };
-    const onDown = () => { void check(); };
-    const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
-
-    window.addEventListener('online', onUp);
-    window.addEventListener('offline', onDown);
-    document.addEventListener('visibilitychange', onVisible);
-    const id = setInterval(() => { if (document.visibilityState === 'visible') void check(); }, PROBE_INTERVAL_MS);
-
-    if (typeof navigator !== 'undefined' && !navigator.onLine) void check();
-
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-      window.removeEventListener('online', onUp);
-      window.removeEventListener('offline', onDown);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    start();
+    listeners.add(setValue);
+    setValue(online);
+    return () => { listeners.delete(setValue); };
   }, []);
 
-  return online;
+  return value;
 }
