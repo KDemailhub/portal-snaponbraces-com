@@ -47,10 +47,15 @@ export default function ConnectionPill() {
       )}
       role="status"
       aria-live="polite"
-      title={online ? 'Back online' : 'Offline — changes will sync when reconnected'}
+      title={
+        online
+          ? 'Back online'
+          : 'Offline — you can keep reading; saving is unavailable until you reconnect'
+      }
     >
       {online ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-      {!collapsed && (online ? 'Back online' : 'Offline — changes sync on reconnect')}
+      {!collapsed &&
+        (online ? 'Back online' : "Offline — you can read, but changes can't be saved")}
     </div>
   );
 }
