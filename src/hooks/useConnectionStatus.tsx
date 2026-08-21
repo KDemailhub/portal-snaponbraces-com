@@ -30,7 +30,7 @@ export type ConnectionState = 'online' | 'degraded' | 'offline';
 /** NetworkOnly in the worker. Never make this a cacheable path. */
 export const PROBE_URL = '/api/public/ping';
 const PROBE_TIMEOUT_MS = 4_000;
-const PROBE_INTERVAL_MS = 20_000;
+const PROBE_INTERVAL_MS = 10_000;
 /** While not healthy, re-probe fast so recovery is not 20s late either. */
 const PROBE_INTERVAL_UNHEALTHY_MS = 5_000;
 /** A degraded state with no further signal decays back to online. */
@@ -108,12 +108,6 @@ async function check() {
 /** Callable from anywhere that has a stronger signal than the timer. */
 export function recheckConnection() { void check(); }
 
-function workerControls(): boolean {
-  return typeof navigator !== 'undefined'
-    && 'serviceWorker' in navigator
-    && !!navigator.serviceWorker.controller;
-}
-
 function start() {
   if (started || typeof window === 'undefined') return;
   started = true;
@@ -147,13 +141,17 @@ function start() {
   // 3. The fallback probe. When the worker controls the page it is the sensor and
   //    the probe only runs on the slow tick, as a liveness backstop; unserviced,
   //    the probe IS the sensor and runs on the fast tick until healthy.
+  //    The probe keeps running even when the worker controls the page, because a
+  //    sensor only sees traffic that happens: an IDLE tab makes no requests, so
+  //    without a heartbeat a dropped network would go unnoticed until the user's
+  //    next action. The probe is that heartbeat AND the traffic the worker
+  //    observes, which is why it must stay NetworkOnly.
   const tick = () => {
     if (document.visibilityState !== 'visible') return;
-    if (workerControls() && state === 'online') return; // the worker has better evidence
     void check();
   };
   setInterval(tick, PROBE_INTERVAL_UNHEALTHY_MS);
-  setInterval(() => { if (document.visibilityState === 'visible') void check(); }, PROBE_INTERVAL_MS);
+  setInterval(tick, PROBE_INTERVAL_MS);
 
   if (!navigator.onLine) void check();
 }
