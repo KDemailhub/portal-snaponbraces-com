@@ -197,3 +197,45 @@ These are the defects the earlier implementation shipped. Each is a requirement.
 
 Stop point if credits run short: after step 2 plus the existing capture queue. That already
 delivers most of the daily benefit.
+
+## Tier C step 1 — app-shell service worker (built)
+
+Generated with `vite-plugin-pwa` in `generateSW` mode; `src/lib/sw-register.ts` is
+the only registrar. What ships:
+
+- Precache: hashed build assets from `dist/client` plus one `additionalManifestEntries`
+  entry for `/`, fetched by the worker at install time. The worker has no access to
+  the localStorage session, so that cached document is always the *unauthenticated*
+  server render — a shared operatory machine cannot replay another clinician's SSR
+  payload.
+- `navigateFallback` is explicitly `null`. vite-plugin-pwa defaults it to
+  `index.html`, which does not exist in an SSR build; `createHandlerBoundToURL`
+  would throw during install and the whole worker would fail. It is also
+  registered *before* runtime routes, which would have made HTML cache-first.
+- HTML navigations: `NetworkFirst` (`inkd-html-v1`, 5s timeout). Never cached:
+  `/api/*`, `/lovable/*`, `/_serverFn/*`, `/~oauth`, `/auth`, `/kiosk` and every
+  share route (`/p /b /book /estimate /report /journey /phase /snap /v`) — a
+  revoked link can never replay from cache.
+- Updates: `registerType: "prompt"`, `skipWaiting: false`. New code takes over only
+  when the clinician clicks Reload in `ServiceWorkerUpdatePrompt`.
+- Guard #6 `scripts/lint-service-worker.mjs` runs after `vite build` and asserts
+  against the emitted bytes: (a) worker exists, (b) no build-time identifier
+  survives in a pattern, (c) no undeclared identifier referenced from any pattern,
+  (d) every deny fragment present, (e) HTML is NetworkFirst,
+  (f) worker is emitted into the served `dist/client` dir with a precached `/`,
+  (g) no NavigationRoute bound to a URL absent from the precache manifest.
+
+### Known limits of step 1
+
+- **No data caching and no outbox.** Offline, the shell opens and previously
+  visited routes render from `inkd-html-v1`; a route never visited on that device
+  still fails. Data comes from the network only.
+- **Mutations are refused offline.** `SubmitButton` sets `notPermitted` with
+  "You're offline — this change can't be saved until you're back online."
+  **This copy becomes false when the Tier A outbox lands (step 4)** and must be
+  re-worded then to "saved on this device and sent when you reconnect", with the
+  refusal narrowed to intents that are not queueable.
+- **Offline detection lags.** `useConnectionStatus` declares offline only after two
+  consecutive failed probes at a 20s interval, so the worker may already be
+  serving from cache up to ~40s before the strip appears. Step 2 (SW as sensor)
+  closes this by having the worker report a cache-fallback to the page.

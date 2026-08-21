@@ -18,9 +18,11 @@ export default function ConnectionPill() {
     if (!online) {
       wasOfflineRef.current = true;
       setVisible(true);
+      // Offline is now a SUPPORTED state (the app shell opens without signal),
+      // so the indicator stays visible for the whole offline stretch rather
+      // than collapsing away — it is the only cue that saves are refused.
       setCollapsed(false);
-      const t = setTimeout(() => setCollapsed(true), 6000);
-      return () => clearTimeout(t);
+      return;
     }
     if (wasOfflineRef.current) {
       setVisible(true);
@@ -45,10 +47,15 @@ export default function ConnectionPill() {
       )}
       role="status"
       aria-live="polite"
-      title={online ? 'Back online' : 'Offline — changes will sync when reconnected'}
+      title={
+        online
+          ? 'Back online'
+          : 'Offline — you can keep reading; saving is unavailable until you reconnect'
+      }
     >
       {online ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-      {!collapsed && (online ? 'Back online' : 'Offline — changes sync on reconnect')}
+      {!collapsed &&
+        (online ? 'Back online' : "Offline — you can read, but changes can't be saved")}
     </div>
   );
 }

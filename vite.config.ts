@@ -30,31 +30,33 @@ const pwaPlugin = VitePWA({
   devOptions: { enabled: false },
   filename: "sw.js",
   manifest: false, // public/manifest.json is hand-maintained
+  // The client bundle (what the browser actually gets served) is dist/client.
+  // Emitting into dist/ instead produced "client/assets/..." precache URLs and a
+  // worker that was never served at /sw.js.
+  outDir: "dist/client",
   workbox: {
     // App shell + hashed build assets only.
+    globDirectory: "dist/client",
     globPatterns: ["**/*.{js,css,ico,png,svg,woff2}"],
     skipWaiting: false,
     clientsClaim: false,
     cleanupOutdatedCaches: true,
-    navigateFallback: "/",
-    // Never answer these navigations from the worker at all.
-    navigateFallbackDenylist: [
-      /^\/api\//,
-      /^\/lovable\//,
-      /^\/_serverFn\//,
-      /^\/~oauth/,
-      /^\/auth/,
-      /^\/kiosk/,
-      /^\/p\//,
-      /^\/b\//,
-      /^\/book\//,
-      /^\/estimate\//,
-      /^\/report\//,
-      /^\/journey\//,
-      /^\/phase\//,
-      /^\/snap\//,
-      /^\/v\//,
-    ],
+    // SSR means there is no index.html to glob. This entry makes the worker
+    // FETCH "/" at install time and precache it, giving a cold offline launch a
+    // real shell document. It is fetched by the worker, which has no access to
+    // the localStorage-held session, so the cached document is always the
+    // unauthenticated server render — a shared operatory machine can never
+    // replay another clinician's SSR payload.
+    additionalManifestEntries: [{ url: "/", revision: `shell-${Date.now()}` }],
+    ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^source$/],
+    // vite-plugin-pwa defaults navigateFallback to "index.html", which does not
+    // exist in an SSR build: createHandlerBoundToURL would throw during install
+    // and the whole worker would fail to activate. Explicitly off.
+    navigateFallback: null as unknown as undefined,
+    // No navigateFallback: Workbox registers that route FIRST and serves it from
+    // the precache, which would make every HTML navigation cache-first and hide
+    // fresh server-rendered markup. Navigations go through the NetworkFirst
+    // route below instead.
     runtimeCaching: [
       // HTML navigations: network-first, cached shell only as a fallback.
       {

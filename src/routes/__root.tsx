@@ -31,6 +31,7 @@ import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
 import ScrollToTop from "@/components/ScrollToTop";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ConnectionPill from "@/components/ConnectionPill";
+import ServiceWorkerUpdatePrompt from "@/components/ServiceWorkerUpdatePrompt";
 import ShortcutsOverlay from "@/components/ShortcutsOverlay";
 import FloatingDock from "@/components/FloatingDock";
 import SessionGuard from "@/components/SessionGuard";
@@ -192,6 +193,7 @@ function RootComponent() {
                             <ImpersonationBanner />
                             <RelationalPreviewDrawer />
                             <ConnectionPill />
+                            <ServiceWorkerUpdatePrompt />
                             <ShortcutsOverlay />
                             <FloatingDock />
                             <Suspense fallback={<PageLoader />}>
