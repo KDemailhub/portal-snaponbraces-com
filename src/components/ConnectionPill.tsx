@@ -18,9 +18,11 @@ export default function ConnectionPill() {
     if (!online) {
       wasOfflineRef.current = true;
       setVisible(true);
+      // Offline is now a SUPPORTED state (the app shell opens without signal),
+      // so the indicator stays visible for the whole offline stretch rather
+      // than collapsing away — it is the only cue that saves are refused.
       setCollapsed(false);
-      const t = setTimeout(() => setCollapsed(true), 6000);
-      return () => clearTimeout(t);
+      return;
     }
     if (wasOfflineRef.current) {
       setVisible(true);
