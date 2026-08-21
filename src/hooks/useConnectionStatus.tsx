@@ -150,8 +150,13 @@ function start() {
     if (document.visibilityState !== 'visible') return;
     void check();
   };
-  setInterval(tick, PROBE_INTERVAL_UNHEALTHY_MS);
-  setInterval(tick, PROBE_INTERVAL_MS);
+  let beat = 0;
+  setInterval(() => {
+    beat += 1;
+    // 5s while unhealthy (recovery must not be late either), 10s when healthy.
+    const every = state === 'online' ? PROBE_INTERVAL_MS / PROBE_INTERVAL_UNHEALTHY_MS : 1;
+    if (beat % every === 0) tick();
+  }, PROBE_INTERVAL_UNHEALTHY_MS);
 
   if (!navigator.onLine) void check();
 }
