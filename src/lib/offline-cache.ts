@@ -82,13 +82,15 @@ export async function computeAccessFingerprint(userId: string): Promise<string |
     const [roles, assignments, circles] = await Promise.all([
       supabase.from('user_roles').select('role').eq('user_id', userId).limit(50),
       supabase.from('user_assignments').select('id, assignment_type, assignment_value, expires_at').eq('user_id', userId).limit(500),
-      supabase.from('circle_members').select('circle_id, role').eq('user_id', userId).limit(500),
+      // circle_members is polymorphic: member_type/member_id, not user_id.
+      supabase.from('circle_members').select('circle_id, member_type, member_id')
+        .eq('member_type', 'user').eq('member_id', userId).limit(500),
     ]);
     if (roles.error || assignments.error || circles.error) return null;
     const parts = [
       (roles.data ?? []).map(r => r.role).sort().join(','),
       (assignments.data ?? []).map(a => `${a.assignment_type}:${a.assignment_value ?? ''}:${a.expires_at ?? ''}`).sort().join(','),
-      (circles.data ?? []).map(c => `${c.circle_id}:${c.role ?? ''}`).sort().join(','),
+      (circles.data ?? []).map(c => `${c.circle_id}:${c.member_type}`).sort().join(','),
     ];
     return await sha256(parts.join('|'));
   } catch {
