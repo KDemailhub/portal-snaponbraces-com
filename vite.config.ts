@@ -23,7 +23,6 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
  * "nothing is cached" check passed for the wrong reason.
  * `scripts/lint-service-worker.mjs` enforces this against the emitted bytes.
  */
-const NEVER_CACHE = [/^\/api\//];
 const pwaPlugin = VitePWA({
   strategies: "generateSW",
   registerType: "prompt", // no silent swap mid-session
@@ -73,7 +72,7 @@ const pwaPlugin = VitePWA({
       },
       // Same-origin hashed build assets.
       {
-        urlPattern: (({ url }: { url: URL }) => !NEVER_CACHE.some((r) => r.test(url.pathname))) as unknown as RegExp,
+        urlPattern: /\/assets\/[^/]+\.[0-9a-f]{6,}\.(?:js|css|woff2|png|svg)$/,
         handler: "CacheFirst",
         method: "GET",
         options: {
