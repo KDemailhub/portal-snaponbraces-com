@@ -23,6 +23,7 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
  * "nothing is cached" check passed for the wrong reason.
  * `scripts/lint-service-worker.mjs` enforces this against the emitted bytes.
  */
+const FAULT_ASSET_RE = /\/assets\/.*\.js$/;
 const pwaPlugin = VitePWA({
   strategies: "generateSW",
   registerType: "prompt", // no silent swap mid-session
@@ -72,7 +73,7 @@ const pwaPlugin = VitePWA({
       },
       // Same-origin hashed build assets.
       {
-        urlPattern: /\/assets\/[^/]+\.[0-9a-f]{6,}\.(?:js|css|woff2|png|svg)$/,
+        urlPattern: FAULT_ASSET_RE,
         handler: "CacheFirst",
         method: "GET",
         options: {
