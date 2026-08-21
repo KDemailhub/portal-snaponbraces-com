@@ -23,8 +23,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const CANDIDATES = [
-  'dist/sw.js',
   'dist/client/sw.js',
+  'dist/sw.js',
   '.output/public/sw.js',
   '.nitro/dist/client/sw.js',
 ];
@@ -152,6 +152,19 @@ for (const m of src.matchAll(/(?:denylist|allowlist)\s*:\s*\[([^\]]*)\]/gi)) {
 const missing = REQUIRED_DENY_FRAGMENTS.filter((f) => !src.includes(f));
 if (missing.length) {
   failures.push(`(d) never-cache fragments missing from emitted worker: ${missing.join(', ')}`);
+}
+
+// (f) the worker must be emitted into the SERVED client dir, and the shell must
+// be precached. A "client/assets/..." precache URL means the worker was built
+// against the wrong directory and every precache request 404s at install.
+if (/url:\s*"client\//.test(src)) {
+  failures.push('(f) precache URLs are prefixed with "client/" — worker built against the wrong outDir');
+}
+if (!/url:\s*"\/"/.test(src)) {
+  failures.push('(f) no precached "/" shell entry — a cold offline launch would have no document to render');
+}
+if (!swPath.startsWith('dist/client/') && !swPath.startsWith('.output/public/')) {
+  failures.push(`(f) worker emitted at ${swPath}, which is not served at /sw.js`);
 }
 
 // (e) HTML routing
