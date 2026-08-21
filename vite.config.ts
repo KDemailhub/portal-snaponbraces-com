@@ -49,6 +49,10 @@ const pwaPlugin = VitePWA({
     // replay another clinician's SSR payload.
     additionalManifestEntries: [{ url: "/", revision: `shell-${Date.now()}` }],
     ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^source$/],
+    // vite-plugin-pwa defaults navigateFallback to "index.html", which does not
+    // exist in an SSR build: createHandlerBoundToURL would throw during install
+    // and the whole worker would fail to activate. Explicitly off.
+    navigateFallback: null as unknown as undefined,
     // No navigateFallback: Workbox registers that route FIRST and serves it from
     // the precache, which would make every HTML navigation cache-first and hide
     // fresh server-rendered markup. Navigations go through the NetworkFirst

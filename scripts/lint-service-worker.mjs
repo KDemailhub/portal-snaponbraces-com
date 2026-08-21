@@ -167,6 +167,16 @@ if (!swPath.startsWith('dist/client/') && !swPath.startsWith('.output/public/'))
   failures.push(`(f) worker emitted at ${swPath}, which is not served at /sw.js`);
 }
 
+// (g) A NavigationRoute bound to a URL that is not in the precache manifest
+// throws during install and kills the entire worker.
+const bound = [...src.matchAll(/createHandlerBoundToURL\("([^"]+)"\)/g)].map((m) => m[1]);
+for (const url of bound) {
+  const re = new RegExp(`url:\\s*"${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`);
+  if (!re.test(src)) {
+    failures.push(`(g) NavigationRoute bound to "${url}" which is not precached — install would throw`);
+  }
+}
+
 // (e) HTML routing
 if (!src.includes('NetworkFirst')) {
   failures.push('(e) emitted worker contains no NetworkFirst strategy — HTML must be network-first');
