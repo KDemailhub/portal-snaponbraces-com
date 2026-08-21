@@ -193,6 +193,7 @@ function RootComponent() {
                             <ImpersonationBanner />
                             <RelationalPreviewDrawer />
                             <ConnectionPill />
+                            <ServiceWorkerUpdatePrompt />
                             <ShortcutsOverlay />
                             <FloatingDock />
                             <Suspense fallback={<PageLoader />}>
