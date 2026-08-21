@@ -17,8 +17,22 @@
  * is bypassed (double tab, replayed request, script).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { reportRequestOutcome } from '@/hooks/useConnectionStatus';
 
-export function useSubmitGuard() {
+/**
+ * HARD TIMEOUT ON THE IN-FLIGHT WAIT (Tier C step 3).
+ *
+ * A dead socket rejects quickly. A HUNG request — the operatory case, where the
+ * Wi-Fi is associated but nothing traverses — never rejects at all, so a button
+ * that waits on the promise spins forever and the clinician clicks again. We cap
+ * the UI wait instead: SOFT marks the connection degraded and says so in the
+ * button, HARD stops waiting and tells the user the outcome is unknown.
+ */
+export const SOFT_WAIT_MS = 8_000;
+export const HARD_WAIT_MS = 25_000;
+
+export function useSubmitGuard(onHardTimeout?: () => void) {
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
@@ -36,13 +50,48 @@ export function useSubmitGuard() {
     if (inFlight.current) return undefined; // second click of a double-submit
     inFlight.current = true;
     setBusy(true);
+
+    let soft: ReturnType<typeof setTimeout> | undefined;
+    let hard: ReturnType<typeof setTimeout> | undefined;
+    let gaveUpWaiting = false;
+
+    soft = setTimeout(() => {
+      // Evidence from a real request, not a probe: it has not completed in time.
+      reportRequestOutcome('slow', 'submit-soft-timeout');
+      if (mounted.current) setStage('Connection is slow — still trying…');
+    }, SOFT_WAIT_MS);
+
+    const capped = new Promise<undefined>((resolve) => {
+      hard = setTimeout(() => {
+        gaveUpWaiting = true;
+        reportRequestOutcome('slow', 'submit-hard-timeout');
+        resolve(undefined);
+      }, HARD_WAIT_MS);
+    });
+
     try {
-      return await fn((s) => { if (mounted.current) setStage(s); });
+      // The handler keeps running; we stop WAITING on it. Never leave a spinner
+      // turning on a request the network will never answer.
+      const result = await Promise.race([
+        fn((s) => { if (mounted.current) setStage(s); }),
+        capped,
+      ]);
+      if (gaveUpWaiting) {
+        if (onHardTimeout) onHardTimeout();
+        else toast.warning('Still no response from the server', {
+          description: "We stopped waiting after 25 seconds. This may or may not have saved — check before trying again.",
+        });
+        return undefined;
+      }
+      reportRequestOutcome('ok', 'submit-completed');
+      return result as T;
     } finally {
+      if (soft) clearTimeout(soft);
+      if (hard) clearTimeout(hard);
       inFlight.current = false;
       if (mounted.current) { setBusy(false); setStage(null); }
     }
-  }, []);
+  }, [onHardTimeout]);
 
   return { busy, stage, run, isInFlight: () => inFlight.current };
 }

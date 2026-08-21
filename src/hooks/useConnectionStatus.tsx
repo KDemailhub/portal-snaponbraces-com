@@ -1,89 +1,179 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Verified connectivity — ONE shared probe for the whole app.
+ * THE CONNECTION SENSOR (Tier C step 3) — three states, one shared store.
  *
- * `navigator.onLine` produces false "offline" states (preview iframes, service
- * workers, VPNs, captive portals) and sometimes never fires the matching
- * `online` event — which used to leave the red pill stuck on screen forever.
- * We therefore treat the browser signal as a *hint* and confirm with a cheap
- * same-origin reachability probe: offline is only declared after two
- * consecutive failed probes, and recovery is automatic on the first success.
+ * The service worker is the sensor. It is the only party that sees what actually
+ * happened to a request: whether a NetworkFirst navigation fell back to the
+ * cached shell, whether a NetworkOnly request failed, or whether it exceeded the
+ * timeout. It postMessages `CONNECTION_SIGNAL` to every client on the FIRST such
+ * event, and posts recovery on the first success. The page never has to infer.
  *
- * The store is module-level on purpose: `SubmitButton` now reads connectivity,
- * and a per-component interval would mean one probe per rendered button.
+ * The page keeps its own probe as a FALLBACK ONLY, for the unserviced case: dev,
+ * the Lovable preview iframe, and the first load before the worker controls the
+ * page. That probe hits `/api/public/ping`, which is registered NetworkOnly in
+ * the worker — a probe a cache can answer is not a probe.
+ *
+ * States:
+ *   online   — the last real request completed
+ *   degraded — the last real request did NOT complete in time. Fires on the
+ *              FIRST event. Reads still work; saving is allowed but warned about.
+ *   offline  — a request failed outright, or a navigation fell back to cache, or
+ *              two consecutive probes failed.
+ *
+ * Previous behaviour (kept only as the unserviced fallback) needed two probes at
+ * a 20s interval to agree, leaving up to ~40s in which the user saw a cached
+ * shell, no offline strip, and enabled submit buttons.
  */
-const PROBE_URL = '/favicon.ico';
-const PROBE_INTERVAL_MS = 20_000;
-const FAILURES_BEFORE_OFFLINE = 2;
+export type ConnectionState = 'online' | 'degraded' | 'offline';
 
-async function probe(): Promise<boolean> {
+/** NetworkOnly in the worker. Never make this a cacheable path. */
+export const PROBE_URL = '/api/public/ping';
+const PROBE_TIMEOUT_MS = 4_000;
+const PROBE_INTERVAL_MS = 20_000;
+/** While not healthy, re-probe fast so recovery is not 20s late either. */
+const PROBE_INTERVAL_UNHEALTHY_MS = 5_000;
+/** A degraded state with no further signal decays back to online. */
+const DEGRADED_TTL_MS = 15_000;
+
+let state: ConnectionState = 'online';
+let lastReason: string | null = null;
+let failures = 0;
+let started = false;
+let degradeTimer: ReturnType<typeof setTimeout> | null = null;
+
+const listeners = new Set<(s: ConnectionState) => void>();
+
+function emit() {
+  listeners.forEach((l) => l(state));
+}
+
+function setState(next: ConnectionState, reason: string) {
+  lastReason = reason;
+  if (degradeTimer) { clearTimeout(degradeTimer); degradeTimer = null; }
+  // A degraded blip that is never contradicted must not stick forever: after the
+  // TTL we optimistically return to online and let the next real request decide.
+  if (next === 'degraded') {
+    degradeTimer = setTimeout(() => {
+      if (state === 'degraded') { state = 'online'; lastReason = 'degraded-ttl-expired'; emit(); }
+    }, DEGRADED_TTL_MS);
+  }
+  if (state === next) return;
+  state = next;
+  emit();
+}
+
+/** Current state without subscribing (for non-React callers). */
+export function connectionState(): ConnectionState { return state; }
+export function connectionReason(): string | null { return lastReason; }
+
+/**
+ * Report the outcome of a REAL request. This is the same class of evidence the
+ * worker uses, so callers with a stronger signal than the timer (a failed fetch,
+ * a request that blew its hard timeout) should call it.
+ */
+export function reportRequestOutcome(outcome: 'ok' | 'slow' | 'failed', reason = 'client-request') {
+  if (outcome === 'ok') { failures = 0; setState('online', reason); return; }
+  if (outcome === 'slow') { if (state === 'online') setState('degraded', reason); return; }
+  failures += 1;
+  setState('offline', reason);
+}
+
+async function probe(): Promise<'ok' | 'failed'> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 6000);
-    await fetch(`${PROBE_URL}?_p=${Date.now()}`, {
-      method: 'HEAD',
+    const res = await fetch(`${PROBE_URL}?_p=${Date.now()}`, {
+      method: 'GET',
       cache: 'no-store',
       signal: ctrl.signal,
     });
-    clearTimeout(t);
-    return true;
+    return res.ok || res.status === 204 ? 'ok' : 'failed';
   } catch {
-    return false;
+    return 'failed';
+  } finally {
+    clearTimeout(t);
   }
 }
 
-let online = true;
-let failures = 0;
-let started = false;
-const listeners = new Set<(v: boolean) => void>();
-
-function set(v: boolean) {
-  if (online === v) return;
-  online = v;
-  listeners.forEach((l) => l(v));
-}
-
+/** The unserviced fallback path: first failure => degraded, second => offline. */
 async function check() {
-  const ok = await probe();
-  if (ok) {
-    failures = 0;
-    set(true);
-    return;
-  }
+  const r = await probe();
+  if (r === 'ok') { failures = 0; setState('online', 'probe-ok'); return; }
   failures += 1;
-  if (failures >= FAILURES_BEFORE_OFFLINE) set(false);
+  if (failures === 1) setState('degraded', 'probe-failed-once');
+  else setState('offline', 'probe-failed-twice');
 }
 
-/** Callable from anywhere that has a stronger signal than the timer (e.g. a failed fetch). */
-export function recheckConnection() {
-  void check();
+/** Callable from anywhere that has a stronger signal than the timer. */
+export function recheckConnection() { void check(); }
+
+function workerControls(): boolean {
+  return typeof navigator !== 'undefined'
+    && 'serviceWorker' in navigator
+    && !!navigator.serviceWorker.controller;
 }
 
 function start() {
   if (started || typeof window === 'undefined') return;
   started = true;
 
-  // Browser hints only *trigger* a verification, they never decide alone.
-  window.addEventListener('online', () => { failures = 0; set(true); void check(); });
-  window.addEventListener('offline', () => { void check(); });
+  // 1. THE SENSOR: the worker tells us what happened, first event wins.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
+      const d = event.data as { type?: string; state?: ConnectionState; reason?: string } | null;
+      if (!d || d.type !== 'CONNECTION_SIGNAL' || !d.state) return;
+      if (d.state === 'online') { failures = 0; setState('online', d.reason ?? 'sw-ok'); return; }
+      if (d.state === 'degraded') {
+        setState('degraded', d.reason ?? 'sw-degraded');
+        // Escalate: the worker saw a real request fail or time out. A probe now
+        // decides degraded-vs-offline within one probe timeout (~4s) instead of
+        // waiting for the slow tick.
+        void check();
+        return;
+      }
+      failures = Math.max(failures, 2);
+      setState('offline', d.reason ?? 'sw-offline');
+    });
+  }
+
+  // 2. Browser hints only TRIGGER verification, they never decide alone.
+  window.addEventListener('online', () => { failures = 0; setState('online', 'browser-online'); void check(); });
+  window.addEventListener('offline', () => { setState('degraded', 'browser-offline-hint'); void check(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void check();
   });
+
+  // 3. The fallback probe. When the worker controls the page it is the sensor and
+  //    the probe only runs on the slow tick, as a liveness backstop; unserviced,
+  //    the probe IS the sensor and runs on the fast tick until healthy.
+  const tick = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (workerControls() && state === 'online') return; // the worker has better evidence
+    void check();
+  };
+  setInterval(tick, PROBE_INTERVAL_UNHEALTHY_MS);
   setInterval(() => { if (document.visibilityState === 'visible') void check(); }, PROBE_INTERVAL_MS);
 
   if (!navigator.onLine) void check();
 }
 
-export function useConnectionStatus() {
-  const [value, setValue] = useState(online);
-
+/** Tri-state connectivity. */
+export function useConnectionState(): ConnectionState {
+  const [value, setValue] = useState<ConnectionState>(state);
   useEffect(() => {
     start();
     listeners.add(setValue);
-    setValue(online);
+    setValue(state);
     return () => { listeners.delete(setValue); };
   }, []);
-
   return value;
+}
+
+/**
+ * Back-compatible boolean: "can a write reach the server at all".
+ * DEGRADED counts as usable — a slow connection is warned about, not refused.
+ */
+export function useConnectionStatus(): boolean {
+  return useConnectionState() !== 'offline';
 }

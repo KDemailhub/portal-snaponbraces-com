@@ -17,12 +17,12 @@
  *   </SubmitButton>
  */
 import * as React from 'react';
-import { Loader2, Lock } from 'lucide-react';
+import { Loader2, Lock, SignalLow } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useImpersonation } from '@/hooks/useImpersonation';
-import { useConnectionStatus } from '@/hooks/useConnectionStatus';
+import { useConnectionState } from '@/hooks/useConnectionStatus';
 
 const GERUND: Record<string, string> = {
   record: 'Recording', submit: 'Submitting', approve: 'Approving', reject: 'Rejecting',
@@ -89,11 +89,17 @@ export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProp
     // COPY NOTE: when the Tier A outbox lands (docs/local-first.md §7 step 4)
     // this sentence becomes false and MUST be re-worded to "saved on this
     // device and sent when you reconnect".
-    const online = useConnectionStatus();
-    if (!online && !notPermitted) {
+    const connection = useConnectionState();
+    if (connection === 'offline' && !notPermitted) {
       notPermitted = true;
       notPermittedReason = "You're offline — this change can't be saved until you're back online.";
     }
+    // DEGRADED is not a refusal (Tier C step 3). The last real request did not
+    // complete in time, which is not the same as no network, so the action stays
+    // available and is warned about instead. The in-flight wait is capped by
+    // useSubmitGuard's hard timeout, so this can never spin forever.
+    const degraded = connection === 'degraded' && !notPermitted;
+    const degradedReason = 'Connection is slow — this may not save. We stop waiting after 25 seconds and tell you.';
 
     const idle = labelText(children);
     const busyText = stage || busyLabel || (idle ? toPresentTense(idle) : 'Working…');
@@ -142,7 +148,7 @@ export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProp
       );
     }
 
-    return (
+    const button = (
       <Button
         ref={ref}
         {...rest}
@@ -152,6 +158,7 @@ export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProp
         disabled={disabled || isBusy}
         className={cn(
           'transition-all',
+          degraded && !isBusy && 'ring-1 ring-amber-500/60',
           isBusy && 'pointer-events-none scale-[0.98] opacity-90 ring-2 ring-ring/40 shadow-inner',
           className,
         )}
@@ -161,8 +168,23 @@ export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProp
             <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden />
             <span className="truncate">{busyText}</span>
           </span>
-        ) : children}
+        ) : (
+          <span className="flex items-center gap-2">
+            {degraded && <SignalLow className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+            <span className="truncate">{children}</span>
+          </span>
+        )}
       </Button>
+    );
+
+    if (!degraded) return button;
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex" title={degradedReason}>{button}</span>
+        </TooltipTrigger>
+        <TooltipContent>{degradedReason}</TooltipContent>
+      </Tooltip>
     );
   },
 );

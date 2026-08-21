@@ -13,7 +13,11 @@ import { fileURLToPath } from "node:url";
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Tier C step 1 — app-shell service worker only. No data caching, no outbox.
+ * Tier C step 1 — app-shell service worker. Tier C step 3 adds the CONNECTION
+ * SENSOR: the worker is the only party that sees what actually happened to a
+ * request, so it postMessages `CONNECTION_SIGNAL` to every client on fallback,
+ * failure, timeout and recovery. The page's own probe is a fallback for the
+ * unserviced case only (dev, preview, first load).
  *
  * EVERY `urlPattern` below MUST be a self-contained RegExp literal. Workbox
  * stringifies these functions/patterns into the emitted worker, so anything
@@ -58,16 +62,83 @@ const pwaPlugin = VitePWA({
     // fresh server-rendered markup. Navigations go through the NetworkFirst
     // route below instead.
     runtimeCaching: [
+      // The CONNECTION SENSOR probe. NetworkOnly, so the worker can NEVER answer
+      // it from cache — a probe that a cache can satisfy is not a probe. The
+      // worker observes the real outcome and tells every client immediately,
+      // instead of the page inferring it two 20s ticks later.
+      {
+        urlPattern: /^https?:\/\/[^/]+\/api\/public\/ping(?:\?.*)?$/,
+        handler: "NetworkOnly",
+        method: "GET",
+        options: {
+          // NO networkTimeoutSeconds here: workbox-build only permits it on
+          // NetworkFirst. The probe's own AbortController (4s, see
+          // useConnectionStatus) makes the fetch reject, which surfaces to this
+          // plugin as an error — so a HUNG probe is observed, not just a dead one.
+          plugins: [
+            {
+              // Self-contained on purpose: Workbox stringifies these bodies into
+              // the emitted worker, so they may not reference ANY build-time
+              // identifier. See scripts/lint-service-worker.mjs check (c).
+              fetchDidSucceed: async ({ response }) => {
+                const cs = await (self as any).clients.matchAll({ type: "window", includeUncontrolled: true });
+                for (const c of cs) c.postMessage({ type: "CONNECTION_SIGNAL", state: "online", reason: "probe-ok", at: Date.now() });
+                return response;
+              },
+              handlerDidError: async () => {
+                const cs = await (self as any).clients.matchAll({ type: "window", includeUncontrolled: true });
+                for (const c of cs) c.postMessage({ type: "CONNECTION_SIGNAL", state: "offline", reason: "probe-failed", at: Date.now() });
+                return undefined;
+              },
+            },
+          ],
+        },
+      },
       // HTML navigations: network-first, cached shell only as a fallback.
+      // `handlerDidError` is the moment the fallback happens — the sensor fires
+      // there, on the FIRST event, so the offline strip appears with the shell
+      // rather than up to 40s after it.
       {
         urlPattern: /^https?:\/\/[^/]+\/(?!api\/|lovable\/|_serverFn\/|~oauth|auth|kiosk|p\/|b\/|book\/|estimate\/|report\/|journey\/|phase\/|snap\/|v\/).*$/,
         handler: "NetworkFirst",
         method: "GET",
         options: {
           cacheName: "inkd-html-v1",
-          networkTimeoutSeconds: 5,
+          networkTimeoutSeconds: 4,
           expiration: { maxEntries: 20, maxAgeSeconds: 86400 },
           matchOptions: { ignoreVary: true },
+          plugins: [
+            {
+              fetchDidSucceed: async ({ response }) => {
+                const cs = await (self as any).clients.matchAll({ type: "window", includeUncontrolled: true });
+                for (const c of cs) c.postMessage({ type: "CONNECTION_SIGNAL", state: "online", reason: "nav-ok", at: Date.now() });
+                return response;
+              },
+              // FIRST evidence, instantly: the network fetch for a navigation
+              // failed or blew the 4s timeout. Degraded, not offline — the client
+              // escalates with a probe, which decides within ~4s.
+              fetchDidFail: async () => {
+                const cs = await (self as any).clients.matchAll({ type: "window", includeUncontrolled: true });
+                for (const c of cs) c.postMessage({ type: "CONNECTION_SIGNAL", state: "degraded", reason: "nav-slow-or-failed", at: Date.now() });
+              },
+              // The actual fallback-to-cache moment. In NetworkFirst this only
+              // happens when the network did not deliver, so it IS the offline
+              // signal — and it fires at the same instant the cached shell is
+              // handed to the page, which is the window step 1 left open.
+              cachedResponseWillBeUsed: async ({ cachedResponse }) => {
+                if (cachedResponse) {
+                  const cs = await (self as any).clients.matchAll({ type: "window", includeUncontrolled: true });
+                  for (const c of cs) c.postMessage({ type: "CONNECTION_SIGNAL", state: "offline", reason: "nav-fell-back-to-cache", at: Date.now() });
+                }
+                return cachedResponse;
+              },
+              handlerDidError: async () => {
+                const cs = await (self as any).clients.matchAll({ type: "window", includeUncontrolled: true });
+                for (const c of cs) c.postMessage({ type: "CONNECTION_SIGNAL", state: "offline", reason: "nav-fell-back-to-cache", at: Date.now() });
+                return undefined;
+              },
+            },
+          ],
         },
       },
       // Same-origin hashed build assets.

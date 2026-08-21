@@ -1,61 +1,71 @@
 import { useEffect, useRef, useState } from 'react';
-import { Wifi, WifiOff } from 'lucide-react';
-import { useConnectionStatus } from '@/hooks/useConnectionStatus';
+import { Wifi, WifiOff, SignalLow } from 'lucide-react';
+import { useConnectionState } from '@/hooks/useConnectionStatus';
 import { cn } from '@/lib/utils';
 
 /**
- * Connectivity indicator. Sits at the TOP centre, is click-through so it can
- * never block toolbars or dialogs underneath, and collapses to a small icon
- * after a few seconds so a long offline stretch is not a permanent banner.
+ * Connectivity indicator — THREE states (Tier C step 3).
+ *
+ * The service worker is the sensor, so this appears on the FIRST real failure
+ * rather than after two 20s probes agreed. Sits at the TOP centre, is
+ * click-through so it can never block toolbars or dialogs underneath.
+ *
+ *   offline  — reading works from the device copy, saving is refused
+ *   degraded — the last real request did not complete in time; saving allowed,
+ *              warned about, and the wait is capped
+ *   online   — shown briefly on recovery, then dismissed
  */
 export default function ConnectionPill() {
-  const online = useConnectionStatus();
+  const state = useConnectionState();
   const [visible, setVisible] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const wasOfflineRef = useRef(false);
+  const wasUnhealthyRef = useRef(false);
 
   useEffect(() => {
-    if (!online) {
-      wasOfflineRef.current = true;
+    if (state !== 'online') {
+      wasUnhealthyRef.current = true;
       setVisible(true);
-      // Offline is now a SUPPORTED state (the app shell opens without signal),
-      // so the indicator stays visible for the whole offline stretch rather
-      // than collapsing away — it is the only cue that saves are refused.
-      setCollapsed(false);
+      // Offline/degraded are SUPPORTED states, so the indicator stays for the
+      // whole stretch — it is the only cue that saves are refused or at risk.
       return;
     }
-    if (wasOfflineRef.current) {
+    if (wasUnhealthyRef.current) {
       setVisible(true);
-      setCollapsed(false);
       const t = setTimeout(() => setVisible(false), 2500);
       return () => clearTimeout(t);
     }
-  }, [online]);
+  }, [state]);
 
   if (!visible) return null;
+
+  const text =
+    state === 'offline' ? "Offline — you can read, but changes can't be saved"
+    : state === 'degraded' ? 'Connection is slow — saving may not complete'
+    : 'Back online';
+
+  const title =
+    state === 'offline' ? 'Offline — you can keep reading; saving is unavailable until you reconnect'
+    : state === 'degraded' ? 'The last request did not complete in time. You can still save, but it may not go through; we stop waiting after 25 seconds.'
+    : 'Back online';
 
   return (
     <div
       className={cn(
         'fixed top-2 left-1/2 -translate-x-1/2 z-[60] pointer-events-none',
         'flex items-center gap-1.5 rounded-full text-[11px] font-medium shadow-md border',
-        'transition-all duration-300',
-        collapsed ? 'px-2 py-1' : 'px-2.5 py-1',
-        online
-          ? 'bg-primary/10 text-primary border-primary/30'
-          : 'bg-destructive/90 text-destructive-foreground border-destructive'
+        'transition-all duration-300 px-2.5 py-1',
+        state === 'online' && 'bg-primary/10 text-primary border-primary/30',
+        state === 'degraded' && 'bg-amber-500/90 text-white border-amber-600',
+        state === 'offline' && 'bg-destructive/90 text-destructive-foreground border-destructive',
       )}
       role="status"
       aria-live="polite"
-      title={
-        online
-          ? 'Back online'
-          : 'Offline — you can keep reading; saving is unavailable until you reconnect'
-      }
+      data-connection-state={state}
+      title={title}
     >
-      {online ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-      {!collapsed &&
-        (online ? 'Back online' : "Offline — you can read, but changes can't be saved")}
+      {state === 'online' ? <Wifi className="w-3 h-3" />
+        : state === 'degraded' ? <SignalLow className="w-3 h-3" />
+        : <WifiOff className="w-3 h-3" />}
+      {text}
     </div>
   );
 }

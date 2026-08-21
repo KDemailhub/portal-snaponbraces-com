@@ -177,6 +177,36 @@ for (const url of bound) {
   }
 }
 
+// (h) THE CONNECTION SENSOR (Tier C step 3) must survive stringification.
+// Without these bytes the page silently falls back to its 20s probe pair and the
+// ~40s blind window returns — with nothing failing at build, which is exactly the
+// class of regression this guard exists for.
+const REQUIRED_SENSOR = [
+  ['CONNECTION_SIGNAL', 'the client message type'],
+  ['postMessage', 'the worker must actually tell the clients'],
+  ['NetworkOnly', 'the probe route must be NetworkOnly — a cacheable probe measures nothing'],
+  // emitted regex sources escape their slashes
+  ['api\\/public\\/ping', 'the probe path must be routed through the worker'],
+  ['handlerDidError', 'a handler that errors outright must report offline'],
+  ['cachedResponseWillBeUsed', 'the fallback-to-cache moment is where offline is detected'],
+  ['fetchDidFail', 'the failed/timed-out fetch is where degraded is detected'],
+  ['fetchDidSucceed', 'recovery must be reported too, or the strip sticks'],
+  ['includeUncontrolled', 'clients not yet controlled must still receive the signal'],
+];
+for (const [needle, why] of REQUIRED_SENSOR) {
+  if (!src.includes(needle)) {
+    failures.push(`(h) connection sensor missing "${needle}" from emitted worker — ${why}`);
+  }
+}
+// The probe must never be cached, by any route.
+if (/cacheName:\s*"[^"]*ping/.test(src)) {
+  failures.push('(h) the probe path is bound to a cacheName — it must be NetworkOnly');
+}
+// Degraded must be reachable, and it must be a distinct signal from offline.
+for (const st of ['"degraded"', '"offline"', '"online"']) {
+  if (!src.includes(st)) failures.push(`(h) sensor state ${st} absent from emitted worker`);
+}
+
 // (e) HTML routing
 if (!src.includes('NetworkFirst')) {
   failures.push('(e) emitted worker contains no NetworkFirst strategy — HTML must be network-first');
@@ -188,7 +218,7 @@ if (cacheFirstCount > 0 && !/assets/.test(src)) {
 
 console.log(`[sw-guard] ${notes.join(' | ')}`);
 if (failures.length === 0) {
-  console.log('[sw-guard] PASS — checks (a)-(e) satisfied against emitted bytes.');
+  console.log('[sw-guard] PASS — checks (a)-(h) satisfied against emitted bytes, sensor included.');
   process.exit(0);
 }
 
