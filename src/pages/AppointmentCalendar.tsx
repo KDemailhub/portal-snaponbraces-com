@@ -28,6 +28,8 @@ import { logAction } from '@/lib/audit';
 import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
 import { ExportMenu } from '@/components/ExportMenu';
+import { useOfflineSnapshot } from '@/hooks/useOfflineSnapshot';
+import AsOfStamp from '@/components/AsOfStamp';
 import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog';
 import { Link2 } from 'lucide-react';
 import BookingRequestsPanel from '@/components/booking/BookingRequestsPanel';
@@ -105,6 +107,16 @@ export default function AppointmentCalendar() {
   // Doctors list for check-in assignment
   const [doctors, setDoctors] = useState<{ user_id: string; display_name: string }[]>([]);
 
+  // Offline read snapshot for the plain week view (allow-listed kind).
+  const [usingOfflineCopy, setUsingOfflineCopy] = useState(false);
+  const offline = useOfflineSnapshot<{
+    weekStart: string;
+    appointments: Appointment[];
+    patients: { id: string; patient_name: string }[];
+    profiles: Record<string, string>;
+    doctors: { user_id: string; display_name: string }[];
+  }>('appointments-week', format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'yyyy-MM-dd'));
+
   // Check-in dialog state
   const [checkInDialogOpen, setCheckInDialogOpen] = useState(false);
   const [checkInAppt, setCheckInAppt] = useState<Appointment | null>(null);
@@ -151,6 +163,7 @@ export default function AppointmentCalendar() {
   }, [currentDate, viewMode, listRange, customStart, customEnd, search]);
 
   const loadData = async () => {
+    const wkStart = format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'yyyy-MM-dd');
     let start: Date;
     let end: Date;
     // Live-search overrides the visible-range cap so partial/full name matches
@@ -186,6 +199,23 @@ export default function AppointmentCalendar() {
       supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
     ]);
 
+    // Offline snapshot: only the plain week view is cached (allow-listed kind
+    // 'appointments-week'). Searches and custom ranges are never persisted.
+    const cacheable = viewMode === 'week' && search.trim().length < 2;
+    if (apptRes.error) {
+      // Fetch failed (typically offline) — replay the last week snapshot and
+      // let the AsOfStamp tell the reader how old it is.
+      if (cacheable && offline.cached) {
+        setAppointments(offline.cached.appointments as any[]);
+        setPatients(offline.cached.patients as any[]);
+        setProfiles(offline.cached.profiles as Record<string, string>);
+        setDoctors(offline.cached.doctors as any[]);
+        setUsingOfflineCopy(true);
+        return;
+      }
+      return;
+    }
+    setUsingOfflineCopy(false);
     setAppointments(apptRes.data || []);
     setPatients(ptsRes.data || []);
 
@@ -200,6 +230,16 @@ export default function AppointmentCalendar() {
       display_name: map[uid] || 'Unknown',
     }));
     setDoctors(doctorList);
+
+    if (cacheable) {
+      offline.remember({
+        weekStart: wkStart,
+        appointments: apptRes.data || [],
+        patients: ptsRes.data || [],
+        profiles: map,
+        doctors: doctorList,
+      });
+    }
   };
 
   // Filtered lists for searchable comboboxes
@@ -485,6 +525,9 @@ export default function AppointmentCalendar() {
 
   return (
     <div className="space-y-4">
+      {usingOfflineCopy && (
+        <AsOfStamp asOf={offline.asOf} note="Booking and editing are unavailable until you reconnect." />
+      )}
       <PageHeader
         breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Schedule' }, { label: 'Appointments' }]}
         title="Appointments"

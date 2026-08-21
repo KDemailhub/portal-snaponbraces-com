@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { teardownOfflineCache } from '@/lib/offline-cache';
 
 interface AuthContextType {
   user: User | null;
@@ -41,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // bootstraps only create user_roles, so checking profiles alone
             // would lock out the root admin.
             if (!profile && !role) {
+              await teardownOfflineCache();
               await supabase.auth.signOut();
               toast.error('Account not registered. Please contact your administrator.');
             }
@@ -99,6 +101,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    // Teardown FIRST: a sign-out must not leave readable PHI snapshots behind
+    // even if the network call to Supabase fails.
+    await teardownOfflineCache();
     await supabase.auth.signOut();
   };
 

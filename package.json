@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "node scripts/lint-uncapped-queries.mjs && node scripts/lint-schema-drift.mjs && vite build && node scripts/lint-service-worker.mjs",
+    "build": "node scripts/lint-uncapped-queries.mjs && node scripts/lint-schema-drift.mjs && node scripts/lint-offline-cache.mjs && vite build && node scripts/lint-service-worker.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint . && node scripts/lint-uncapped-queries.mjs && node scripts/lint-soft-delete.mjs && node scripts/lint-schema-drift.mjs && node scripts/lint-service-worker.mjs",
     "preview": "vite preview",
@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "lint:soft-delete": "node scripts/lint-soft-delete.mjs",
     "lint:schema-drift": "node scripts/lint-schema-drift.mjs",
-    "lint:service-worker": "node scripts/lint-service-worker.mjs"
+    "lint:service-worker": "node scripts/lint-service-worker.mjs",
+    "lint:offline-cache": "node scripts/lint-offline-cache.mjs"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",
