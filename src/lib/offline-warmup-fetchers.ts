@@ -135,7 +135,7 @@ export async function fetchAppointmentsRangePayload(start: Date, end: Date): Pro
       .gte('appointment_date', format(start, 'yyyy-MM-dd'))
       .lte('appointment_date', format(end, 'yyyy-MM-dd'))
       .eq('is_deleted', false)
-      .order('start_time'),
+      .limit(1000).order('start_time'),
     supabase.from('patients').select('id, patient_name').order('patient_name'),
     supabase.from('profiles_public').select('user_id, display_name'),
     supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
@@ -181,7 +181,7 @@ export async function fetchProjectClinicalBundle(patientId: string): Promise<Pro
     { data: planJoinData },
   ] = await Promise.all([
     supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
-    supabase.from('tasks').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
+    supabase.from('tasks').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(1000),
     // Single nested query: plans → sections + remarks, scoped via inner phase join.
     supabase.from('treatment_plans')
       .select('*, phases!inner(patient_id), plan_sections(*), plan_remarks(*)')
