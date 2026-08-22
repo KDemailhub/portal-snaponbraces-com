@@ -29,6 +29,7 @@ import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
 import { ExportMenu } from '@/components/ExportMenu';
 import { useOfflineSnapshot } from '@/hooks/useOfflineSnapshot';
+import { fetchAppointmentsRangePayload } from '@/lib/offline-warmup-fetchers';
 import AsOfStamp from '@/components/AsOfStamp';
 import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog';
 import { Link2 } from 'lucide-react';
@@ -188,21 +189,15 @@ export default function AppointmentCalendar() {
       start = currentDate; end = currentDate;
     }
 
-    const [apptRes, ptsRes, profsRes, doctorRolesRes] = await Promise.all([
-      supabase.from('appointments').select('*')
-        .gte('appointment_date', format(start, 'yyyy-MM-dd'))
-        .lte('appointment_date', format(end, 'yyyy-MM-dd'))
-        .eq('is_deleted', false)
-        .order('start_time'),
-      supabase.from('patients').select('id, patient_name').order('patient_name'),
-      supabase.from('profiles_public').select('user_id, display_name'),
-      supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
-    ]);
-
     // Offline snapshot: only the plain week view is cached (allow-listed kind
     // 'appointments-week'). Searches and custom ranges are never persisted.
     const cacheable = viewMode === 'week' && search.trim().length < 2;
-    if (apptRes.error) {
+    // The range payload comes from the shared fetcher, so the visit-driven save
+    // and the sign-in warm-up persist identical week snapshots.
+    let range;
+    try {
+      range = await fetchAppointmentsRangePayload(start, end);
+    } catch {
       // Fetch failed (typically offline) — replay the last week snapshot and
       // let the AsOfStamp tell the reader how old it is.
       if (cacheable && offline.cached) {
@@ -216,29 +211,13 @@ export default function AppointmentCalendar() {
       return;
     }
     setUsingOfflineCopy(false);
-    setAppointments(apptRes.data || []);
-    setPatients(ptsRes.data || []);
-
-    const map: Record<string, string> = {};
-    profsRes.data?.forEach(p => { if (p.user_id) map[p.user_id] = p.display_name || 'Unknown'; });
-    setProfiles(map);
-
-    // Build doctors list
-    const doctorUserIds = [...new Set((doctorRolesRes.data || []).map(r => r.user_id))];
-    const doctorList = doctorUserIds.map(uid => ({
-      user_id: uid,
-      display_name: map[uid] || 'Unknown',
-    }));
-    setDoctors(doctorList);
+    setAppointments(range.appointments);
+    setPatients(range.patients);
+    setProfiles(range.profiles);
+    setDoctors(range.doctors);
 
     if (cacheable) {
-      offline.remember({
-        weekStart: wkStart,
-        appointments: apptRes.data || [],
-        patients: ptsRes.data || [],
-        profiles: map,
-        doctors: doctorList,
-      });
+      offline.remember({ weekStart: wkStart, ...range });
     }
   };
 

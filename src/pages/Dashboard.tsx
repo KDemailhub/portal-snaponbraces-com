@@ -28,6 +28,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import BulkImportDialog from '@/components/BulkImportDialog';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
 import { useOfflineSnapshot } from '@/hooks/useOfflineSnapshot';
+import { fetchProjectsListPayload } from '@/lib/offline-warmup-fetchers';
 import AsOfStamp from '@/components/AsOfStamp';
 
 interface PatientRow {
@@ -120,13 +121,12 @@ export default function Dashboard() {
   }, []);
 
   const fetchData = useCallback(async () => {
-    const { data: patientData, error } = await supabase
-      .from('patients')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(500);
-
-    if (error) {
+    // Patients + phases + plans come from the shared fetcher, so the
+    // visit-driven save and the sign-in warm-up persist identical snapshots.
+    let payload;
+    try {
+      payload = await fetchProjectsListPayload({ isAdmin, canAccessPatient });
+    } catch {
       // Offline / failed read: replay the last snapshot of this user's own
       // project list rather than showing an empty screen. Read-only; the
       // AsOfStamp is the reader's only signal that this is a device copy.
@@ -144,39 +144,11 @@ export default function Dashboard() {
     }
     setUsingOfflineCopy(false);
 
-    // RBAC: filter patients for non-admin users
-    const scopedPatients = isAdmin ? (patientData || []) : (patientData || []).filter(p => canAccessPatient(p));
-    setPatients(scopedPatients);
-
-    let phasesForCache: PhaseRow[] = [];
-    let plansForCache: PlanRow[] = [];
-    if (scopedPatients.length > 0) {
-      const patientIds = scopedPatients.map(p => p.id);
-      const { data: phaseData } = await supabase
-        .from('phases')
-        .select('*')
-        .in('patient_id', patientIds)
-        .eq('is_deleted', false)
-        .order('phase_order')
-        .limit(2000);
-      setPhases(phaseData || []);
-      phasesForCache = (phaseData || []) as PhaseRow[];
-
-      if (phaseData && phaseData.length > 0) {
-        const phaseIds = phaseData.map(ph => ph.id);
-        const { data: planData } = await supabase
-          .from('treatment_plans')
-          .select('*')
-          .in('phase_id', phaseIds)
-          .eq('is_deleted', false)
-          .order('sort_order')
-          .limit(2000);
-        setPlans(planData || []);
-        plansForCache = (planData || []) as PlanRow[];
-      }
-    }
+    setPatients(payload.patients as PatientRow[]);
+    setPhases(payload.phases as PhaseRow[]);
+    setPlans(payload.plans as PlanRow[]);
     // Persist the scoped project list for offline reading (allow-listed kind).
-    offline.remember({ patients: scopedPatients as PatientRow[], phases: phasesForCache, plans: plansForCache });
+    offline.remember(payload);
 
     // Fetch KPI data — windowed and bounded to keep payload small.
     const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
