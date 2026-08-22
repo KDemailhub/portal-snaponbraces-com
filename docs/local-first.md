@@ -1,7 +1,14 @@
 # Local-first / offline design — the CORRECTED spec
 
-Status: specification only. Nothing in Tier C or the general Tier A outbox is built yet
-in this workspace. What exists today is listed under "Already built".
+Status: Tier C BUILT and verified (service worker app shell, allow-listed snapshots,
+access-fingerprint teardown, tri-state connection sensor, sign-in warm-up). Tier A outbox
+remains unbuilt. What exists today is listed under "Already built".
+
+> **Scope statement, plainly.** After Tier C steps 1-3, offline gives READ-ONLY access to a
+> small set of surfaces — warmed automatically at sign-in (inbox, project list, this and
+> next week's appointments, and the project details of patients scheduled today/tomorrow).
+> No writes are possible offline until Tier A. Anyone expecting to work offline today will
+> be disappointed, and that is scope, not a defect.
 
 > **Read this warning first.** An earlier implementation of this design (in the archived
 > `portal1sb` workspace) shipped and then had to be corrected eight times, each correction

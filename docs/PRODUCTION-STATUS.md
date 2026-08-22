@@ -103,10 +103,14 @@ invoices unlocked), and managed email delivery.
    that still matters must be re-triggered by hand.
 4. **6 unattributed procedure records.** No credited clinician. Hard blocker on activating
    any rate card — see section 5.
-5. **Offline capability is one narrow path, not a feature.** Only quick capture is
-   offline-tolerant. There is no service worker, no read cache and no general outbox. The
-   corrected specification, including the eight defects the earlier implementation found
-   the hard way, is `docs/local-first.md`.
+5. **Offline capability is a read-only Tier C slice — built and verified.** The service
+   worker caches the app shell (never API/auth/share routes); four allow-listed snapshot
+   kinds (inbox, projects-list, appointments-week, project-detail) are persisted per user
+   with an access-fingerprint wipe on any role/assignment/Circle change; a tri-state
+   connection sensor (online/degraded/offline) driven by the service worker gates all
+   submit buttons (8s soft / 25s hard timeout); and a sign-in warm-up prefetches the
+   allow-listed surfaces plus today's and tomorrow's scheduled patients. NO writes are
+   possible offline until Tier A. Spec and eight binding corrections: `docs/local-first.md`.
 6. **PGMQ `search_path` hardening is fragile.** Re-provisioning the email domain silently
    re-created the four queue helpers without `search_path`. Detected and re-applied on
    19 Aug. Re-check after every email provisioning.
