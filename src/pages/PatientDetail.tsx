@@ -100,7 +100,7 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
-import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
+import { fetchProjectClinicalBundle } from '@/lib/offline-warmup-fetchers';
 import { resolveMediaUrl } from '@/lib/media-utils';
 import { extractCaseFilesPath } from '@/lib/asset-url';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
@@ -486,30 +486,29 @@ export default function PatientDetail() {
     setPrimaryUserId(p.primary_user_id || '');
     setSecondaryUserId(p.secondary_user_id || '');
 
-    // Round 2: Parallelize ALL independent queries — including plans + sections + remarks via FK join.
-    // The plans-via-phase join eliminates the prior 3-step waterfall (phases → plans → sections+remarks).
+    // Round 2: Parallelize ALL independent queries. The clinical bundle
+    // (phases, plans, sections, remarks, tasks) comes from the shared fetcher,
+    // so the snapshot written below and the sign-in warm-up share one
+    // definition. Money documents stay in this screen — they are never cached.
     const [
-      { data: phaseData },
+      bundle,
       { data: invData },
       { data: expData },
       { data: assetData },
       { data: caseReqData },
-      { data: taskData },
-      { data: planJoinData },
     ] = await Promise.all([
-      supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
+      fetchProjectClinicalBundle(patientId),
       supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, type, parent_invoice_id, share_expires_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('expenses').select('id, invoice_id, patient_id, vendor_name, description, amount, currency, category, is_billable, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
-      supabase.from('tasks').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
-      // Single nested query: plans → sections + remarks, scoped to this patient via inner phase join.
-      supabase.from('treatment_plans')
-        .select('*, phases!inner(patient_id), plan_sections(*), plan_remarks(*)')
-        .eq('phases.patient_id', patientId)
-        .eq('is_deleted', false)
-        .order('sort_order'),
     ]);
+    const phaseData = bundle.phases;
+    const taskData = bundle.tasks;
+    const planRows = bundle.planRows;
+    const fetchedPlanData = bundle.plans;
+    const allSections = bundle.sections;
+    const fetchedRemarkData = bundle.remarks;
 
     setPhases(phaseData || []);
     if (phaseData && phaseData.length > 0 && !activePhaseId) {
