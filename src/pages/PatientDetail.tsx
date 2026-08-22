@@ -550,11 +550,6 @@ export default function PatientDetail() {
         });
       });
     });
-    // Unpack the nested plan join
-    const planRows = (planJoinData || []) as any[];
-    const fetchedPlanData = planRows.map(({ phases: _ph, plan_sections, plan_remarks, ...plan }) => plan);
-    const allSections = ensureBlankIPRSections(planRows.flatMap(p => (p.plan_sections || []) as PlanSection[]))
-      .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     const sectionPlanName = new Map<string, string>();
     planRows.forEach((plan: any) => (plan.plan_sections || []).forEach((section: any) => sectionPlanName.set(section.id, plan.plan_name || 'Plan')));
     const planMediaAssets: AssetRow[] = allSections
@@ -590,8 +585,6 @@ export default function PatientDetail() {
       collection.findIndex(candidate => candidate.file_url === asset.file_url || candidate.id === asset.id) === index,
     );
     setAssets(mergedAssets);
-    const fetchedRemarkData = planRows.flatMap(p => (p.plan_remarks || []) as any[])
-      .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
     setPlans(fetchedPlanData);
     setSections(allSections);
