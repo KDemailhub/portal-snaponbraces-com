@@ -9,27 +9,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useOfflineSnapshot } from '@/hooks/useOfflineSnapshot';
+import { fetchInboxPayload } from '@/lib/offline-warmup-fetchers';
 
-export type InboxSource =
-  | 'journey_step'
-  | 'task'
-  | 'agent_alert'
-  | 'overdue_invoice'
-  | 'overdue_aligner'
-  | 'appointment_change_request'
-  | 'booking_request';
-
-export interface InboxItem {
-  source: InboxSource;
-  ref_id: string;
-  patient_id: string | null;
-  title: string;
-  detail: string | null;
-  due_at: string | null;
-  severity: 'info' | 'warning' | 'critical';
-  link: string;
-  created_at: string;
-}
+// The payload types and the query itself live in offline-warmup-fetchers so the
+// sign-in warm-up and this screen persist byte-identical snapshots.
+export type { InboxItem, InboxSource } from '@/lib/offline-warmup-fetchers';
+import type { InboxItem } from '@/lib/offline-warmup-fetchers';
 
 export function useInbox(limit = 100) {
   const { user } = useAuth();
@@ -74,16 +59,16 @@ export function useInbox(limit = 100) {
     staleTime: 30_000,
     refetchInterval: 60_000,
     queryFn: async (): Promise<InboxItem[]> => {
-      const { data, error } = await supabase.rpc('get_my_inbox', { _limit: limit });
-      if (error) {
+      try {
+        const rows = await fetchInboxPayload(limit);
+        servedFromCacheRef.current = false;
+        offline.remember(rows);
+        return rows;
+      } catch (error) {
         // Offline: fall back to the last snapshot rather than an empty inbox.
         if (offline.cached) { servedFromCacheRef.current = true; return offline.cached; }
         throw error;
       }
-      servedFromCacheRef.current = false;
-      const rows = (data ?? []) as InboxItem[];
-      offline.remember(rows);
-      return rows;
     },
   });
 
