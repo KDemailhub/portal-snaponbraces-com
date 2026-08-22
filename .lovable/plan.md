@@ -1,84 +1,54 @@
-# Tier C step 2 — cached reads for "my work"
+# Offline warm-up + sensor close-out + honest scope statement
 
-Step 1 gave the app an offline shell: it opens without signal, but every panel inside it is
-empty because data comes from the network only. Step 2 makes a short, named set of reads
-survive an outage, and makes it obvious on screen that what you are looking at is a snapshot
-rather than the live record.
+## What this turn does
 
-No writes are queued in this turn. The offline refusal on mutating buttons stays exactly as
-step 1 left it.
+1. **Cache warm-up on sign-in** — the offline cache currently fills only by visiting screens, so a clinician who installs the app and goes offline sees nothing. Add a sign-in warm-up that proactively fetches and caches the four allow-listed surfaces while online, without any pre-browsing.
+2. **Connection sensor (step 3)** — verified already built in this workspace: `vite.config.ts` emits `CONNECTION_SIGNAL` from the service worker, `/api/public/ping` is NetworkOnly, `useConnectionStatus` is tri-state, `SubmitButton` refuses offline saves and warns on degraded, `useSubmitGuard` has the 8s/25s timeouts, Guard #6 exists. This turn **re-verifies it end-to-end** rather than rebuilding; fixes only if verification finds a gap.
+3. **Plain scope statement in `docs/local-first.md`** — what offline means after steps 1–3, stated as scope, not a defect.
 
-## What gets cached (exhaustive — nothing else)
+## 1. Warm-up design
 
-- my inbox
-- my projects list
-- recently-viewed project detail, bounded to the most recent 10
-- today's and this week's appointments
+**Answer to feasibility: yes, and it fits in one turn.** All four surfaces already have payload-building code on their screens; the warm-up reuses exactly that code so the shapes can never diverge.
 
-Never cached, and enforced by an allow-list rather than by a denylist: staff directory,
-entity/CRM directory, any money document (invoices, receipts, credit notes, ledgers), any
-admin surface, anything cross-tenant. A query that is not on the allow-list is dropped
-before it is ever written to disk, so a new query added later is offline-invisible by
-default instead of accidentally persisted.
+- **Extract shared fetchers** (new `src/lib/offline-warmup-fetchers.ts`):
+  - `fetchInboxPayload()` — the `get_my_inbox` RPC + row mapping, extracted from `useInbox`.
+  - `fetchProjectsListPayload()` — patients + phases + plans including the `canAccessPatient` client-side scope filter, extracted from `Dashboard.fetchData`.
+  - `fetchAppointmentsWeekPayload(weekStart)` — appointments + patients + profiles + doctors, extracted from `AppointmentCalendar`.
+  - `fetchProjectDetailPayload(patientId)` — the clinical-shape payload builder from `PatientDetail` (line ~606).
+  - Each screen is refactored to call its fetcher, so screen and warm-up share one definition of the payload.
+- **New `src/lib/offline-warmup.ts` + `useOfflineWarmup()` hook**, mounted once in `src/routes/_shell.tsx`. Writes go through the existing `saveSnapshot`, so the allow-list kinds, per-user keying, entry caps, and byte caps are enforced by the layer that already exists.
+- **What gets warmed, per sign-in:**
+  - `inbox` (1 entry) and `projects-list` (1 entry).
+  - `appointments-week` for the **current week and next week** — that covers today and tomorrow even across a week boundary (2 of the 3 retained slots).
+  - `project-detail` for the patients who have appointments **today or tomorrow**, up to the existing LRU cap of 10.
+- **Rules:**
+  - Runs once per session per user, only when the connection sensor reports `online`.
+  - Runs **after** the access fingerprint is established — `saveSnapshot` silently refuses before that, so ordering matters.
+  - **Skipped entirely during impersonation** — an admin impersonating must not fill the device cache under another user's key.
+  - Idle-scheduled (after first paint) and low-concurrency (2 at a time), so sign-in is not slowed by a burst of queries.
+  - Best-effort: any single surface failing does not block the others or the app.
 
-## What the user sees
+## 2. Sensor verification (not rebuild)
 
-- Each cached surface carries an "as of 21/08/2026 11:40" line. Past 30 minutes it turns
-  into an amber "Showing a saved copy from …" strip on that panel.
-- A route with no cached copy shows a plain empty state: "This page needs a connection —
-  it hasn't been saved on this device yet."
-- Nothing changes visually while online other than the "as of" line.
+- Confirm Guard #6 (`lint-service-worker.mjs`) passes against the emitted `sw.js`.
+- Re-run the fault-injection proxy check (hang/destroy sockets) and report the measured time from real failure to the offline banner / disabled submit buttons.
+- Confirm the previously open "~40s window where submit buttons stay enabled on a cached shell" is closed by the probe + signal path.
+- Fix only what the measurement proves broken.
 
-## Safety rules
+## 3. Documentation
 
-- The cache is keyed per signed-in user. Two clinicians on one operatory machine cannot
-  read each other's snapshot.
-- The store is wiped on sign-out, on user switch, and whenever the user's role, assignment
-  or Circle membership changes (these already invalidate live queries; the same signal
-  clears the persisted copy).
-- Bounded: a byte cap on the whole store and a recent-N cap on project detail, oldest
-  evicted first. Blobs are never persisted.
-- Reconnect always revalidates — a cached copy is a first paint, never a final answer.
+- `docs/local-first.md`: add a plain "What offline means today" section: **after steps 1–3, offline gives READ-ONLY access to a small, warmed-on-sign-in set (inbox, my projects, this/next week's appointments, up to 10 scheduled patients' detail). No writes are possible offline until Tier A. Anyone expecting to work offline today will be disappointed — that is scope, not a defect.** Also reconcile the stale header that says nothing in Tier C is built.
+- `docs/PRODUCTION-STATUS.md`: correct the stale line claiming "no service worker, no read cache" to the honest current state.
 
-## Technical detail
+## Verification (evidence, not assertion)
 
-- `@tanstack/react-query-persist-client` with an IndexedDB persister (async, so a large
-  snapshot never blocks the main thread the way `localStorage` would). Persister is created
-  in `src/router.tsx` alongside the existing `QueryClient`, and only in the browser.
-- New `src/lib/offline-cache-keys.ts` holds the allow-list as a list of query-key prefixes
-  plus the cap for each. `dehydrateOptions.shouldDehydrateQuery` returns true only for a
-  prefix match; `persistQueryClient`'s buster string is `${userId}:${schemaVersion}` so a
-  user switch or a shape change orphans the old store rather than reading it.
-- The four surfaces are audited so their query keys actually match the registry. `useInbox`
-  already uses `['inbox', userId, limit]`. The projects list, appointment week/day queries
-  and project detail queries are checked and, where they use ad-hoc keys, moved onto
-  factory functions exported from the registry — key shape only, no fetch-logic changes.
-- "as of" comes from `dataUpdatedAt` on the query, rendered by one small
-  `<AsOfStamp queryKey={…} />` component so the format is identical everywhere.
-- Teardown lives next to the existing sign-out path and the existing role/assignment/Circle
-  invalidation, calling `persister.removeClient()` plus `queryClient.clear()`.
-- Guard #7, `scripts/lint-offline-cache.mjs`, run after build like the other five: asserts
-  that every prefix in the registry is one of the four named surfaces, that no key matching
-  a money/admin/directory pattern is allow-listed, and that `shouldDehydrateQuery` has no
-  path that returns true without consulting the registry. Baseline cannot be relaxed
-  without `--allow-regression --reason "…"`, matching guards 1-6.
+- Playwright, as a test login, online: sign in, **visit nothing**, then confirm IndexedDB holds rows for all four kinds with the user's key and current fingerprint.
+- Same session, network killed: open Inbox, Projects, Appointments, and one warmed patient — each renders from cache with the "as of" stamp; a **non-warmed** patient shows the honest empty state.
+- Impersonation session: confirm zero warm-up writes.
+- All seven build guards pass; production build clean.
 
-## Verification
+## Technical notes
 
-- Build the app, install the worker, visit inbox / projects / a project / this week's
-  appointments, then cut the network at the socket (not devtools) and reload: those four
-  render from cache with an "as of" stamp; a money route and the CRM directory render the
-  needs-a-connection empty state.
-- Prove the allow-list bites: temporarily allow-list an invoice query, confirm the guard
-  fails naming the file and line, then revert.
-- Prove per-user isolation: sign in as one test login, cache the inbox, sign out, sign in
-  as a second, and show the store was cleared rather than read.
-- Existing guards (uncapped 243, soft-delete 78, schema drift 0, sw-guard) all still pass,
-  and no parity-relevant SQL is touched this turn.
-
-## Known gap carried forward
-
-The ~40s lag before the offline strip appears (two `useConnectionStatus` probes at 20s)
-still stands. Closing it needs the worker to report a cache-fallback to the page, which is
-the sensor work at the end of this step or the start of step 3 — it is not free, so it is
-called out rather than silently bundled.
+- No new cache kinds, no cap changes, no schema changes, no migrations.
+- Guard #7 (`lint-offline-cache.mjs`) covers the new call sites automatically because kinds stay literal.
+- Risk watch: the four screen refactors are the only touch of working code; each is mechanical (move query block into a fetcher, call it from the screen).
