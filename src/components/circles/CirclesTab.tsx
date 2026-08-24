@@ -29,6 +29,8 @@ import { Users, CircleDot, Trash2, Pencil } from 'lucide-react';
 
 type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean; source_entity_id: string | null };
 
+const ALL_ORGS = 'all';
+
 const LEAD_ONLY = 'Only the organisation owner or admin can create, rename or retire a Circle.';
 
 export default function CirclesTab() {
@@ -55,8 +57,8 @@ export default function CirclesTab() {
 
   // Platform admin manages every organisation; everyone else only the ones
   // where they hold owner / admin / manager.
-  const isLead = isAdmin || ['owner', 'admin'].includes(roleFor(orgId) ?? '');
-  const canEditMembers = isLead || roleFor(orgId) === 'manager';
+  const viewingAll = orgId === ALL_ORGS;
+  const orgName = (id: string) => orgs.find((o) => o.id === id)?.name ?? '';
 
   useEffect(() => {
     if (orgLoading) return;
@@ -81,11 +83,12 @@ export default function CirclesTab() {
   const loadCircles = useCallback(async () => {
     if (!orgId) return;
     setLoading(true);
-    const { data } = await supabase
+    let q = supabase
       .from('circles')
       .select('id, org_id, name, kind, is_system, source_entity_id')
-      .eq('org_id', orgId)
-      .eq('is_deleted', false)
+      .eq('is_deleted', false);
+    if (orgId !== ALL_ORGS) q = q.eq('org_id', orgId);
+    const { data } = await q
       .order('created_at')
       .limit(200);
     const rows = (data as CircleRow[]) ?? [];
@@ -166,12 +169,12 @@ export default function CirclesTab() {
           .from('tools')
           .select('id, title, slug, category, org_id')
           .eq('is_deleted', false)
-          .or(`org_id.is.null,org_id.eq.${orgId}`)
+          .or(orgId === ALL_ORGS ? 'org_id.not.is.null,org_id.is.null' : `org_id.is.null,org_id.eq.${orgId}`)
           .limit(500),
         supabase
           .from('kb_documents')
           .select('id, title, scope, org_id')
-          .or(`org_id.is.null,org_id.eq.${orgId}`)
+          .or(orgId === ALL_ORGS ? 'org_id.not.is.null,org_id.is.null' : `org_id.is.null,org_id.eq.${orgId}`)
           .limit(500),
       ]);
       setResourcePool([
@@ -209,11 +212,18 @@ export default function CirclesTab() {
   const active = useMemo(() => circles.find((c) => c.id === activeId) ?? null, [circles, activeId]);
   useEffect(() => { setRenameTo(active?.name ?? ''); }, [active?.id, active?.name]);
 
+  // Authority follows the organisation of the Circle in view, so the
+  // "All organisations" view still reads the right role per selection.
+  const authorityOrgId = viewingAll ? (active?.org_id ?? '') : orgId;
+  const isLead = isAdmin || ['owner', 'admin'].includes(roleFor(authorityOrgId) ?? '');
+  const canEditMembers = isLead || roleFor(authorityOrgId) === 'manager';
+
+
   const createCircle = () =>
     createGuard.run(async () => {
       const name = newName.trim();
       if (!name) { toast.error('Give the Circle a name.'); return; }
-      if (!orgId) { toast.error('Choose an organisation first.'); return; }
+      if (!orgId || orgId === ALL_ORGS) { toast.error('Choose a single organisation first.'); return; }
       const { error } = await supabase.from('circles').insert({ org_id: orgId, name, kind: 'custom', created_by: user?.id ?? null });
       if (error) { toast.error(error.message); return; }
       setNewName('');
@@ -317,6 +327,7 @@ export default function CirclesTab() {
           <Select value={orgId} onValueChange={setOrgId}>
             <SelectTrigger className="h-9"><SelectValue placeholder="Choose an organisation" /></SelectTrigger>
             <SelectContent>
+              {isAdmin && <SelectItem value={ALL_ORGS}>All organisations</SelectItem>}
               {orgs.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -329,7 +340,7 @@ export default function CirclesTab() {
           busy={createGuard.busy}
           notPermitted={!isLead}
           notPermittedReason={LEAD_ONLY}
-          disabled={!orgId}
+          disabled={!orgId || viewingAll}
           onClick={createCircle}
         >
           Create Circle
@@ -354,6 +365,7 @@ export default function CirclesTab() {
                 >
                   <CircleDot className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  {viewingAll && <Badge variant="outline" className="max-w-[120px] truncate px-1.5 py-0 text-[10px]">{orgName(c.org_id)}</Badge>}
                   {c.is_system && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Auto</Badge>}
                   {c.kind && <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{c.kind}</Badge>}
                   <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
@@ -367,7 +379,10 @@ export default function CirclesTab() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">{active ? active.name : 'Select a Circle'}</CardTitle>
+            <CardTitle className="text-sm">
+              {active ? active.name : 'Select a Circle'}
+              {active && viewingAll && <span className="ml-2 text-xs font-normal text-muted-foreground">{orgName(active.org_id)}</span>}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {!active ? (
