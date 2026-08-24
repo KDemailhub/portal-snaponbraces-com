@@ -46,7 +46,7 @@ export default function EntityMembershipCard() {
         .from('settings_entities')
         .select('id, entity_name, entity_type, org_id')
         .eq('is_deleted', false)
-        .in('entity_type', ['clinic', 'doctor', 'lab', 'company'])
+        .in('entity_type', ['clinic', 'doctor', 'lab', 'company', 'vendor'])
         .order('entity_name')
         .limit(2000),
       supabase.from('profiles_directory_admin').select('user_id, display_name, email').limit(2000),

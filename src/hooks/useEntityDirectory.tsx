@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
-export type EntityKind = 'clinic' | 'doctor' | 'lab' | 'company';
+export type EntityKind = 'clinic' | 'doctor' | 'lab' | 'company' | 'vendor';
 
 type Directory = Record<string, string>; // `${kind}:${normalisedName}` -> id
 
@@ -29,7 +29,7 @@ async function loadDirectory(): Promise<Directory> {
       .from('settings_entities')
       .select('id, entity_name, entity_type')
       .eq('is_deleted', false)
-      .in('entity_type', ['clinic', 'doctor', 'lab', 'company'])
+      .in('entity_type', ['clinic', 'doctor', 'lab', 'company', 'vendor'])
       .limit(2000);
     const next: Directory = {};
     (data || []).forEach((row: { id: string; entity_name: string | null; entity_type: string | null }) => {
