@@ -124,6 +124,7 @@ export default function CirclesTab() {
       const { data: ents } = await supabase
         .from('settings_entities')
         .select('id, thumbnail_url')
+        .eq('is_deleted', false)
         .in('id', sourceIds)
         .limit(500);
       const thumbs: Record<string, string> = {};
