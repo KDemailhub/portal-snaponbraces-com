@@ -763,3 +763,47 @@ directory boundary is not. Half unblocked, and this is the remaining half.
 
 `lint-schema-drift` OK · `lint-uncapped-queries` 243 at baseline · `lint-soft-delete` 77 (baseline
 78) · `tsgo` clean.
+
+## Vendor parties (fifth entity type)
+
+`vendor` is now a first-class value of `settings_entities.entity_type`, alongside
+clinic / doctor / lab / company. The dead `is_vendor` flag is no longer the model.
+Vendors get a Circle like any other entity, appear in CRM, and are linkable from
+`vendor_orders.vendor_entity_id`. `OutsourceDialog` now requires picking a vendor
+entity and locks name/email from that record instead of accepting free text.
+
+### What a vendor CANNOT do
+
+A vendor is a party you transact with, not a party who logs in. By default:
+
+- **No login.** No `profiles` row and no auth user is created for a vendor entity.
+- **No project access.** A vendor's Circle grants nothing through
+  `can_access_patient`; `user_visible_project_count` returns 0 for any account
+  assigned only `vendor`.
+- **No clinical, billing or staff-directory read.** A vendor entity is a record
+  others read, not an identity that reads.
+
+`vendor` exists in `ASSIGNMENT_TYPES` only so staff can be attributed to a vendor
+relationship. Giving a vendor a login is a future, explicit decision — it is not
+what creating a vendor entity does today.
+
+### The `email_sent` lie, corrected
+
+`approve_device_lot_production` / `approve_lot_production` previously created the
+order at status `email_sent` while dispatching nothing. New orders now start at
+**`ready_to_send`**, and the logged `vendor_request` communication states plainly
+that no message was dispatched. `email_sent` is now set manually by staff *after*
+they actually contact the vendor. The 48h stuck-order check in
+`agent-pulse-monitor.server.ts` covers both statuses.
+
+### Verification
+
+Parity snapshot `post_vendor_type` taken after the trigger migration:
+permission 1440 rows / 331 granted `a7605cc8…`, project 620 rows / 93 granted
+`f7fd19cb…` — unchanged from the pre-change baseline. All 7 build guards pass;
+`lint-soft-delete` 78 at baseline; `tsgo` clean.
+
+End-to-end vendor proof could not be completed from SQL: `approve_device_lot_production`
+gates on `can_access_patient`, which is correctly false for an unauthenticated
+session, and no preview session was available this turn. The path needs one
+click-through from a signed-in admin to be counted as proven.
