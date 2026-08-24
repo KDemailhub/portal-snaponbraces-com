@@ -281,6 +281,7 @@ export default function Settings() {
         <div className="flex items-center justify-between px-4 py-3 border-b border-border last:border-0">
           <CollapsibleTrigger className="flex items-center gap-2 flex-1 min-w-0 text-left">
             <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform ${isExpanded ? 'rotate-0' : '-rotate-90'}`} />
+            <EntityAvatar name={entity.entity_name} url={entity.thumbnail_url} />
             <div className="min-w-0">
               <span className="text-sm font-medium block truncate">{entity.entity_name}</span>
               {entity.contact_person && <span className="text-[11px] text-muted-foreground">{entity.contact_person}</span>}
