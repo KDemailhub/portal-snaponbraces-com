@@ -25,11 +25,14 @@ import { seedDemoUsers as seedDemoUsersFn } from '@/lib/seed-demo-users.function
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import AssetAccessPoliciesCard from '@/components/admin/AssetAccessPoliciesCard';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import EntityAvatar from '@/components/EntityAvatar';
+import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 
 interface Entity {
   id: string;
   entity_name: string;
   entity_type: string;
+  thumbnail_url?: string | null;
   contact_person?: string | null;
   email?: string | null;
   phone?: string | null;
