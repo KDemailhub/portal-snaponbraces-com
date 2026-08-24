@@ -25,7 +25,8 @@ import { useOrgRole } from '@/hooks/useOrgRole';
 import { useAuth } from '@/hooks/useAuth';
 import TwoPaneMemberPicker, { RESOURCE_FILTERS, type PickableMember } from './TwoPaneMemberPicker';
 import EntityCircleBackfillPanel from './EntityCircleBackfillPanel';
-import { Users, CircleDot, Trash2, Pencil, Copy } from 'lucide-react';
+import { Users, Trash2, Pencil, Copy } from 'lucide-react';
+import EntityAvatar from '@/components/EntityAvatar';
 
 type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean; source_entity_id: string | null };
 
