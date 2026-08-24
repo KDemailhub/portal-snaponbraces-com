@@ -283,9 +283,29 @@ export default function Settings() {
             </div>
           </CollapsibleTrigger>
           <div className="flex items-center gap-1 shrink-0">
-            {entity.email && <Mail className="w-3 h-3 text-muted-foreground" />}
-            {entity.phone && <Phone className="w-3 h-3 text-muted-foreground" />}
-            {(entity.city || entity.address) && <MapPin className="w-3 h-3 text-muted-foreground" />}
+            {entity.email && (
+              <Button asChild variant="ghost" size="icon" className="h-7 w-7" title={`Email ${entity.email}`}>
+                <a href={`mailto:${entity.email}`} onClick={(e) => e.stopPropagation()}><Mail className="w-3.5 h-3.5" /></a>
+              </Button>
+            )}
+            {entity.phone && (
+              <Button asChild variant="ghost" size="icon" className="h-7 w-7" title={`Call ${entity.phone}`}>
+                <a href={`tel:${entity.phone}`} onClick={(e) => e.stopPropagation()}><Phone className="w-3.5 h-3.5" /></a>
+              </Button>
+            )}
+            {(entity.city || entity.address) && (
+              <Button asChild variant="ghost" size="icon" className="h-7 w-7" title="Open in maps">
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([entity.address, entity.city, entity.state, entity.country].filter(Boolean).join(', '))}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                </a>
+              </Button>
+            )}
+
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); startEdit(entity); }}>
               <Edit className="w-3.5 h-3.5" />
             </Button>
