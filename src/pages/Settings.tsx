@@ -566,6 +566,19 @@ export default function Settings() {
         confirmLabel="Seed Users"
         onConfirm={doSeedDemoUsers}
       />
+      {thumbTarget && (
+        <ThumbnailPickerSheet
+          open={!!thumbTarget}
+          onOpenChange={(v) => { if (!v) setThumbTarget(null); }}
+          entityId={thumbTarget.id}
+          table="settings_entities"
+          currentUrl={thumbTarget.thumbnail_url}
+          onSaved={(url) => {
+            setEntities((prev) => prev.map((e) => (e.id === thumbTarget.id ? { ...e, thumbnail_url: url } : e)));
+            setThumbTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 }
