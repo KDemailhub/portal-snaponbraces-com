@@ -1,54 +1,66 @@
-# Offline warm-up + sensor close-out + honest scope statement
+# Vendors as First-Class Parties + External Messaging Assessment
 
-## What this turn does
+Plan only — no code this turn. Two questions answered from live SQL and code, then a proposed scope.
 
-1. **Cache warm-up on sign-in** — the offline cache currently fills only by visiting screens, so a clinician who installs the app and goes offline sees nothing. Add a sign-in warm-up that proactively fetches and caches the four allow-listed surfaces while online, without any pre-browsing.
-2. **Connection sensor (step 3)** — verified already built in this workspace: `vite.config.ts` emits `CONNECTION_SIGNAL` from the service worker, `/api/public/ping` is NetworkOnly, `useConnectionStatus` is tri-state, `SubmitButton` refuses offline saves and warns on degraded, `useSubmitGuard` has the 8s/25s timeouts, Guard #6 exists. This turn **re-verifies it end-to-end** rather than rebuilding; fixes only if verification finds a gap.
-3. **Plain scope statement in `docs/local-first.md`** — what offline means after steps 1–3, stated as scope, not a defect.
+## Question 1 — How does a vendor exist today?
 
-## 1. Warm-up design
+**Answer: it doesn't. The plumbing exists; the party does not.**
 
-**Answer to feasibility: yes, and it fits in one turn.** All four surfaces already have payload-building code on their screens; the warm-up reuses exactly that code so the shapes can never diverge.
+Live evidence:
 
-- **Extract shared fetchers** (new `src/lib/offline-warmup-fetchers.ts`):
-  - `fetchInboxPayload()` — the `get_my_inbox` RPC + row mapping, extracted from `useInbox`.
-  - `fetchProjectsListPayload()` — patients + phases + plans including the `canAccessPatient` client-side scope filter, extracted from `Dashboard.fetchData`.
-  - `fetchAppointmentsWeekPayload(weekStart)` — appointments + patients + profiles + doctors, extracted from `AppointmentCalendar`.
-  - `fetchProjectDetailPayload(patientId)` — the clinical-shape payload builder from `PatientDetail` (line ~606).
-  - Each screen is refactored to call its fetcher, so screen and warm-up share one definition of the payload.
-- **New `src/lib/offline-warmup.ts` + `useOfflineWarmup()` hook**, mounted once in `src/routes/_shell.tsx`. Writes go through the existing `saveSnapshot`, so the allow-list kinds, per-user keying, entry caps, and byte caps are enforced by the layer that already exists.
-- **What gets warmed, per sign-in:**
-  - `inbox` (1 entry) and `projects-list` (1 entry).
-  - `appointments-week` for the **current week and next week** — that covers today and tomorrow even across a week boundary (2 of the 3 retained slots).
-  - `project-detail` for the patients who have appointments **today or tomorrow**, up to the existing LRU cap of 10.
-- **Rules:**
-  - Runs once per session per user, only when the connection sensor reports `online`.
-  - Runs **after** the access fingerprint is established — `saveSnapshot` silently refuses before that, so ordering matters.
-  - **Skipped entirely during impersonation** — an admin impersonating must not fill the device cache under another user's key.
-  - Idle-scheduled (after first paint) and low-concurrency (2 at a time), so sign-in is not slowed by a burst of queries.
-  - Best-effort: any single surface failing does not block the others or the app.
+- `settings_entities` holds 6 clinics, 8 doctors, 2 labs. Zero vendors, zero companies. `is_vendor` is false on every row and referenced by no application code — it is a dead column.
+- `vendor_orders` has **0 rows**. No outsource has ever been executed. Its `vendor_entity_id` FK → `settings_entities(id)` already exists structurally.
+- `OutsourceDialog` offers a pick list filtered to `entity_type IN ('vendor','lab','supplier')`. Since no `vendor`/`supplier` rows exist, the picker shows only the 2 labs. The **free-text vendor name is required**; the entity link is optional. So the UI trains users to type names, not link records.
+- `approve_device_lot_production` stores the free-text `vendor_name`, logs a communication of type `vendor_email`, and sets the order status to `email_sent` — **without enqueueing any email**. The status is aspirational; nothing is sent.
+- There is **no way to create a vendor**: Workspace Setup → Records has tabs for doctor / clinic / lab / company only.
+- Assignment plumbing excludes vendors: `ASSIGNMENT_TYPES` in both `AssignmentEditorDialog` and `ProvisionMemberDialog` is `['clinic','lab','company','doctor']`; the `sync_user_assignment_identity` trigger auto-resolves only those four types; the `validate_user_assignment_entity` trigger type-checks only those four.
 
-## 2. Sensor verification (not rebuild)
+What already works type-agnostically (verified in live function bodies):
 
-- Confirm Guard #6 (`lint-service-worker.mjs`) passes against the emitted `sw.js`.
-- Re-run the fault-injection proxy check (hang/destroy sockets) and report the measured time from real failure to the offline banner / disabled submit buttons.
-- Confirm the previously open "~40s window where submit buttons stay enabled on a cached shell" is closed by the probe + signal path.
-- Fix only what the measurement proves broken.
+- `ensure_entity_circle` — creates a Circle for any entity type; a vendor would get one automatically.
+- `can_read_entity` — the tenant-scoping predicate never mentions type; a vendor is scoped correctly with zero changes.
+- CRM Hub loads all `settings_entities` rows regardless of type — a vendor appears under existing scoping.
+- CirclesTab member picker has no type filter — vendors are pickable.
+- `v_vendor_performance` groups by `vendor_entity_id`/`vendor_name` — ready for linked orders.
 
-## 3. Documentation
+### Recommended smallest change: `'vendor'` as a fifth entity type
 
-- `docs/local-first.md`: add a plain "What offline means today" section: **after steps 1–3, offline gives READ-ONLY access to a small, warmed-on-sign-in set (inbox, my projects, this/next week's appointments, up to 10 scheduled patients' detail). No writes are possible offline until Tier A. Anyone expecting to work offline today will be disappointed — that is scope, not a defect.** Also reconcile the stale header that says nothing in Tier C is built.
-- `docs/PRODUCTION-STATUS.md`: correct the stale line claiming "no service worker, no read cache" to the honest current state.
+Not the `is_vendor` flag (dead, and a lab that is also a vendor is a modelling trap), not a parallel system. One new value in the existing registry. There is no CHECK constraint on `entity_type`, so no constraint migration is needed.
 
-## Verification (evidence, not assertion)
+Scope (one turn):
 
-- Playwright, as a test login, online: sign in, **visit nothing**, then confirm IndexedDB holds rows for all four kinds with the user's key and current fingerprint.
-- Same session, network killed: open Inbox, Projects, Appointments, and one warmed patient — each renders from cache with the "as of" stamp; a **non-warmed** patient shows the honest empty state.
-- Impersonation session: confirm zero warm-up writes.
-- All seven build guards pass; production build clean.
+1. **Records tab**: add a Vendors tab in `Settings.tsx` (same form as other types).
+2. **Assignments**: add `'vendor'` to `ASSIGNMENT_TYPES` in both dialogs and to the type lists in `sync_user_assignment_identity` and `validate_user_assignment_entity` (trigger bodies updated in one migration, parity snapshot before/after).
+3. **OutsourceDialog**: require picking a vendor/lab entity; keep the name as a snapshot for the message body. Free-text-only path removed for new orders.
+4. **Vendor Performance**: no change — already keyed on the FK.
+5. **Expense path**: no change — `vendor_orders.expense_id` already links an outsourced order to an expense; `expenses.vendor_name` stays a display snapshot.
 
-## Technical notes
+Verification: parity snapshots around the trigger migration; create one test vendor, confirm it gets a Circle, appears in CRM for the right logins only, is assignable, and can be linked from an outsource request. No backfill needed (0 vendor_orders).
 
-- No new cache kinds, no cap changes, no schema changes, no migrations.
-- Guard #7 (`lint-offline-cache.mjs`) covers the new call sites automatically because kinds stay literal.
-- Risk watch: the four screen refactors are the only touch of working code; each is mechanical (move query block into a fetcher, call it from the screen).
+## Question 2 — External messaging
+
+**Answer: your understanding is correct. Nothing exists for composed outbound messaging.**
+
+- Internal messaging works: `communications` table, global hub + plan-scoped chat, direct messages. (The direct-message `type: 'external'` is a misnomer — recipients are internal user IDs.)
+- Outbound composed mail: **none**. The only `enqueue_email` callers are the auth email hook and the transactional/system notification path. The `vendor_email` communication type and `email_sent` order status are log entries — no message leaves the system. A vendor today never receives anything.
+- What exists that external mail would reuse: the managed email queue, `suppressed_emails`, `email_unsubscribe_tokens`, unsubscribe pages — the DPDP hooks are already stood up for system mail.
+
+### Minimum path (when the time comes, in the email-configured workspace)
+
+Compose on an entity record → server function → suppression check → `enqueue_email` to the entity's contact email → a `communications` row (`related_type='entity'`, `related_id=<entity>`, direction outbound) → thread rendered on the CRM entity detail. That is the whole spine.
+
+But external mail touches consent basis, unsubscribe enforcement, retention, and purpose limitation — it belongs inside the DPDP work block, not bolted on here. Recommend: **defer to the DPDP turn in the original workspace**, designed there as one item with the consent model.
+
+## Proposed sequence
+
+1. **This turn**: plan only (this document).
+2. **Next turn (this workspace)**: Vendor fifth-type change above — one migration + three UI edits, parity-verified.
+3. **Later (original workspace)**: external messaging as part of the DPDP block, after the email domain is reconfigured.
+
+## Technical details
+
+- Migration touches exactly two trigger functions (`sync_user_assignment_identity`, `validate_user_assignment_entity`) — adding `'vendor'` to existing `IN (...)` lists. No table changes, no constraint changes, no RLS changes.
+- Parity: `access_parity_take` before/after the migration; expected byte-identical (access predicates untouched).
+- UI files: `src/pages/Settings.tsx`, `src/components/organisations/AssignmentEditorDialog.tsx`, `src/components/organisations/ProvisionMemberDialog.tsx`, `src/components/lots/OutsourceDialog.tsx`.
+- Dead column note: `is_vendor` stays untouched; removing it is a separate cleanup decision.
+- Email: not attempted in this workspace, per standing instruction.
