@@ -118,6 +118,22 @@ export default function CirclesTab() {
     } else {
       setCounts({});
     }
+    const sourceIds = rows.map((r) => r.source_entity_id).filter(Boolean) as string[];
+    if (sourceIds.length) {
+      const { data: ents } = await supabase
+        .from('settings_entities')
+        .select('id, thumbnail_url')
+        .in('id', sourceIds)
+        .limit(500);
+      const thumbs: Record<string, string> = {};
+      ((ents as { id: string; thumbnail_url: string | null }[]) ?? []).forEach((e) => {
+        if (e.thumbnail_url) thumbs[e.id] = e.thumbnail_url;
+      });
+      setEntityThumbs(thumbs);
+    } else {
+      setEntityThumbs({});
+    }
+
     setActiveId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : rows[0]?.id ?? null));
     setLoading(false);
   }, [orgId]);
