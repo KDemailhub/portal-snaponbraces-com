@@ -184,12 +184,14 @@ export async function handleAgentPulseMonitor(): Promise<Record<string, unknown>
       summary.capacity_events++;
     }
 
-    // 5. Vendor order ack overdue (>48h since email_sent, no ack)
+    // 5. Vendor order stuck >48h: either ready_to_send (vendor never contacted —
+    //    no email is dispatched by the system) or email_sent (staff-confirmed,
+    //    awaiting ack). Both need a human to act.
     const ackCutoff = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
     const { data: pendingAck } = await admin
       .from('vendor_orders')
-      .select('id, patient_id, vendor_name, created_at, lot_kind, lot_id')
-      .eq('status', 'email_sent')
+      .select('id, patient_id, vendor_name, created_at, lot_kind, lot_id, status')
+      .in('status', ['ready_to_send', 'email_sent'])
       .lte('updated_at', ackCutoff);
     for (const v of pendingAck ?? []) {
       const { data: dup } = await admin.from('domain_events')
@@ -200,6 +202,7 @@ export async function handleAgentPulseMonitor(): Promise<Record<string, unknown>
       if (dup && dup.length) continue;
       await emit('vendor_order.ack_overdue', 'vendor_order', v.id, v.patient_id, {
         vendor_name: v.vendor_name, lot_kind: v.lot_kind, lot_id: v.lot_id,
+        sent: v.status === 'email_sent',
       });
       summary.vendor_ack_overdue++;
     }

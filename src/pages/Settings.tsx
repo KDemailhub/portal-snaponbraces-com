@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon, FileDown, Wrench, Activity, HeartPulse, ShieldCheck, BarChart3 } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon, FileDown, Wrench, Activity, HeartPulse, ShieldCheck, BarChart3, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -343,9 +343,10 @@ export default function Settings() {
             <TabsTrigger value="clinic" className="gap-1" title="Clinics"><Building2 className="w-3 h-3" /> <span className="hidden min-[420px]:inline">Clinics</span></TabsTrigger>
             <TabsTrigger value="lab" className="gap-1" title="Labs"><Building2 className="w-3 h-3" /> <span className="hidden min-[420px]:inline">Labs</span></TabsTrigger>
             <TabsTrigger value="company" className="gap-1" title="Companies"><Building2 className="w-3 h-3" /> <span className="hidden min-[420px]:inline">Companies</span></TabsTrigger>
+            <TabsTrigger value="vendor" className="gap-1" title="Vendors"><Truck className="w-3 h-3" /> <span className="hidden min-[420px]:inline">Vendors</span></TabsTrigger>
           </TabsList>
 
-          {['doctor', 'clinic', 'lab', 'company'].map(type => (
+          {['doctor', 'clinic', 'lab', 'company', 'vendor'].map(type => (
             <TabsContent key={type} value={type} className="space-y-4">
               <div className="flex gap-2">
                 <div className="relative flex-1">

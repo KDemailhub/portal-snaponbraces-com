@@ -22,7 +22,7 @@ import { SubmitButton } from '@/components/ui/submit-button';
 
 const GLOBAL_ROLES = ['user', 'clinic', 'lab', 'doctor', 'coordinator', 'production', 'dispatch', 'designer', 'accounts', 'sales', 'customer_agent', 'admin'];
 const ORG_ROLES = ['member', 'viewer', 'admin', 'owner'] as const;
-const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor'] as const;
+const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor', 'vendor'] as const;
 
 type Entity = { id: string; entity_name: string; entity_type: string };
 
