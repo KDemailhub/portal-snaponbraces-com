@@ -24,7 +24,8 @@ import { toast } from 'sonner';
 import {
   Search, Users, Building2, FlaskConical, Briefcase, User, Edit2, Save, X, Trash2,
   FolderOpen, FileText, CreditCard, Receipt, DollarSign, MessageSquare, History, Link2, Plus, ChevronRight, TrendingUp,
-, Truck} from 'lucide-react';
+  Truck,
+} from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
