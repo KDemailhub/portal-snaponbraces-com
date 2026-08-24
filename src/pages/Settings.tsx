@@ -311,6 +311,9 @@ export default function Settings() {
               </Button>
             )}
 
+            <Button variant="ghost" size="icon" className="h-7 w-7" title="Set image" onClick={(e) => { e.stopPropagation(); setThumbTarget(entity); }}>
+              <ImageIcon className="w-3.5 h-3.5" />
+            </Button>
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); startEdit(entity); }}>
               <Edit className="w-3.5 h-3.5" />
             </Button>
