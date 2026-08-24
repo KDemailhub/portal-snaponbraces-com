@@ -122,7 +122,7 @@ export default function OutsourceDialog({ lotId, deviceLabel, open, onOpenChange
             onClick={submit}
             disabled={saving || !vendorId}
             className="w-full"
-            pendingLabel="Approving…"
+            busyLabel="Approving…"
           >
             Approve &amp; create vendor order
           </SubmitButton>
