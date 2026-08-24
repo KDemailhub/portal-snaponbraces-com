@@ -212,6 +212,13 @@ export default function CirclesTab() {
   const active = useMemo(() => circles.find((c) => c.id === activeId) ?? null, [circles, activeId]);
   useEffect(() => { setRenameTo(active?.name ?? ''); }, [active?.id, active?.name]);
 
+  // Authority follows the organisation of the Circle in view, so the
+  // "All organisations" view still reads the right role per selection.
+  const authorityOrgId = viewingAll ? (active?.org_id ?? '') : orgId;
+  const isLead = isAdmin || ['owner', 'admin'].includes(roleFor(authorityOrgId) ?? '');
+  const canEditMembers = isLead || roleFor(authorityOrgId) === 'manager';
+
+
   const createCircle = () =>
     createGuard.run(async () => {
       const name = newName.trim();
