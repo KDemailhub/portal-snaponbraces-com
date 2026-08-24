@@ -42,6 +42,7 @@ export default function OutsourceDialog({ lotId, deviceLabel, open, onOpenChange
     // Vendors are first-class entities (fifth type).
     supabase.from('settings_entities').select('id, entity_name, email')
       .eq('entity_type', 'vendor')
+      .eq('is_deleted', false)
       .order('entity_name')
       .limit(200)
       .then(({ data }) => setEntities((data ?? []) as VendorEntity[]));
@@ -122,7 +123,7 @@ export default function OutsourceDialog({ lotId, deviceLabel, open, onOpenChange
             onClick={submit}
             disabled={saving || !vendorId}
             className="w-full"
-            pendingLabel="Approving…"
+            busyLabel="Approving…"
           >
             Approve &amp; create vendor order
           </SubmitButton>
