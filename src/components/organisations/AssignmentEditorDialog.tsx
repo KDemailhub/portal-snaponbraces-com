@@ -26,7 +26,7 @@ import { toast } from 'sonner';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
 
-const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor'] as const;
+const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor', 'vendor'] as const;
 type AType = (typeof ASSIGNMENT_TYPES)[number];
 
 type Entity = { id: string; entity_name: string; entity_type: string };

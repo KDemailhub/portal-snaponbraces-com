@@ -1,12 +1,16 @@
 /**
  * Vendor orders service — outsourced production tracking.
- * Lifecycle: pending_email → email_sent → acknowledged → in_production
+ * Lifecycle: ready_to_send → email_sent → acknowledged → in_production
  *           → shipped_by_vendor → received (snaps lot back to internal pipeline)
+ *
+ * HONESTY: 'ready_to_send' = order logged, nothing dispatched (external
+ * email is not wired yet). 'email_sent' is set manually by staff AFTER they
+ * actually contact the vendor — never by the create path.
  */
 import { supabase } from '@/integrations/supabase/client';
 
 export type VendorOrderStatus =
-  | 'pending_email' | 'email_sent' | 'acknowledged' | 'in_production'
+  | 'pending_email' | 'ready_to_send' | 'email_sent' | 'acknowledged' | 'in_production'
   | 'shipped_by_vendor' | 'received' | 'cancelled';
 
 export interface VendorOrder {
@@ -71,7 +75,8 @@ export async function markReceived(id: string, notes?: string) {
 
 export const VENDOR_STATUS_LABEL: Record<VendorOrderStatus, string> = {
   pending_email: 'Pending email',
-  email_sent: 'Email sent',
+  ready_to_send: 'Ready to send',
+  email_sent: 'Email sent (confirmed)',
   acknowledged: 'Vendor acknowledged',
   in_production: 'In production',
   shipped_by_vendor: 'Shipped by vendor',

@@ -30,7 +30,7 @@ interface Props {
 }
 
 const ADVANCEABLE_STATUSES: VendorOrderStatus[] = [
-  'email_sent', 'acknowledged', 'in_production', 'shipped_by_vendor',
+  'ready_to_send', 'email_sent', 'acknowledged', 'in_production', 'shipped_by_vendor',
 ];
 
 export default function VendorTrackingPanel({ lotKind, lotId }: Props) {
