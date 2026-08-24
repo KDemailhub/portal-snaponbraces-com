@@ -25,7 +25,8 @@ import { useOrgRole } from '@/hooks/useOrgRole';
 import { useAuth } from '@/hooks/useAuth';
 import TwoPaneMemberPicker, { RESOURCE_FILTERS, type PickableMember } from './TwoPaneMemberPicker';
 import EntityCircleBackfillPanel from './EntityCircleBackfillPanel';
-import { Users, CircleDot, Trash2, Pencil, Copy } from 'lucide-react';
+import { Users, Trash2, Pencil, Copy } from 'lucide-react';
+import EntityAvatar from '@/components/EntityAvatar';
 
 type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean; source_entity_id: string | null };
 
@@ -79,9 +80,16 @@ export default function CirclesTab() {
     })();
   }, [isAdmin, memberships, orgLoading]);
 
+  // Platform admins land on "All organisations" so nothing sits below the fold
+  // in a single-org view; everyone else lands on their first organisation.
   useEffect(() => {
-    if (!orgId && orgs.length) setOrgId(orgs[0].id);
-  }, [orgs, orgId]);
+    if (orgId) return;
+    if (isAdmin) { setOrgId(ALL_ORGS); return; }
+    if (orgs.length) setOrgId(orgs[0].id);
+  }, [orgs, orgId, isAdmin]);
+
+  // Thumbnails for Circles that mirror an entity record (clinic/lab/vendor/…).
+  const [entityThumbs, setEntityThumbs] = useState<Record<string, string>>({});
 
   const loadCircles = useCallback(async () => {
     if (!orgId) return;
@@ -111,6 +119,23 @@ export default function CirclesTab() {
     } else {
       setCounts({});
     }
+    const sourceIds = rows.map((r) => r.source_entity_id).filter(Boolean) as string[];
+    if (sourceIds.length) {
+      const { data: ents } = await supabase
+        .from('settings_entities')
+        .select('id, thumbnail_url')
+        .eq('is_deleted', false)
+        .in('id', sourceIds)
+        .limit(500);
+      const thumbs: Record<string, string> = {};
+      ((ents as { id: string; thumbnail_url: string | null }[]) ?? []).forEach((e) => {
+        if (e.thumbnail_url) thumbs[e.id] = e.thumbnail_url;
+      });
+      setEntityThumbs(thumbs);
+    } else {
+      setEntityThumbs({});
+    }
+
     setActiveId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : rows[0]?.id ?? null));
     setLoading(false);
   }, [orgId]);
@@ -402,16 +427,24 @@ export default function CirclesTab() {
                   key={c.id}
                   type="button"
                   onClick={() => setActiveId(c.id)}
-                  className={`flex w-full items-center gap-2 rounded border px-2.5 py-2 text-left text-sm hover:bg-muted/60 ${c.id === activeId ? 'border-primary/40 bg-primary/5' : ''}`}
+                  className={`flex w-full items-start gap-2 rounded border px-2.5 py-2 text-left text-sm hover:bg-muted/60 ${c.id === activeId ? 'border-primary/40 bg-primary/5' : ''}`}
                 >
-                  <CircleDot className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                  {viewingAll && <Badge variant="outline" className="max-w-[90px] shrink-0 truncate px-1.5 py-0 text-[10px]">{orgName(c.org_id)}</Badge>}
-                  {c.is_system && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Auto</Badge>}
-                  {c.kind && <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{c.kind}</Badge>}
-                  <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
-                    <Users className="h-3 w-3" />{counts[c.id] ?? 0}
-                  </Badge>
+                  <EntityAvatar
+                    name={c.name}
+                    url={c.source_entity_id ? entityThumbs[c.source_entity_id] : null}
+                  />
+                  <span className="min-w-0 flex-1">
+                    {/* Name first and always readable — chips move to a second line. */}
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1">
+                      {viewingAll && <Badge variant="outline" className="max-w-[140px] truncate px-1.5 py-0 text-[10px]">{orgName(c.org_id)}</Badge>}
+                      {c.is_system && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Auto</Badge>}
+                      {c.kind && <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{c.kind}</Badge>}
+                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
+                        <Users className="h-3 w-3" />{counts[c.id] ?? 0}
+                      </Badge>
+                    </span>
+                  </span>
                 </button>
               ))
             )}

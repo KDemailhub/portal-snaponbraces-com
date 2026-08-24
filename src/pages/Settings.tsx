@@ -25,11 +25,14 @@ import { seedDemoUsers as seedDemoUsersFn } from '@/lib/seed-demo-users.function
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import AssetAccessPoliciesCard from '@/components/admin/AssetAccessPoliciesCard';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import EntityAvatar from '@/components/EntityAvatar';
+import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 
 interface Entity {
   id: string;
   entity_name: string;
   entity_type: string;
+  thumbnail_url?: string | null;
   contact_person?: string | null;
   email?: string | null;
   phone?: string | null;
@@ -57,6 +60,7 @@ export default function Settings() {
   const [downloadingHandbook, setDownloadingHandbook] = useState(false);
   const [seedResults, setSeedResults] = useState<{ password: string; results: { email: string; status: string; error?: string }[] } | null>(null);
   const [seedConfirmOpen, setSeedConfirmOpen] = useState(false);
+  const [thumbTarget, setThumbTarget] = useState<Entity | null>(null);
 
   const downloadHandbook = async () => {
     setDownloadingHandbook(true);
@@ -277,6 +281,7 @@ export default function Settings() {
         <div className="flex items-center justify-between px-4 py-3 border-b border-border last:border-0">
           <CollapsibleTrigger className="flex items-center gap-2 flex-1 min-w-0 text-left">
             <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform ${isExpanded ? 'rotate-0' : '-rotate-90'}`} />
+            <EntityAvatar name={entity.entity_name} url={entity.thumbnail_url} />
             <div className="min-w-0">
               <span className="text-sm font-medium block truncate">{entity.entity_name}</span>
               {entity.contact_person && <span className="text-[11px] text-muted-foreground">{entity.contact_person}</span>}
@@ -306,6 +311,9 @@ export default function Settings() {
               </Button>
             )}
 
+            <Button variant="ghost" size="icon" className="h-7 w-7" title="Set image" onClick={(e) => { e.stopPropagation(); setThumbTarget(entity); }}>
+              <ImageIcon className="w-3.5 h-3.5" />
+            </Button>
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); startEdit(entity); }}>
               <Edit className="w-3.5 h-3.5" />
             </Button>
@@ -558,6 +566,19 @@ export default function Settings() {
         confirmLabel="Seed Users"
         onConfirm={doSeedDemoUsers}
       />
+      {thumbTarget && (
+        <ThumbnailPickerSheet
+          open={!!thumbTarget}
+          onOpenChange={(v) => { if (!v) setThumbTarget(null); }}
+          entityId={thumbTarget.id}
+          table="settings_entities"
+          currentUrl={thumbTarget.thumbnail_url}
+          onSaved={(url) => {
+            setEntities((prev) => prev.map((e) => (e.id === thumbTarget.id ? { ...e, thumbnail_url: url } : e)));
+            setThumbTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 }
