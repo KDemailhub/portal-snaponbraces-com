@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 import {
   Search, Users, Building2, FlaskConical, Briefcase, User, Edit2, Save, X, Trash2,
   FolderOpen, FileText, CreditCard, Receipt, DollarSign, MessageSquare, History, Link2, Plus, ChevronRight, TrendingUp,
+  Truck,
 } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -38,7 +39,7 @@ import { ImagePlus } from 'lucide-react';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
-  kind: 'user' | 'clinic' | 'lab' | 'company' | 'doctor';
+  kind: 'user' | 'clinic' | 'lab' | 'company' | 'doctor' | 'vendor';
   id: string; // user_id for users, entity id for settings_entities
   name: string;
   email?: string;
@@ -328,6 +329,7 @@ export default function CRMHub() {
       case 'clinic': return <Building2 className="w-3.5 h-3.5" />;
       case 'lab': return <FlaskConical className="w-3.5 h-3.5" />;
       case 'company': return <Briefcase className="w-3.5 h-3.5" />;
+      case 'vendor': return <Truck className="w-3.5 h-3.5" />;
       default: return <Users className="w-3.5 h-3.5" />;
     }
   };
@@ -338,6 +340,7 @@ export default function CRMHub() {
       case 'clinic': return 'bg-success/10 text-success';
       case 'lab': return 'bg-primary/10 text-primary';
       case 'company': return 'bg-warning/10 text-warning';
+      case 'vendor': return 'bg-accent text-accent-foreground';
       default: return 'bg-muted text-muted-foreground';
     }
   };
@@ -347,7 +350,7 @@ export default function CRMHub() {
       <main className="container mx-auto px-4 py-6">
         <PageHeader
           title="CRM Hub"
-          description="Manage contacts, clinics, labs, companies, and users."
+          description="Manage contacts, clinics, labs, companies, vendors, and users."
           breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'CRM Hub' }]}
           actions={
             <>
@@ -386,7 +389,7 @@ export default function CRMHub() {
                 <Input placeholder="Search entities..." className="pl-9 h-9" value={search} onChange={e => setSearch(e.target.value)} />
               </div>
               <div className="flex gap-1 flex-wrap">
-                {['all', 'user', 'clinic', 'lab', 'company', 'doctor'].map(t => (
+                {['all', 'user', 'clinic', 'lab', 'company', 'doctor', 'vendor'].map(t => (
                   <Button key={t} variant={typeFilter === t ? 'default' : 'outline'} size="sm" className="h-6 text-[10px] px-2"
                     onClick={() => setTypeFilter(t)}>
                     {t === 'all' ? 'All' : t.charAt(0).toUpperCase() + t.slice(1)}s
