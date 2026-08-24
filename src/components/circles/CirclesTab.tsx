@@ -25,7 +25,7 @@ import { useOrgRole } from '@/hooks/useOrgRole';
 import { useAuth } from '@/hooks/useAuth';
 import TwoPaneMemberPicker, { RESOURCE_FILTERS, type PickableMember } from './TwoPaneMemberPicker';
 import EntityCircleBackfillPanel from './EntityCircleBackfillPanel';
-import { Users, CircleDot, Trash2, Pencil } from 'lucide-react';
+import { Users, CircleDot, Trash2, Pencil, Copy } from 'lucide-react';
 
 type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean; source_entity_id: string | null };
 
@@ -50,10 +50,13 @@ export default function CirclesTab() {
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
   const [renameTo, setRenameTo] = useState('');
+  const [circleQuery, setCircleQuery] = useState('');
+  const [copyFromId, setCopyFromId] = useState<string>('');
 
   const createGuard = useSubmitGuard();
   const renameGuard = useSubmitGuard();
   const deleteGuard = useSubmitGuard();
+  const copyGuard = useSubmitGuard();
 
   // Platform admin manages every organisation; everyone else only the ones
   // where they hold owner / admin / manager.
@@ -89,7 +92,7 @@ export default function CirclesTab() {
       .eq('is_deleted', false);
     if (orgId !== ALL_ORGS) q = q.eq('org_id', orgId);
     const { data } = await q
-      .order('created_at')
+      .order('name')
       .limit(200);
     const rows = (data as CircleRow[]) ?? [];
     setCircles(rows);
@@ -210,6 +213,11 @@ export default function CirclesTab() {
   useEffect(() => { void loadResources(); }, [loadResources]);
 
   const active = useMemo(() => circles.find((c) => c.id === activeId) ?? null, [circles, activeId]);
+  const visibleCircles = useMemo(() => {
+    const q = circleQuery.trim().toLowerCase();
+    if (!q) return circles;
+    return circles.filter((c) => `${c.name} ${orgName(c.org_id)} ${c.kind ?? ''}`.toLowerCase().includes(q));
+  }, [circles, circleQuery, orgs]);
   useEffect(() => { setRenameTo(active?.name ?? ''); }, [active?.id, active?.name]);
 
   // Authority follows the organisation of the Circle in view, so the
@@ -264,6 +272,31 @@ export default function CirclesTab() {
       if (!data?.length) { toast.error('Refused — you may not retire this Circle.'); return; }
       toast.success(`Circle "${active.name}" retired.`);
       setActiveId(null);
+      await loadCircles();
+    });
+
+  // Bulk add: copy the people and records of another Circle into this one.
+  // This materialises ordinary member rows — Circles are never nested, so no
+  // access rule changes shape and nothing can loop.
+  const copyMembers = () =>
+    copyGuard.run(async () => {
+      if (!activeId || !copyFromId) { toast.error('Choose a Circle to copy from.'); return; }
+      const { data: src } = await supabase
+        .from('circle_members')
+        .select('member_type, member_id')
+        .eq('circle_id', copyFromId)
+        .neq('member_type', 'patient')
+        .limit(1000);
+      const rows = ((src as { member_type: string; member_id: string }[]) ?? []).filter(
+        (r) => !members.some((m) => m.id === r.member_id && m.type === r.member_type),
+      );
+      if (!rows.length) { toast.info('Nothing new to copy — they are already in this Circle.'); return; }
+      const { error } = await supabase.from('circle_members').insert(
+        rows.map((r) => ({ circle_id: activeId, member_type: r.member_type, member_id: r.member_id, added_by: user?.id ?? null })),
+      );
+      if (error) { toast.error(error.message); return; }
+      toast.success(`Added ${rows.length} ${rows.length === 1 ? 'member' : 'members'}.`);
+      await loadMembers();
       await loadCircles();
     });
 
@@ -349,14 +382,22 @@ export default function CirclesTab() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(240px,320px)_1fr]">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Circles</CardTitle></CardHeader>
-          <CardContent className="space-y-1">
+          <CardHeader className="pb-2 space-y-2">
+            <CardTitle className="text-sm">Circles {circles.length ? <span className="font-normal text-muted-foreground">({visibleCircles.length}/{circles.length})</span> : null}</CardTitle>
+            <Input
+              value={circleQuery}
+              onChange={(e) => setCircleQuery(e.target.value)}
+              placeholder="Search Circles…"
+              className="h-8 text-xs"
+            />
+          </CardHeader>
+          <CardContent className="max-h-[420px] space-y-1 overflow-y-auto">
             {loading ? (
               <p className="text-xs text-muted-foreground">Loading…</p>
-            ) : circles.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No Circles yet in this organisation.</p>
+            ) : visibleCircles.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{circles.length ? 'No Circle matches that search.' : 'No Circles yet in this organisation.'}</p>
             ) : (
-              circles.map((c) => (
+              visibleCircles.map((c) => (
                 <button
                   key={c.id}
                   type="button"
@@ -365,7 +406,7 @@ export default function CirclesTab() {
                 >
                   <CircleDot className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                  {viewingAll && <Badge variant="outline" className="max-w-[120px] truncate px-1.5 py-0 text-[10px]">{orgName(c.org_id)}</Badge>}
+                  {viewingAll && <Badge variant="outline" className="max-w-[90px] shrink-0 truncate px-1.5 py-0 text-[10px]">{orgName(c.org_id)}</Badge>}
                   {c.is_system && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Auto</Badge>}
                   {c.kind && <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{c.kind}</Badge>}
                   <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
@@ -423,6 +464,34 @@ export default function CirclesTab() {
                     reappear the next time that record is edited.
                   </p>
                 )}
+
+                <div className="flex flex-wrap items-end gap-2 rounded border p-3">
+                  <div className="min-w-[220px] flex-1">
+                    <Label className="text-xs">Copy everyone from another Circle</Label>
+                    <Select value={copyFromId} onValueChange={setCopyFromId}>
+                      <SelectTrigger className="h-9"><SelectValue placeholder="Choose a Circle" /></SelectTrigger>
+                      <SelectContent>
+                        {circles.filter((c) => c.id !== active.id).map((c) => (
+                          <SelectItem key={c.id} value={c.id}>{c.name}{viewingAll ? ` — ${orgName(c.org_id)}` : ''}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <SubmitButton
+                    variant="outline"
+                    busy={copyGuard.busy}
+                    notPermitted={!canEditMembers}
+                    notPermittedReason="Only an owner, admin or manager of this organisation can change its Circles."
+                    disabled={!copyFromId}
+                    onClick={copyMembers}
+                  >
+                    <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy members
+                  </SubmitButton>
+                  <p className="w-full text-[11px] text-muted-foreground">
+                    This copies the people and records across as ordinary members. Circles are never placed inside one
+                    another, so nothing changes about how access is worked out. Patients are never copied.
+                  </p>
+                </div>
 
                 <TwoPaneMemberPicker
                   available={available}
