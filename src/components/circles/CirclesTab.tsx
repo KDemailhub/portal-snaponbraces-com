@@ -79,9 +79,16 @@ export default function CirclesTab() {
     })();
   }, [isAdmin, memberships, orgLoading]);
 
+  // Platform admins land on "All organisations" so nothing sits below the fold
+  // in a single-org view; everyone else lands on their first organisation.
   useEffect(() => {
-    if (!orgId && orgs.length) setOrgId(orgs[0].id);
-  }, [orgs, orgId]);
+    if (orgId) return;
+    if (isAdmin) { setOrgId(ALL_ORGS); return; }
+    if (orgs.length) setOrgId(orgs[0].id);
+  }, [orgs, orgId, isAdmin]);
+
+  // Thumbnails for Circles that mirror an entity record (clinic/lab/vendor/…).
+  const [entityThumbs, setEntityThumbs] = useState<Record<string, string>>({});
 
   const loadCircles = useCallback(async () => {
     if (!orgId) return;
