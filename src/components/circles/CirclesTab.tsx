@@ -68,8 +68,8 @@ export default function CirclesTab() {
     if (orgLoading) return;
     (async () => {
       if (isAdmin) {
-        const { data } = await supabase.from('organisations').select('id, name').order('name').limit(200);
-        setOrgs((data as { id: string; name: string }[]) ?? []);
+        const { data } = await supabase.from('organisations').select('id, name, thumbnail_url').order('name').limit(200);
+        setOrgs((data as { id: string; name: string; thumbnail_url: string | null }[]) ?? []);
       } else {
         setOrgs(
           memberships
