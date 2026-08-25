@@ -99,15 +99,20 @@ export default function Organisations() {
                 return (
                   <TableRow key={o.id} className="cursor-pointer">
                     <TableCell>
-                      <Link to={`/organisations/${o.id}`} className="font-medium hover:underline">
-                        {o.name}
-                      </Link>
-                      {o.is_default && (
-                        <Badge variant="secondary" className="ml-2 text-[10px]">
-                          Default
-                        </Badge>
-                      )}
-                      {o.slug && <div className="text-xs text-muted-foreground">{o.slug}</div>}
+                      <div className="flex items-center gap-2">
+                        <EntityAvatar name={o.name} url={o.thumbnail_url} />
+                        <div className="min-w-0">
+                          <Link to={`/organisations/${o.id}`} className="font-medium hover:underline">
+                            {o.name}
+                          </Link>
+                          {o.is_default && (
+                            <Badge variant="secondary" className="ml-2 text-[10px]">
+                              Default
+                            </Badge>
+                          )}
+                          {o.slug && <div className="text-xs text-muted-foreground">{o.slug}</div>}
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="capitalize">{o.kind}</TableCell>
                     <TableCell className="text-sm">
