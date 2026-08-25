@@ -17,10 +17,11 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Building2, ChevronRight } from 'lucide-react';
 import { NewOrganisationDialog } from '@/components/organisations/NewOrganisationDialog';
+import EntityAvatar from '@/components/EntityAvatar';
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 
-type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
+type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null };
 
 export default function Organisations() {
   const { isAdmin } = useRole();
@@ -34,7 +35,7 @@ export default function Organisations() {
   useEffect(() => {
     (async () => {
       const [o, m] = await Promise.all([
-        supabase.from('organisations').select('id, name, slug, kind, is_default, created_at').order('name'),
+        supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url').order('name'),
         supabase.from('org_modules').select('org_id, enabled'),
       ]);
       // A platform admin sees every tenant. Anyone else — an organisation
@@ -98,15 +99,20 @@ export default function Organisations() {
                 return (
                   <TableRow key={o.id} className="cursor-pointer">
                     <TableCell>
-                      <Link to={`/organisations/${o.id}`} className="font-medium hover:underline">
-                        {o.name}
-                      </Link>
-                      {o.is_default && (
-                        <Badge variant="secondary" className="ml-2 text-[10px]">
-                          Default
-                        </Badge>
-                      )}
-                      {o.slug && <div className="text-xs text-muted-foreground">{o.slug}</div>}
+                      <div className="flex items-center gap-2">
+                        <EntityAvatar name={o.name} url={o.thumbnail_url} />
+                        <div className="min-w-0">
+                          <Link to={`/organisations/${o.id}`} className="font-medium hover:underline">
+                            {o.name}
+                          </Link>
+                          {o.is_default && (
+                            <Badge variant="secondary" className="ml-2 text-[10px]">
+                              Default
+                            </Badge>
+                          )}
+                          {o.slug && <div className="text-xs text-muted-foreground">{o.slug}</div>}
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="capitalize">{o.kind}</TableCell>
                     <TableCell className="text-sm">
