@@ -175,6 +175,17 @@ export default function OrgProfileEditor({
             </SubmitButton>
           )}
         </div>
+
+        {canEdit && (
+          <ThumbnailPickerSheet
+            open={logoOpen}
+            onOpenChange={setLogoOpen}
+            entityId={org.id}
+            table="organisations"
+            currentUrl={org.thumbnail_url ?? null}
+            onSaved={() => { void onSaved(); }}
+          />
+        )}
       </CardContent>
     </Card>
   );
