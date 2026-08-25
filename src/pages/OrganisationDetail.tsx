@@ -42,7 +42,7 @@ import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organ
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 import ViewAsButton from '@/components/ViewAsButton';
 
-type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
+type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
 type Person = {
   user_id: string; display_name: string | null; email: string | null;
