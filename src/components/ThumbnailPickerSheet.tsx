@@ -15,7 +15,7 @@ import { uploadAsset } from '@/services/assets';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
-type TableName = 'patients' | 'settings_entities' | 'profiles';
+type TableName = 'patients' | 'settings_entities' | 'profiles' | 'organisations';
 
 interface Props {
   open: boolean;
