@@ -35,7 +35,7 @@ export default function Organisations() {
   useEffect(() => {
     (async () => {
       const [o, m] = await Promise.all([
-        supabase.from('organisations').select('id, name, slug, kind, is_default, created_at').order('name'),
+        supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url').order('name'),
         supabase.from('org_modules').select('org_id, enabled'),
       ]);
       // A platform admin sees every tenant. Anyone else — an organisation
