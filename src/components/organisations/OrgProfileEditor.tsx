@@ -58,6 +58,7 @@ export default function OrgProfileEditor({
   const [slug, setSlug] = useState(org.slug ?? '');
   const [kind, setKind] = useState(org.kind);
   const [isDefault, setIsDefault] = useState(org.is_default);
+  const [logoOpen, setLogoOpen] = useState(false);
 
   useEffect(() => {
     setName(org.name);
