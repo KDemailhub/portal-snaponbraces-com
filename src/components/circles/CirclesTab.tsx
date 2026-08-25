@@ -39,7 +39,7 @@ export default function CirclesTab() {
   const { isAdmin } = useRole();
   const { memberships, roleFor, loading: orgLoading } = useOrgRole();
 
-  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [orgs, setOrgs] = useState<{ id: string; name: string; thumbnail_url?: string | null }[]>([]);
   const [orgId, setOrgId] = useState<string>('');
   const [circles, setCircles] = useState<CircleRow[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
