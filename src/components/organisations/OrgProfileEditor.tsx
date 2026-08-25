@@ -18,6 +18,9 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SubmitButton } from '@/components/ui/submit-button';
+import { Button } from '@/components/ui/button';
+import EntityAvatar from '@/components/EntityAvatar';
+import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 import { toast } from 'sonner';
 
 export type OrgProfile = {
@@ -26,6 +29,7 @@ export type OrgProfile = {
   slug: string | null;
   kind: string;
   is_default: boolean;
+  thumbnail_url?: string | null;
 };
 
 const KINDS = [
