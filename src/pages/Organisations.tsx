@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Building2, ChevronRight } from 'lucide-react';
 import { NewOrganisationDialog } from '@/components/organisations/NewOrganisationDialog';
+import EntityAvatar from '@/components/EntityAvatar';
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 
