@@ -445,7 +445,12 @@ export default function CirclesTab() {
                     {/* Name first and always readable — chips move to a second line. */}
                     <span className="block truncate font-medium">{c.name}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-1">
-                      {viewingAll && <Badge variant="outline" className="max-w-[140px] truncate px-1.5 py-0 text-[10px]">{orgName(c.org_id)}</Badge>}
+                      {viewingAll && (
+                        <Badge variant="outline" className="max-w-[160px] gap-1 truncate px-1.5 py-0 text-[10px]">
+                          <EntityAvatar name={orgName(c.org_id)} url={orgLogo(c.org_id)} size="sm" className="h-3.5 w-3.5 text-[7px] rounded" />
+                          <span className="truncate">{orgName(c.org_id)}</span>
+                        </Badge>
+                      )}
                       {c.is_system && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Auto</Badge>}
                       {c.kind && <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{c.kind}</Badge>}
                       <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
