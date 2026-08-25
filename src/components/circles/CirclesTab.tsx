@@ -387,7 +387,14 @@ export default function CirclesTab() {
             <SelectTrigger className="h-9"><SelectValue placeholder="Choose an organisation" /></SelectTrigger>
             <SelectContent>
               {isAdmin && <SelectItem value={ALL_ORGS}>All organisations</SelectItem>}
-              {orgs.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
+              {orgs.map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  <span className="flex items-center gap-2">
+                    <EntityAvatar name={o.name} url={o.thumbnail_url} size="sm" />
+                    {o.name}
+                  </span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
