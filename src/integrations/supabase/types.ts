@@ -4522,6 +4522,7 @@ export type Database = {
           kind: string
           name: string
           slug: string | null
+          thumbnail_url: string | null
           updated_at: string
         }
         Insert: {
@@ -4532,6 +4533,7 @@ export type Database = {
           kind?: string
           name: string
           slug?: string | null
+          thumbnail_url?: string | null
           updated_at?: string
         }
         Update: {
@@ -4542,6 +4544,7 @@ export type Database = {
           kind?: string
           name?: string
           slug?: string | null
+          thumbnail_url?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -7787,6 +7790,7 @@ export type Database = {
           kind: string
           name: string
           slug: string | null
+          thumbnail_url: string | null
           updated_at: string
         }
         SetofOptions: {
@@ -8503,6 +8507,7 @@ export type Database = {
           kind: string
           name: string
           slug: string | null
+          thumbnail_url: string | null
           updated_at: string
         }
         SetofOptions: {
