@@ -127,7 +127,7 @@ export default function OrganisationDetail() {
   const load = useCallback(async () => {
     setLoading(true);
     const [o, m, p, a, rates, terms, claims, rc] = await Promise.all([
-      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at').eq('id', orgId).maybeSingle(),
+      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url').eq('id', orgId).maybeSingle(),
       supabase.from('org_modules').select('module, enabled, updated_at').eq('org_id', orgId).order('module'),
       supabase.rpc('org_people_overview', { _org: orgId }),
       supabase.rpc('org_assignment_overview', { _org: orgId }),
