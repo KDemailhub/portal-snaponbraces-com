@@ -39,7 +39,7 @@ export default function CirclesTab() {
   const { isAdmin } = useRole();
   const { memberships, roleFor, loading: orgLoading } = useOrgRole();
 
-  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [orgs, setOrgs] = useState<{ id: string; name: string; thumbnail_url?: string | null }[]>([]);
   const [orgId, setOrgId] = useState<string>('');
   const [circles, setCircles] = useState<CircleRow[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -63,13 +63,14 @@ export default function CirclesTab() {
   // where they hold owner / admin / manager.
   const viewingAll = orgId === ALL_ORGS;
   const orgName = (id: string) => orgs.find((o) => o.id === id)?.name ?? '';
+  const orgLogo = (id: string) => orgs.find((o) => o.id === id)?.thumbnail_url ?? null;
 
   useEffect(() => {
     if (orgLoading) return;
     (async () => {
       if (isAdmin) {
-        const { data } = await supabase.from('organisations').select('id, name').order('name').limit(200);
-        setOrgs((data as { id: string; name: string }[]) ?? []);
+        const { data } = await supabase.from('organisations').select('id, name, thumbnail_url').order('name').limit(200);
+        setOrgs((data as { id: string; name: string; thumbnail_url: string | null }[]) ?? []);
       } else {
         setOrgs(
           memberships
@@ -386,7 +387,14 @@ export default function CirclesTab() {
             <SelectTrigger className="h-9"><SelectValue placeholder="Choose an organisation" /></SelectTrigger>
             <SelectContent>
               {isAdmin && <SelectItem value={ALL_ORGS}>All organisations</SelectItem>}
-              {orgs.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
+              {orgs.map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  <span className="flex items-center gap-2">
+                    <EntityAvatar name={o.name} url={o.thumbnail_url} size="sm" />
+                    {o.name}
+                  </span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -437,7 +445,12 @@ export default function CirclesTab() {
                     {/* Name first and always readable — chips move to a second line. */}
                     <span className="block truncate font-medium">{c.name}</span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-1">
-                      {viewingAll && <Badge variant="outline" className="max-w-[140px] truncate px-1.5 py-0 text-[10px]">{orgName(c.org_id)}</Badge>}
+                      {viewingAll && (
+                        <Badge variant="outline" className="max-w-[160px] gap-1 truncate px-1.5 py-0 text-[10px]">
+                          <EntityAvatar name={orgName(c.org_id)} url={orgLogo(c.org_id)} size="sm" className="h-3.5 w-3.5 text-[7px] rounded" />
+                          <span className="truncate">{orgName(c.org_id)}</span>
+                        </Badge>
+                      )}
                       {c.is_system && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Auto</Badge>}
                       {c.kind && <Badge variant="outline" className="px-1.5 py-0 text-[10px] capitalize">{c.kind}</Badge>}
                       <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">

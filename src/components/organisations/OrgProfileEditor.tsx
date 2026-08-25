@@ -18,6 +18,9 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SubmitButton } from '@/components/ui/submit-button';
+import { Button } from '@/components/ui/button';
+import EntityAvatar from '@/components/EntityAvatar';
+import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 import { toast } from 'sonner';
 
 export type OrgProfile = {
@@ -26,6 +29,7 @@ export type OrgProfile = {
   slug: string | null;
   kind: string;
   is_default: boolean;
+  thumbnail_url?: string | null;
 };
 
 const KINDS = [
@@ -54,6 +58,7 @@ export default function OrgProfileEditor({
   const [slug, setSlug] = useState(org.slug ?? '');
   const [kind, setKind] = useState(org.kind);
   const [isDefault, setIsDefault] = useState(org.is_default);
+  const [logoOpen, setLogoOpen] = useState(false);
 
   useEffect(() => {
     setName(org.name);
@@ -99,6 +104,23 @@ export default function OrgProfileEditor({
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="flex items-center gap-3">
+          <EntityAvatar name={org.name} url={org.thumbnail_url} size="lg" />
+          <div className="min-w-0">
+            <div className="text-sm font-medium">Logo</div>
+            <p className="text-xs text-muted-foreground">
+              {canEdit
+                ? 'Shown wherever this organisation appears. Initials are used until you set one.'
+                : 'Only a platform administrator can change the logo.'}
+            </p>
+          </div>
+          {canEdit && (
+            <Button variant="outline" size="sm" className="ml-auto" onClick={() => setLogoOpen(true)}>
+              {org.thumbnail_url ? 'Change logo' : 'Set logo'}
+            </Button>
+          )}
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="org-name">Name</Label>
@@ -153,6 +175,17 @@ export default function OrgProfileEditor({
             </SubmitButton>
           )}
         </div>
+
+        {canEdit && (
+          <ThumbnailPickerSheet
+            open={logoOpen}
+            onOpenChange={setLogoOpen}
+            entityId={org.id}
+            table="organisations"
+            currentUrl={org.thumbnail_url ?? null}
+            onSaved={() => { void onSaved(); }}
+          />
+        )}
       </CardContent>
     </Card>
   );

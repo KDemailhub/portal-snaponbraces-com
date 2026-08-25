@@ -42,7 +42,7 @@ import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organ
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 import ViewAsButton from '@/components/ViewAsButton';
 
-type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
+type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
 type Person = {
   user_id: string; display_name: string | null; email: string | null;
@@ -127,7 +127,7 @@ export default function OrganisationDetail() {
   const load = useCallback(async () => {
     setLoading(true);
     const [o, m, p, a, rates, terms, claims, rc] = await Promise.all([
-      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at').eq('id', orgId).maybeSingle(),
+      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url').eq('id', orgId).maybeSingle(),
       supabase.from('org_modules').select('module, enabled, updated_at').eq('org_id', orgId).order('module'),
       supabase.rpc('org_people_overview', { _org: orgId }),
       supabase.rpc('org_assignment_overview', { _org: orgId }),
