@@ -20,7 +20,7 @@ import { NewOrganisationDialog } from '@/components/organisations/NewOrganisatio
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 
-type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
+type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null };
 
 export default function Organisations() {
   const { isAdmin } = useRole();
