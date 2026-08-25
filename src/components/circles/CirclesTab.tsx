@@ -63,6 +63,7 @@ export default function CirclesTab() {
   // where they hold owner / admin / manager.
   const viewingAll = orgId === ALL_ORGS;
   const orgName = (id: string) => orgs.find((o) => o.id === id)?.name ?? '';
+  const orgLogo = (id: string) => orgs.find((o) => o.id === id)?.thumbnail_url ?? null;
 
   useEffect(() => {
     if (orgLoading) return;
