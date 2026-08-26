@@ -35,7 +35,9 @@ import CephGrowthPanel from '@/components/ceph/CephGrowthPanel';
 import CephSolverPanel from '@/components/ceph/CephSolverPanel';
 import CephScenarios, { scenarioSummary } from '@/components/ceph/CephScenarios';
 import CephPhotoPanel from '@/components/ceph/CephPhotoPanel';
-import { PH_OWN_BY, emptyPhoto, initialFit, normalisePhoto, type PhotoState } from '@/lib/ceph/photo';
+import {
+  PH_NORMS, PH_OWN_BY, emptyPhoto, initialFit, normalisePhoto, phCompute, toCeph, type PhotoState,
+} from '@/lib/ceph/photo';
 import { useCephPhoto } from '@/hooks/useCephPhoto';
 import CephReportPanel from '@/components/ceph/CephReportPanel';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
@@ -419,6 +421,14 @@ export default function CephAnalysis() {
           : saveStatus === 'error' ? 'Save failed'
             : savedAt ? `Saved ${format(savedAt, 'HH:mm:ss')}` : 'All changes saved automatically';
 
+  const photoResults = useMemo(
+    () => phCompute((k) => {
+      const l = photo.lm[k];
+      return l ? toCeph(photo.fit, l.u, l.v) : points[k] ?? null;
+    }, mmPerPx),
+    [photo.lm, photo.fit, points, mmPerPx],
+  );
+
   const photoRender = useCephPhoto({ photo, soft: vto.soft, simOutline: sim.outline });
 
   /* first load of a photograph gets a sensible placement rather than a corner */
@@ -577,6 +587,28 @@ export default function CephAnalysis() {
     customNorms,
     measurements,
     predicted: planActive ? sim.metrics : null,
+    growthOnly: grown?.metrics ?? null,
+    photo: photo.assetId ? {
+      fitted: photo.accepted && photo.rms !== null,
+      rmsMm: photo.rms !== null && mmPerPx !== null ? photo.rms * mmPerPx : null,
+      scale: photo.fit.s,
+      rotationDeg: (photo.fit.rot * 180) / Math.PI,
+      anchors: Object.keys(photo.fitLocal).length,
+      pointsPlotted: Object.keys(photo.lm).length,
+      analysis: PH_NORMS.map((n) => {
+        const v = photoResults[n.k];
+        return {
+          name: n.n,
+          value: typeof v === 'number' && Number.isFinite(v) ? v : null,
+          norm: `${n.lo}–${n.hi}${n.u === '%' ? ' %' : n.u === 'mm' ? ' mm' : '°'}`,
+          unit: n.u,
+        };
+      }),
+      morph: {
+        on: photo.morph, amount: photo.morphAmt, masked: photo.mask,
+        sigma: photo.sigma, depth: photo.depth,
+      },
+    } : null,
     vto: planActive ? vto : null,
     growth: growthActive(growth, mmPerPx) ? growth : null,
     warnings,
