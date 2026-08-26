@@ -14,19 +14,7 @@ import { toast } from 'sonner';
 
 interface ToolMeta {
   id: string; slug: string; title: string; kind: 'document'|'image'|'app'; entry_file: string | null;
-  storage_path: string | null;
 }
-
-// Native tools are React modules in this app, not uploaded storage objects.
-// Signing a `native://` path throws "Object not found", so they must never
-// reach the asset path.
-const isNative = (p?: string | null) => typeof p === 'string' && p.startsWith('native://');
-
-// native:// storage_path -> in-app route
-const NATIVE_ROUTES: Record<string, string> = {
-  'native://ceph-vto': '/ceph',
-};
-
 
 // Remote styles/fonts/images are allowed so self-contained apps look like the
 // original; network calls back out (connect-src) stay blocked, and external
@@ -112,32 +100,23 @@ export default function ToolViewer() {
       try {
         const { data, error } = await supabase
           .from('tools')
-          .select('id, slug, title, kind, entry_file, storage_path')
+          .select('id, slug, title, kind, entry_file')
           .eq('slug', slug).maybeSingle();
         if (error) throw error;
         if (!data) throw new Error('Tool not found or not assigned to you.');
         if (cancelled) return;
         setMeta(data as ToolMeta);
 
-        if (isNative(data.storage_path)) {
-          // Native tools are app routes, not storage objects: hand off instead
-          // of asking the asset signer for a path that does not exist.
-          const target = NATIVE_ROUTES[data.storage_path as string];
-          if (target) { navigate(target, { replace: true }); return; }
-          setErr('This tool is built into the app but has no route registered.');
+        const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
+        if (cancelled) return;
+
+        if (data.kind === 'app') {
+          const res = await fetch(sign.url);
+          const text = await res.text();
+          setAppHtml(sanitizeAppHtml(text));
         } else {
-          const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
-          if (cancelled) return;
-
-          if (data.kind === 'app') {
-            const res = await fetch(sign.url);
-            const text = await res.text();
-            setAppHtml(sanitizeAppHtml(text));
-          } else {
-            setSignedUrl(sign.url);
-          }
+          setSignedUrl(sign.url);
         }
-
 
         // record view + audit
         const uid = (await supabase.auth.getUser()).data.user?.id;
@@ -158,7 +137,7 @@ export default function ToolViewer() {
       }
     })();
     return () => { cancelled = true; };
-  }, [slug, navigate]);
+  }, [slug]);
 
   // Apps are meant to be used at full size — open immersive as soon as ready.
   useEffect(() => {
