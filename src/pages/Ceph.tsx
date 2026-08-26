@@ -75,7 +75,7 @@ export default function Ceph() {
     setLoading(true);
     let query = supabase
       .from('ceph_analyses')
-      .select('id, patient_id, title, status, norm_pack, published_at, updated_at, is_deleted')
+      .select('id, patient_id, title, status, norm_pack, published_at, updated_at, is_deleted, image_asset_id, plan_id')
       .order('updated_at', { ascending: false })
       .limit(200);
     // soft-delete-ok: admins may deliberately review archived analyses
