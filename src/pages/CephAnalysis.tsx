@@ -395,24 +395,9 @@ export default function CephAnalysis() {
     setRow({ ...row, title });
   };
 
-  if (loading) {
-    return (
-      <div className="p-6 flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading analysis…
-      </div>
-    );
-  }
+  /* NOTE: every hook must run on every render, so the loading / error early
+     returns live BELOW the last hook in this component. */
 
-  if (err || !row) {
-    return (
-      <div className="p-6 space-y-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/ceph')}>
-          <ArrowLeft className="w-4 h-4 mr-1" /> Back to Ceph-VTO
-        </Button>
-        <Card><CardContent className="p-6 text-sm">{err}</CardContent></Card>
-      </div>
-    );
-  }
 
   const saveLabel =
     saveStatus === 'saving' ? 'Saving…'
