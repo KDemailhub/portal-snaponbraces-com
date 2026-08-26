@@ -710,8 +710,9 @@ export default function CephAnalysis() {
     {
       key: 'growth',
       label: 'Growth & targets',
-      hint: growthActive(growth) ? growthSummary(growth, fma) : 'growth not included',
-      done: growthActive(growth),
+      hint: growthActive(growth, mmPerPx) ? growthSummary(growth, fma) : 'growth not included',
+      done: growthActive(growth, mmPerPx),
+
     },
     {
       key: 'scenarios',
