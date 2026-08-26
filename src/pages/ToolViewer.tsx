@@ -107,23 +107,29 @@ export default function ToolViewer() {
       try {
         const { data, error } = await supabase
           .from('tools')
-          .select('id, slug, title, kind, entry_file')
+          .select('id, slug, title, kind, entry_file, storage_path')
           .eq('slug', slug).maybeSingle();
         if (error) throw error;
         if (!data) throw new Error('Tool not found or not assigned to you.');
         if (cancelled) return;
         setMeta(data as ToolMeta);
 
-        const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
-        if (cancelled) return;
-
-        if (data.kind === 'app') {
-          const res = await fetch(sign.url);
-          const text = await res.text();
-          setAppHtml(sanitizeAppHtml(text));
+        if (isNative(data.storage_path)) {
+          // No storage object exists for native tools; the module renders itself.
+          setErr('This tool is being built into the app and is not available yet.');
         } else {
-          setSignedUrl(sign.url);
+          const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
+          if (cancelled) return;
+
+          if (data.kind === 'app') {
+            const res = await fetch(sign.url);
+            const text = await res.text();
+            setAppHtml(sanitizeAppHtml(text));
+          } else {
+            setSignedUrl(sign.url);
+          }
         }
+
 
         // record view + audit
         const uid = (await supabase.auth.getUser()).data.user?.id;
