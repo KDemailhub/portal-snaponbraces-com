@@ -18,7 +18,7 @@ import CephImagePicker from '@/components/ceph/CephImagePicker';
 import type { Points, Pt } from '@/lib/ceph/landmarks';
 import { LANDMARK_BY_KEY } from '@/lib/ceph/landmarks';
 import {
-  PH_NEEDS, PH_NORMS, PH_OWN, PH_OWN_BY, PH_SHARED, fitAbout, fitPin, initialFit,
+  PH_NEEDS, PH_NORMS, PH_OWN, PH_SHARED, fitAbout, fitPin, initialFit,
   phCompute, solveFit, toCeph, type MorphReport, type PhotoState,
 } from '@/lib/ceph/photo';
 
