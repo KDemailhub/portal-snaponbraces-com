@@ -42,15 +42,28 @@ export const LANDMARKS: Landmark[] = [
   { k: 'L1a', n: 'Lower incisor apex', g: 'dental', d: 'Root apex of the same mandibular central incisor.' },
   { k: 'OcA', n: 'Occlusal plane — anterior', g: 'dental', opt: true, d: 'Midpoint of the incisal overlap.' },
   { k: 'OcP', n: 'Occlusal plane — posterior', g: 'dental', opt: true, d: 'Midpoint of the distal-most molar cuspal overlap.' },
+  { k: 'U1L', n: 'Labial surface of U1 crown', g: 'dental', opt: true, d: 'Most labial point of the maxillary central incisor crown. With UL this gives Holdaway upper lip thickness at the vermillion.' },
+  { k: 'Aalv', n: 'Labial alveolus below A', g: 'skeletal', opt: true, d: 'Labial surface of the maxillary alveolus about 3 mm below point A. With A-prime this gives Holdaway basic upper lip thickness.' },
 
   { k: 'G', n: 'Glabella (soft tissue)', g: 'soft', opt: true, d: 'Most prominent soft-tissue point of the forehead in the midsagittal plane.' },
+  { k: "N'", n: 'Soft-tissue nasion', g: 'soft', opt: true, d: 'Deepest point of the soft-tissue nasal root. Carries the Schwarz nasion perpendicular.' },
   { k: 'Pn', n: 'Pronasale', g: 'soft', opt: true, d: 'Most prominent point of the nasal tip.' },
   { k: 'Cm', n: 'Columella', g: 'soft', opt: true, d: 'Most anterior-inferior point of the columella of the nose.' },
   { k: 'Sn', n: 'Subnasale', g: 'soft', opt: true, d: 'Point where the columella meets the upper lip in the midsagittal plane.' },
+  { k: "A'", n: 'Labial superior sulcus (soft A)', g: 'soft', opt: true, d: 'Deepest point of the upper lip concavity between subnasale and labrale superius.' },
   { k: 'UL', n: 'Labrale superius (upper lip)', g: 'soft', opt: true, d: 'Most anterior point of the upper lip vermilion.' },
+  { k: 'Sto', n: 'Stomion', g: 'soft', opt: true, d: 'Point where the upper and lower lips meet at rest.' },
   { k: 'LL', n: 'Labrale inferius (lower lip)', g: 'soft', opt: true, d: 'Most anterior point of the lower lip vermilion.' },
+  { k: "B'", n: 'Soft-tissue B point', g: 'soft', opt: true, d: 'Deepest midline concavity between the lower lip and the chin (Arnett B-prime).' },
   { k: 'Si', n: 'Mentolabial sulcus', g: 'soft', opt: true, d: 'Deepest point of the soft-tissue concavity between lower lip and chin.' },
   { k: "Pog'", n: 'Soft-tissue pogonion', g: 'soft', opt: true, d: 'Most anterior point of the soft-tissue chin.' },
+  { k: "Gn'", n: 'Soft-tissue gnathion', g: 'soft', opt: true, d: 'Most anterior-inferior point of the soft-tissue chin.' },
+  { k: "Me'", n: 'Soft-tissue menton', g: 'soft', opt: true, d: 'Most inferior point of the soft-tissue chin.' },
+  { k: "OR'", n: 'Soft-tissue orbital rim', g: 'soft', opt: true, d: 'Soft tissue over the osseous orbital rim below the pupil (Arnett bead).' },
+  { k: "CB'", n: 'Cheekbone contour', g: 'soft', opt: true, d: 'Malar height of contour (Arnett bead).' },
+  { k: "SP'", n: 'Subpupil', g: 'soft', opt: true, d: 'Midway between the orbital rim and alar base, below the pupil (Arnett bead).' },
+  { k: "AB'", n: 'Alar base', g: 'soft', opt: true, d: 'Deepest depression at the alar base of the nose (Arnett bead).' },
+
 ];
 
 export const LANDMARK_BY_KEY: Record<string, Landmark> = Object.fromEntries(
