@@ -113,6 +113,7 @@ import { Route as ShellToolsSlugRouteImport } from './routes/_shell/tools.$slug'
 import { Route as ShellVisitAppointmentIdRouteImport } from './routes/_shell/visit.$appointmentId'
 import { Route as ShellWorkOrderIdRouteImport } from './routes/_shell/work-order.$id'
 import { Route as ApiPublicPingRouteImport } from './routes/api/public/ping'
+import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as ShellBillingEstimateEstimateIdRouteImport } from './routes/_shell/billing.estimate.$estimateId'
 import { Route as ShellBillingEstimateNewRouteImport } from './routes/_shell/billing.estimate.new'
 import { Route as ShellProductionJobIdRouteImport } from './routes/_shell/production.job.$id'
@@ -652,6 +653,11 @@ const ApiPublicPingRoute = ApiPublicPingRouteImport.update({
   path: '/api/public/ping',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
+  id: '/lovable/email/events',
+  path: '/lovable/email/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShellBillingEstimateEstimateIdRoute =
   ShellBillingEstimateEstimateIdRouteImport.update({
     id: '/billing/estimate/$estimateId',
@@ -794,6 +800,7 @@ export interface FileRoutesByFullPath {
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/analytics/': typeof ShellAnalyticsIndexRoute
   '/billing/': typeof ShellBillingIndexRoute
   '/case-submission/': typeof ShellCaseSubmissionIndexRoute
@@ -908,6 +915,7 @@ export interface FileRoutesByTo {
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/analytics': typeof ShellAnalyticsIndexRoute
   '/billing': typeof ShellBillingIndexRoute
   '/case-submission': typeof ShellCaseSubmissionIndexRoute
@@ -1024,6 +1032,7 @@ export interface FileRoutesById {
   '/_shell/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/_shell/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/_shell/analytics/': typeof ShellAnalyticsIndexRoute
   '/_shell/billing/': typeof ShellBillingIndexRoute
   '/_shell/case-submission/': typeof ShellCaseSubmissionIndexRoute
@@ -1140,6 +1149,7 @@ export interface FileRouteTypes {
     | '/visit/$appointmentId'
     | '/work-order/$id'
     | '/api/public/ping'
+    | '/lovable/email/events'
     | '/analytics/'
     | '/billing/'
     | '/case-submission/'
@@ -1254,6 +1264,7 @@ export interface FileRouteTypes {
     | '/visit/$appointmentId'
     | '/work-order/$id'
     | '/api/public/ping'
+    | '/lovable/email/events'
     | '/analytics'
     | '/billing'
     | '/case-submission'
@@ -1369,6 +1380,7 @@ export interface FileRouteTypes {
     | '/_shell/visit/$appointmentId'
     | '/_shell/work-order/$id'
     | '/api/public/ping'
+    | '/lovable/email/events'
     | '/_shell/analytics/'
     | '/_shell/billing/'
     | '/_shell/case-submission/'
@@ -1418,6 +1430,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicPingRoute: typeof ApiPublicPingRoute
+  LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   ApiPublicTasksAgentPulseRoute: typeof ApiPublicTasksAgentPulseRoute
   ApiPublicTasksEventDispatcherRoute: typeof ApiPublicTasksEventDispatcherRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
@@ -2156,6 +2169,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/events': {
+      id: '/lovable/email/events'
+      path: '/lovable/email/events'
+      fullPath: '/lovable/email/events'
+      preLoaderRoute: typeof LovableEmailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_shell/billing/estimate/$estimateId': {
       id: '/_shell/billing/estimate/$estimateId'
       path: '/billing/estimate/$estimateId'
@@ -2422,6 +2442,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicPingRoute: ApiPublicPingRoute,
+  LovableEmailEventsRoute: LovableEmailEventsRoute,
   ApiPublicTasksAgentPulseRoute: ApiPublicTasksAgentPulseRoute,
   ApiPublicTasksEventDispatcherRoute: ApiPublicTasksEventDispatcherRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
