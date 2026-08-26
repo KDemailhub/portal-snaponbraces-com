@@ -257,29 +257,37 @@ export default function Ceph() {
           {filtered.map((r) => (
             <Card
               key={r.id}
-              className={`transition-colors ${r.is_deleted ? 'opacity-70 border-dashed' : 'hover:border-primary/50'}`}
+              role={r.is_deleted ? undefined : 'button'}
+              tabIndex={r.is_deleted ? undefined : 0}
+              onClick={r.is_deleted ? undefined : () => navigate(`/ceph/${r.id}`)}
+              onKeyDown={r.is_deleted ? undefined : (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/ceph/${r.id}`); }
+              }}
+              className={`transition-colors ${r.is_deleted
+                ? 'opacity-70 border-dashed'
+                : 'cursor-pointer hover:border-primary/50 hover:bg-accent/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring'}`}
             >
-              <CardContent className="p-4 space-y-1">
+              <CardContent className="p-4 space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    className="font-medium text-left hover:underline"
-                    onClick={() => navigate(`/ceph/${r.id}`)}
-                  >
-                    {r.title || 'Cephalometric analysis'}
-                  </button>
-                  <div className="flex items-center gap-1">
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{r.title || 'Cephalometric analysis'}</p>
+                    <p className="text-sm text-muted-foreground truncate">{names[r.patient_id] || 'Project'}</p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
                     <Badge variant={r.is_deleted ? 'outline' : r.published_at ? 'default' : 'secondary'}>
                       {r.is_deleted ? 'archived' : r.published_at ? 'published' : r.status}
                     </Badge>
                     {isAdmin && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Manage analysis">
+                          <Button
+                            size="icon" variant="ghost" className="h-7 w-7" aria-label="Manage analysis"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <MoreVertical className="w-4 h-4" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                           <DropdownMenuItem onClick={() => { setRenaming(r); setRenameValue(r.title || ''); }}>
                             <Pencil className="w-3.5 h-3.5 mr-2" /> Rename
                           </DropdownMenuItem>
@@ -313,15 +321,30 @@ export default function Ceph() {
                     )}
                   </div>
                 </div>
-                <button type="button" className="text-sm text-left hover:underline" onClick={() => navigate(`/ceph/${r.id}`)}>
-                  {names[r.patient_id] || 'Project'}
-                </button>
-                <div className="text-xs text-muted-foreground">
+
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  {r.image_asset_id ? 'Radiograph attached' : 'No radiograph yet'}
+                  <span aria-hidden>·</span>
                   Updated {format(new Date(r.updated_at), 'dd/MM/yyyy HH:mm')}
                 </div>
+
+                {r.is_deleted ? (
+                  <p className="text-xs text-muted-foreground">
+                    Archived — restore it from the menu to work on it again.
+                  </p>
+                ) : (
+                  <Button
+                    size="sm" variant="outline" className="w-full"
+                    onClick={(e) => { e.stopPropagation(); navigate(`/ceph/${r.id}`); }}
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 mr-1" /> Open
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}
+
         </div>
       )}
 
