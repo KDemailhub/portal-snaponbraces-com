@@ -58,7 +58,16 @@ Rides on clinical — no new permission module. Reaching the module: `can_use_to
 
 Parity (`access_parity_take`) is expected **byte-identical** through Turn 4, since nothing outside the module reads the new tables. Turn 5 is the first turn where an existing surface (plan/report rendering) reads ceph-authored content — and it reads `plan_sections`, which is already governed.
 
-**Turn 1 — Schema only.** `ceph_analyses`, `ceph_vto_scenarios`, grants, RLS via `can_access_patient`, `updated_at` triggers. Plus the `tools` row for `ceph-vto`. No UI. Proof: parity snapshot before/after identical; a non-member select returns zero rows.
+**Turn 1 — Schema only. SHIPPED.** `ceph_analyses`, `ceph_vto_scenarios`, grants, RLS via `can_access_patient`, `updated_at` triggers, plus the `tools` row for `ceph-vto` (`kind='app'`, `storage_path='native://ceph-vto'`, `visibility='roles'`, category `clinical`). No UI.
+
+Proof, measured (not service-role):
+
+- Seeded one `ceph_analyses` row + one `ceph_vto_scenarios` row on project `c944e607…` (Test Patient One) with the service key.
+- **Signed in for real via password grant as `test.doctor@inkd-test.local`** (member of that project's clinic): saw `1` analysis and `1` scenario; insert with `created_by = auth.uid()` returned `201`; update returned `200`.
+- **Signed in for real via password grant as `test.sales@inkd-test.local`** (sales role): `SELECT` on `ceph_analyses` returned `0` rows and on `ceph_vto_scenarios` returned `0` rows; insert was refused with `42501 new row violates row-level security policy`. This login holds no other path to that patient — `user_assignments` = 0, `circle_members` (member_type='user') = 0, projects where it is `primary_user_id`/`secondary_user_id` = 0, `user_roles.role='admin'` = 0.
+- Parity snapshot after (`post_ceph_turn1`): permission 1440 rows / 331 granted / `a7605cc8cae744d5448f802a78384589`; project 620 rows / 93 granted / `f7fd19cb271b48f2e755b036fac4b7e5` — identical to the standing baseline.
+- All proof rows deleted; `ceph_analyses` and `ceph_vto_scenarios` are empty. Temporary passwords were random per run and never recorded.
+
 
 **Turn 2 — Module shell + image picker.** Route under `_shell` (`/ceph`, `/ceph/$analysisId`), project picker limited to projects the user can already see, existing-asset picker + existing uploader, create/resume list. Analysis row created, no tracing yet.
 
