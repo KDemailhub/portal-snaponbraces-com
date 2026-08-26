@@ -34,7 +34,11 @@ import CephVtoPanel from '@/components/ceph/CephVtoPanel';
 import CephGrowthPanel from '@/components/ceph/CephGrowthPanel';
 import CephSolverPanel from '@/components/ceph/CephSolverPanel';
 import CephScenarios, { scenarioSummary } from '@/components/ceph/CephScenarios';
-import CephPhotoPanel, { emptyPhoto, type PhotoState } from '@/components/ceph/CephPhotoPanel';
+import CephPhotoPanel from '@/components/ceph/CephPhotoPanel';
+import {
+  PH_NORMS, PH_OWN_BY, emptyPhoto, initialFit, normalisePhoto, phCompute, toCeph, type PhotoState,
+} from '@/lib/ceph/photo';
+import { useCephPhoto } from '@/hooks/useCephPhoto';
 import CephReportPanel from '@/components/ceph/CephReportPanel';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { useCephAutosave } from '@/hooks/useCephAutosave';
@@ -113,6 +117,10 @@ export default function CephAnalysis() {
   const [growth, setGrowth] = useState<GrowthState>(() => emptyGrowth());
   const [photo, setPhoto] = useState<PhotoState>(() => emptyPhoto());
   const [drawing, setDrawing] = useState<'region' | 'soft' | null>(null);
+  /* photograph interaction lives here so the film surface can service it */
+  const [photoPlot, setPhotoPlot] = useState<string | null>(null);
+  const [photoDragging, setPhotoDragging] = useState(false);
+  const [filmSize, setFilmSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [drawRole, setDrawRole] = useState<RegionRole>('maxilla');
   const [draft, setDraft] = useState<Pt[]>([]);
   const [selectedUid, setSelectedUid] = useState<number | null>(null);
@@ -180,7 +188,7 @@ export default function CephAnalysis() {
     setCustomNorms(doc.customNorms && typeof doc.customNorms === 'object' ? doc.customNorms : {});
     setVto(doc.vto?.regions ? { ...emptyVto(), ...doc.vto } : emptyVto());
     setGrowth(doc.growth?.inc ? { ...emptyGrowth(), ...doc.growth } : emptyGrowth());
-    setPhoto(doc.photo?.anchors ? { ...emptyPhoto(), ...doc.photo } : emptyPhoto());
+    setPhoto(normalisePhoto(doc.photo));
     if (doc.layers) setLayers({ ...ALL_LAYERS_ON, ...doc.layers });
     if (typeof doc.showTracing === 'boolean') setShowTracing(doc.showTracing);
     if (typeof doc.showLabels === 'boolean') setShowLabels(doc.showLabels);
@@ -413,6 +421,39 @@ export default function CephAnalysis() {
           : saveStatus === 'error' ? 'Save failed'
             : savedAt ? `Saved ${format(savedAt, 'HH:mm:ss')}` : 'All changes saved automatically';
 
+  const photoResults = useMemo(
+    () => phCompute((k) => {
+      const l = photo.lm[k];
+      return l ? toCeph(photo.fit, l.u, l.v) : points[k] ?? null;
+    }, mmPerPx),
+    [photo.lm, photo.fit, points, mmPerPx],
+  );
+
+  const photoRender = useCephPhoto({ photo, soft: vto.soft, simOutline: sim.outline });
+
+  /* first load of a photograph gets a sensible placement rather than a corner */
+  const photoInit = useRef<string | null>(null);
+  useEffect(() => {
+    if (!photo.assetId || !photoRender.natW || !filmSize.w) return;
+    if (photoInit.current === photo.assetId) return;
+    photoInit.current = photo.assetId;
+    if (photo.fit.tx === 0 && photo.fit.ty === 0 && photo.fit.s === 1 && photo.fit.rot === 0) {
+      setPhoto((p) => ({ ...p, fit: initialFit(photoRender.natW, photoRender.natH, filmSize.w, filmSize.h) }));
+    }
+  }, [photo.assetId, photo.fit, photoRender.natW, photoRender.natH, filmSize]);
+
+  const plotPhoto = useCallback((u: number, v: number) => {
+    const armed = photoPlot;
+    if (!armed) return;
+    const key = armed.slice(armed.indexOf(':') + 1);
+    if (armed.startsWith('fit:')) {
+      setPhoto((p) => ({ ...p, fitLocal: { ...p.fitLocal, [key]: { u, v } }, accepted: false }));
+    } else {
+      setPhoto((p) => ({ ...p, lm: { ...p.lm, [key]: { u, v } } }));
+    }
+    setPhotoPlot(null);
+  }, [photoPlot]);
+
   const canvasMode: CanvasMode = drawing === 'region' ? 'region' : drawing === 'soft' ? 'soft' : 'landmark';
 
   const overlay: CanvasOverlay = {
@@ -453,6 +494,25 @@ export default function CephAnalysis() {
       onSoftMove={softMove}
       onRegionPick={setSelectedUid}
       overlay={overlay}
+      onImageSize={(w, h) => setFilmSize((f) => (f.w === w && f.h === h ? f : { w, h }))}
+      photo={photoRender.href && photoRender.natW ? {
+        href: photoRender.href,
+        natW: photoRender.natW,
+        natH: photoRender.natH,
+        fit: photo.fit,
+        opacity: photo.opacity,
+        show: photo.show,
+        points: [
+          ...Object.entries(photo.lm).map(([key, l]) => ({ key, u: l.u, v: l.v, own: !!PH_OWN_BY[key] })),
+          ...Object.entries(photo.fitLocal)
+            .filter(([key]) => !photo.lm[key])
+            .map(([key, l]) => ({ key, u: l.u, v: l.v, own: false })),
+        ],
+        plotting: !!photoPlot,
+        onPlot: plotPhoto,
+        dragging: photoDragging,
+        onDrag: (dx, dy) => setPhoto((p) => ({ ...p, fit: { ...p.fit, tx: p.fit.tx + dx, ty: p.fit.ty + dy }, accepted: false })),
+      } : null}
     />
   ) : (
     <div className="p-10 text-sm text-muted-foreground">Resolving image…</div>
@@ -527,6 +587,28 @@ export default function CephAnalysis() {
     customNorms,
     measurements,
     predicted: planActive ? sim.metrics : null,
+    growthOnly: grown?.metrics ?? null,
+    photo: photo.assetId ? {
+      fitted: photo.accepted && photo.rms !== null,
+      rmsMm: photo.rms !== null && mmPerPx !== null ? photo.rms * mmPerPx : null,
+      scale: photo.fit.s,
+      rotationDeg: (photo.fit.rot * 180) / Math.PI,
+      anchors: Object.keys(photo.fitLocal).length,
+      pointsPlotted: Object.keys(photo.lm).length,
+      analysis: PH_NORMS.map((n) => {
+        const v = photoResults[n.k];
+        return {
+          name: n.n,
+          value: typeof v === 'number' && Number.isFinite(v) ? v : null,
+          norm: `${n.lo}–${n.hi}${n.u === '%' ? ' %' : n.u === 'mm' ? ' mm' : '°'}`,
+          unit: n.u,
+        };
+      }),
+      morph: {
+        on: photo.morph, amount: photo.morphAmt, masked: photo.mask,
+        sigma: photo.sigma, depth: photo.depth,
+      },
+    } : null,
     vto: planActive ? vto : null,
     growth: growthActive(growth, mmPerPx) ? growth : null,
     warnings,
@@ -747,9 +829,20 @@ export default function CephAnalysis() {
               <CephPhotoPanel
                 patientId={row.patient_id}
                 points={points}
-                softDelta={sim.softDelta}
+                mmPerPx={mmPerPx}
                 photo={photo}
                 onChange={setPhoto}
+                natW={photoRender.natW}
+                natH={photoRender.natH}
+                filmW={filmSize.w}
+                filmH={filmSize.h}
+                plotting={photoPlot}
+                onPlotting={setPhotoPlot}
+                dragging={photoDragging}
+                onDragging={setPhotoDragging}
+                report={photoRender.report}
+                note={photoRender.note}
+                rendering={photoRender.rendering}
               />
             </CardContent></Card>
           </TabsContent>

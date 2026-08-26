@@ -18,6 +18,7 @@ import {
   TRACE_LINES, type Points, type Pt, type TraceLayer,
 } from '@/lib/ceph/landmarks';
 import { closedPath, nodePath, regionTransformAttr, type Region, type SoftNode } from '@/lib/ceph/vto';
+import { toLocal, type PhotoFit } from '@/lib/ceph/photo';
 import { Button } from '@/components/ui/button';
 import { Minus, Plus, Maximize2, Undo2, Redo2, Hand, MousePointer2 } from 'lucide-react';
 
@@ -27,6 +28,24 @@ function clampPan(v: number, natSize: number, windowSize: number) {
 }
 
 export type CanvasMode = 'landmark' | 'region' | 'soft';
+
+/** The facial photograph, superimposed on the film under a similarity fit. */
+export interface CanvasPhoto {
+  href: string;
+  natW: number;
+  natH: number;
+  fit: PhotoFit;
+  opacity: number;
+  show: boolean;
+  /** photograph points, in photograph-local pixels */
+  points: { key: string; u: number; v: number; own: boolean }[];
+  /** while plotting, a click on the film records a photograph point instead */
+  plotting?: boolean;
+  onPlot?: (u: number, v: number) => void;
+  /** while dragging, a drag moves the photograph instead of panning the film */
+  dragging?: boolean;
+  onDrag?: (dxCeph: number, dyCeph: number) => void;
+}
 
 export interface CanvasOverlay {
   regions: Region[];
@@ -70,6 +89,9 @@ interface Props {
   onSoftMove?: (index: number, x: number, y: number) => void;
   onRegionPick?: (uid: number) => void;
   overlay?: CanvasOverlay | null;
+  photo?: CanvasPhoto | null;
+  /** natural film size, once the radiograph has loaded */
+  onImageSize?: (w: number, h: number) => void;
 }
 
 export default function CephTracingCanvas({
@@ -77,7 +99,7 @@ export default function CephTracingCanvas({
   onPlace, onMove, onUndo, onRedo, canUndo = true, canRedo = false,
   layers = ALL_LAYERS_ON, showTracing = true, showLabels = true, className,
   mode = 'landmark', draft = [], onDraftPoint, onDraftClose, onSoftMove, onRegionPick,
-  overlay = null,
+  overlay = null, photo = null, onImageSize,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
@@ -87,15 +109,21 @@ export default function CephTracingCanvas({
   const drag = useRef<{ key: string; moved: boolean } | null>(null);
   const softDrag = useRef<{ i: number; moved: boolean } | null>(null);
   const panning = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
+  const photoDrag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   // The native wheel listener is registered once, so it reads live view state
   // through refs rather than a stale closure.
   const view = useRef({ nat: null as { w: number; h: number } | null, zoom: 1, pan: { x: 0, y: 0 } });
   view.current = { nat, zoom, pan };
+  const onImageSizeRef = useRef(onImageSize);
+  onImageSizeRef.current = onImageSize;
 
   useEffect(() => {
     setNat(null); setZoom(1); setPan({ x: 0, y: 0 });
     const img = new Image();
-    img.onload = () => setNat({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onload = () => {
+      setNat({ w: img.naturalWidth, h: img.naturalHeight });
+      onImageSizeRef.current?.(img.naturalWidth, img.naturalHeight);
+    };
     img.src = imageUrl;
   }, [imageUrl]);
 
@@ -111,15 +139,32 @@ export default function CephTracingCanvas({
   }, [nat, pan, zoom]);
 
   const handleClick = (e: React.MouseEvent) => {
-    if (panMode || drag.current?.moved || softDrag.current?.moved || panning.current?.moved) return;
+    if (panMode || drag.current?.moved || softDrag.current?.moved || panning.current?.moved || photoDrag.current?.moved) return;
     const p = toImage(e.clientX, e.clientY);
     if (!p) return;
+    if (photo?.plotting) {
+      const l = toLocal(photo.fit, p.x, p.y);
+      photo.onPlot?.(l.u, l.v);
+      return;
+    }
     if (mode !== 'landmark') { onDraftPoint?.(p); return; }
     if (!activeKey) return;
     onPlace(activeKey, p.x, p.y);
   };
 
   const handleMove = (e: React.PointerEvent) => {
+    const pd = photoDrag.current;
+    if (pd && nat) {
+      const r = svgRef.current!.getBoundingClientRect();
+      const vw = nat.w / zoom; const vh = nat.h / zoom;
+      const dx = ((e.clientX - pd.x) / r.width) * vw;
+      const dy = ((e.clientY - pd.y) / r.height) * vh;
+      if (!pd.moved && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < 3) return;
+      pd.moved = true;
+      pd.x = e.clientX; pd.y = e.clientY;
+      photo?.onDrag?.(dx, dy);
+      return;
+    }
     if (drag.current) {
       const p = toImage(e.clientX, e.clientY);
       if (p) { drag.current.moved = true; onMove(drag.current.key, p.x, p.y); }
@@ -145,6 +190,11 @@ export default function CephTracingCanvas({
   };
 
   const endDrag = () => {
+    if (photoDrag.current) {
+      const st = photoDrag.current;
+      if (st.moved) window.setTimeout(() => { if (photoDrag.current === st) photoDrag.current = null; }, 0);
+      else photoDrag.current = null;
+    }
     if (drag.current) window.setTimeout(() => { drag.current = null; }, 0);
     if (softDrag.current) window.setTimeout(() => { softDrag.current = null; }, 0);
     if (panning.current?.moved) {
@@ -247,7 +297,7 @@ export default function CephTracingCanvas({
           ref={svgRef}
           viewBox={viewBox}
           className={`w-full block touch-none select-none ${className ? 'h-full' : 'max-h-[70vh]'}`}
-          style={{ cursor: panMode ? 'grab' : mode !== 'landmark' || activeKey ? 'crosshair' : 'default' }}
+          style={{ cursor: photo?.dragging ? 'move' : panMode ? 'grab' : photo?.plotting || mode !== 'landmark' || activeKey ? 'crosshair' : 'default' }}
           onClick={handleClick}
           onDoubleClick={(e) => { if (mode !== 'landmark') { e.preventDefault(); onDraftClose?.(); } }}
           onPointerMove={handleMove}
@@ -256,10 +306,42 @@ export default function CephTracingCanvas({
           onPointerCancel={endDrag}
           onPointerDown={(e) => {
             if (drag.current || softDrag.current) return;
+            if (photo?.dragging) { photoDrag.current = { x: e.clientX, y: e.clientY, moved: false }; return; }
             panning.current = { x: e.clientX, y: e.clientY, ox: pan.x, oy: pan.y, moved: false };
           }}
         >
           <image href={imageUrl} x={0} y={0} width={nat?.w} height={nat?.h} />
+
+          {/* ---------- facial photograph ---------- */}
+          {photo && photo.show && photo.natW > 0 && (
+            <g
+              transform={`translate(${photo.fit.tx} ${photo.fit.ty}) rotate(${(photo.fit.rot * 180) / Math.PI}) scale(${photo.fit.s})`}
+              style={{ pointerEvents: 'none' }}
+            >
+              <image
+                href={photo.href} x={0} y={0} width={photo.natW} height={photo.natH}
+                opacity={photo.opacity} preserveAspectRatio="none"
+              />
+              {photo.points.map((pp) => (
+                <g key={`ph-${pp.key}`}>
+                  <circle
+                    cx={pp.u} cy={pp.v} r={(r * 1.4) / (zoom * photo.fit.s)}
+                    fill={pp.own ? '#ffd166' : '#7ee2a8'} stroke="#0b1220"
+                    strokeWidth={stroke / (2 * photo.fit.s)}
+                  />
+                  {showLabels && (
+                    <text
+                      x={pp.u + (r * 2) / photo.fit.s} y={pp.v - r / photo.fit.s}
+                      fontSize={fontSize / photo.fit.s} fill="#ffe08a"
+                      stroke="#0b1220" strokeWidth={fontSize / (14 * photo.fit.s)} paintOrder="stroke"
+                    >
+                      {pp.key}
+                    </text>
+                  )}
+                </g>
+              ))}
+            </g>
+          )}
 
           {showTracing && TRACE_LINES.filter((l) => layers[l.layer] !== false).map((l) => {
             const a = points[l.a]; const b = points[l.b];
