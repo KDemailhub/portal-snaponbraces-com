@@ -143,7 +143,12 @@ export default function ToolsLibrary() {
         <Card><CardContent className="p-8 text-center text-muted-foreground">No tools yet. Add a document, image, or self-contained HTML app.</CardContent></Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {tools.map(t => (
+          {tools.map(t => {
+            // A built-in module lives in the application itself; the library row is
+            // only its permission handle. Deleting it would strand every non-admin
+            // login with no way to grant access back, so it is switched off instead.
+            const builtIn = (t.storage_path || '').startsWith('native://');
+            return (
             <Card key={t.id} className={!t.is_active ? 'opacity-60' : ''}>
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
@@ -151,7 +156,10 @@ export default function ToolsLibrary() {
                     {kindIcon(t.kind)}
                     <CardTitle className="text-base truncate">{t.title}</CardTitle>
                   </div>
-                  <Badge variant="outline" className="capitalize shrink-0">{t.kind}</Badge>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {builtIn && <Badge variant="default">Built-in</Badge>}
+                    <Badge variant="outline" className="capitalize">{t.kind}</Badge>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
@@ -162,6 +170,12 @@ export default function ToolsLibrary() {
                   {t.visibility === 'roles' && t.allowed_roles?.slice(0, 3).map(r => <Badge key={r} variant="outline" className="text-xs">{r}</Badge>)}
                   {t.visibility === 'users' && <Badge variant="outline" className="text-xs">{t.allowed_user_ids?.length || 0} users</Badge>}
                 </div>
+                {builtIn && (
+                  <p className="text-xs text-muted-foreground">
+                    Part of the application, not an uploaded file. Switching it off closes it for everyone except platform
+                    administrators; nothing is lost and switching it back on restores access. It cannot be deleted.
+                  </p>
+                )}
                 <div className="flex items-center gap-2 pt-2 border-t">
                   <div className="flex items-center gap-2">
                     <Switch checked={t.is_active} onCheckedChange={() => toggleActive(t)} />
@@ -170,12 +184,16 @@ export default function ToolsLibrary() {
                   <div className="ml-auto flex gap-1">
                     <Button size="sm" variant="ghost" onClick={() => navigate(`/tools/${t.slug}`)}><Eye className="w-3.5 h-3.5" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => openEdit(t)}><Pencil className="w-3.5 h-3.5" /></Button>
-                    <Button size="sm" variant="ghost" onClick={() => archive(t)}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button>
+                    {!builtIn && (
+                      <Button size="sm" variant="ghost" onClick={() => archive(t)}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button>
+                    )}
                   </div>
                 </div>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
+
         </div>
       )}
 
