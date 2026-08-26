@@ -677,6 +677,7 @@ export default function CephAnalysis() {
             </Tabs>
           </div>
         </div>
+      <CephAdminUnlock open={unlock.open} onOpenChange={unlock.setOpen} onUnlocked={() => unlock.setUnlocked(true)} />
       </div>
     );
   }
@@ -877,6 +878,8 @@ export default function CephAnalysis() {
           </TabsContent>
         </Tabs>
       )}
+
+      <CephAdminUnlock open={unlock.open} onOpenChange={unlock.setOpen} onUnlocked={() => unlock.setUnlocked(true)} />
     </div>
   );
 }
