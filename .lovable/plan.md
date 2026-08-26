@@ -73,7 +73,9 @@ Proof, measured (not service-role):
 
 Original scope for reference — Route under `_shell` (`/ceph`, `/ceph/$analysisId`), project picker limited to projects the user can already see, existing-asset picker + existing uploader, create/resume list. Analysis row created, no tracing yet.
 
-**Turn 3 — Tracing and measurements.** Landmark placement on the signed image, calibration, norm pack selection, computed measurements table, autosave (`useCephAutosave`) with resume. Ported from the uploaded `inkd-ceph-master-suite-v32.html` reference as React components inside this app (not embedded as an iframe tool).
+**Turn 3 — Tracing and measurements. SHIPPED.** Landmark placement (28 points incl. optional), calibration (mm/px), norm-pack selection, 51-parameter measurement table with norm bands and readings, and server-side debounced autosave (`useCephAutosave`). Verified signed-in in a real browser on project LINDA MAY SCANLEN: placed all 18 required landmarks, entered a known distance (0.0906 mm/px), reloaded the page — points, calibration and norm pack all resumed, 45 of 51 parameters computed, no console errors. The active-landmark target is derived from placed points (no effect-driven state), which fixed a case where clicking the film placed nothing. Guards after: uncapped 242/242, soft-delete 78/78, schema-drift clean, build OK.
+
+Original scope for reference — Landmark placement on the signed image, calibration, norm pack selection, computed measurements table, autosave (`useCephAutosave`) with resume. Ported from the uploaded `inkd-ceph-master-suite-v32.html` reference as React components inside this app (not embedded as an iframe tool).
 
 **Turn 4 — VTO scenarios.** Scenario CRUD, parameter sliders, predicted overlay, comparison view.
 
