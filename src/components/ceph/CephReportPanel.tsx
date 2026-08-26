@@ -52,20 +52,24 @@ export default function CephReportPanel({
   const load = useCallback(async () => {
     setLoading(true);
     const { data: phases } = await supabase
-      .from('phases').select('id').eq('patient_id', patientId).eq('is_deleted', false).limit(100);
+      .from('phases').select('id, phase_name').eq('patient_id', patientId).eq('is_deleted', false).limit(100);
     const ids = (phases || []).map((p) => p.id);
     if (!ids.length) { setPlans([]); setLoading(false); return; }
+    const phaseName: Record<string, string> = {};
+    (phases || []).forEach((p) => { phaseName[p.id] = p.phase_name; });
     const { data, error } = await supabase
       .from('treatment_plans')
-      .select('id, plan_name, status, share_token')
+      .select('id, plan_name, status, share_token, phase_id')
       .in('phase_id', ids)
       .eq('is_deleted', false)
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) toast.error(error.message);
-    setPlans((data as unknown as PlanOption[]) || []);
+    setPlans(((data || []) as { id: string; plan_name: string | null; status: string | null; share_token: string | null; phase_id: string }[])
+      .map((p) => ({ ...p, phase_name: phaseName[p.phase_id] || 'Phase' })));
     setLoading(false);
   }, [patientId]);
+
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (planId) setSelected(planId); }, [planId]);
