@@ -105,7 +105,14 @@ export default function ToolsLibrary() {
 
   const onSaved = () => { setOpenForm(false); qc.invalidateQueries({ queryKey: ['tools'] }); };
 
-  const archive = (t: Tool) => { setArchiveTarget(t); };
+  const archive = (t: Tool) => {
+    if ((t.storage_path || '').startsWith('native://')) {
+      toast.error('This is a built-in module. Switch it off instead — deleting its library entry would remove the only way to grant it.');
+      return;
+    }
+    setArchiveTarget(t);
+  };
+
   const doArchive = async () => {
     if (!archiveTarget) return;
     const { error } = await supabase.from('tools').update({ is_deleted: true, is_active: false }).eq('id', archiveTarget.id);
