@@ -27,7 +27,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Archive, ArchiveRestore, Loader2, MoreVertical, Pencil, Plus, Ruler, Search, Undo2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Loader2, MoreVertical, Pencil, Plus, Ruler, Search, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -56,6 +56,10 @@ export default function Ceph() {
   const [renaming, setRenaming] = useState<AnalysisRow | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirming, setConfirming] = useState<AnalysisRow | null>(null);
+  const [purging, setPurging] = useState<AnalysisRow | null>(null);
+  const [purgeText, setPurgeText] = useState('');
+  const [purgeBusy, setPurgeBusy] = useState(false);
+
 
   const [open, setOpen] = useState(false);
   const [projects, setProjects] = useState<ProjectRow[]>([]);
@@ -107,6 +111,26 @@ export default function Ceph() {
     if (!next) { toast.error('A title is required.'); return; }
     await patch(renaming, { title: next }, 'Title updated.');
     setRenaming(null);
+  };
+
+  /**
+   * Permanent delete — platform admins only, and only for an already archived
+   * analysis. It removes the VTO scenarios and the analysis row. Reports that were
+   * published into a treatment plan are untouched: that plan holds its own fixed
+   * copy of the report, so links already sent keep working.
+   */
+  const purge = async () => {
+    if (!purging) return;
+    setPurgeBusy(true);
+    const { error: sErr } = await supabase.from('ceph_vto_scenarios').delete().eq('analysis_id', purging.id);
+    if (sErr) { setPurgeBusy(false); toast.error(sErr.message); return; }
+    const { error } = await supabase.from('ceph_analyses').delete().eq('id', purging.id);
+    setPurgeBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success('Analysis deleted permanently.');
+    setPurging(null);
+    setPurgeText('');
+    await load();
   };
 
 
@@ -264,14 +288,23 @@ export default function Ceph() {
                             </DropdownMenuItem>
                           )}
                           {r.is_deleted ? (
-                            <DropdownMenuItem onClick={() => void patch(r, { is_deleted: false }, 'Analysis restored.')}>
-                              <ArchiveRestore className="w-3.5 h-3.5 mr-2" /> Restore
-                            </DropdownMenuItem>
+                            <>
+                              <DropdownMenuItem onClick={() => void patch(r, { is_deleted: false }, 'Analysis restored.')}>
+                                <ArchiveRestore className="w-3.5 h-3.5 mr-2" /> Restore
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive"
+                                onClick={() => { setPurging(r); setPurgeText(''); }}
+                              >
+                                <Trash2 className="w-3.5 h-3.5 mr-2" /> Delete permanently
+                              </DropdownMenuItem>
+                            </>
                           ) : (
                             <DropdownMenuItem className="text-destructive" onClick={() => setConfirming(r)}>
                               <Archive className="w-3.5 h-3.5 mr-2" /> Archive
                             </DropdownMenuItem>
                           )}
+
                         </DropdownMenuContent>
                       </DropdownMenu>
                     )}
@@ -322,6 +355,38 @@ export default function Ceph() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!purging} onOpenChange={(v) => { if (!v) { setPurging(null); setPurgeText(''); } }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Delete permanently?</DialogTitle></DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p>
+              This removes “{purging?.title || 'Cephalometric analysis'}” on{' '}
+              <span className="font-medium">{purging ? names[purging.patient_id] || 'this project' : ''}</span>{' '}
+              and all of its VTO scenarios. It cannot be undone.
+            </p>
+            <p className="text-muted-foreground">
+              Any report already published into a treatment plan keeps working — that plan holds its own fixed copy,
+              so links you have already sent stay valid.
+            </p>
+            <div className="space-y-1">
+              <Label htmlFor="ceph-purge" className="text-xs">Type DELETE to confirm</Label>
+              <Input id="ceph-purge" value={purgeText} onChange={(e) => setPurgeText(e.target.value)} placeholder="DELETE" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setPurging(null); setPurgeText(''); }}>Cancel</Button>
+            <Button
+              variant="destructive"
+              disabled={purgeText.trim().toUpperCase() !== 'DELETE' || purgeBusy}
+              onClick={() => void purge()}
+            >
+              {purgeBusy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />} Delete permanently
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
 
   );
