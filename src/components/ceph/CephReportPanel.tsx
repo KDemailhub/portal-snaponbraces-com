@@ -26,7 +26,11 @@ import { buildReportHtml, type ReportInput } from '@/lib/ceph/report';
 
 const SECTION_TYPE = 'cephalometric';
 
-interface PlanOption { id: string; plan_name: string | null; status: string | null; share_token: string | null }
+interface PlanOption {
+  id: string; plan_name: string | null; status: string | null; share_token: string | null;
+  phase_id: string; phase_name: string;
+}
+
 
 interface Props {
   analysisId: string;
