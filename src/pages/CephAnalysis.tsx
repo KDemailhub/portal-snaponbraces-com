@@ -439,6 +439,27 @@ export default function CephAnalysis() {
     setPhotoPlot(null);
   }, [photoPlot]);
 
+  /* ---- from here on the component is past every hook, so early returns are safe ---- */
+  if (loading) {
+    return (
+      <div className="p-6 flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="w-4 h-4 animate-spin" /> Loading analysis…
+      </div>
+    );
+  }
+
+  if (err || !row) {
+    return (
+      <div className="p-6 space-y-3">
+        <Button variant="ghost" size="sm" onClick={() => navigate('/ceph')}>
+          <ArrowLeft className="w-4 h-4 mr-1" /> Back to Ceph-VTO
+        </Button>
+        <Card><CardContent className="p-6 text-sm">{err || 'This analysis could not be opened.'}</CardContent></Card>
+      </div>
+    );
+  }
+
+
   const canvasMode: CanvasMode = drawing === 'region' ? 'region' : drawing === 'soft' ? 'soft' : 'landmark';
 
   const overlay: CanvasOverlay = {
