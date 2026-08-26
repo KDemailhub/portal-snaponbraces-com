@@ -19,9 +19,22 @@ export interface ReportInput {
   measurements: Measurements;
   /** predicted metrics after VTO + growth, when a plan exists */
   predicted?: Measurements | null;
+  /** metrics with growth applied and no treatment — the do-nothing trajectory */
+  growthOnly?: Measurements | null;
   vto?: VtoState | null;
   growth?: GrowthState | null;
   warnings?: string[];
+  /** facial photograph, when one is fitted to the film */
+  photo?: {
+    fitted: boolean;
+    rmsMm: number | null;
+    scale: number;
+    rotationDeg: number;
+    anchors: number;
+    pointsPlotted: number;
+    analysis: { name: string; value: number | null; norm: string; unit: string }[];
+    morph: { on: boolean; amount: number; masked: boolean; sigma: number; depth: number } | null;
+  } | null;
   scenarios?: { name: string; summary: string }[];
   calibrationMm?: number | null;
   mmPerPx?: number | null;
@@ -70,6 +83,51 @@ export function buildReportHtml(i: ReportInput): string {
        The model translates each structure rigidly, so mandibular plane angle does not change and Co–Gn grows only by translation away from a fixed condyle. ANB, face height and the maxillo-mandibular difference are the values this model is entitled to produce.</p>`
     : '';
 
+  /* growth alone versus growth plus treatment: only the parameters that differ */
+  const growthOnlyHtml = (() => {
+    if (!i.growthOnly || !i.predicted) return '';
+    const out: string[] = [];
+    for (const sec of NORM_SECTIONS) {
+      for (const raw of sec.rows) {
+        const row = resolveRow(raw, i.normPack, i.customNorms);
+        const g = i.growthOnly[row.key] as number | null | undefined;
+        const t = i.predicted[row.key] as number | null | undefined;
+        const v = i.measurements[row.key] as number | null | undefined;
+        if (typeof g !== 'number' || typeof t !== 'number') continue;
+        if (Math.abs(g - t) < 0.1) continue;
+        const d = row.digits ?? 1;
+        out.push(
+          `<tr><td>${esc(row.name)}</td>`
+          + `<td class="n">${fmt(v, d)}${esc(row.unit)}</td>`
+          + `<td class="n">${fmt(g, d)}${esc(row.unit)}</td>`
+          + `<td class="n pred">${fmt(t, d)}${esc(row.unit)}</td>`
+          + `<td class="n">${(t - g >= 0 ? '+' : '')}${fmt(t - g, d)}${esc(row.unit)}</td></tr>`,
+        );
+      }
+    }
+    if (!out.length) return '';
+    return `<h2>Growth alone versus growth with treatment</h2>
+<p class="sub">What the untreated trajectory produces on its own, and what the planned movement adds to it. Only parameters where the two differ are listed.</p>
+<table class="t"><thead><tr><th>Parameter</th><th class="n">Now</th><th class="n">Growth alone</th><th class="n">With treatment</th><th class="n">Treatment effect</th></tr></thead><tbody>${out.join('')}</tbody></table>`;
+  })();
+
+  const photoHtml = (() => {
+    const p = i.photo;
+    if (!p) return '';
+    const fit = p.fitted
+      ? `Superimposed on the film with a residual of ${p.rmsMm === null ? 'unknown magnitude (film uncalibrated)' : `${p.rmsMm.toFixed(1)} mm`} over ${p.anchors} anchor(s), at ×${p.scale.toFixed(3)} scale and ${p.rotationDeg.toFixed(1)}° rotation.`
+      : 'Placed by hand; no fit has been solved, so photographic measurements are provisional.';
+    const rows2 = p.analysis
+      .map((a) => `<tr><td>${esc(a.name)}</td><td class="n">${a.value === null ? '—' : a.value.toFixed(1)}${esc(a.unit === '%' ? ' %' : a.unit)}</td><td class="n">${esc(a.norm)}</td></tr>`)
+      .join('');
+    const morph = p.morph?.on
+      ? `<p class="sub">The photograph shown with this analysis is warped by the same soft-tissue displacement field as the profile prediction, at ${Math.round(p.morph.amount * 100)}% amount with a falloff of ${p.morph.sigma.toFixed(2)} of face height${p.morph.masked ? ` and an anatomical mask ${p.morph.depth.toFixed(2)} deep, confining the change to responding tissue` : ' and no anatomical mask'}. A morph is an illustration of a prediction, not a photograph of an outcome.</p>`
+      : '';
+    return `<h2>Facial photograph</h2><p class="sub">${esc(fit)} ${p.pointsPlotted} photographic point(s) plotted.</p>${
+      rows2 ? `<table class="t"><thead><tr><th>Parameter</th><th class="n">Value</th><th class="n">Norm</th></tr></thead><tbody>${rows2}</tbody></table>` : ''
+    }${morph}`;
+  })();
+
   const warnHtml = (i.warnings || []).length
     ? `<div class="warn"><b>Outside the derived range</b><ul>${i.warnings!.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`
     : '';
@@ -111,6 +169,8 @@ export function buildReportHtml(i: ReportInput): string {
 <h2>Planned movements</h2>
 ${movesHtml}
 ${growthHtml}
+${growthOnlyHtml}
+${photoHtml}
 ${warnHtml}
 ${scenHtml}
 <footer>
