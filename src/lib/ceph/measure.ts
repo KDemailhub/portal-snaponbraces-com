@@ -244,4 +244,3 @@ export function computeAll(pts: Points, mmPerPx: number | null): Measurements {
   return R;
 }
 
-}
