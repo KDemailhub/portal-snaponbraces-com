@@ -227,15 +227,23 @@ export default function CephTracingCanvas({
     if (!svg || !n) return;
     const next = Math.max(1, Math.min(12, z * factor));
     if (next === z) return;
-    const r = svg.getBoundingClientRect();
-    const fx = clientX === undefined ? 0.5 : (clientX - r.left) / r.width;
-    const fy = clientY === undefined ? 0.5 : (clientY - r.top) / r.height;
     const vw = n.w / z; const vh = n.h / z;
     const nvw = n.w / next; const nvh = n.h / next;
-    const ax = clampPan(p.x, n.w, vw) + fx * vw;
-    const ay = clampPan(p.y, n.h, vh) + fy * vh;
+    const px = clampPan(p.x, n.w, vw); const py = clampPan(p.y, n.h, vh);
+    // Anchor through the element's own matrix so the letterboxed bands around
+    // the film do not skew where the cursor is taken to be.
+    const ctm = clientX === undefined || clientY === undefined ? null : svg.getScreenCTM();
+    let ax = px + 0.5 * vw; let ay = py + 0.5 * vh;
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX!; pt.y = clientY!;
+      const l = pt.matrixTransform(ctm.inverse());
+      ax = l.x; ay = l.y;
+    }
+    const fx = (ax - px) / vw; const fy = (ay - py) / vh;
     setZoom(next);
     setPan({ x: ax - fx * nvw, y: ay - fy * nvh });
+
   }, []);
 
   // React attaches onWheel passively, so preventDefault there is ignored and the
