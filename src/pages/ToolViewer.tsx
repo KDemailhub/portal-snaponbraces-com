@@ -22,6 +22,11 @@ interface ToolMeta {
 // reach the asset path.
 const isNative = (p?: string | null) => typeof p === 'string' && p.startsWith('native://');
 
+// native:// storage_path -> in-app route
+const NATIVE_ROUTES: Record<string, string> = {
+  'native://ceph-vto': '/ceph',
+};
+
 
 // Remote styles/fonts/images are allowed so self-contained apps look like the
 // original; network calls back out (connect-src) stay blocked, and external
@@ -115,8 +120,11 @@ export default function ToolViewer() {
         setMeta(data as ToolMeta);
 
         if (isNative(data.storage_path)) {
-          // No storage object exists for native tools; the module renders itself.
-          setErr('This tool is being built into the app and is not available yet.');
+          // Native tools are app routes, not storage objects: hand off instead
+          // of asking the asset signer for a path that does not exist.
+          const target = NATIVE_ROUTES[data.storage_path as string];
+          if (target) { navigate(target, { replace: true }); return; }
+          setErr('This tool is built into the app but has no route registered.');
         } else {
           const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
           if (cancelled) return;
