@@ -37,6 +37,9 @@ interface Props {
   draftCount: number;
   onFinishDraft: () => void;
   onCancelDraft: () => void;
+  /** ratios are read-only until an administrator unlocks them (Alt+Shift+I) */
+  calibrationUnlocked: boolean;
+
 }
 
 const FIELDS: { f: 'dx' | 'dy' | 'rot'; label: string; unit: string; min: number; max: number; step: number; help: string }[] = [
@@ -47,7 +50,7 @@ const FIELDS: { f: 'dx' | 'dy' | 'rot'; label: string; unit: string; min: number
 
 export default function CephVtoPanel({
   points, mmPerPx, vto, onChange, simOutline, drawing, onDraw,
-  selectedUid, onSelectUid, draftCount, onFinishDraft, onCancelDraft,
+  selectedUid, onSelectUid, draftCount, onFinishDraft, onCancelDraft, calibrationUnlocked,
 }: Props) {
   const [newRole, setNewRole] = useState<RegionRole>('maxilla');
   const [renaming, setRenaming] = useState<number | null>(null);
@@ -237,8 +240,10 @@ export default function CephVtoPanel({
           <AccordionTrigger className="text-sm">Soft-tissue response ratios</AccordionTrigger>
           <AccordionContent>
             <p className="text-xs text-muted-foreground mb-2">
-              Horizontal response on retraction / on advancement, and vertical response. Editable because published
-              means differ between series and between populations.
+              Horizontal response on retraction / on advancement, and vertical response.
+              {calibrationUnlocked
+                ? ' Editable because published means differ between series and between populations.'
+                : ' These are clinically calibrated defaults and are read-only.'}
             </p>
             <div className="space-y-2">
               {vto.ratios.map((rt, i) => (
@@ -248,6 +253,7 @@ export default function CephVtoPanel({
                     {(['h', 'hAdv', 'v'] as const).map((f) => (
                       <Input
                         key={f} type="number" step={0.05} min={0} max={1.5} value={rt[f]}
+                        disabled={!calibrationUnlocked}
                         className="h-6 w-16 text-xs px-1"
                         onChange={(e) => {
                           const next = vto.ratios.map((x, j) => (j === i ? { ...x, [f]: Number(e.target.value) || 0 } : x));
@@ -259,11 +265,17 @@ export default function CephVtoPanel({
                   <p className="text-[11px] text-muted-foreground leading-snug">{rt.src}</p>
                 </div>
               ))}
-              <Button size="sm" variant="ghost" onClick={() => onChange({ ...vto, ratios: JSON.parse(JSON.stringify(DEFAULT_RATIOS)) })}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!calibrationUnlocked}
+                onClick={() => onChange({ ...vto, ratios: JSON.parse(JSON.stringify(DEFAULT_RATIOS)) })}
+              >
                 <RotateCcw className="w-3.5 h-3.5 mr-1" /> Restore published defaults
               </Button>
             </div>
           </AccordionContent>
+
         </AccordionItem>
       </Accordion>
 

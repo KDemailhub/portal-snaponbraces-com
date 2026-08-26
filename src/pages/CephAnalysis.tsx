@@ -40,6 +40,8 @@ import {
 } from '@/lib/ceph/photo';
 import { useCephPhoto } from '@/hooks/useCephPhoto';
 import CephReportPanel from '@/components/ceph/CephReportPanel';
+import CephAdminUnlock, { useCephUnlock } from '@/components/ceph/CephAdminUnlock';
+import CephStageRail, { type Stage } from '@/components/ceph/CephStageRail';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { useCephAutosave } from '@/hooks/useCephAutosave';
 import { ALL_LAYERS_ON, LANDMARKS, type Points, type Pt, type TraceLayer } from '@/lib/ceph/landmarks';
@@ -96,6 +98,7 @@ export default function CephAnalysis() {
   const navigate = useNavigate();
   const [row, setRow] = useState<Analysis | null>(null);
   const [patientName, setPatientName] = useState<string>('');
+  const [demographics, setDemographics] = useState<{ label: string; value: string }[]>([]);
   const [imagePath, setImagePath] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -111,6 +114,8 @@ export default function CephAnalysis() {
   const [showTracing, setShowTracing] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  /* calibration tables (soft-tissue ratios, growth increments) are locked until Alt+Shift+I */
+  const unlock = useCephUnlock();
 
   /* VTO / growth / photograph */
   const [vto, setVto] = useState<VtoState>(() => emptyVto());
@@ -194,8 +199,18 @@ export default function CephAnalysis() {
     if (typeof doc.showLabels === 'boolean') setShowLabels(doc.showLabels);
     const { data: pat } = await supabase
       // soft-delete-ok: label for the analysis's own project, archived included
-      .from('patients').select('patient_name').eq('id', a.patient_id).maybeSingle();
+      .from('patients')
+      .select('patient_name, patient_id_label, patient_age, patient_sex, doctor_name, clinic_name')
+      .eq('id', a.patient_id).maybeSingle();
     setPatientName(pat?.patient_name || 'Project');
+    setDemographics([
+      { label: 'Project', value: pat?.patient_name || '' },
+      { label: 'Reference', value: pat?.patient_id_label || '' },
+      { label: 'Age', value: pat?.patient_age ? `${pat.patient_age} years` : '' },
+      { label: 'Sex', value: pat?.patient_sex || '' },
+      { label: 'Doctor', value: pat?.doctor_name || '' },
+      { label: 'Clinic', value: pat?.clinic_name || '' },
+    ]);
     await resolveImage(a.image_asset_id);
     hydrated.current = true;
     setLoading(false);
@@ -562,6 +577,7 @@ export default function CephAnalysis() {
       vto={vto}
       onChange={setVto}
       simOutline={sim.outline}
+      calibrationUnlocked={unlock.unlocked}
       drawing={drawing}
       onDraw={startDraw}
       selectedUid={selectedUid}
@@ -588,6 +604,7 @@ export default function CephAnalysis() {
   const reportInput: ReportInput = {
     title: row.title || 'Cephalometric analysis',
     patientName,
+    demographics,
     createdAt: new Date(),
     normPack,
     customNorms,
@@ -673,9 +690,60 @@ export default function CephAnalysis() {
             </Tabs>
           </div>
         </div>
+      <CephAdminUnlock open={unlock.open} onOpenChange={unlock.setOpen} onUnlocked={() => unlock.setUnlocked(true)} />
       </div>
     );
   }
+
+  /* stage rail — plain derived values, no hooks, so it is safe below the early returns */
+  const placedCount = LANDMARKS.filter((l) => !!points[l.k]).length;
+  const requiredMissing = LANDMARKS.filter((l) => !l.opt && !points[l.k]).length;
+  const stages: Stage[] = [
+    {
+      key: 'tracing',
+      label: 'Tracing',
+      hint: `${placedCount} / ${LANDMARKS.length} placed${requiredMissing ? ` · ${requiredMissing} required left` : ''}`,
+      done: requiredMissing === 0,
+      warn: requiredMissing > 0,
+    },
+    {
+      key: 'measurements',
+      label: 'Measurements',
+      hint: mmPerPx === null ? 'calibration pending' : `against ${normPack}`,
+      done: mmPerPx !== null && requiredMissing === 0,
+      warn: mmPerPx === null,
+    },
+    {
+      key: 'vto',
+      label: 'VTO',
+      hint: vto.regions.length ? `${vto.regions.length} region${vto.regions.length === 1 ? '' : 's'} planned` : 'no movements yet',
+      done: vto.regions.length > 0,
+    },
+    {
+      key: 'growth',
+      label: 'Growth & targets',
+      hint: growthActive(growth, mmPerPx) ? growthSummary(growth, fma) : 'growth not included',
+      done: growthActive(growth, mmPerPx),
+
+    },
+    {
+      key: 'scenarios',
+      label: 'Scenarios',
+      hint: compareId ? 'comparing a saved scenario' : 'save and compare plans',
+    },
+    {
+      key: 'photo',
+      label: 'Photograph',
+      hint: photo.assetId ? (photo.accepted ? 'fitted' : 'placed, fit not accepted') : 'no photograph',
+      done: !!photo.assetId && photo.accepted,
+    },
+    {
+      key: 'report',
+      label: 'Report',
+      hint: row.published_at ? `published ${format(new Date(row.published_at), 'dd/MM/yyyy')}` : 'not published',
+      done: !!row.published_at,
+    },
+  ];
 
   return (
     <div className="p-4 md:p-6 space-y-4" data-history={historyTick}>
@@ -725,15 +793,7 @@ export default function CephAnalysis() {
         </Card>
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="flex-wrap h-auto">
-            <TabsTrigger value="tracing">Tracing</TabsTrigger>
-            <TabsTrigger value="measurements">Measurements</TabsTrigger>
-            <TabsTrigger value="vto">VTO</TabsTrigger>
-            <TabsTrigger value="growth">Growth &amp; targets</TabsTrigger>
-            <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
-            <TabsTrigger value="photo">Photograph</TabsTrigger>
-            <TabsTrigger value="report">Report</TabsTrigger>
-          </TabsList>
+          <CephStageRail stages={stages} value={tab} onChange={setTab} />
 
           <TabsContent value="tracing" className="mt-3 space-y-3">
             <Card><CardContent className="p-3">{viewControls}</CardContent></Card>
@@ -798,7 +858,13 @@ export default function CephAnalysis() {
 
           <TabsContent value="growth" className="mt-3 grid gap-4 lg:grid-cols-2">
             <Card><CardContent className="p-4">
-              <CephGrowthPanel growth={growth} onChange={setGrowth} fma={fma} calibrated={mmPerPx !== null} />
+              <CephGrowthPanel
+                growth={growth}
+                onChange={setGrowth}
+                fma={fma}
+                calibrated={mmPerPx !== null}
+                calibrationUnlocked={unlock.unlocked}
+              />
             </CardContent></Card>
             <Card><CardContent className="p-4">
               <h3 className="text-sm font-medium mb-3">Target-driven VTO</h3>
@@ -867,6 +933,8 @@ export default function CephAnalysis() {
           </TabsContent>
         </Tabs>
       )}
+
+      <CephAdminUnlock open={unlock.open} onOpenChange={unlock.setOpen} onUnlocked={() => unlock.setUnlocked(true)} />
     </div>
   );
 }
