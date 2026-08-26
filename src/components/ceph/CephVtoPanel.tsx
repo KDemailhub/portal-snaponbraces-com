@@ -50,7 +50,7 @@ const FIELDS: { f: 'dx' | 'dy' | 'rot'; label: string; unit: string; min: number
 
 export default function CephVtoPanel({
   points, mmPerPx, vto, onChange, simOutline, drawing, onDraw,
-  selectedUid, onSelectUid, draftCount, onFinishDraft, onCancelDraft,
+  selectedUid, onSelectUid, draftCount, onFinishDraft, onCancelDraft, calibrationUnlocked,
 }: Props) {
   const [newRole, setNewRole] = useState<RegionRole>('maxilla');
   const [renaming, setRenaming] = useState<number | null>(null);
