@@ -123,7 +123,6 @@ export default function CephAnalysis() {
     const next = LANDMARKS.find((l) => !points[l.k] && !l.opt) || LANDMARKS.find((l) => !points[l.k]);
     return next?.k ?? null;
   }, [pickedKey, points]);
-  useEffect(() => { console.log('CEPHDBG', LANDMARKS.length, Object.keys(points).length, activeKey); }, [points, activeKey]);
 
 
   // Autosave whenever the tracing document changes.
