@@ -26,7 +26,11 @@ import { buildReportHtml, type ReportInput } from '@/lib/ceph/report';
 
 const SECTION_TYPE = 'cephalometric';
 
-interface PlanOption { id: string; plan_name: string | null; status: string | null; share_token: string | null }
+interface PlanOption {
+  id: string; plan_name: string | null; status: string | null; share_token: string | null;
+  phase_id: string; phase_name: string;
+}
+
 
 interface Props {
   analysisId: string;
@@ -48,20 +52,24 @@ export default function CephReportPanel({
   const load = useCallback(async () => {
     setLoading(true);
     const { data: phases } = await supabase
-      .from('phases').select('id').eq('patient_id', patientId).eq('is_deleted', false).limit(100);
+      .from('phases').select('id, phase_name').eq('patient_id', patientId).eq('is_deleted', false).limit(100);
     const ids = (phases || []).map((p) => p.id);
     if (!ids.length) { setPlans([]); setLoading(false); return; }
+    const phaseName: Record<string, string> = {};
+    (phases || []).forEach((p) => { phaseName[p.id] = p.phase_name; });
     const { data, error } = await supabase
       .from('treatment_plans')
-      .select('id, plan_name, status, share_token')
+      .select('id, plan_name, status, share_token, phase_id')
       .in('phase_id', ids)
       .eq('is_deleted', false)
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) toast.error(error.message);
-    setPlans((data as unknown as PlanOption[]) || []);
+    setPlans(((data || []) as { id: string; plan_name: string | null; status: string | null; share_token: string | null; phase_id: string }[])
+      .map((p) => ({ ...p, phase_name: phaseName[p.phase_id] || 'Phase' })));
     setLoading(false);
   }, [patientId]);
+
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (planId) setSelected(planId); }, [planId]);
@@ -151,9 +159,31 @@ export default function CephReportPanel({
 
   const token = plans.find((p) => p.id === (planId || selected))?.share_token || null;
   const shareUrl = token ? `${SHARE_BASE_URL}/report/${token}` : null;
+  const publishedPlan = planId ? plans.find((p) => p.id === planId) : undefined;
+  const chosen = plans.find((p) => p.id === selected);
+  const planLabel = (p: PlanOption) =>
+    `${p.plan_name || 'Untitled plan'} · ${p.phase_name}${p.status ? ` · ${p.status}` : ''}`;
 
   return (
     <div className="space-y-4">
+      {/* What is about to be published — named, not implied. */}
+      <div className="rounded-md border bg-muted/40 p-3 space-y-1">
+        <p className="text-sm font-medium">{report.title || 'Cephalometric analysis'}</p>
+        <p className="text-xs text-muted-foreground">
+          {report.patientName || 'Project'} ·{' '}
+          {report.mmPerPx
+            ? `calibrated at ${report.mmPerPx.toFixed(4)} mm/px`
+            : 'uncalibrated — millimetre parameters are omitted from the report'}
+        </p>
+        {publishedAt && (
+          <p className="text-xs text-muted-foreground">
+            Published {new Date(publishedAt).toLocaleString('en-GB')}
+            {publishedPlan ? ` into ${planLabel(publishedPlan)}` : ''}
+            {shareUrl ? ' — the link below is live.' : ''}
+          </p>
+        )}
+      </div>
+
       <div className="space-y-1">
         <Label className="text-xs uppercase tracking-wide text-muted-foreground">Treatment plan</Label>
         {loading ? (
@@ -168,12 +198,22 @@ export default function CephReportPanel({
             <SelectTrigger className="h-9"><SelectValue placeholder="Select a plan" /></SelectTrigger>
             <SelectContent>
               {plans.map((p) => (
-                <SelectItem key={p.id} value={p.id}>{p.plan_name || 'Untitled plan'}{p.status ? ` · ${p.status}` : ''}</SelectItem>
+                <SelectItem key={p.id} value={p.id}>{planLabel(p)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         )}
+        {chosen && (
+          <p className="text-xs text-muted-foreground">
+            Publishing writes the single cephalometric section belonging to <b>this</b> analysis on{' '}
+            <b>{chosen.plan_name || 'Untitled plan'}</b> ({chosen.phase_name}), replacing that section's earlier copy and leaving
+            every other section untouched. It is shared on{' '}
+            {chosen.share_token ? "that plan's existing share link, which stays the same" : 'a share link minted for that plan on first publish'}.
+          </p>
+        )}
       </div>
+
+
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={preview}>

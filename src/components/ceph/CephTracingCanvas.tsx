@@ -127,16 +127,34 @@ export default function CephTracingCanvas({
     img.src = imageUrl;
   }, [imageUrl]);
 
-  /** Screen point → natural image pixel, using the current viewBox window. */
+  /**
+   * Screen point → natural image pixel.
+   *
+   * The SVG preserves the film's aspect ratio inside whatever box the layout
+   * gives it, so there are usually empty bands at the sides or the top. Mapping
+   * the element's bounding box straight onto the viewBox ignores those bands and
+   * every placed point lands away from the cursor — badly so in full screen,
+   * where the box is much taller than the film. The element's own screen matrix
+   * accounts for the letterboxing, so it is correct at any container shape.
+   */
   const toImage = useCallback((clientX: number, clientY: number) => {
     const svg = svgRef.current;
     if (!svg || !nat) return null;
-    const r = svg.getBoundingClientRect();
-    const vw = nat.w / zoom; const vh = nat.h / zoom;
-    const x = clampPan(pan.x, nat.w, vw) + ((clientX - r.left) / r.width) * vw;
-    const y = clampPan(pan.y, nat.h, vh) + ((clientY - r.top) / r.height) * vh;
-    return { x, y };
-  }, [nat, pan, zoom]);
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX; pt.y = clientY;
+    const l = pt.matrixTransform(ctm.inverse());
+    return { x: l.x, y: l.y };
+  }, [nat]);
+
+  /** Screen displacement → image displacement, through the same matrix. */
+  const toImageDelta = useCallback((fromX: number, fromY: number, toX: number, toY: number) => {
+    const a = toImage(fromX, fromY); const b = toImage(toX, toY);
+    if (!a || !b) return null;
+    return { dx: b.x - a.x, dy: b.y - a.y };
+  }, [toImage]);
+
 
   const handleClick = (e: React.MouseEvent) => {
     if (panMode || drag.current?.moved || softDrag.current?.moved || panning.current?.moved || photoDrag.current?.moved) return;
@@ -155,14 +173,12 @@ export default function CephTracingCanvas({
   const handleMove = (e: React.PointerEvent) => {
     const pd = photoDrag.current;
     if (pd && nat) {
-      const r = svgRef.current!.getBoundingClientRect();
-      const vw = nat.w / zoom; const vh = nat.h / zoom;
-      const dx = ((e.clientX - pd.x) / r.width) * vw;
-      const dy = ((e.clientY - pd.y) / r.height) * vh;
       if (!pd.moved && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < 3) return;
+      const d = toImageDelta(pd.x, pd.y, e.clientX, e.clientY);
+      if (!d) return;
       pd.moved = true;
       pd.x = e.clientX; pd.y = e.clientY;
-      photo?.onDrag?.(dx, dy);
+      photo?.onDrag?.(d.dx, d.dy);
       return;
     }
     if (drag.current) {
@@ -177,17 +193,16 @@ export default function CephTracingCanvas({
     }
     const st = panning.current;
     if (st && nat) {
-      const r = svgRef.current!.getBoundingClientRect();
       // A few pixels of hand tremor must never move the film out from under a
       // click that is about to place a landmark.
       if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 4) return;
+      const d = toImageDelta(st.x, st.y, e.clientX, e.clientY);
+      if (!d) return;
       st.moved = true;
-      const vw = nat.w / zoom; const vh = nat.h / zoom;
-      const dx = ((e.clientX - st.x) / r.width) * vw;
-      const dy = ((e.clientY - st.y) / r.height) * vh;
-      setPan({ x: st.ox - dx, y: st.oy - dy });
+      setPan({ x: st.ox - d.dx, y: st.oy - d.dy });
     }
   };
+
 
   const endDrag = () => {
     if (photoDrag.current) {
@@ -212,15 +227,23 @@ export default function CephTracingCanvas({
     if (!svg || !n) return;
     const next = Math.max(1, Math.min(12, z * factor));
     if (next === z) return;
-    const r = svg.getBoundingClientRect();
-    const fx = clientX === undefined ? 0.5 : (clientX - r.left) / r.width;
-    const fy = clientY === undefined ? 0.5 : (clientY - r.top) / r.height;
     const vw = n.w / z; const vh = n.h / z;
     const nvw = n.w / next; const nvh = n.h / next;
-    const ax = clampPan(p.x, n.w, vw) + fx * vw;
-    const ay = clampPan(p.y, n.h, vh) + fy * vh;
+    const px = clampPan(p.x, n.w, vw); const py = clampPan(p.y, n.h, vh);
+    // Anchor through the element's own matrix so the letterboxed bands around
+    // the film do not skew where the cursor is taken to be.
+    const ctm = clientX === undefined || clientY === undefined ? null : svg.getScreenCTM();
+    let ax = px + 0.5 * vw; let ay = py + 0.5 * vh;
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX!; pt.y = clientY!;
+      const l = pt.matrixTransform(ctm.inverse());
+      ax = l.x; ay = l.y;
+    }
+    const fx = (ax - px) / vw; const fy = (ay - py) / vh;
     setZoom(next);
     setPan({ x: ax - fx * nvw, y: ay - fy * nvh });
+
   }, []);
 
   // React attaches onWheel passively, so preventDefault there is ignored and the
