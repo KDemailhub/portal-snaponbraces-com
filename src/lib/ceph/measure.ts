@@ -169,5 +169,78 @@ export function computeAll(pts: Points, mmPerPx: number | null): Measurements {
     R.ZAngle = angAcute(P('Po'), P('Or'), P("Pog'"), lip);
   } else R.ZAngle = null;
 
+  /* ---------- Holdaway lip thickness, Schwarz field, Arnett TVL ----------
+     All millimetre-based, so all stay null until the film is calibrated
+     rather than quietly reporting pixels. */
+
+  /** anterior component of (to − from) in mm, measured along Frankfort */
+  const antMM = (from: Pt | null, to: Pt | null): number | null => {
+    if (!from || !to || mm === null) return null;
+    const u = has('Po', 'Or') ? anteriorDir(pts, P('Po')!, P('Or')!) : null;
+    if (!u) return null;
+    return dot(u, sub(to, from)) * mm;
+  };
+
+  /** signed mm of a point from the Frankfort-perpendicular through `through` */
+  const distFromVert = (Pt0: Pt | null, through: Pt | null): number | null => {
+    if (!Pt0 || !through || !has('Po', 'Or')) return null;
+    const n = superiorNormal(P('Po')!, P('Or')!);
+    if (!n) return null;
+    return signedPerpMM(Pt0, through, { x: through.x + n.x * 200, y: through.y + n.y * 200 });
+  };
+
+  const ok = (v: number | null | undefined): v is number =>
+    v !== null && v !== undefined && !Number.isNaN(v);
+
+  R.ULbasic = has('Aalv', "A'") ? antMM(P('Aalv'), P("A'")) : null;
+  R.ULverm = has('U1L', 'UL') ? antMM(P('U1L'), P('UL')) : null;
+  R.ULstrain = ok(R.ULbasic) && ok(R.ULverm) ? R.ULbasic - R.ULverm : null;
+
+  // Schwarz: the jaw profile field is the band between the Frankfort
+  // perpendiculars through soft-tissue nasion and orbitale. Bands use one
+  // third of the field width (Kunz et al.).
+  R.SchwarzField = null; R.SchwarzSn = null; R.SchwarzPog = null;
+  if (has("N'", 'Po', 'Or', 'Sn')) {
+    const fw = distFromVert(P("N'"), P('Or'));
+    R.SchwarzField = ok(fw) ? Math.abs(fw) : null;
+    R.SchwarzSn = distFromVert(P('Sn'), P("N'"));
+    const pogv = has("Pog'") ? distFromVert(P("Pog'"), P("N'")) : null;
+    if (ok(R.SchwarzField) && ok(R.SchwarzSn) && ok(pogv)) {
+      R.SchwarzPog = pogv + R.SchwarzField / 2 - R.SchwarzSn;
+    }
+    if (ok(R.SchwarzField) && R.SchwarzField < 1) R.SchwarzField = null; // degenerate field
+  }
+
+  // Arnett: the true vertical line runs through subnasale perpendicular to
+  // natural head position. A routine film is not necessarily taken in NHP, so
+  // the line is built perpendicular to Frankfort and the report says so.
+  const tvlKeys = ['tvlG', 'tvlOR', 'tvlCB', 'tvlSP', 'tvlAB', 'tvlNP', 'tvlA', 'tvlULA',
+    'tvlMx1', 'tvlMd1', 'tvlLLA', 'tvlB', 'tvlPog'];
+  const harKeys = ['harMd1Pog', 'harLLAPog', 'harBPog', 'harSnPog', 'harAB', 'harULLL',
+    'harORA', 'harORPog', 'harGA', 'harGPog', 'arnettFacial'];
+  for (const k of [...tvlKeys, ...harKeys]) R[k] = null;
+
+  if (has('Sn', 'Po', 'Or')) {
+    const T = (key: string) => (has(key) ? distFromVert(P(key), P('Sn')) : null);
+    R.tvlG = T('G'); R.tvlOR = T("OR'"); R.tvlCB = T("CB'");
+    R.tvlSP = T("SP'"); R.tvlAB = T("AB'"); R.tvlNP = T('Pn');
+    R.tvlA = T("A'"); R.tvlULA = T('UL'); R.tvlMx1 = T('U1i');
+    R.tvlMd1 = T('L1i'); R.tvlLLA = T('LL'); R.tvlB = T("B'");
+    R.tvlPog = T("Pog'");
+    const h = (a: number | null, b: number | null) => (ok(a) && ok(b) ? a - b : null);
+    R.harMd1Pog = h(R.tvlMd1, R.tvlPog);
+    R.harLLAPog = h(R.tvlLLA, R.tvlPog);
+    R.harBPog = h(R.tvlB, R.tvlPog);
+    R.harSnPog = ok(R.tvlPog) ? -R.tvlPog : null;
+    R.harAB = h(R.tvlA, R.tvlB);
+    R.harULLL = h(R.tvlULA, R.tvlLLA);
+    R.harORA = h(R.tvlA, R.tvlOR);
+    R.harORPog = h(R.tvlPog, R.tvlOR);
+    R.harGA = h(R.tvlA, R.tvlG);
+    R.harGPog = h(R.tvlPog, R.tvlG);
+    if (has('G', 'Sn', "Pog'")) R.arnettFacial = ang3(P('G'), P('Sn'), P("Pog'"));
+  }
+
   return R;
 }
+

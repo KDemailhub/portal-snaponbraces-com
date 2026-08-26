@@ -28,6 +28,7 @@ import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { useCephAutosave } from '@/hooks/useCephAutosave';
 import { ALL_LAYERS_ON, LANDMARKS, type Points, type TraceLayer } from '@/lib/ceph/landmarks';
 import { calibrationFrom, computeAll } from '@/lib/ceph/measure';
+import type { CustomNorms } from '@/lib/ceph/norms';
 
 interface Analysis {
   id: string;
@@ -41,6 +42,7 @@ interface Analysis {
   updated_at: string;
   landmarks: unknown;
   calibration: unknown;
+  tracing: unknown;
 }
 
 const asPoints = (v: unknown): Points => {
@@ -66,6 +68,7 @@ export default function CephAnalysis() {
   const [points, setPoints] = useState<Points>({});
   const [knownMm, setKnownMm] = useState<number | null>(null);
   const [normPack, setNormPack] = useState('default');
+  const [customNorms, setCustomNorms] = useState<CustomNorms>({});
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [layers, setLayers] = useState<Record<TraceLayer, boolean>>(ALL_LAYERS_ON);
@@ -99,7 +102,7 @@ export default function CephAnalysis() {
     setLoading(true); setErr(null);
     const { data, error } = await supabase
       .from('ceph_analyses')
-      .select('id, patient_id, plan_id, image_asset_id, title, norm_pack, status, published_at, updated_at, landmarks, calibration')
+      .select('id, patient_id, plan_id, image_asset_id, title, norm_pack, status, published_at, updated_at, landmarks, calibration, tracing')
       .eq('id', analysisId)
       .eq('is_deleted', false)
       .maybeSingle();
@@ -113,6 +116,8 @@ export default function CephAnalysis() {
     const cal = (a.calibration || {}) as { knownMm?: number | null };
     setKnownMm(typeof cal.knownMm === 'number' ? cal.knownMm : null);
     setNormPack(a.norm_pack || 'default');
+    const doc = (a.tracing || {}) as { customNorms?: CustomNorms };
+    setCustomNorms(doc.customNorms && typeof doc.customNorms === 'object' ? doc.customNorms : {});
     const { data: pat } = await supabase
       // soft-delete-ok: label for the analysis's own project, archived included
       .from('patients').select('patient_name').eq('id', a.patient_id).maybeSingle();
@@ -140,9 +145,10 @@ export default function CephAnalysis() {
       calibration: { mmPerPx, knownMm },
       measurements: measurements as Record<string, number | null>,
       norm_pack: normPack,
+      tracing: { customNorms },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, knownMm, normPack, mmPerPx]);
+  }, [points, knownMm, normPack, mmPerPx, customNorms]);
 
   /** Every discrete edit pushes the pre-edit document so undo/redo is exact. */
   const commit = useCallback((next: (prev: Points) => Points) => {
@@ -434,6 +440,8 @@ export default function CephAnalysis() {
                   values={measurements}
                   normPack={normPack}
                   calibrated={mmPerPx !== null}
+                  customNorms={customNorms}
+                  onCustomNorms={setCustomNorms}
                 />
               </CardContent>
             </Card>
