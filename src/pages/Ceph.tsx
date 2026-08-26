@@ -27,7 +27,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Archive, ArchiveRestore, Loader2, MoreVertical, Pencil, Plus, Ruler, Search, Trash2, Undo2 } from 'lucide-react';
+import { Archive, ArchiveRestore, FolderOpen, Image as ImageIcon, Loader2, MoreVertical, Pencil, Plus, Ruler, Search, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useUserScope } from '@/hooks/useUserScope';
