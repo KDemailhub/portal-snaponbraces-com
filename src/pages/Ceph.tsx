@@ -41,7 +41,10 @@ interface AnalysisRow {
   published_at: string | null;
   updated_at: string;
   is_deleted?: boolean;
+  image_asset_id?: string | null;
+  plan_id?: string | null;
 }
+
 
 interface ProjectRow { id: string; patient_name: string; patient_id_label: string | null }
 
