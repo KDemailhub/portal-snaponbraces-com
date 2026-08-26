@@ -355,6 +355,38 @@ export default function Ceph() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!purging} onOpenChange={(v) => { if (!v) { setPurging(null); setPurgeText(''); } }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Delete permanently?</DialogTitle></DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p>
+              This removes “{purging?.title || 'Cephalometric analysis'}” on{' '}
+              <span className="font-medium">{purging ? names[purging.patient_id] || 'this project' : ''}</span>{' '}
+              and all of its VTO scenarios. It cannot be undone.
+            </p>
+            <p className="text-muted-foreground">
+              Any report already published into a treatment plan keeps working — that plan holds its own fixed copy,
+              so links you have already sent stay valid.
+            </p>
+            <div className="space-y-1">
+              <Label htmlFor="ceph-purge" className="text-xs">Type DELETE to confirm</Label>
+              <Input id="ceph-purge" value={purgeText} onChange={(e) => setPurgeText(e.target.value)} placeholder="DELETE" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setPurging(null); setPurgeText(''); }}>Cancel</Button>
+            <Button
+              variant="destructive"
+              disabled={purgeText.trim().toUpperCase() !== 'DELETE' || purgeBusy}
+              onClick={() => void purge()}
+            >
+              {purgeBusy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />} Delete permanently
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
 
   );
