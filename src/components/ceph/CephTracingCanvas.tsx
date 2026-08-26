@@ -15,6 +15,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Minus, Plus, Maximize2, Undo2, Redo2, Hand, MousePointer2 } from 'lucide-react';
 
+/** Keep the visible window inside the film, whatever the zoom. */
+function clampPan(v: number, natSize: number, windowSize: number) {
+  return Math.max(0, Math.min(Math.max(0, natSize - windowSize), v));
+}
+
 interface Props {
   imageUrl: string;
   points: Points;
@@ -151,10 +156,10 @@ export default function CephTracingCanvas({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-1 flex-wrap">
-        <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.min(8, z * 1.25))} aria-label="Zoom in">
+        <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => zoomAt(1.25)} aria-label="Zoom in">
           <Plus className="w-3.5 h-3.5" />
         </Button>
-        <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.max(1, z / 1.25))} aria-label="Zoom out">
+        <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => zoomAt(1 / 1.25)} aria-label="Zoom out">
           <Minus className="w-3.5 h-3.5" />
         </Button>
         <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} aria-label="Fit image">
@@ -197,10 +202,9 @@ export default function CephTracingCanvas({
           onMouseMove={handleMove}
           onMouseUp={endDrag}
           onMouseLeave={endDrag}
-          onWheel={onWheel}
           onMouseDown={(e) => {
             if (drag.current) return;
-            panning.current = { x: e.clientX, y: e.clientY, ox: pan.x, oy: pan.y };
+            panning.current = { x: e.clientX, y: e.clientY, ox: pan.x, oy: pan.y, moved: false };
           }}
         >
           <image href={imageUrl} x={0} y={0} width={nat?.w} height={nat?.h} />
