@@ -1,7 +1,6 @@
 project_id = "fsxwknptnclujqbqtuyy"
 
-[functions.process-email-queue]
-verify_jwt = true
+
 
 # Public unauthenticated endpoints — gateway must NOT require a JWT.
 # Each function still validates the caller context in code.

@@ -13,12 +13,10 @@ import { Route as ShellRouteImport } from './routes/_shell'
 import { Route as AdminActivateRouteImport } from './routes/admin-activate'
 import { Route as AlignerConfirmRouteImport } from './routes/aligner-confirm'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as EmailUnsubscribeRouteImport } from './routes/email-unsubscribe'
 import { Route as InstallRouteImport } from './routes/install'
 import { Route as KioskRouteImport } from './routes/kiosk'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ShellIndexRouteImport } from './routes/_shell/index'
@@ -113,6 +111,7 @@ import { Route as ShellToolsSlugRouteImport } from './routes/_shell/tools.$slug'
 import { Route as ShellVisitAppointmentIdRouteImport } from './routes/_shell/visit.$appointmentId'
 import { Route as ShellWorkOrderIdRouteImport } from './routes/_shell/work-order.$id'
 import { Route as ApiPublicPingRouteImport } from './routes/api/public/ping'
+import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as ShellBillingEstimateEstimateIdRouteImport } from './routes/_shell/billing.estimate.$estimateId'
 import { Route as ShellBillingEstimateNewRouteImport } from './routes/_shell/billing.estimate.new'
 import { Route as ShellProductionJobIdRouteImport } from './routes/_shell/production.job.$id'
@@ -120,7 +119,7 @@ import { Route as ApiPublicTasksAgentPulseRouteImport } from './routes/api/publi
 import { Route as ApiPublicTasksEventDispatcherRouteImport } from './routes/api/public/tasks/event-dispatcher'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
-import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
+import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const ShellRoute = ShellRouteImport.update({
   id: '/_shell',
@@ -141,11 +140,6 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
-  id: '/email-unsubscribe',
-  path: '/email-unsubscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const InstallRoute = InstallRouteImport.update({
   id: '/install',
   path: '/install',
@@ -164,11 +158,6 @@ const McpRoute = McpRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UnsubscribeRoute = UnsubscribeRouteImport.update({
-  id: '/unsubscribe',
-  path: '/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char91DotmcpChar93ListToolsRoute =
@@ -651,6 +640,11 @@ const ApiPublicPingRoute = ApiPublicPingRouteImport.update({
   path: '/api/public/ping',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
+  id: '/lovable/email/events',
+  path: '/lovable/email/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShellBillingEstimateEstimateIdRoute =
   ShellBillingEstimateEstimateIdRouteImport.update({
     id: '/billing/estimate/$estimateId',
@@ -689,10 +683,10 @@ const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
   path: '/lovable/email/auth/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LovableEmailQueueProcessRoute =
-  LovableEmailQueueProcessRouteImport.update({
-    id: '/lovable/email/queue/process',
-    path: '/lovable/email/queue/process',
+const LovableEmailTransactionalPreviewRoute =
+  LovableEmailTransactionalPreviewRouteImport.update({
+    id: '/lovable/email/transactional/preview',
+    path: '/lovable/email/transactional/preview',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -701,12 +695,10 @@ export interface FileRoutesByFullPath {
   '/admin-activate': typeof AdminActivateRoute
   '/aligner-confirm': typeof AlignerConfirmRoute
   '/auth': typeof AuthRoute
-  '/email-unsubscribe': typeof EmailUnsubscribeRoute
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/unsubscribe': typeof UnsubscribeRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/appointments': typeof ShellAppointmentsRoute
@@ -787,6 +779,7 @@ export interface FileRoutesByFullPath {
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/analytics/': typeof ShellAnalyticsIndexRoute
   '/billing/': typeof ShellBillingIndexRoute
   '/case-submission/': typeof ShellCaseSubmissionIndexRoute
@@ -807,18 +800,16 @@ export interface FileRoutesByFullPath {
   '/api/public/tasks/event-dispatcher': typeof ApiPublicTasksEventDispatcherRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
   '/admin-activate': typeof AdminActivateRoute
   '/aligner-confirm': typeof AlignerConfirmRoute
   '/auth': typeof AuthRoute
-  '/email-unsubscribe': typeof EmailUnsubscribeRoute
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/unsubscribe': typeof UnsubscribeRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/appointments': typeof ShellAppointmentsRoute
@@ -900,6 +891,7 @@ export interface FileRoutesByTo {
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/analytics': typeof ShellAnalyticsIndexRoute
   '/billing': typeof ShellBillingIndexRoute
   '/case-submission': typeof ShellCaseSubmissionIndexRoute
@@ -920,7 +912,7 @@ export interface FileRoutesByTo {
   '/api/public/tasks/event-dispatcher': typeof ApiPublicTasksEventDispatcherRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -928,12 +920,10 @@ export interface FileRoutesById {
   '/admin-activate': typeof AdminActivateRoute
   '/aligner-confirm': typeof AlignerConfirmRoute
   '/auth': typeof AuthRoute
-  '/email-unsubscribe': typeof EmailUnsubscribeRoute
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/unsubscribe': typeof UnsubscribeRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_shell/appointments': typeof ShellAppointmentsRoute
@@ -1015,6 +1005,7 @@ export interface FileRoutesById {
   '/_shell/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/_shell/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/_shell/analytics/': typeof ShellAnalyticsIndexRoute
   '/_shell/billing/': typeof ShellBillingIndexRoute
   '/_shell/case-submission/': typeof ShellCaseSubmissionIndexRoute
@@ -1035,7 +1026,7 @@ export interface FileRoutesById {
   '/api/public/tasks/event-dispatcher': typeof ApiPublicTasksEventDispatcherRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1044,12 +1035,10 @@ export interface FileRouteTypes {
     | '/admin-activate'
     | '/aligner-confirm'
     | '/auth'
-    | '/email-unsubscribe'
     | '/install'
     | '/kiosk'
     | '/mcp'
     | '/reset-password'
-    | '/unsubscribe'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/appointments'
@@ -1130,6 +1119,7 @@ export interface FileRouteTypes {
     | '/visit/$appointmentId'
     | '/work-order/$id'
     | '/api/public/ping'
+    | '/lovable/email/events'
     | '/analytics/'
     | '/billing/'
     | '/case-submission/'
@@ -1150,18 +1140,16 @@ export interface FileRouteTypes {
     | '/api/public/tasks/event-dispatcher'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
+    | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admin-activate'
     | '/aligner-confirm'
     | '/auth'
-    | '/email-unsubscribe'
     | '/install'
     | '/kiosk'
     | '/mcp'
     | '/reset-password'
-    | '/unsubscribe'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/appointments'
@@ -1243,6 +1231,7 @@ export interface FileRouteTypes {
     | '/visit/$appointmentId'
     | '/work-order/$id'
     | '/api/public/ping'
+    | '/lovable/email/events'
     | '/analytics'
     | '/billing'
     | '/case-submission'
@@ -1263,19 +1252,17 @@ export interface FileRouteTypes {
     | '/api/public/tasks/event-dispatcher'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
+    | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/_shell'
     | '/admin-activate'
     | '/aligner-confirm'
     | '/auth'
-    | '/email-unsubscribe'
     | '/install'
     | '/kiosk'
     | '/mcp'
     | '/reset-password'
-    | '/unsubscribe'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/_shell/appointments'
@@ -1357,6 +1344,7 @@ export interface FileRouteTypes {
     | '/_shell/visit/$appointmentId'
     | '/_shell/work-order/$id'
     | '/api/public/ping'
+    | '/lovable/email/events'
     | '/_shell/analytics/'
     | '/_shell/billing/'
     | '/_shell/case-submission/'
@@ -1377,7 +1365,7 @@ export interface FileRouteTypes {
     | '/api/public/tasks/event-dispatcher'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
+    | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1385,12 +1373,10 @@ export interface RootRouteChildren {
   AdminActivateRoute: typeof AdminActivateRoute
   AlignerConfirmRoute: typeof AlignerConfirmRoute
   AuthRoute: typeof AuthRoute
-  EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   InstallRoute: typeof InstallRoute
   KioskRoute: typeof KioskRoute
   McpRoute: typeof McpRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  UnsubscribeRoute: typeof UnsubscribeRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   BTokenRoute: typeof BTokenRoute
@@ -1405,11 +1391,12 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicPingRoute: typeof ApiPublicPingRoute
+  LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   ApiPublicTasksAgentPulseRoute: typeof ApiPublicTasksAgentPulseRoute
   ApiPublicTasksEventDispatcherRoute: typeof ApiPublicTasksEventDispatcherRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
-  LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
+  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1442,13 +1429,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/email-unsubscribe': {
-      id: '/email-unsubscribe'
-      path: '/email-unsubscribe'
-      fullPath: '/email-unsubscribe'
-      preLoaderRoute: typeof EmailUnsubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/install': {
       id: '/install'
       path: '/install'
@@ -1475,13 +1455,6 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/unsubscribe': {
-      id: '/unsubscribe'
-      path: '/unsubscribe'
-      fullPath: '/unsubscribe'
-      preLoaderRoute: typeof UnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.mcp/list-tools': {
@@ -2142,6 +2115,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/events': {
+      id: '/lovable/email/events'
+      path: '/lovable/email/events'
+      fullPath: '/lovable/email/events'
+      preLoaderRoute: typeof LovableEmailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_shell/billing/estimate/$estimateId': {
       id: '/_shell/billing/estimate/$estimateId'
       path: '/billing/estimate/$estimateId'
@@ -2191,11 +2171,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/lovable/email/queue/process': {
-      id: '/lovable/email/queue/process'
-      path: '/lovable/email/queue/process'
-      fullPath: '/lovable/email/queue/process'
-      preLoaderRoute: typeof LovableEmailQueueProcessRouteImport
+    '/lovable/email/transactional/preview': {
+      id: '/lovable/email/transactional/preview'
+      path: '/lovable/email/transactional/preview'
+      fullPath: '/lovable/email/transactional/preview'
+      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -2380,12 +2360,10 @@ const rootRouteChildren: RootRouteChildren = {
   AdminActivateRoute: AdminActivateRoute,
   AlignerConfirmRoute: AlignerConfirmRoute,
   AuthRoute: AuthRoute,
-  EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   InstallRoute: InstallRoute,
   KioskRoute: KioskRoute,
   McpRoute: McpRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  UnsubscribeRoute: UnsubscribeRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
@@ -2401,11 +2379,12 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicPingRoute: ApiPublicPingRoute,
+  LovableEmailEventsRoute: LovableEmailEventsRoute,
   ApiPublicTasksAgentPulseRoute: ApiPublicTasksAgentPulseRoute,
   ApiPublicTasksEventDispatcherRoute: ApiPublicTasksEventDispatcherRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
-  LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
+  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
