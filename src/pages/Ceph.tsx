@@ -113,6 +113,26 @@ export default function Ceph() {
     setRenaming(null);
   };
 
+  /**
+   * Permanent delete — platform admins only, and only for an already archived
+   * analysis. It removes the VTO scenarios and the analysis row. Reports that were
+   * published into a treatment plan are untouched: that plan holds its own fixed
+   * copy of the report, so links already sent keep working.
+   */
+  const purge = async () => {
+    if (!purging) return;
+    setPurgeBusy(true);
+    const { error: sErr } = await supabase.from('ceph_vto_scenarios').delete().eq('analysis_id', purging.id);
+    if (sErr) { setPurgeBusy(false); toast.error(sErr.message); return; }
+    const { error } = await supabase.from('ceph_analyses').delete().eq('id', purging.id);
+    setPurgeBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success('Analysis deleted permanently.');
+    setPurging(null);
+    setPurgeText('');
+    await load();
+  };
+
 
 
   // Project list is whatever RLS already lets this login read — the picker adds
