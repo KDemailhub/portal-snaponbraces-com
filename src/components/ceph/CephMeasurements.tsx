@@ -104,18 +104,41 @@ export default function CephMeasurements({
               </thead>
               <tbody>
                 {section.rows.map((raw) => {
-                  const row = resolveRow(raw, normPack);
+                  const row = resolveRow(raw, normPack, customNorms);
                   const v = values[row.key];
                   const num = typeof v === 'number' && !Number.isNaN(v) ? v : null;
                   const band = bandOf(num, row.lo, row.hi);
                   return (
                     <tr key={row.key} className="border-b last:border-0 align-top">
-                      <td className="py-1.5 pr-3">{row.name}</td>
+                      <td className="py-1.5 pr-3" title={row.name}>{row.name}</td>
                       <td className="py-1.5 pr-3 text-xs text-muted-foreground">{row.analysis}</td>
                       <td className="py-1.5 pr-3 text-xs text-muted-foreground">
-                        {row.normTxt} {row.unit}
-                        {row.adjusted && <Badge variant="outline" className="ml-1 text-[10px] px-1 py-0">pack</Badge>}
+                        {editing ? (
+                          <span className="flex items-center gap-1">
+                            <Input
+                              type="number" step="0.1" className="h-6 w-16 text-xs"
+                              placeholder={String(raw.lo)}
+                              value={customNorms[row.key]?.lo ?? ''}
+                              onChange={(e) => setNorm(row.key, 'lo', e.target.value)}
+                              aria-label={`${row.name} low limit`}
+                            />
+                            <span>–</span>
+                            <Input
+                              type="number" step="0.1" className="h-6 w-16 text-xs"
+                              placeholder={String(raw.hi)}
+                              value={customNorms[row.key]?.hi ?? ''}
+                              onChange={(e) => setNorm(row.key, 'hi', e.target.value)}
+                              aria-label={`${row.name} high limit`}
+                            />
+                          </span>
+                        ) : (
+                          <>
+                            {row.normTxt} {row.unit}
+                            {row.adjusted && <Badge variant="outline" className="ml-1 text-[10px] px-1 py-0">pack</Badge>}
+                          </>
+                        )}
                       </td>
+
                       <td className={`py-1.5 pr-3 text-right font-mono tabular-nums ${bandClass[band]}`}>
                         {num === null ? '—' : `${num.toFixed(row.digits ?? 1)}${row.unit === '°' ? '°' : ''}`}
                       </td>
