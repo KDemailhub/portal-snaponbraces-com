@@ -98,6 +98,7 @@ export default function CephAnalysis() {
   const navigate = useNavigate();
   const [row, setRow] = useState<Analysis | null>(null);
   const [patientName, setPatientName] = useState<string>('');
+  const [demographics, setDemographics] = useState<{ label: string; value: string }[]>([]);
   const [imagePath, setImagePath] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -198,8 +199,18 @@ export default function CephAnalysis() {
     if (typeof doc.showLabels === 'boolean') setShowLabels(doc.showLabels);
     const { data: pat } = await supabase
       // soft-delete-ok: label for the analysis's own project, archived included
-      .from('patients').select('patient_name').eq('id', a.patient_id).maybeSingle();
+      .from('patients')
+      .select('patient_name, patient_id_label, patient_age, patient_sex, doctor_name, clinic_name')
+      .eq('id', a.patient_id).maybeSingle();
     setPatientName(pat?.patient_name || 'Project');
+    setDemographics([
+      { label: 'Project', value: pat?.patient_name || '' },
+      { label: 'Reference', value: pat?.patient_id_label || '' },
+      { label: 'Age', value: pat?.patient_age ? `${pat.patient_age} years` : '' },
+      { label: 'Sex', value: pat?.patient_sex || '' },
+      { label: 'Doctor', value: pat?.doctor_name || '' },
+      { label: 'Clinic', value: pat?.clinic_name || '' },
+    ]);
     await resolveImage(a.image_asset_id);
     hydrated.current = true;
     setLoading(false);
@@ -593,6 +604,7 @@ export default function CephAnalysis() {
   const reportInput: ReportInput = {
     title: row.title || 'Cephalometric analysis',
     patientName,
+    demographics,
     createdAt: new Date(),
     normPack,
     customNorms,

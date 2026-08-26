@@ -13,6 +13,8 @@ import { GROWTH_STAGES, growthSummary, type GrowthState } from './growth';
 export interface ReportInput {
   title: string;
   patientName: string;
+  /** project identity shown in the report header (label, age, sex, doctor, clinic) */
+  demographics?: { label: string; value: string }[];
   createdAt: Date;
   normPack: string | null;
   customNorms: CustomNorms;
