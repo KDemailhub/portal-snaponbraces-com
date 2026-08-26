@@ -173,14 +173,12 @@ export default function CephTracingCanvas({
   const handleMove = (e: React.PointerEvent) => {
     const pd = photoDrag.current;
     if (pd && nat) {
-      const r = svgRef.current!.getBoundingClientRect();
-      const vw = nat.w / zoom; const vh = nat.h / zoom;
-      const dx = ((e.clientX - pd.x) / r.width) * vw;
-      const dy = ((e.clientY - pd.y) / r.height) * vh;
       if (!pd.moved && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < 3) return;
+      const d = toImageDelta(pd.x, pd.y, e.clientX, e.clientY);
+      if (!d) return;
       pd.moved = true;
       pd.x = e.clientX; pd.y = e.clientY;
-      photo?.onDrag?.(dx, dy);
+      photo?.onDrag?.(d.dx, d.dy);
       return;
     }
     if (drag.current) {
@@ -195,17 +193,16 @@ export default function CephTracingCanvas({
     }
     const st = panning.current;
     if (st && nat) {
-      const r = svgRef.current!.getBoundingClientRect();
       // A few pixels of hand tremor must never move the film out from under a
       // click that is about to place a landmark.
       if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 4) return;
+      const d = toImageDelta(st.x, st.y, e.clientX, e.clientY);
+      if (!d) return;
       st.moved = true;
-      const vw = nat.w / zoom; const vh = nat.h / zoom;
-      const dx = ((e.clientX - st.x) / r.width) * vw;
-      const dy = ((e.clientY - st.y) / r.height) * vh;
-      setPan({ x: st.ox - dx, y: st.oy - dy });
+      setPan({ x: st.ox - d.dx, y: st.oy - d.dy });
     }
   };
+
 
   const endDrag = () => {
     if (photoDrag.current) {
