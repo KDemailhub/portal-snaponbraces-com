@@ -14,7 +14,14 @@ import { toast } from 'sonner';
 
 interface ToolMeta {
   id: string; slug: string; title: string; kind: 'document'|'image'|'app'; entry_file: string | null;
+  storage_path: string | null;
 }
+
+// Native tools are React modules in this app, not uploaded storage objects.
+// Signing a `native://` path throws "Object not found", so they must never
+// reach the asset path.
+const isNative = (p?: string | null) => typeof p === 'string' && p.startsWith('native://');
+
 
 // Remote styles/fonts/images are allowed so self-contained apps look like the
 // original; network calls back out (connect-src) stay blocked, and external
@@ -100,23 +107,29 @@ export default function ToolViewer() {
       try {
         const { data, error } = await supabase
           .from('tools')
-          .select('id, slug, title, kind, entry_file')
+          .select('id, slug, title, kind, entry_file, storage_path')
           .eq('slug', slug).maybeSingle();
         if (error) throw error;
         if (!data) throw new Error('Tool not found or not assigned to you.');
         if (cancelled) return;
         setMeta(data as ToolMeta);
 
-        const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
-        if (cancelled) return;
-
-        if (data.kind === 'app') {
-          const res = await fetch(sign.url);
-          const text = await res.text();
-          setAppHtml(sanitizeAppHtml(text));
+        if (isNative(data.storage_path)) {
+          // No storage object exists for native tools; the module renders itself.
+          setErr('This tool is being built into the app and is not available yet.');
         } else {
-          setSignedUrl(sign.url);
+          const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
+          if (cancelled) return;
+
+          if (data.kind === 'app') {
+            const res = await fetch(sign.url);
+            const text = await res.text();
+            setAppHtml(sanitizeAppHtml(text));
+          } else {
+            setSignedUrl(sign.url);
+          }
         }
+
 
         // record view + audit
         const uid = (await supabase.auth.getUser()).data.user?.id;
