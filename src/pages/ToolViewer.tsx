@@ -158,7 +158,7 @@ export default function ToolViewer() {
       }
     })();
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, navigate]);
 
   // Apps are meant to be used at full size — open immersive as soon as ready.
   useEffect(() => {
