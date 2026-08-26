@@ -19,9 +19,11 @@ interface Props {
   onChange: (g: GrowthState) => void;
   fma: number | null;
   calibrated: boolean;
+  /** increment tables are read-only until an administrator unlocks them (Alt+Shift+I) */
+  calibrationUnlocked: boolean;
 }
 
-export default function CephGrowthPanel({ growth, onChange, fma, calibrated }: Props) {
+export default function CephGrowthPanel({ growth, onChange, fma, calibrated, calibrationUnlocked }: Props) {
   const set = (p: Partial<GrowthState>) => onChange({ ...growth, ...p });
   const inc = (id: string, axis: 'x' | 'y', v: number) =>
     onChange({ ...growth, inc: { ...growth.inc, [id]: { ...(growth.inc[id] || { x: 0, y: 0 }), [axis]: v } } });
@@ -87,19 +89,19 @@ export default function CephGrowthPanel({ growth, onChange, fma, calibrated }: P
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label className="text-xs uppercase tracking-wide text-muted-foreground">Annual increments (mm/year)</Label>
-          <Button size="sm" variant="ghost" onClick={() => onChange({ ...growth, inc: JSON.parse(JSON.stringify(GROWTH_DEFAULT)) })}>
+          <Button size="sm" variant="ghost" disabled={!calibrationUnlocked} onClick={() => onChange({ ...growth, inc: JSON.parse(JSON.stringify(GROWTH_DEFAULT)) })}>
             <RotateCcw className="w-3.5 h-3.5 mr-1" /> Defaults
           </Button>
         </div>
         <div className="grid grid-cols-[1fr_auto_auto] gap-2 items-center text-xs text-muted-foreground">
-          <span>Structure</span><span className="w-16 text-center">anterior</span><span className="w-16 text-center">inferior</span>
+          <span>{calibrationUnlocked ? 'Structure' : 'Structure (locked)'}</span><span className="w-16 text-center">anterior</span><span className="w-16 text-center">inferior</span>
         </div>
         {GROWTH_GROUPS.map((g) => (
           <div key={g.id} className="grid grid-cols-[1fr_auto_auto] gap-2 items-center">
             <span className="text-xs">{g.label}</span>
-            <Input type="number" step={0.05} value={growth.inc[g.id]?.x ?? 0}
+            <Input type="number" step={0.05} value={growth.inc[g.id]?.x ?? 0} disabled={!calibrationUnlocked}
               onChange={(e) => inc(g.id, 'x', Number(e.target.value) || 0)} className="h-7 w-16 text-xs px-1" />
-            <Input type="number" step={0.05} value={growth.inc[g.id]?.y ?? 0}
+            <Input type="number" step={0.05} value={growth.inc[g.id]?.y ?? 0} disabled={!calibrationUnlocked}
               onChange={(e) => inc(g.id, 'y', Number(e.target.value) || 0)} className="h-7 w-16 text-xs px-1" />
           </div>
         ))}
