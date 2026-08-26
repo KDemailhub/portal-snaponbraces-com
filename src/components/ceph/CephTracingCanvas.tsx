@@ -44,7 +44,11 @@ export default function CephTracingCanvas({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panMode, setPanMode] = useState(false);
   const drag = useRef<{ key: string; moved: boolean } | null>(null);
-  const panning = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const panning = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
+  // The native wheel listener is registered once, so it reads live view state
+  // through refs rather than a stale closure.
+  const view = useRef({ nat: null as { w: number; h: number } | null, zoom: 1, pan: { x: 0, y: 0 } });
+  view.current = { nat, zoom, pan };
 
   useEffect(() => {
     setNat(null); setZoom(1); setPan({ x: 0, y: 0 });
@@ -53,18 +57,19 @@ export default function CephTracingCanvas({
     img.src = imageUrl;
   }, [imageUrl]);
 
+  /** Screen point → natural image pixel, using the current viewBox window. */
   const toImage = useCallback((clientX: number, clientY: number) => {
     const svg = svgRef.current;
     if (!svg || !nat) return null;
     const r = svg.getBoundingClientRect();
     const vw = nat.w / zoom; const vh = nat.h / zoom;
-    const x = pan.x + ((clientX - r.left) / r.width) * vw;
-    const y = pan.y + ((clientY - r.top) / r.height) * vh;
+    const x = clampPan(pan.x, nat.w, vw) + ((clientX - r.left) / r.width) * vw;
+    const y = clampPan(pan.y, nat.h, vh) + ((clientY - r.top) / r.height) * vh;
     return { x, y };
   }, [nat, pan, zoom]);
 
   const handleClick = (e: React.MouseEvent) => {
-    if (panMode || !activeKey || drag.current?.moved || panning.current) return;
+    if (panMode || !activeKey || drag.current?.moved || panning.current?.moved) return;
     const p = toImage(e.clientX, e.clientY);
     if (!p) return;
     onPlace(activeKey, p.x, p.y);
@@ -76,36 +81,72 @@ export default function CephTracingCanvas({
       if (p) { drag.current.moved = true; onMove(drag.current.key, p.x, p.y); }
       return;
     }
-    if (panning.current && nat) {
+    const st = panning.current;
+    if (st && nat) {
       const r = svgRef.current!.getBoundingClientRect();
+      // A few pixels of hand tremor must never move the film out from under a
+      // click that is about to place a landmark.
+      if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 4) return;
+      st.moved = true;
       const vw = nat.w / zoom; const vh = nat.h / zoom;
-      const dx = ((e.clientX - panning.current.x) / r.width) * vw;
-      const dy = ((e.clientY - panning.current.y) / r.height) * vh;
-      setPan({ x: panning.current.ox - dx, y: panning.current.oy - dy });
+      const dx = ((e.clientX - st.x) / r.width) * vw;
+      const dy = ((e.clientY - st.y) / r.height) * vh;
+      setPan({ x: st.ox - dx, y: st.oy - dy });
     }
   };
 
   const endDrag = () => {
     if (drag.current) window.setTimeout(() => { drag.current = null; }, 0);
-    panning.current = null;
+    if (panning.current?.moved) {
+      const st = panning.current;
+      window.setTimeout(() => { if (panning.current === st) panning.current = null; }, 0);
+    } else {
+      panning.current = null;
+    }
   };
 
-  const onWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    setZoom((z) => Math.max(1, Math.min(8, z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))));
-  };
+  /** Zoom about a fixed screen point so the anatomy under the cursor stays put. */
+  const zoomAt = useCallback((factor: number, clientX?: number, clientY?: number) => {
+    const svg = svgRef.current;
+    const { nat: n, zoom: z, pan: p } = view.current;
+    if (!svg || !n) return;
+    const next = Math.max(1, Math.min(12, z * factor));
+    if (next === z) return;
+    const r = svg.getBoundingClientRect();
+    const fx = clientX === undefined ? 0.5 : (clientX - r.left) / r.width;
+    const fy = clientY === undefined ? 0.5 : (clientY - r.top) / r.height;
+    const vw = n.w / z; const vh = n.h / z;
+    const nvw = n.w / next; const nvh = n.h / next;
+    const ax = clampPan(p.x, n.w, vw) + fx * vw;
+    const ay = clampPan(p.y, n.h, vh) + fy * vh;
+    setZoom(next);
+    setPan({ x: ax - fx * nvw, y: ay - fy * nvh });
+  }, []);
+
+  // React attaches onWheel passively, so preventDefault there is ignored and the
+  // page scrolls behind the film. Register the listener natively instead.
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const onWheelNative = (e: WheelEvent) => {
+      e.preventDefault();
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+      zoomAt(Math.exp(-dy * 0.0015), e.clientX, e.clientY);
+    };
+    el.addEventListener('wheel', onWheelNative, { passive: false });
+    return () => el.removeEventListener('wheel', onWheelNative);
+  }, [zoomAt]);
 
   const viewBox = useMemo(() => {
     if (!nat) return '0 0 100 100';
     const vw = nat.w / zoom; const vh = nat.h / zoom;
-    const x = Math.max(0, Math.min(nat.w - vw, pan.x));
-    const y = Math.max(0, Math.min(nat.h - vh, pan.y));
-    return `${x} ${y} ${vw} ${vh}`;
+    return `${clampPan(pan.x, nat.w, vw)} ${clampPan(pan.y, nat.h, vh)} ${vw} ${vh}`;
   }, [nat, pan, zoom]);
 
   const r = nat ? Math.max(3, Math.min(nat.w, nat.h) / 220) : 4;
   const stroke = nat ? Math.max(1, Math.min(nat.w, nat.h) / 500) / zoom : 1;
   const fontSize = nat ? Math.max(8, Math.min(nat.w, nat.h) / 60) / zoom : 10;
+
 
   return (
     <div className="space-y-2">
