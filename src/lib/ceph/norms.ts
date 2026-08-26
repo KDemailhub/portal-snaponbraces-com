@@ -136,19 +136,74 @@ export const NORM_PACKS: Record<string, NormPack> = {
   },
   adult_male: {
     label: 'Adult male',
-    note: 'Jacobson’s male Wits value plus Arnett’s male upper-lip and nasolabial norms. Everything else falls back to the composite default.',
+    note: 'Jacobson’s male Wits value plus Arnett’s male soft-tissue norms (true-vertical projections, harmony values, upper lip thickness, nasolabial angle). Everything else falls back to the composite default.',
     o: {
       Wits: { normTxt: '−1 ± 2', lo: -3, hi: 1 },
+      tvlG: { normTxt: '−8.0 ± 2.5', lo: -10.5, hi: -5.5 },
+      tvlOR: { normTxt: '−22.4 ± 2.7', lo: -25.1, hi: -19.7 },
+      tvlCB: { normTxt: '−25.2 ± 4.0', lo: -29.2, hi: -21.2 },
+      tvlSP: { normTxt: '−18.4 ± 1.9', lo: -20.3, hi: -16.5 },
+      tvlAB: { normTxt: '−15.0 ± 1.7', lo: -16.7, hi: -13.3 },
+      tvlNP: { normTxt: '17.4 ± 1.7', lo: 15.7, hi: 19.1 },
+      tvlA: { normTxt: '−0.3 ± 1.0', lo: -1.3, hi: 0.7 },
+      tvlULA: { normTxt: '3.3 ± 1.7', lo: 1.6, hi: 5.0 },
+      tvlMx1: { normTxt: '−12.1 ± 1.8', lo: -13.9, hi: -10.3 },
+      tvlMd1: { normTxt: '−15.4 ± 1.9', lo: -17.3, hi: -13.5 },
+      tvlLLA: { normTxt: '1.0 ± 2.2', lo: -1.2, hi: 3.2 },
+      tvlB: { normTxt: '−7.1 ± 1.6', lo: -8.7, hi: -5.5 },
+      tvlPog: { normTxt: '−3.5 ± 1.8', lo: -5.3, hi: -1.7 },
+      harMd1Pog: { normTxt: '11.9 ± 2.8', lo: 9.1, hi: 14.7 },
+      harLLAPog: { normTxt: '4.4 ± 2.5', lo: 1.9, hi: 6.9 },
+      harBPog: { normTxt: '3.6 ± 1.3', lo: 2.3, hi: 4.9 },
+      harSnPog: { normTxt: '4.0 ± 1.7', lo: 2.3, hi: 5.7 },
+      harAB: { normTxt: '6.8 ± 1.5', lo: 5.3, hi: 8.3 },
+      harULLL: { normTxt: '2.3 ± 1.2', lo: 1.1, hi: 3.5 },
+      harORA: { normTxt: '22.1 ± 3.0', lo: 19.1, hi: 25.1 },
+      harORPog: { normTxt: '18.9 ± 2.8', lo: 16.1, hi: 21.7 },
+      harGA: { normTxt: '7.8 ± 2.8', lo: 5.0, hi: 10.6 },
+      harGPog: { normTxt: '4.6 ± 2.2', lo: 2.4, hi: 6.8 },
+      arnettFacial: { normTxt: '169.4 ± 3.2', lo: 166.2, hi: 172.6 },
+      ULbasic: { normTxt: '14.8 ± 1.4', lo: 13.4, hi: 16.2 },
       Nasolabial: { normTxt: '106.4 ± 7.7', lo: 98.7, hi: 114.1 },
     },
   },
   adult_female: {
     label: 'Adult female',
-    note: 'Jacobson’s female Wits value plus Arnett’s female upper-lip and nasolabial norms. Everything else falls back to the composite default.',
+    note: 'Jacobson’s female Wits value plus Arnett’s female soft-tissue norms (true-vertical projections, harmony values, upper lip thickness, nasolabial angle). Everything else falls back to the composite default.',
     o: {
       Wits: { normTxt: '0 ± 2', lo: -2, hi: 2 },
+      tvlG: { normTxt: '−8.5 ± 2.4', lo: -10.9, hi: -6.1 },
+      tvlOR: { normTxt: '−18.7 ± 2.0', lo: -20.7, hi: -16.7 },
+      tvlCB: { normTxt: '−20.6 ± 2.4', lo: -23.0, hi: -18.2 },
+      tvlSP: { normTxt: '−14.8 ± 2.1', lo: -16.9, hi: -12.7 },
+      tvlAB: { normTxt: '−12.9 ± 1.1', lo: -14.0, hi: -11.8 },
+      tvlNP: { normTxt: '16.0 ± 1.4', lo: 14.6, hi: 17.4 },
+      tvlA: { normTxt: '−0.1 ± 1.0', lo: -1.1, hi: 0.9 },
+      tvlULA: { normTxt: '3.7 ± 1.2', lo: 2.5, hi: 4.9 },
+      tvlMx1: { normTxt: '−9.2 ± 2.2', lo: -11.4, hi: -7.0 },
+      tvlMd1: { normTxt: '−12.4 ± 2.2', lo: -14.6, hi: -10.2 },
+      tvlLLA: { normTxt: '1.9 ± 1.4', lo: 0.5, hi: 3.3 },
+      tvlB: { normTxt: '−5.3 ± 1.5', lo: -6.8, hi: -3.8 },
+      tvlPog: { normTxt: '−2.6 ± 1.9', lo: -4.5, hi: -0.7 },
+      harMd1Pog: { normTxt: '9.8 ± 2.6', lo: 7.2, hi: 12.4 },
+      harLLAPog: { normTxt: '4.5 ± 2.1', lo: 2.4, hi: 6.6 },
+      harBPog: { normTxt: '2.7 ± 1.1', lo: 1.6, hi: 3.8 },
+      harSnPog: { normTxt: '3.2 ± 1.9', lo: 1.3, hi: 5.1 },
+      harAB: { normTxt: '5.2 ± 1.6', lo: 3.6, hi: 6.8 },
+      harULLL: { normTxt: '1.8 ± 1.0', lo: 0.8, hi: 2.8 },
+      harORA: { normTxt: '18.5 ± 2.3', lo: 16.2, hi: 20.8 },
+      harORPog: { normTxt: '16.0 ± 2.6', lo: 13.4, hi: 18.6 },
+      harGA: { normTxt: '8.4 ± 2.7', lo: 5.7, hi: 11.1 },
+      harGPog: { normTxt: '5.9 ± 2.3', lo: 3.6, hi: 8.2 },
+      arnettFacial: { normTxt: '169.3 ± 3.4', lo: 165.9, hi: 172.7 },
+      ULbasic: { normTxt: '12.6 ± 1.8', lo: 10.8, hi: 14.4 },
       Nasolabial: { normTxt: '103.5 ± 6.8', lo: 96.7, hi: 110.3 },
     },
+  },
+  custom: {
+    label: 'Custom clinic',
+    note: 'Your own population values, stored with this analysis. Nothing is pre-filled — any parameter you have not entered falls back to the composite default.',
+    o: {},
   },
 };
 
@@ -156,11 +211,29 @@ export function packMeta(key: string | null | undefined): NormPack {
   return NORM_PACKS[key || 'default'] || NORM_PACKS.default;
 }
 
-/** Resolve a row against the active pack; `adjusted` marks a substituted norm. */
-export function resolveRow(row: NormRow, packKey: string | null | undefined) {
-  const o = packMeta(packKey).o[row.key];
-  return o ? { ...row, ...o, adjusted: true } : { ...row, adjusted: false };
+/** Clinic norms held on the analysis itself; only lo/hi are editable. */
+export type CustomNorms = Record<string, { lo?: number | null; hi?: number | null }>;
+
+/**
+ * Resolve a row against the active pack, then against clinic norms when the
+ * custom pack is selected. `adjusted` marks a substituted norm so the table can
+ * say so.
+ */
+export function resolveRow(
+  row: NormRow, packKey: string | null | undefined, custom?: CustomNorms,
+) {
+  const base = packMeta(packKey).o[row.key];
+  let out = base ? { ...row, ...base, adjusted: true } : { ...row, adjusted: false };
+  if (packKey === 'custom' && custom) {
+    const c = custom[row.key];
+    const lo = c?.lo; const hi = c?.hi;
+    if (typeof lo === 'number' && typeof hi === 'number' && Number.isFinite(lo) && Number.isFinite(hi) && hi >= lo) {
+      out = { ...out, lo, hi, normTxt: `${lo} to ${hi} (clinic)`, adjusted: true };
+    }
+  }
+  return out;
 }
+
 
 export type Band = 'low' | 'normal' | 'high' | 'none';
 
