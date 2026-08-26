@@ -77,6 +77,15 @@ Proof, measured (not service-role):
 
 **Turn 5 — Report + share.** Generate the report document, store as an asset linked to the project, write the `cephalometric` `plan_sections` row on the attached plan, and share through the plan's existing token (PIN/expiry/revoke UI already exists). Standalone analyses prompt to attach a plan.
 
+Publication rule, stated up front (Turn 5 implements exactly this, no discovery-by-bug):
+
+1. **Publish snapshots; it does not freeze the analysis.** Publishing renders the current state into an immutable report asset and stamps `published_at`. The analysis row stays editable and autosave keeps writing to the same draft fields.
+2. **A published report never mutates.** Further edits do not change the already-shared document. The shared link always shows the exact snapshot that was published.
+3. **Revision = re-publish = new asset, same share token.** Re-publishing writes a new report asset and repoints the existing `plan_sections` row at it. PIN, expiry and revocation are untouched, so a recipient's link keeps working and shows the newest published snapshot. No new token is minted.
+4. **Mid-edit publish is allowed** — the snapshot is taken at the moment of the publish click; in-flight autosaves land in the draft and simply belong to the next revision.
+5. The UI shows "Published <time> · edited since" whenever `updated_at > published_at`, with a single **Re-publish** action.
+
+
 **Turn 6 — Polish and guards.** Offline gating check, uncapped-query and schema-drift baselines unchanged, docs entry in the navigation map and role-access matrix.
 
 ## Technical notes
