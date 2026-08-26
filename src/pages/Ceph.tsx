@@ -2,6 +2,10 @@
  * Ceph-VTO — module index. Lists the analyses the signed-in user can already
  * see (RLS on `ceph_analyses` delegates to can_access_patient) and creates new
  * ones against a project the user can already open. No new access decision.
+ *
+ * Admins additionally get management of existing analyses: rename, unpublish,
+ * archive and restore. Archiving is a soft delete (`is_deleted`), so nothing is
+ * destroyed and a published plan section keeps rendering its stored snapshot.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@/lib/router-compat';
@@ -10,13 +14,23 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Plus, Ruler, Search } from 'lucide-react';
+import { Archive, ArchiveRestore, Loader2, MoreVertical, Pencil, Plus, Ruler, Search, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { useUserScope } from '@/hooks/useUserScope';
 
 interface AnalysisRow {
   id: string;
@@ -26,16 +40,22 @@ interface AnalysisRow {
   norm_pack: string | null;
   published_at: string | null;
   updated_at: string;
+  is_deleted?: boolean;
 }
 
 interface ProjectRow { id: string; patient_name: string; patient_id_label: string | null }
 
 export default function Ceph() {
   const navigate = useNavigate();
+  const { isAdmin } = useUserScope();
   const [rows, setRows] = useState<AnalysisRow[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+  const [renaming, setRenaming] = useState<AnalysisRow | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [confirming, setConfirming] = useState<AnalysisRow | null>(null);
 
   const [open, setOpen] = useState(false);
   const [projects, setProjects] = useState<ProjectRow[]>([]);
@@ -43,14 +63,17 @@ export default function Ceph() {
   const [title, setTitle] = useState('');
   const [creating, setCreating] = useState(false);
 
+
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    let query = supabase
       .from('ceph_analyses')
-      .select('id, patient_id, title, status, norm_pack, published_at, updated_at')
-      .eq('is_deleted', false)
+      .select('id, patient_id, title, status, norm_pack, published_at, updated_at, is_deleted')
       .order('updated_at', { ascending: false })
       .limit(200);
+    // soft-delete-ok: admins may deliberately review archived analyses
+    if (!(isAdmin && showArchived)) query = query.eq('is_deleted', false);
+    const { data, error } = await query;
     if (error) toast.error(error.message);
     const list = (data || []) as AnalysisRow[];
     setRows(list);
@@ -67,9 +90,26 @@ export default function Ceph() {
       setNames(map);
     }
     setLoading(false);
-  }, []);
+  }, [isAdmin, showArchived]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const patch = async (r: AnalysisRow, values: Record<string, unknown>, msg: string) => {
+    const { error } = await supabase.from('ceph_analyses').update(values as never).eq('id', r.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(msg);
+    await load();
+  };
+
+  const rename = async () => {
+    if (!renaming) return;
+    const next = renameValue.trim();
+    if (!next) { toast.error('A title is required.'); return; }
+    await patch(renaming, { title: next }, 'Title updated.');
+    setRenaming(null);
+  };
+
+
 
   // Project list is whatever RLS already lets this login read — the picker adds
   // no filter of its own.
@@ -164,9 +204,17 @@ export default function Ceph() {
         </Dialog>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-muted-foreground" />
-        <Input className="pl-8" placeholder="Search analyses" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="relative max-w-sm flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-muted-foreground" />
+          <Input className="pl-8" placeholder="Search analyses" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        {isAdmin && (
+          <div className="flex items-center gap-2">
+            <Switch id="ceph-archived" checked={showArchived} onCheckedChange={setShowArchived} />
+            <Label htmlFor="ceph-archived" className="text-sm">Show archived</Label>
+          </div>
+        )}
       </div>
 
       {loading ? (
@@ -182,17 +230,56 @@ export default function Ceph() {
           {filtered.map((r) => (
             <Card
               key={r.id}
-              className="cursor-pointer hover:border-primary/50 transition-colors"
-              onClick={() => navigate(`/ceph/${r.id}`)}
+              className={`transition-colors ${r.is_deleted ? 'opacity-70 border-dashed' : 'hover:border-primary/50'}`}
             >
               <CardContent className="p-4 space-y-1">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-medium">{r.title || 'Cephalometric analysis'}</span>
-                  <Badge variant={r.published_at ? 'default' : 'secondary'}>
-                    {r.published_at ? 'published' : r.status}
-                  </Badge>
+                  <button
+                    type="button"
+                    className="font-medium text-left hover:underline"
+                    onClick={() => navigate(`/ceph/${r.id}`)}
+                  >
+                    {r.title || 'Cephalometric analysis'}
+                  </button>
+                  <div className="flex items-center gap-1">
+                    <Badge variant={r.is_deleted ? 'outline' : r.published_at ? 'default' : 'secondary'}>
+                      {r.is_deleted ? 'archived' : r.published_at ? 'published' : r.status}
+                    </Badge>
+                    {isAdmin && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Manage analysis">
+                            <MoreVertical className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => { setRenaming(r); setRenameValue(r.title || ''); }}>
+                            <Pencil className="w-3.5 h-3.5 mr-2" /> Rename
+                          </DropdownMenuItem>
+                          {r.published_at && (
+                            <DropdownMenuItem
+                              onClick={() => void patch(r, { published_at: null, status: 'draft' }, 'Analysis unpublished.')}
+                            >
+                              <Undo2 className="w-3.5 h-3.5 mr-2" /> Unpublish
+                            </DropdownMenuItem>
+                          )}
+                          {r.is_deleted ? (
+                            <DropdownMenuItem onClick={() => void patch(r, { is_deleted: false }, 'Analysis restored.')}>
+                              <ArchiveRestore className="w-3.5 h-3.5 mr-2" /> Restore
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem className="text-destructive" onClick={() => setConfirming(r)}>
+                              <Archive className="w-3.5 h-3.5 mr-2" /> Archive
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
                 </div>
-                <div className="text-sm">{names[r.patient_id] || 'Project'}</div>
+                <button type="button" className="text-sm text-left hover:underline" onClick={() => navigate(`/ceph/${r.id}`)}>
+                  {names[r.patient_id] || 'Project'}
+                </button>
                 <div className="text-xs text-muted-foreground">
                   Updated {format(new Date(r.updated_at), 'dd/MM/yyyy HH:mm')}
                 </div>
@@ -201,6 +288,41 @@ export default function Ceph() {
           ))}
         </div>
       )}
+
+      <Dialog open={!!renaming} onOpenChange={(v) => { if (!v) setRenaming(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Rename analysis</DialogTitle></DialogHeader>
+          <Input value={renameValue} onChange={(e) => setRenameValue(e.target.value)} placeholder="Cephalometric analysis" />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenaming(null)}>Cancel</Button>
+            <Button onClick={() => void rename()}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!confirming} onOpenChange={(v) => { if (!v) setConfirming(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Archive this analysis?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It disappears from the module list but nothing is destroyed — you can restore it from “Show archived”.
+              Any report already published into a treatment plan keeps working, because that plan holds its own fixed copy.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (confirming) void patch(confirming, { is_deleted: true }, 'Analysis archived.');
+                setConfirming(null);
+              }}
+            >
+              Archive
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+
   );
 }
