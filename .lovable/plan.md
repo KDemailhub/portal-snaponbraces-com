@@ -69,7 +69,9 @@ Proof, measured (not service-role):
 - All proof rows deleted; `ceph_analyses` and `ceph_vto_scenarios` are empty. Temporary passwords were random per run and never recorded.
 
 
-**Turn 2 — Module shell + image picker.** Route under `_shell` (`/ceph`, `/ceph/$analysisId`), project picker limited to projects the user can already see, existing-asset picker + existing uploader, create/resume list. Analysis row created, no tracing yet.
+**Turn 2 — Module shell + image picker. SHIPPED.** Routes `/ceph` and `/ceph/$analysisId` under `_shell` + `ProtectedRoute`; index lists analyses (capped 200) with search and a project picker limited to what RLS already returns; workspace page renames, selects/uploads the radiograph and previews it via the existing signed-URL path. `ToolViewer` now hands `native://` tools to their in-app route instead of the asset signer — that was the "Object not found" blank screen. Verified signed-in in a real browser: `/ceph` renders with its empty state, `/tools/ceph-vto` redirects to `/ceph`, no console errors. Guards after: soft-delete 78 (at baseline), uncapped-queries 242 (at baseline), schema-drift clean, project-surfaces pass.
+
+Original scope for reference — Route under `_shell` (`/ceph`, `/ceph/$analysisId`), project picker limited to projects the user can already see, existing-asset picker + existing uploader, create/resume list. Analysis row created, no tracing yet.
 
 **Turn 3 — Tracing and measurements.** Landmark placement on the signed image, calibration, norm pack selection, computed measurements table, autosave (`useCephAutosave`) with resume. Ported from the uploaded `inkd-ceph-master-suite-v32.html` reference as React components inside this app (not embedded as an iframe tool).
 

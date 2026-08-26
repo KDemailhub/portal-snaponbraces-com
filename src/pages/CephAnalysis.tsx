@@ -48,6 +48,7 @@ export default function CephAnalysis() {
   const resolveImage = useCallback(async (assetId: string | null) => {
     if (!assetId) { setImagePath(null); return; }
     const { data } = await supabase
+      // soft-delete-ok: resolving the already-selected image by id
       .from('assets')
       .select('file_url')
       .eq('id', assetId)
@@ -69,6 +70,7 @@ export default function CephAnalysis() {
     const a = data as Analysis;
     setRow(a);
     const { data: pat } = await supabase
+      // soft-delete-ok: label for the analysis's own project, archived included
       .from('patients').select('patient_name').eq('id', a.patient_id).maybeSingle();
     setPatientName(pat?.patient_name || 'Project');
     await resolveImage(a.image_asset_id);
