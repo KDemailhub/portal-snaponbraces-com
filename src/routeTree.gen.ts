@@ -82,6 +82,8 @@ import { Route as ShellBillingReceiptsRouteImport } from './routes/_shell/billin
 import { Route as ShellCaseSubmissionIndexRouteImport } from './routes/_shell/case-submission.index'
 import { Route as ShellCaseSubmissionIdRouteImport } from './routes/_shell/case-submission.$id'
 import { Route as ShellCasePatientIdRouteImport } from './routes/_shell/case.$patientId'
+import { Route as ShellCephIndexRouteImport } from './routes/_shell/ceph.index'
+import { Route as ShellCephAnalysisIdRouteImport } from './routes/_shell/ceph.$analysisId'
 import { Route as ShellClinicalNotesIndexRouteImport } from './routes/_shell/clinical-notes.index'
 import { Route as ShellClinicalNotesPatientIdRouteImport } from './routes/_shell/clinical-notes.$patientId'
 import { Route as ShellCommandIndexRouteImport } from './routes/_shell/command.index'
@@ -494,6 +496,16 @@ const ShellCasePatientIdRoute = ShellCasePatientIdRouteImport.update({
   path: '/case/$patientId',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellCephIndexRoute = ShellCephIndexRouteImport.update({
+  id: '/ceph/',
+  path: '/ceph/',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellCephAnalysisIdRoute = ShellCephAnalysisIdRouteImport.update({
+  id: '/ceph/$analysisId',
+  path: '/ceph/$analysisId',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellClinicalNotesIndexRoute = ShellClinicalNotesIndexRouteImport.update({
   id: '/clinical-notes/',
   path: '/clinical-notes/',
@@ -766,6 +778,7 @@ export interface FileRoutesByFullPath {
   '/billing/receipts': typeof ShellBillingReceiptsRoute
   '/case-submission/$id': typeof ShellCaseSubmissionIdRoute
   '/case/$patientId': typeof ShellCasePatientIdRoute
+  '/ceph/$analysisId': typeof ShellCephAnalysisIdRoute
   '/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/command/classic': typeof ShellCommandClassicRoute
   '/finance/ledger': typeof ShellFinanceLedgerRoute
@@ -790,6 +803,7 @@ export interface FileRoutesByFullPath {
   '/analytics/': typeof ShellAnalyticsIndexRoute
   '/billing/': typeof ShellBillingIndexRoute
   '/case-submission/': typeof ShellCaseSubmissionIndexRoute
+  '/ceph/': typeof ShellCephIndexRoute
   '/clinical-notes/': typeof ShellClinicalNotesIndexRoute
   '/command/': typeof ShellCommandIndexRoute
   '/finance/': typeof ShellFinanceIndexRoute
@@ -879,6 +893,7 @@ export interface FileRoutesByTo {
   '/billing/receipts': typeof ShellBillingReceiptsRoute
   '/case-submission/$id': typeof ShellCaseSubmissionIdRoute
   '/case/$patientId': typeof ShellCasePatientIdRoute
+  '/ceph/$analysisId': typeof ShellCephAnalysisIdRoute
   '/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/command/classic': typeof ShellCommandClassicRoute
   '/finance/ledger': typeof ShellFinanceLedgerRoute
@@ -903,6 +918,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof ShellAnalyticsIndexRoute
   '/billing': typeof ShellBillingIndexRoute
   '/case-submission': typeof ShellCaseSubmissionIndexRoute
+  '/ceph': typeof ShellCephIndexRoute
   '/clinical-notes': typeof ShellClinicalNotesIndexRoute
   '/command': typeof ShellCommandIndexRoute
   '/finance': typeof ShellFinanceIndexRoute
@@ -994,6 +1010,7 @@ export interface FileRoutesById {
   '/_shell/billing/receipts': typeof ShellBillingReceiptsRoute
   '/_shell/case-submission/$id': typeof ShellCaseSubmissionIdRoute
   '/_shell/case/$patientId': typeof ShellCasePatientIdRoute
+  '/_shell/ceph/$analysisId': typeof ShellCephAnalysisIdRoute
   '/_shell/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/_shell/command/classic': typeof ShellCommandClassicRoute
   '/_shell/finance/ledger': typeof ShellFinanceLedgerRoute
@@ -1018,6 +1035,7 @@ export interface FileRoutesById {
   '/_shell/analytics/': typeof ShellAnalyticsIndexRoute
   '/_shell/billing/': typeof ShellBillingIndexRoute
   '/_shell/case-submission/': typeof ShellCaseSubmissionIndexRoute
+  '/_shell/ceph/': typeof ShellCephIndexRoute
   '/_shell/clinical-notes/': typeof ShellClinicalNotesIndexRoute
   '/_shell/command/': typeof ShellCommandIndexRoute
   '/_shell/finance/': typeof ShellFinanceIndexRoute
@@ -1109,6 +1127,7 @@ export interface FileRouteTypes {
     | '/billing/receipts'
     | '/case-submission/$id'
     | '/case/$patientId'
+    | '/ceph/$analysisId'
     | '/clinical-notes/$patientId'
     | '/command/classic'
     | '/finance/ledger'
@@ -1133,6 +1152,7 @@ export interface FileRouteTypes {
     | '/analytics/'
     | '/billing/'
     | '/case-submission/'
+    | '/ceph/'
     | '/clinical-notes/'
     | '/command/'
     | '/finance/'
@@ -1222,6 +1242,7 @@ export interface FileRouteTypes {
     | '/billing/receipts'
     | '/case-submission/$id'
     | '/case/$patientId'
+    | '/ceph/$analysisId'
     | '/clinical-notes/$patientId'
     | '/command/classic'
     | '/finance/ledger'
@@ -1246,6 +1267,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/billing'
     | '/case-submission'
+    | '/ceph'
     | '/clinical-notes'
     | '/command'
     | '/finance'
@@ -1336,6 +1358,7 @@ export interface FileRouteTypes {
     | '/_shell/billing/receipts'
     | '/_shell/case-submission/$id'
     | '/_shell/case/$patientId'
+    | '/_shell/ceph/$analysisId'
     | '/_shell/clinical-notes/$patientId'
     | '/_shell/command/classic'
     | '/_shell/finance/ledger'
@@ -1360,6 +1383,7 @@ export interface FileRouteTypes {
     | '/_shell/analytics/'
     | '/_shell/billing/'
     | '/_shell/case-submission/'
+    | '/_shell/ceph/'
     | '/_shell/clinical-notes/'
     | '/_shell/command/'
     | '/_shell/finance/'
@@ -1925,6 +1949,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellCasePatientIdRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/ceph/': {
+      id: '/_shell/ceph/'
+      path: '/ceph'
+      fullPath: '/ceph/'
+      preLoaderRoute: typeof ShellCephIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/ceph/$analysisId': {
+      id: '/_shell/ceph/$analysisId'
+      path: '/ceph/$analysisId'
+      fullPath: '/ceph/$analysisId'
+      preLoaderRoute: typeof ShellCephAnalysisIdRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/clinical-notes/': {
       id: '/_shell/clinical-notes/'
       path: '/clinical-notes'
@@ -2249,6 +2287,7 @@ interface ShellRouteChildren {
   ShellBillingReceiptsRoute: typeof ShellBillingReceiptsRoute
   ShellCaseSubmissionIdRoute: typeof ShellCaseSubmissionIdRoute
   ShellCasePatientIdRoute: typeof ShellCasePatientIdRoute
+  ShellCephAnalysisIdRoute: typeof ShellCephAnalysisIdRoute
   ShellClinicalNotesPatientIdRoute: typeof ShellClinicalNotesPatientIdRoute
   ShellCommandClassicRoute: typeof ShellCommandClassicRoute
   ShellFinanceLedgerRoute: typeof ShellFinanceLedgerRoute
@@ -2272,6 +2311,7 @@ interface ShellRouteChildren {
   ShellAnalyticsIndexRoute: typeof ShellAnalyticsIndexRoute
   ShellBillingIndexRoute: typeof ShellBillingIndexRoute
   ShellCaseSubmissionIndexRoute: typeof ShellCaseSubmissionIndexRoute
+  ShellCephIndexRoute: typeof ShellCephIndexRoute
   ShellClinicalNotesIndexRoute: typeof ShellClinicalNotesIndexRoute
   ShellCommandIndexRoute: typeof ShellCommandIndexRoute
   ShellFinanceIndexRoute: typeof ShellFinanceIndexRoute
@@ -2335,6 +2375,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellBillingReceiptsRoute: ShellBillingReceiptsRoute,
   ShellCaseSubmissionIdRoute: ShellCaseSubmissionIdRoute,
   ShellCasePatientIdRoute: ShellCasePatientIdRoute,
+  ShellCephAnalysisIdRoute: ShellCephAnalysisIdRoute,
   ShellClinicalNotesPatientIdRoute: ShellClinicalNotesPatientIdRoute,
   ShellCommandClassicRoute: ShellCommandClassicRoute,
   ShellFinanceLedgerRoute: ShellFinanceLedgerRoute,
@@ -2358,6 +2399,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellAnalyticsIndexRoute: ShellAnalyticsIndexRoute,
   ShellBillingIndexRoute: ShellBillingIndexRoute,
   ShellCaseSubmissionIndexRoute: ShellCaseSubmissionIndexRoute,
+  ShellCephIndexRoute: ShellCephIndexRoute,
   ShellClinicalNotesIndexRoute: ShellClinicalNotesIndexRoute,
   ShellCommandIndexRoute: ShellCommandIndexRoute,
   ShellFinanceIndexRoute: ShellFinanceIndexRoute,
