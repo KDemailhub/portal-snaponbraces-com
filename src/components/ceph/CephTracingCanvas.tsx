@@ -3,7 +3,8 @@
  *
  * Click places the active landmark; existing markers can be dragged or selected
  * (selection is what keyboard nudging acts on). Zoom with the wheel or the
- * buttons, pan by dragging the background or holding pan mode. All coordinates
+ * buttons (cursor-anchored), pan by dragging the background or in pan mode.
+ * Mouse, pen and touch all drive the same pointer handlers. All coordinates
  * are stored in natural image pixels, so a re-render at another size is
  * identical.
  */
@@ -80,7 +81,7 @@ export default function CephTracingCanvas({
     onPlace(activeKey, p.x, p.y);
   };
 
-  const handleMove = (e: React.MouseEvent) => {
+  const handleMove = (e: React.PointerEvent) => {
     if (drag.current) {
       const p = toImage(e.clientX, e.clientY);
       if (p) { drag.current.moved = true; onMove(drag.current.key, p.x, p.y); }
@@ -199,10 +200,11 @@ export default function CephTracingCanvas({
           className={`w-full block touch-none select-none ${className ? 'h-full' : 'max-h-[70vh]'}`}
           style={{ cursor: panMode ? 'grab' : activeKey ? 'crosshair' : 'default' }}
           onClick={handleClick}
-          onMouseMove={handleMove}
-          onMouseUp={endDrag}
-          onMouseLeave={endDrag}
-          onMouseDown={(e) => {
+          onPointerMove={handleMove}
+          onPointerUp={endDrag}
+          onPointerLeave={endDrag}
+          onPointerCancel={endDrag}
+          onPointerDown={(e) => {
             if (drag.current) return;
             panning.current = { x: e.clientX, y: e.clientY, ox: pan.x, oy: pan.y, moved: false };
           }}
@@ -235,9 +237,10 @@ export default function CephTracingCanvas({
                   cx={p.x} cy={p.y} r={rr} fill={color} fillOpacity={0.9}
                   stroke="#0b0b0b" strokeWidth={stroke / 2}
                   style={{ cursor: 'move' }}
-                  onMouseDown={(e) => {
+                  onPointerDown={(e) => {
                     if (panMode) return;
                     e.stopPropagation();
+                    (e.target as Element).setPointerCapture?.(e.pointerId);
                     drag.current = { key: lm.k, moved: false };
                     onSelect?.(lm.k);
                   }}
