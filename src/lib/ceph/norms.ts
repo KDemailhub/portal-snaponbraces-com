@@ -81,7 +81,46 @@ export const NORM_SECTIONS: { title: string; rows: NormRow[] }[] = [
     N('Labiomental angle', 'Labiomental', '°', '120 ± 10', 110, 130, 'Deep mentolabial sulcus', 'Shallow mentolabial sulcus', 'Burstone'),
     N('Z-angle (Merrifield)', 'ZAngle', '°', '75 ± 5', 70, 80, 'Protrusive lips / convex profile', 'Retrusive lips / flat profile', 'Merrifield'),
   ] },
+  { title: '5 · Upper lip thickness and strain', rows: [
+    N('Basic upper lip thickness', 'ULbasic', 'mm', '15 ± 2', 13, 17, 'Thin upper lip', 'Thick upper lip', 'Holdaway'),
+    N('Upper lip thickness at vermillion', 'ULverm', 'mm', '13.5 ± 2', 11.5, 15.5, 'Thin vermillion — lip stretched', 'Thick / redundant vermillion', 'Holdaway'),
+    N('Upper lip strain (basic − vermillion)', 'ULstrain', 'mm', '1 ± 2', -1, 3, 'Lip redundancy — suspect reduced lower face height', 'Upper lip strained over protrusive incisors', 'Holdaway'),
+  ] },
+  { title: '6 · Profile field (Schwarz)', rows: [
+    N('Jaw profile field width', 'SchwarzField', 'mm', 'field reference', 0, 999, '—', '—', 'Schwarz'),
+    N('Subnasale to nasion perpendicular', 'SchwarzSn', 'mm', '0 ± ⅓ field', -5, 5, 'Retroface — midface set back', 'Anteface — midface set forward', 'Schwarz'),
+    N('Chin inclination within the field', 'SchwarzPog', 'mm', '0 ± ⅓ field', -5, 5, 'Profile slants backwards', 'Profile slants forwards', 'Schwarz'),
+  ] },
+  { title: '7 · Arnett — projections to true vertical', rows: [
+    N('Glabella', 'tvlG', 'mm', 'F −8.5 · M −8.0', -11, -6, 'Prominent forehead', 'Sloping forehead', 'Arnett'),
+    N('Orbital rim', 'tvlOR', 'mm', 'F −18.7 · M −22.4', -25, -17, 'Prominent orbital rim', 'Depressed orbital rim', 'Arnett'),
+    N('Cheekbone', 'tvlCB', 'mm', 'F −20.6 · M −25.2', -29, -18, 'Prominent cheekbone', 'Depressed cheekbone', 'Arnett'),
+    N('Subpupil', 'tvlSP', 'mm', 'F −14.8 · M −18.4', -20, -13, 'Prominent subpupil', 'Depressed subpupil', 'Arnett'),
+    N('Alar base', 'tvlAB', 'mm', 'F −12.9 · M −15.0', -17, -12, 'Prominent alar base', 'Depressed alar base', 'Arnett'),
+    N('Nasal projection', 'tvlNP', 'mm', 'F 16.0 · M 17.4', 15, 19, 'Short nose', 'Long nose', 'Arnett'),
+    N('Soft tissue A point', 'tvlA', 'mm', 'F −0.1 · M −0.3', -1.5, 1.5, 'Retruded soft A', 'Protruded soft A', 'Arnett'),
+    N('Upper lip anterior', 'tvlULA', 'mm', 'F 3.7 · M 3.3', 2, 5, 'Retrusive upper lip', 'Protrusive upper lip', 'Arnett'),
+    N('Maxillary incisor tip', 'tvlMx1', 'mm', 'F −9.2 · M −12.1', -14, -7, 'Protruded upper incisor', 'Retruded upper incisor', 'Arnett'),
+    N('Mandibular incisor tip', 'tvlMd1', 'mm', 'F −12.4 · M −15.4', -18, -10, 'Protruded lower incisor', 'Retruded lower incisor', 'Arnett'),
+    N('Lower lip anterior', 'tvlLLA', 'mm', 'F 1.9 · M 1.0', -1, 3.5, 'Retrusive lower lip', 'Protrusive lower lip', 'Arnett'),
+    N('Soft tissue B point', 'tvlB', 'mm', 'F −5.3 · M −7.1', -9, -4, 'Protruded soft B', 'Retruded soft B', 'Arnett'),
+    N("Pogonion'", 'tvlPog', 'mm', 'F −2.6 · M −3.5', -5.5, -0.5, 'Prominent chin', 'Retruded chin', 'Arnett'),
+  ] },
+  { title: '8 · Arnett — facial harmony', rows: [
+    N("Md1 to Pogonion'", 'harMd1Pog', 'mm', 'F 9.8 · M 11.9', 7, 15, 'Procumbent lower incisor or prominent chin', 'Upright lower incisor or deficient chin', 'Arnett'),
+    N("Lower lip to Pogonion'", 'harLLAPog', 'mm', 'F 4.5 · M 4.4', 2, 7, 'Flat lower lip / prominent chin', 'Everted lower lip / weak chin', 'Arnett'),
+    N("B' to Pogonion'", 'harBPog', 'mm', 'F 2.7 · M 3.6', 1.5, 5, 'Shallow labiomental fold', 'Deep labiomental fold', 'Arnett'),
+    N("Subnasale to Pogonion'", 'harSnPog', 'mm', 'F 3.2 · M 4.0', 1, 6, 'Chin ahead of the maxillary base', 'Chin behind the maxillary base', 'Arnett'),
+    N("A' to B'", 'harAB', 'mm', 'F 5.2 · M 6.8', 3.5, 8.5, 'Class III interjaw tendency', 'Class II interjaw tendency', 'Arnett'),
+    N('Upper lip to lower lip', 'harULLL', 'mm', 'F 1.8 · M 2.3', 0.5, 3.5, 'Lower lip ahead of upper', 'Upper lip well ahead of lower', 'Arnett'),
+    N("Orbital rim to A'", 'harORA', 'mm', 'F 18.5 · M 22.1', 15, 25, 'Midface deficient relative to orbit', 'Midface prominent relative to orbit', 'Arnett'),
+    N("Orbital rim to Pogonion'", 'harORPog', 'mm', 'F 16.0 · M 18.9', 13, 22, 'Chin deficient relative to orbit', 'Chin prominent relative to orbit', 'Arnett'),
+    N("Glabella to A'", 'harGA', 'mm', 'F 8.4 · M 7.8', 5, 11, 'Maxilla retrusive to forehead', 'Maxilla protrusive to forehead', 'Arnett'),
+    N("Glabella to Pogonion'", 'harGPog', 'mm', 'F 5.9 · M 4.6', 2, 9, 'Chin retrusive to forehead', 'Chin protrusive to forehead', 'Arnett'),
+    N("Facial angle (G-Sn-Pog')", 'arnettFacial', '°', '169.3 ± 3.3', 166, 173, 'Convex total profile', 'Concave total profile', 'Arnett'),
+  ] },
 ];
+
 
 export interface NormPack {
   label: string;
