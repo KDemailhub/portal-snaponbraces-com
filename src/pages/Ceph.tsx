@@ -56,6 +56,10 @@ export default function Ceph() {
   const [renaming, setRenaming] = useState<AnalysisRow | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirming, setConfirming] = useState<AnalysisRow | null>(null);
+  const [purging, setPurging] = useState<AnalysisRow | null>(null);
+  const [purgeText, setPurgeText] = useState('');
+  const [purgeBusy, setPurgeBusy] = useState(false);
+
 
   const [open, setOpen] = useState(false);
   const [projects, setProjects] = useState<ProjectRow[]>([]);
