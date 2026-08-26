@@ -14,7 +14,14 @@ import { toast } from 'sonner';
 
 interface ToolMeta {
   id: string; slug: string; title: string; kind: 'document'|'image'|'app'; entry_file: string | null;
+  storage_path: string | null;
 }
+
+// Native tools are React modules in this app, not uploaded storage objects.
+// Signing a `native://` path throws "Object not found", so they must never
+// reach the asset path.
+const isNative = (p?: string | null) => typeof p === 'string' && p.startsWith('native://');
+
 
 // Remote styles/fonts/images are allowed so self-contained apps look like the
 // original; network calls back out (connect-src) stay blocked, and external
