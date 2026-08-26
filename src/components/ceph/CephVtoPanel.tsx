@@ -37,6 +37,9 @@ interface Props {
   draftCount: number;
   onFinishDraft: () => void;
   onCancelDraft: () => void;
+  /** ratios are read-only until an administrator unlocks them (Alt+Shift+I) */
+  calibrationUnlocked: boolean;
+
 }
 
 const FIELDS: { f: 'dx' | 'dy' | 'rot'; label: string; unit: string; min: number; max: number; step: number; help: string }[] = [
