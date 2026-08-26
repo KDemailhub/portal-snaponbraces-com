@@ -28,6 +28,24 @@ function clampPan(v: number, natSize: number, windowSize: number) {
 
 export type CanvasMode = 'landmark' | 'region' | 'soft';
 
+/** The facial photograph, superimposed on the film under a similarity fit. */
+export interface CanvasPhoto {
+  href: string;
+  natW: number;
+  natH: number;
+  fit: PhotoFit;
+  opacity: number;
+  show: boolean;
+  /** photograph points, in photograph-local pixels */
+  points: { key: string; u: number; v: number; own: boolean }[];
+  /** while plotting, a click on the film records a photograph point instead */
+  plotting?: boolean;
+  onPlot?: (u: number, v: number) => void;
+  /** while dragging, a drag moves the photograph instead of panning the film */
+  dragging?: boolean;
+  onDrag?: (dxCeph: number, dyCeph: number) => void;
+}
+
 export interface CanvasOverlay {
   regions: Region[];
   soft: SoftNode[];
