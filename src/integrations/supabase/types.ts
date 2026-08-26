@@ -1567,6 +1567,132 @@ export type Database = {
           },
         ]
       }
+      ceph_analyses: {
+        Row: {
+          calibration: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          image_asset_id: string | null
+          is_deleted: boolean
+          landmarks: Json
+          measurements: Json
+          norm_pack: string
+          patient_id: string
+          plan_id: string | null
+          published_at: string | null
+          status: string
+          title: string
+          tracing: Json
+          updated_at: string
+        }
+        Insert: {
+          calibration?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          image_asset_id?: string | null
+          is_deleted?: boolean
+          landmarks?: Json
+          measurements?: Json
+          norm_pack?: string
+          patient_id: string
+          plan_id?: string | null
+          published_at?: string | null
+          status?: string
+          title?: string
+          tracing?: Json
+          updated_at?: string
+        }
+        Update: {
+          calibration?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          image_asset_id?: string | null
+          is_deleted?: boolean
+          landmarks?: Json
+          measurements?: Json
+          norm_pack?: string
+          patient_id?: string
+          plan_id?: string | null
+          published_at?: string | null
+          status?: string
+          title?: string
+          tracing?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ceph_analyses_image_asset_id_fkey"
+            columns: ["image_asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ceph_analyses_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ceph_analyses_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ceph_vto_scenarios: {
+        Row: {
+          analysis_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_deleted: boolean
+          name: string
+          outputs: Json
+          params: Json
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          analysis_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_deleted?: boolean
+          name?: string
+          outputs?: Json
+          params?: Json
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          analysis_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_deleted?: boolean
+          name?: string
+          outputs?: Json
+          params?: Json
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ceph_vto_scenarios_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "ceph_analyses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       circle_members: {
         Row: {
           added_by: string | null
