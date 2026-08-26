@@ -127,16 +127,34 @@ export default function CephTracingCanvas({
     img.src = imageUrl;
   }, [imageUrl]);
 
-  /** Screen point → natural image pixel, using the current viewBox window. */
+  /**
+   * Screen point → natural image pixel.
+   *
+   * The SVG preserves the film's aspect ratio inside whatever box the layout
+   * gives it, so there are usually empty bands at the sides or the top. Mapping
+   * the element's bounding box straight onto the viewBox ignores those bands and
+   * every placed point lands away from the cursor — badly so in full screen,
+   * where the box is much taller than the film. The element's own screen matrix
+   * accounts for the letterboxing, so it is correct at any container shape.
+   */
   const toImage = useCallback((clientX: number, clientY: number) => {
     const svg = svgRef.current;
     if (!svg || !nat) return null;
-    const r = svg.getBoundingClientRect();
-    const vw = nat.w / zoom; const vh = nat.h / zoom;
-    const x = clampPan(pan.x, nat.w, vw) + ((clientX - r.left) / r.width) * vw;
-    const y = clampPan(pan.y, nat.h, vh) + ((clientY - r.top) / r.height) * vh;
-    return { x, y };
-  }, [nat, pan, zoom]);
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX; pt.y = clientY;
+    const l = pt.matrixTransform(ctm.inverse());
+    return { x: l.x, y: l.y };
+  }, [nat]);
+
+  /** Screen displacement → image displacement, through the same matrix. */
+  const toImageDelta = useCallback((fromX: number, fromY: number, toX: number, toY: number) => {
+    const a = toImage(fromX, fromY); const b = toImage(toX, toY);
+    if (!a || !b) return null;
+    return { dx: b.x - a.x, dy: b.y - a.y };
+  }, [toImage]);
+
 
   const handleClick = (e: React.MouseEvent) => {
     if (panMode || drag.current?.moved || softDrag.current?.moved || panning.current?.moved || photoDrag.current?.moved) return;
