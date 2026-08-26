@@ -78,7 +78,7 @@ export default function Ceph() {
       const { data } = await supabase
         .from('patients')
         .select('id, patient_name, patient_id_label')
-        .eq('is_deleted', false)
+        .is('archived_at', null)
         .order('created_at', { ascending: false })
         .limit(200);
       setProjects((data || []) as ProjectRow[]);
