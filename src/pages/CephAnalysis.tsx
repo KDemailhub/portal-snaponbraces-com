@@ -40,6 +40,7 @@ import {
 } from '@/lib/ceph/photo';
 import { useCephPhoto } from '@/hooks/useCephPhoto';
 import CephReportPanel from '@/components/ceph/CephReportPanel';
+import CephAdminUnlock, { useCephUnlock } from '@/components/ceph/CephAdminUnlock';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { useCephAutosave } from '@/hooks/useCephAutosave';
 import { ALL_LAYERS_ON, LANDMARKS, type Points, type Pt, type TraceLayer } from '@/lib/ceph/landmarks';
@@ -111,6 +112,8 @@ export default function CephAnalysis() {
   const [showTracing, setShowTracing] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  /* calibration tables (soft-tissue ratios, growth increments) are locked until Alt+Shift+I */
+  const unlock = useCephUnlock();
 
   /* VTO / growth / photograph */
   const [vto, setVto] = useState<VtoState>(() => emptyVto());
@@ -562,6 +565,7 @@ export default function CephAnalysis() {
       vto={vto}
       onChange={setVto}
       simOutline={sim.outline}
+      calibrationUnlocked={unlock.unlocked}
       drawing={drawing}
       onDraw={startDraw}
       selectedUid={selectedUid}
@@ -798,7 +802,13 @@ export default function CephAnalysis() {
 
           <TabsContent value="growth" className="mt-3 grid gap-4 lg:grid-cols-2">
             <Card><CardContent className="p-4">
-              <CephGrowthPanel growth={growth} onChange={setGrowth} fma={fma} calibrated={mmPerPx !== null} />
+              <CephGrowthPanel
+                growth={growth}
+                onChange={setGrowth}
+                fma={fma}
+                calibrated={mmPerPx !== null}
+                calibrationUnlocked={unlock.unlocked}
+              />
             </CardContent></Card>
             <Card><CardContent className="p-4">
               <h3 className="text-sm font-medium mb-3">Target-driven VTO</h3>
