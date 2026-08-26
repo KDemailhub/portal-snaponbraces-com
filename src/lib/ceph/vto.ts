@@ -358,9 +358,11 @@ export function simulate(pts: Points, mmPerPx: number | null, st: VtoState): Sim
     });
 
     /* pinned ends: the cranial/forehead end and the throat end never move */
-    const chain: Knot[] = [{ s: S[0] - 1e-6, d: { x: 0, y: 0 }, zone: '_fixed', key: '(superior end)' }]
-      .concat(dedup)
-      .concat([{ s: total + 1e-6, d: { x: 0, y: 0 }, zone: '_fixed', key: '(inferior end)' }]);
+    const chain: Knot[] = [
+      { s: S[0] - 1e-6, d: { x: 0, y: 0 }, zone: '_fixed', key: '(superior end)' } as Knot,
+      ...dedup,
+      { s: total + 1e-6, d: { x: 0, y: 0 }, zone: '_fixed', key: '(inferior end)' } as Knot,
+    ];
 
     const taper = band;
     const knots: Knot[] = [];
