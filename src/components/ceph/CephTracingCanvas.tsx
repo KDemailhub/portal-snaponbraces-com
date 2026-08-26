@@ -144,7 +144,7 @@ export default function CephTracingCanvas({
     if (!p) return;
     if (photo?.plotting) {
       const l = toLocal(photo.fit, p.x, p.y);
-      onPlotRef.current?.(l.u, l.v);
+      photo.onPlot?.(l.u, l.v);
       return;
     }
     if (mode !== 'landmark') { onDraftPoint?.(p); return; }
@@ -297,7 +297,7 @@ export default function CephTracingCanvas({
           ref={svgRef}
           viewBox={viewBox}
           className={`w-full block touch-none select-none ${className ? 'h-full' : 'max-h-[70vh]'}`}
-          style={{ cursor: panMode ? 'grab' : mode !== 'landmark' || activeKey ? 'crosshair' : 'default' }}
+          style={{ cursor: photo?.dragging ? 'move' : panMode ? 'grab' : photo?.plotting || mode !== 'landmark' || activeKey ? 'crosshair' : 'default' }}
           onClick={handleClick}
           onDoubleClick={(e) => { if (mode !== 'landmark') { e.preventDefault(); onDraftClose?.(); } }}
           onPointerMove={handleMove}
