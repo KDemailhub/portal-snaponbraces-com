@@ -1,12 +1,18 @@
 /**
- * CephAnalysis — the analysis workspace (Turn 4: full tracing workspace).
+ * CephAnalysis — the analysis workspace: tracing, parameters, VTO, growth,
+ * target solver, scenarios, facial photograph and report publishing.
  *
  * Access: reading/writing this row is governed entirely by the RLS policy on
  * `ceph_analyses`, which delegates to can_access_patient. This page performs no
  * access check of its own — an unauthorised analysis simply returns no row.
  *
- * Analysis state is server-side: landmarks, calibration, measurements and the
- * norm pack autosave to the same row, so leaving mid-way resumes cleanly.
+ * All state is server-side. Landmarks, calibration and measurements have their
+ * own columns; the rest of the workspace document (clinic norms, view layers,
+ * VTO regions and ratios, growth settings, photograph fit) lives in `tracing`,
+ * so the workspace resumes on any device with no file juggling.
+ *
+ * One forward model: growth → treatment movement → measurement, via
+ * `forward()`. A VTO number and a diagnostic number never come from two paths.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from '@/lib/router-compat';
@@ -16,19 +22,34 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Cloud, CloudOff, Loader2, Ruler } from 'lucide-react';
+import { ArrowLeft, Cloud, CloudOff, Loader2, Minimize2, Ruler } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import CephImagePicker from '@/components/ceph/CephImagePicker';
-import CephTracingCanvas from '@/components/ceph/CephTracingCanvas';
+import CephTracingCanvas, { type CanvasMode, type CanvasOverlay } from '@/components/ceph/CephTracingCanvas';
 import CephLandmarkPanel from '@/components/ceph/CephLandmarkPanel';
 import CephMeasurements from '@/components/ceph/CephMeasurements';
 import CephViewControls from '@/components/ceph/CephViewControls';
+import CephVtoPanel from '@/components/ceph/CephVtoPanel';
+import CephGrowthPanel from '@/components/ceph/CephGrowthPanel';
+import CephSolverPanel from '@/components/ceph/CephSolverPanel';
+import CephScenarios, { scenarioSummary } from '@/components/ceph/CephScenarios';
+import CephPhotoPanel, { emptyPhoto, type PhotoState } from '@/components/ceph/CephPhotoPanel';
+import CephReportPanel from '@/components/ceph/CephReportPanel';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { useCephAutosave } from '@/hooks/useCephAutosave';
-import { ALL_LAYERS_ON, LANDMARKS, type Points, type TraceLayer } from '@/lib/ceph/landmarks';
+import { ALL_LAYERS_ON, LANDMARKS, type Points, type Pt, type TraceLayer } from '@/lib/ceph/landmarks';
+import { facing } from '@/lib/ceph/geometry';
 import { calibrationFrom, computeAll } from '@/lib/ceph/measure';
-import type { CustomNorms } from '@/lib/ceph/norms';
+import { NORM_SECTIONS, resolveRow, type CustomNorms } from '@/lib/ceph/norms';
+import {
+  emptyVto, makeRegion, regionMoved, movementSummary, vtoGuardrails,
+  type RegionRole, type VtoState,
+} from '@/lib/ceph/vto';
+import { emptyGrowth, growthActive, growthSummary, type GrowthState } from '@/lib/ceph/growth';
+import { forward, growthOnly } from '@/lib/ceph/forward';
+import type { MoveField } from '@/lib/ceph/solve';
+import type { ReportInput } from '@/lib/ceph/report';
 
 interface Analysis {
   id: string;
@@ -55,6 +76,17 @@ const asPoints = (v: unknown): Points => {
   return out;
 };
 
+/** The workspace document stored in `tracing`. Unknown keys are preserved. */
+interface TracingDoc {
+  customNorms?: CustomNorms;
+  vto?: VtoState;
+  growth?: GrowthState;
+  photo?: PhotoState;
+  layers?: Record<TraceLayer, boolean>;
+  showTracing?: boolean;
+  showLabels?: boolean;
+}
+
 export default function CephAnalysis() {
   const { analysisId } = useParams<{ analysisId: string }>();
   const navigate = useNavigate();
@@ -75,6 +107,20 @@ export default function CephAnalysis() {
   const [showTracing, setShowTracing] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+
+  /* VTO / growth / photograph */
+  const [vto, setVto] = useState<VtoState>(() => emptyVto());
+  const [growth, setGrowth] = useState<GrowthState>(() => emptyGrowth());
+  const [photo, setPhoto] = useState<PhotoState>(() => emptyPhoto());
+  const [drawing, setDrawing] = useState<'region' | 'soft' | null>(null);
+  const [drawRole, setDrawRole] = useState<RegionRole>('maxilla');
+  const [draft, setDraft] = useState<Pt[]>([]);
+  const [selectedUid, setSelectedUid] = useState<number | null>(null);
+  const [tab, setTab] = useState('tracing');
+  const [compareId, setCompareId] = useState<string | null>(null);
+  const [compareVto, setCompareVto] = useState<{ vto: VtoState; growth: GrowthState } | null>(null);
+  const [presentation, setPresentation] = useState(false);
+
   const undoStack = useRef<Points[]>([]);
   const redoStack = useRef<Points[]>([]);
   const [historyTick, setHistoryTick] = useState(0);
@@ -85,6 +131,21 @@ export default function CephAnalysis() {
 
   const mmPerPx = useMemo(() => calibrationFrom(points, knownMm), [points, knownMm]);
   const measurements = useMemo(() => computeAll(points, mmPerPx), [points, mmPerPx]);
+  const fma = typeof measurements.FMA === 'number' ? measurements.FMA : null;
+
+  const fwdInput = useMemo(
+    () => ({ pts: points, mmPerPx, vto, growth, fma }),
+    [points, mmPerPx, vto, growth, fma],
+  );
+  const sim = useMemo(() => forward(fwdInput), [fwdInput]);
+  const grown = useMemo(() => growthOnly(fwdInput), [fwdInput]);
+  const compareSim = useMemo(() => {
+    if (!compareVto?.vto) return null;
+    return forward({ pts: points, mmPerPx, vto: compareVto.vto, growth: compareVto.growth || growth, fma });
+  }, [compareVto, points, mmPerPx, growth, fma]);
+
+  const planActive = vto.regions.some(regionMoved) || growthActive(growth, mmPerPx);
+  const warnings = useMemo(() => vtoGuardrails(points, vto, sim.outline), [points, vto, sim.outline]);
 
   const resolveImage = useCallback(async (assetId: string | null) => {
     if (!assetId) { setImagePath(null); return; }
@@ -110,14 +171,19 @@ export default function CephAnalysis() {
     if (!data) { setErr('This analysis does not exist, or you do not have access to its project.'); setLoading(false); return; }
     const a = data as unknown as Analysis;
     setRow(a);
-    const pts = asPoints(a.landmarks);
-    setPoints(pts);
+    setPoints(asPoints(a.landmarks));
     undoStack.current = []; redoStack.current = [];
     const cal = (a.calibration || {}) as { knownMm?: number | null };
     setKnownMm(typeof cal.knownMm === 'number' ? cal.knownMm : null);
     setNormPack(a.norm_pack || 'default');
-    const doc = (a.tracing || {}) as { customNorms?: CustomNorms };
+    const doc = (a.tracing || {}) as TracingDoc;
     setCustomNorms(doc.customNorms && typeof doc.customNorms === 'object' ? doc.customNorms : {});
+    setVto(doc.vto?.regions ? { ...emptyVto(), ...doc.vto } : emptyVto());
+    setGrowth(doc.growth?.inc ? { ...emptyGrowth(), ...doc.growth } : emptyGrowth());
+    setPhoto(doc.photo?.anchors ? { ...emptyPhoto(), ...doc.photo } : emptyPhoto());
+    if (doc.layers) setLayers({ ...ALL_LAYERS_ON, ...doc.layers });
+    if (typeof doc.showTracing === 'boolean') setShowTracing(doc.showTracing);
+    if (typeof doc.showLabels === 'boolean') setShowLabels(doc.showLabels);
     const { data: pat } = await supabase
       // soft-delete-ok: label for the analysis's own project, archived included
       .from('patients').select('patient_name').eq('id', a.patient_id).maybeSingle();
@@ -137,7 +203,7 @@ export default function CephAnalysis() {
     return next?.k ?? null;
   }, [pickedKey, points]);
 
-  // Autosave whenever the tracing document changes.
+  // Autosave whenever any part of the workspace document changes.
   useEffect(() => {
     if (!hydrated.current || !row) return;
     queue({
@@ -145,10 +211,10 @@ export default function CephAnalysis() {
       calibration: { mmPerPx, knownMm },
       measurements: measurements as Record<string, number | null>,
       norm_pack: normPack,
-      tracing: { customNorms },
+      tracing: { customNorms, vto, growth, photo, layers, showTracing, showLabels } as Record<string, unknown>,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, knownMm, normPack, mmPerPx, customNorms]);
+  }, [points, knownMm, normPack, mmPerPx, customNorms, vto, growth, photo, layers, showTracing, showLabels]);
 
   /** Every discrete edit pushes the pre-edit document so undo/redo is exact. */
   const commit = useCallback((next: (prev: Points) => Points) => {
@@ -217,6 +283,48 @@ export default function CephAnalysis() {
     setSelectedKey(target);
   }, [selectedKey, activeKey]);
 
+  /* ------------------------------------------------------- VTO drawing */
+
+  const startDraw = useCallback((what: 'region' | 'soft' | null, role?: RegionRole) => {
+    setDraft([]);
+    setDrawing(what);
+    if (role) setDrawRole(role);
+    if (what) setTab('vto');
+  }, []);
+
+  const finishDraft = useCallback(() => {
+    if (drawing === 'region') {
+      if (draft.length < 3) { toast.error('A segment needs at least three points.'); return; }
+      const r = makeRegion(vto.nextUid, drawRole, draft);
+      setVto((v) => ({ ...v, regions: [...v.regions, r], nextUid: v.nextUid + 1 }));
+      setSelectedUid(vto.nextUid);
+    } else if (drawing === 'soft') {
+      if (draft.length < 3) { toast.error('A profile needs at least three points.'); return; }
+      setVto((v) => ({ ...v, soft: draft.map((p) => ({ x: p.x, y: p.y })) }));
+    }
+    setDraft([]);
+    setDrawing(null);
+  }, [drawing, draft, vto.nextUid, drawRole]);
+
+  const cancelDraft = useCallback(() => { setDraft([]); setDrawing(null); }, []);
+
+  const softMove = useCallback((index: number, x: number, y: number) => {
+    setVto((v) => ({ ...v, soft: v.soft.map((n, i) => (i === index ? { x, y } : n)) }));
+  }, []);
+
+  const applySolved = useCallback((moves: { uid: number; f: MoveField; val: number }[]) => {
+    setVto((v) => ({
+      ...v,
+      regions: v.regions.map((r) => {
+        const mine = moves.filter((m) => m.uid === r.uid);
+        if (!mine.length) return r;
+        const next = { ...r };
+        for (const m of mine) next[m.f] = m.val;
+        return next;
+      }),
+    }));
+  }, []);
+
   // Keyboard: stepping, nudging, deletion, history, view toggles, full screen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -237,18 +345,24 @@ export default function CephAnalysis() {
         case 'Delete': case 'Backspace':
           if (selectedKey && points[selectedKey]) { e.preventDefault(); clearPoint(selectedKey); }
           break;
+        case 'Enter': if (drawing) { e.preventDefault(); finishDraft(); } break;
         case ' ': case 'n': case 'N': e.preventDefault(); step(1); break;
         case 'p': case 'P': e.preventDefault(); step(-1); break;
         case 't': case 'T': setShowTracing((v) => !v); break;
         case 'l': case 'L': setShowLabels((v) => !v); break;
+        case 'v': case 'V': setVto((v) => ({ ...v, showSim: !v.showSim })); break;
         case 'f': case 'F': setFullscreen((v) => !v); break;
-        case 'Escape': setFullscreen(false); break;
+        case 'Escape':
+          if (drawing) { cancelDraft(); break; }
+          if (presentation) { setPresentation(false); break; }
+          setFullscreen(false);
+          break;
         default: break;
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [nudge, selectedKey, points, clearPoint, step, undo, redo]);
+  }, [nudge, selectedKey, points, clearPoint, step, undo, redo, drawing, finishDraft, cancelDraft, presentation]);
 
   const selectImage = async (assetId: string) => {
     if (!row) return;
@@ -299,6 +413,23 @@ export default function CephAnalysis() {
           : saveStatus === 'error' ? 'Save failed'
             : savedAt ? `Saved ${format(savedAt, 'HH:mm:ss')}` : 'All changes saved automatically';
 
+  const canvasMode: CanvasMode = drawing === 'region' ? 'region' : drawing === 'soft' ? 'soft' : 'landmark';
+
+  const overlay: CanvasOverlay = {
+    regions: vto.regions,
+    soft: vto.soft,
+    simOutline: sim.outline,
+    growthOutline: grown?.outline ?? null,
+    simPoints: planActive ? sim.points : null,
+    compareOutline: compareSim?.outline ?? null,
+    compareLabel: compareId ? 'scenario' : null,
+    mmPerPx,
+    facing: facing(points),
+    opacity: vto.opacity,
+    showSim: vto.showSim && planActive,
+    selectedUid,
+  };
+
   const canvas = imageUrl ? (
     <CephTracingCanvas
       imageUrl={imageUrl}
@@ -315,6 +446,13 @@ export default function CephAnalysis() {
       layers={layers}
       showTracing={showTracing}
       showLabels={showLabels}
+      mode={canvasMode}
+      draft={draft}
+      onDraftPoint={(p) => setDraft((d) => [...d, p])}
+      onDraftClose={finishDraft}
+      onSoftMove={softMove}
+      onRegionPick={setSelectedUid}
+      overlay={overlay}
     />
   ) : (
     <div className="p-10 text-sm text-muted-foreground">Resolving image…</div>
@@ -351,6 +489,76 @@ export default function CephAnalysis() {
     />
   );
 
+  const vtoPanel = (
+    <CephVtoPanel
+      points={points}
+      mmPerPx={mmPerPx}
+      vto={vto}
+      onChange={setVto}
+      simOutline={sim.outline}
+      drawing={drawing}
+      onDraw={startDraw}
+      selectedUid={selectedUid}
+      onSelectUid={setSelectedUid}
+      draftCount={draft.length}
+      onFinishDraft={finishDraft}
+      onCancelDraft={cancelDraft}
+    />
+  );
+
+  /* Current vs predicted, for every computed parameter that changed. */
+  const diffRows = NORM_SECTIONS.flatMap((s) => s.rows)
+    .map((r) => {
+      const cur = measurements[r.key];
+      const pred = sim.metrics[r.key];
+      if (typeof cur !== 'number' || typeof pred !== 'number') return null;
+      const d = pred - cur;
+      if (Math.abs(d) < 0.05) return null;
+      const norm = resolveRow(r, normPack, customNorms);
+      return { key: r.key, name: r.name, unit: r.unit, digits: r.digits ?? 1, cur, pred, d, lo: norm.lo, hi: norm.hi };
+    })
+    .filter(Boolean) as { key: string; name: string; unit: string; digits: number; cur: number; pred: number; d: number; lo: number; hi: number }[];
+
+  const reportInput: ReportInput = {
+    title: row.title || 'Cephalometric analysis',
+    patientName,
+    createdAt: new Date(),
+    normPack,
+    customNorms,
+    measurements,
+    predicted: planActive ? sim.metrics : null,
+    vto: planActive ? vto : null,
+    growth: growthActive(growth, mmPerPx) ? growth : null,
+    warnings,
+    scenarios: compareVto ? [{ name: 'Compared scenario', summary: scenarioSummary(compareVto.vto) }] : [],
+    calibrationMm: knownMm,
+    mmPerPx,
+  };
+
+  const movementLine = vto.regions.filter(regionMoved).map((r) => `${r.name}: ${movementSummary(r)}`).join(' · ');
+
+  /* Presentation mode: the film, the prediction and the movement summary. */
+  if (presentation) {
+    return (
+      <div className="fixed inset-0 z-50 bg-background flex flex-col">
+        <div className="border-b px-4 py-2 flex items-center gap-3 text-sm">
+          <Ruler className="w-4 h-4 text-primary" />
+          <span className="font-medium truncate">{row.title || 'Cephalometric analysis'}</span>
+          <span className="text-muted-foreground truncate">· {patientName}</span>
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setPresentation(false)}>
+            <Minimize2 className="w-3.5 h-3.5 mr-1" /> Exit presentation
+          </Button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-auto p-4">{canvas}</div>
+        <div className="border-t px-4 py-3 text-sm space-y-1">
+          <p>{movementLine || 'No treatment movement yet.'}</p>
+          {growthActive(growth, mmPerPx) && <p className="text-muted-foreground">{growthSummary(growth, fma)}</p>}
+          {!!warnings.length && <p className="text-amber-600 dark:text-amber-400">{warnings[0]}</p>}
+        </div>
+      </div>
+    );
+  }
+
   // Full-screen mode: the tracing workspace only, no app chrome, Esc exits.
   if (fullscreen) {
     return (
@@ -364,9 +572,18 @@ export default function CephAnalysis() {
           </div>
           {viewControls}
         </div>
-        <div className="flex-1 min-h-0 grid lg:grid-cols-[1fr_320px]">
+        <div className="flex-1 min-h-0 grid lg:grid-cols-[1fr_340px]">
           <div className="min-h-0 overflow-auto p-3">{canvas}</div>
-          <div className="border-l overflow-y-auto p-4">{panel}</div>
+          <div className="border-l overflow-y-auto p-4">
+            <Tabs value={tab === 'vto' ? 'vto' : 'landmarks'} onValueChange={setTab}>
+              <TabsList className="w-full">
+                <TabsTrigger value="landmarks" className="flex-1">Landmarks</TabsTrigger>
+                <TabsTrigger value="vto" className="flex-1">VTO</TabsTrigger>
+              </TabsList>
+              <TabsContent value="landmarks" className="mt-3">{panel}</TabsContent>
+              <TabsContent value="vto" className="mt-3">{vtoPanel}</TabsContent>
+            </Tabs>
+          </div>
         </div>
       </div>
     );
@@ -419,15 +636,20 @@ export default function CephAnalysis() {
           </CardContent>
         </Card>
       ) : (
-        <Tabs defaultValue="tracing">
-          <TabsList>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="tracing">Tracing</TabsTrigger>
             <TabsTrigger value="measurements">Measurements</TabsTrigger>
+            <TabsTrigger value="vto">VTO</TabsTrigger>
+            <TabsTrigger value="growth">Growth &amp; targets</TabsTrigger>
+            <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
+            <TabsTrigger value="photo">Photograph</TabsTrigger>
+            <TabsTrigger value="report">Report</TabsTrigger>
           </TabsList>
 
           <TabsContent value="tracing" className="mt-3 space-y-3">
             <Card><CardContent className="p-3">{viewControls}</CardContent></Card>
-            <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+            <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
               <Card><CardContent className="p-3">{canvas}</CardContent></Card>
               <Card><CardContent className="p-4">{panel}</CardContent></Card>
             </div>
@@ -445,6 +667,104 @@ export default function CephAnalysis() {
                 />
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="vto" className="mt-3 space-y-3">
+            <Card><CardContent className="p-3">{viewControls}</CardContent></Card>
+            <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+              <div className="space-y-3">
+                <Card><CardContent className="p-3">{canvas}</CardContent></Card>
+                {!!diffRows.length && (
+                  <Card>
+                    <CardContent className="p-4">
+                      <h3 className="text-sm font-medium mb-2">Current vs predicted</h3>
+                      <table className="w-full text-xs">
+                        <thead><tr className="text-muted-foreground">
+                          <th className="text-left font-medium">Parameter</th>
+                          <th className="text-right font-medium">Now</th>
+                          <th className="text-right font-medium">Predicted</th>
+                          <th className="text-right font-medium">Change</th>
+                          <th className="text-right font-medium">Norm</th>
+                        </tr></thead>
+                        <tbody>
+                          {diffRows.map((r) => (
+                            <tr key={r.key} className="border-t border-border/50">
+                              <td className="py-1">{r.name}</td>
+                              <td className="text-right">{r.cur.toFixed(r.digits)}</td>
+                              <td className="text-right font-medium">{r.pred.toFixed(r.digits)}</td>
+                              <td className={`text-right ${r.d > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-sky-600 dark:text-sky-400'}`}>
+                                {r.d > 0 ? '+' : ''}{r.d.toFixed(r.digits)}{r.unit}
+                              </td>
+                              <td className="text-right text-muted-foreground">{r.lo}–{r.hi}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+              <Card><CardContent className="p-4">{vtoPanel}</CardContent></Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="growth" className="mt-3 grid gap-4 lg:grid-cols-2">
+            <Card><CardContent className="p-4">
+              <CephGrowthPanel growth={growth} onChange={setGrowth} fma={fma} calibrated={mmPerPx !== null} />
+            </CardContent></Card>
+            <Card><CardContent className="p-4">
+              <h3 className="text-sm font-medium mb-3">Target-driven VTO</h3>
+              <CephSolverPanel
+                input={fwdInput}
+                packKey={normPack}
+                customNorms={customNorms}
+                onApply={applySolved}
+              />
+            </CardContent></Card>
+          </TabsContent>
+
+          <TabsContent value="scenarios" className="mt-3">
+            <Card><CardContent className="p-4">
+              <CephScenarios
+                analysisId={row.id}
+                vto={vto}
+                growth={growth}
+                metrics={sim.metrics as Record<string, number | null>}
+                onLoad={(v, g) => { setVto(v); setGrowth(g); setTab('vto'); }}
+                compareId={compareId}
+                onCompare={(id, params) => {
+                  setCompareId(id);
+                  setCompareVto(id && params?.vto ? { vto: params.vto, growth: params.growth || growth } : null);
+                }}
+                presentation={presentation}
+                onPresentation={setPresentation}
+              />
+            </CardContent></Card>
+          </TabsContent>
+
+          <TabsContent value="photo" className="mt-3">
+            <Card><CardContent className="p-4">
+              <CephPhotoPanel
+                patientId={row.patient_id}
+                points={points}
+                softDelta={sim.softDelta}
+                photo={photo}
+                onChange={setPhoto}
+              />
+            </CardContent></Card>
+          </TabsContent>
+
+          <TabsContent value="report" className="mt-3">
+            <Card><CardContent className="p-4">
+              <CephReportPanel
+                analysisId={row.id}
+                patientId={row.patient_id}
+                planId={row.plan_id}
+                publishedAt={row.published_at}
+                report={reportInput}
+                onPublished={(planId, at) => setRow({ ...row, plan_id: planId, published_at: at, status: 'published' })}
+              />
+            </CardContent></Card>
           </TabsContent>
         </Tabs>
       )}
