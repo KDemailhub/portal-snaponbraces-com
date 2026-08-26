@@ -41,6 +41,7 @@ import {
 import { useCephPhoto } from '@/hooks/useCephPhoto';
 import CephReportPanel from '@/components/ceph/CephReportPanel';
 import CephAdminUnlock, { useCephUnlock } from '@/components/ceph/CephAdminUnlock';
+import CephStageRail, { type Stage } from '@/components/ceph/CephStageRail';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { useCephAutosave } from '@/hooks/useCephAutosave';
 import { ALL_LAYERS_ON, LANDMARKS, type Points, type Pt, type TraceLayer } from '@/lib/ceph/landmarks';
@@ -682,6 +683,55 @@ export default function CephAnalysis() {
     );
   }
 
+  /* stage rail — plain derived values, no hooks, so it is safe below the early returns */
+  const placedCount = LANDMARKS.filter((l) => !!points[l.k]).length;
+  const requiredMissing = LANDMARKS.filter((l) => !l.opt && !points[l.k]).length;
+  const stages: Stage[] = [
+    {
+      key: 'tracing',
+      label: 'Tracing',
+      hint: `${placedCount} / ${LANDMARKS.length} placed${requiredMissing ? ` · ${requiredMissing} required left` : ''}`,
+      done: requiredMissing === 0,
+      warn: requiredMissing > 0,
+    },
+    {
+      key: 'measurements',
+      label: 'Measurements',
+      hint: mmPerPx === null ? 'calibration pending' : `against ${normPack}`,
+      done: mmPerPx !== null && requiredMissing === 0,
+      warn: mmPerPx === null,
+    },
+    {
+      key: 'vto',
+      label: 'VTO',
+      hint: vto.regions.length ? `${vto.regions.length} region${vto.regions.length === 1 ? '' : 's'} planned` : 'no movements yet',
+      done: vto.regions.length > 0,
+    },
+    {
+      key: 'growth',
+      label: 'Growth & targets',
+      hint: growthActive(growth) ? growthSummary(growth, fma) : 'growth not included',
+      done: growthActive(growth),
+    },
+    {
+      key: 'scenarios',
+      label: 'Scenarios',
+      hint: compareId ? 'comparing a saved scenario' : 'save and compare plans',
+    },
+    {
+      key: 'photo',
+      label: 'Photograph',
+      hint: photo.assetId ? (photo.accepted ? 'fitted' : 'placed, fit not accepted') : 'no photograph',
+      done: !!photo.assetId && photo.accepted,
+    },
+    {
+      key: 'report',
+      label: 'Report',
+      hint: row.published_at ? `published ${format(new Date(row.published_at), 'dd/MM/yyyy')}` : 'not published',
+      done: !!row.published_at,
+    },
+  ];
+
   return (
     <div className="p-4 md:p-6 space-y-4" data-history={historyTick}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -730,15 +780,7 @@ export default function CephAnalysis() {
         </Card>
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="flex-wrap h-auto">
-            <TabsTrigger value="tracing">Tracing</TabsTrigger>
-            <TabsTrigger value="measurements">Measurements</TabsTrigger>
-            <TabsTrigger value="vto">VTO</TabsTrigger>
-            <TabsTrigger value="growth">Growth &amp; targets</TabsTrigger>
-            <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
-            <TabsTrigger value="photo">Photograph</TabsTrigger>
-            <TabsTrigger value="report">Report</TabsTrigger>
-          </TabsList>
+          <CephStageRail stages={stages} value={tab} onChange={setTab} />
 
           <TabsContent value="tracing" className="mt-3 space-y-3">
             <Card><CardContent className="p-3">{viewControls}</CardContent></Card>
