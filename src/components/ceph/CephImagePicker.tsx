@@ -83,12 +83,12 @@ export default function CephImagePicker({
     setUploading(true);
     try {
       const up = await uploadAsset(file, {
-        context: 'case',
+        context: 'patient',
         caseId: patientId,
         tags: ['lateral_ceph', 'radiograph'],
         category: 'Image',
       });
-      await linkAssetTo(up.asset_id, 'case', patientId);
+      await linkAssetTo(up.asset_id, 'patient', patientId);
       await load();
       onSelect(up.asset_id);
       toast.success(up.reused ? 'Existing image reused' : 'Image uploaded');
