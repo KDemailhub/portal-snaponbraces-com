@@ -28,6 +28,7 @@ import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { useCephAutosave } from '@/hooks/useCephAutosave';
 import { ALL_LAYERS_ON, LANDMARKS, type Points, type TraceLayer } from '@/lib/ceph/landmarks';
 import { calibrationFrom, computeAll } from '@/lib/ceph/measure';
+import type { CustomNorms } from '@/lib/ceph/norms';
 
 interface Analysis {
   id: string;
@@ -41,6 +42,7 @@ interface Analysis {
   updated_at: string;
   landmarks: unknown;
   calibration: unknown;
+  tracing: unknown;
 }
 
 const asPoints = (v: unknown): Points => {
@@ -438,6 +440,8 @@ export default function CephAnalysis() {
                   values={measurements}
                   normPack={normPack}
                   calibrated={mmPerPx !== null}
+                  customNorms={customNorms}
+                  onCustomNorms={setCustomNorms}
                 />
               </CardContent>
             </Card>
