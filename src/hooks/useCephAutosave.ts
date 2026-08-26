@@ -17,6 +17,8 @@ export interface CephDraft {
   calibration: { mmPerPx: number | null; knownMm: number | null };
   measurements: Record<string, number | null>;
   norm_pack: string;
+  /** Free-form workspace document: clinic norms, layer prefs, VTO state. */
+  tracing?: Record<string, unknown>;
 }
 
 export function useCephAutosave(analysisId: string | undefined, delay = 1200) {
@@ -38,6 +40,7 @@ export function useCephAutosave(analysisId: string | undefined, delay = 1200) {
         calibration: draft.calibration,
         measurements: draft.measurements,
         norm_pack: draft.norm_pack,
+        tracing: draft.tracing ?? {},
       } as never)
       .eq('id', analysisId);
     if (error) { setStatus('error'); return; }
