@@ -288,14 +288,23 @@ export default function Ceph() {
                             </DropdownMenuItem>
                           )}
                           {r.is_deleted ? (
-                            <DropdownMenuItem onClick={() => void patch(r, { is_deleted: false }, 'Analysis restored.')}>
-                              <ArchiveRestore className="w-3.5 h-3.5 mr-2" /> Restore
-                            </DropdownMenuItem>
+                            <>
+                              <DropdownMenuItem onClick={() => void patch(r, { is_deleted: false }, 'Analysis restored.')}>
+                                <ArchiveRestore className="w-3.5 h-3.5 mr-2" /> Restore
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive"
+                                onClick={() => { setPurging(r); setPurgeText(''); }}
+                              >
+                                <Trash2 className="w-3.5 h-3.5 mr-2" /> Delete permanently
+                              </DropdownMenuItem>
+                            </>
                           ) : (
                             <DropdownMenuItem className="text-destructive" onClick={() => setConfirming(r)}>
                               <Archive className="w-3.5 h-3.5 mr-2" /> Archive
                             </DropdownMenuItem>
                           )}
+
                         </DropdownMenuContent>
                       </DropdownMenu>
                     )}
