@@ -1,5 +1,5 @@
 /**
- * CephAnalysis — the analysis workspace (Turn 3: tracing + measurements).
+ * CephAnalysis — the analysis workspace (Turn 4: full tracing workspace).
  *
  * Access: reading/writing this row is governed entirely by the RLS policy on
  * `ceph_analyses`, which delegates to can_access_patient. This page performs no
@@ -23,9 +23,10 @@ import CephImagePicker from '@/components/ceph/CephImagePicker';
 import CephTracingCanvas from '@/components/ceph/CephTracingCanvas';
 import CephLandmarkPanel from '@/components/ceph/CephLandmarkPanel';
 import CephMeasurements from '@/components/ceph/CephMeasurements';
+import CephViewControls from '@/components/ceph/CephViewControls';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { useCephAutosave } from '@/hooks/useCephAutosave';
-import { LANDMARKS, type Points } from '@/lib/ceph/landmarks';
+import { ALL_LAYERS_ON, LANDMARKS, type Points, type TraceLayer } from '@/lib/ceph/landmarks';
 import { calibrationFrom, computeAll } from '@/lib/ceph/measure';
 
 interface Analysis {
@@ -66,7 +67,14 @@ export default function CephAnalysis() {
   const [knownMm, setKnownMm] = useState<number | null>(null);
   const [normPack, setNormPack] = useState('default');
   const [pickedKey, setPickedKey] = useState<string | null>(null);
-  const placeOrder = useRef<string[]>([]);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [layers, setLayers] = useState<Record<TraceLayer, boolean>>(ALL_LAYERS_ON);
+  const [showTracing, setShowTracing] = useState(true);
+  const [showLabels, setShowLabels] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
+  const undoStack = useRef<Points[]>([]);
+  const redoStack = useRef<Points[]>([]);
+  const [historyTick, setHistoryTick] = useState(0);
   const hydrated = useRef(false);
 
   const imageUrl = useAssetUrl(imagePath, 900);
@@ -101,7 +109,7 @@ export default function CephAnalysis() {
     setRow(a);
     const pts = asPoints(a.landmarks);
     setPoints(pts);
-    placeOrder.current = Object.keys(pts);
+    undoStack.current = []; redoStack.current = [];
     const cal = (a.calibration || {}) as { knownMm?: number | null };
     setKnownMm(typeof cal.knownMm === 'number' ? cal.knownMm : null);
     setNormPack(a.norm_pack || 'default');
@@ -124,7 +132,6 @@ export default function CephAnalysis() {
     return next?.k ?? null;
   }, [pickedKey, points]);
 
-
   // Autosave whenever the tracing document changes.
   useEffect(() => {
     if (!hydrated.current || !row) return;
@@ -137,19 +144,105 @@ export default function CephAnalysis() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [points, knownMm, normPack, mmPerPx]);
 
-  const place = (key: string, x: number, y: number) => {
-    placeOrder.current = [...placeOrder.current.filter((k) => k !== key), key];
+  /** Every discrete edit pushes the pre-edit document so undo/redo is exact. */
+  const commit = useCallback((next: (prev: Points) => Points) => {
+    setPoints((prev) => {
+      undoStack.current = [...undoStack.current.slice(-49), prev];
+      redoStack.current = [];
+      setHistoryTick((t) => t + 1);
+      return next(prev);
+    });
+  }, []);
+
+  const place = useCallback((key: string, x: number, y: number) => {
+    commit((p) => ({ ...p, [key]: { x, y } }));
+    setSelectedKey(key);
+  }, [commit]);
+
+  // Drag streams many updates — snapshot once on the first move of a drag.
+  const dragging = useRef<string | null>(null);
+  const move = useCallback((key: string, x: number, y: number) => {
+    if (dragging.current !== key) {
+      dragging.current = key;
+      commit((p) => ({ ...p, [key]: { x, y } }));
+      window.setTimeout(() => { dragging.current = null; }, 400);
+      return;
+    }
     setPoints((p) => ({ ...p, [key]: { x, y } }));
-  };
-  const move = (key: string, x: number, y: number) => setPoints((p) => ({ ...p, [key]: { x, y } }));
-  const clearPoint = (key: string) => {
-    placeOrder.current = placeOrder.current.filter((k) => k !== key);
-    setPoints((p) => { const n = { ...p }; delete n[key]; return n; });
-  };
-  const undoLast = () => {
-    const last = placeOrder.current[placeOrder.current.length - 1];
-    if (last) clearPoint(last);
-  };
+  }, [commit]);
+
+  const clearPoint = useCallback((key: string) => {
+    commit((p) => { const n = { ...p }; delete n[key]; return n; });
+    setPickedKey(key);
+  }, [commit]);
+
+  const clearAll = useCallback(() => {
+    commit(() => ({}));
+    setSelectedKey(null);
+    setPickedKey(null);
+  }, [commit]);
+
+  const nudge = useCallback((dx: number, dy: number) => {
+    const key = selectedKey;
+    if (!key) return;
+    commit((p) => (p[key] ? { ...p, [key]: { x: p[key].x + dx, y: p[key].y + dy } } : p));
+  }, [selectedKey, commit]);
+
+  const undo = useCallback(() => {
+    const prev = undoStack.current.pop();
+    if (!prev) return;
+    setPoints((cur) => { redoStack.current = [...redoStack.current, cur]; return prev; });
+    setHistoryTick((t) => t + 1);
+  }, []);
+
+  const redo = useCallback(() => {
+    const nextDoc = redoStack.current.pop();
+    if (!nextDoc) return;
+    setPoints((cur) => { undoStack.current = [...undoStack.current, cur]; return nextDoc; });
+    setHistoryTick((t) => t + 1);
+  }, []);
+
+  const step = useCallback((dir: 1 | -1) => {
+    const list = LANDMARKS.map((l) => l.k);
+    const anchor = selectedKey ?? activeKey ?? list[0];
+    const i = list.indexOf(anchor);
+    const target = list[(i + dir + list.length) % list.length];
+    setPickedKey(target);
+    setSelectedKey(target);
+  }, [selectedKey, activeKey]);
+
+  // Keyboard: stepping, nudging, deletion, history, view toggles, full screen.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+        return;
+      }
+      const d = e.shiftKey ? 10 : 1;
+      switch (e.key) {
+        case 'ArrowLeft': if (selectedKey) { e.preventDefault(); nudge(-d, 0); } break;
+        case 'ArrowRight': if (selectedKey) { e.preventDefault(); nudge(d, 0); } break;
+        case 'ArrowUp': if (selectedKey) { e.preventDefault(); nudge(0, -d); } break;
+        case 'ArrowDown': if (selectedKey) { e.preventDefault(); nudge(0, d); } break;
+        case 'Delete': case 'Backspace':
+          if (selectedKey && points[selectedKey]) { e.preventDefault(); clearPoint(selectedKey); }
+          break;
+        case ' ': case 'n': case 'N': e.preventDefault(); step(1); break;
+        case 'p': case 'P': e.preventDefault(); step(-1); break;
+        case 't': case 'T': setShowTracing((v) => !v); break;
+        case 'l': case 'L': setShowLabels((v) => !v); break;
+        case 'f': case 'F': setFullscreen((v) => !v); break;
+        case 'Escape': setFullscreen(false); break;
+        default: break;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [nudge, selectedKey, points, clearPoint, step, undo, redo]);
 
   const selectImage = async (assetId: string) => {
     if (!row) return;
@@ -200,8 +293,81 @@ export default function CephAnalysis() {
           : saveStatus === 'error' ? 'Save failed'
             : savedAt ? `Saved ${format(savedAt, 'HH:mm:ss')}` : 'All changes saved automatically';
 
+  const canvas = imageUrl ? (
+    <CephTracingCanvas
+      imageUrl={imageUrl}
+      points={points}
+      activeKey={activeKey}
+      selectedKey={selectedKey}
+      onSelect={setSelectedKey}
+      onPlace={place}
+      onMove={move}
+      onUndo={undo}
+      onRedo={redo}
+      canUndo={undoStack.current.length > 0}
+      canRedo={redoStack.current.length > 0}
+      layers={layers}
+      showTracing={showTracing}
+      showLabels={showLabels}
+    />
+  ) : (
+    <div className="p-10 text-sm text-muted-foreground">Resolving image…</div>
+  );
+
+  const panel = (
+    <CephLandmarkPanel
+      points={points}
+      activeKey={activeKey}
+      selectedKey={selectedKey}
+      onActivate={(k) => { setPickedKey(k); setSelectedKey(k); }}
+      onClear={clearPoint}
+      onPrev={() => step(-1)}
+      onNext={() => step(1)}
+      onClearAll={clearAll}
+      knownMm={knownMm}
+      onKnownMm={setKnownMm}
+      mmPerPx={mmPerPx}
+      normPack={normPack}
+      onNormPack={setNormPack}
+    />
+  );
+
+  const viewControls = (
+    <CephViewControls
+      layers={layers}
+      onLayers={setLayers}
+      showTracing={showTracing}
+      onShowTracing={setShowTracing}
+      showLabels={showLabels}
+      onShowLabels={setShowLabels}
+      fullscreen={fullscreen}
+      onFullscreen={setFullscreen}
+    />
+  );
+
+  // Full-screen mode: the tracing workspace only, no app chrome, Esc exits.
+  if (fullscreen) {
+    return (
+      <div className="fixed inset-0 z-50 bg-background flex flex-col" data-history={historyTick}>
+        <div className="border-b px-3 py-2 space-y-2">
+          <div className="flex items-center gap-2 text-sm">
+            <Ruler className="w-4 h-4 text-primary" />
+            <span className="font-medium truncate">{row.title || 'Cephalometric analysis'}</span>
+            <span className="text-muted-foreground truncate">· {patientName}</span>
+            <span className="ml-auto text-xs text-muted-foreground">{saveLabel}</span>
+          </div>
+          {viewControls}
+        </div>
+        <div className="flex-1 min-h-0 grid lg:grid-cols-[1fr_320px]">
+          <div className="min-h-0 overflow-auto p-3">{canvas}</div>
+          <div className="border-l overflow-y-auto p-4">{panel}</div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="p-4 md:p-6 space-y-4">
+    <div className="p-4 md:p-6 space-y-4" data-history={historyTick}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <Button variant="ghost" size="sm" className="-ml-2" onClick={() => navigate('/ceph')}>
@@ -253,39 +419,11 @@ export default function CephAnalysis() {
             <TabsTrigger value="measurements">Measurements</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="tracing" className="mt-3">
+          <TabsContent value="tracing" className="mt-3 space-y-3">
+            <Card><CardContent className="p-3">{viewControls}</CardContent></Card>
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-              <Card>
-                <CardContent className="p-3">
-                  {imageUrl ? (
-                    <CephTracingCanvas
-                      imageUrl={imageUrl}
-                      points={points}
-                      activeKey={activeKey}
-                      onPlace={place}
-                      onMove={move}
-                      onUndo={undoLast}
-                    />
-                  ) : (
-                    <div className="p-10 text-sm text-muted-foreground">Resolving image…</div>
-                  )}
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <CephLandmarkPanel
-                    points={points}
-                    activeKey={activeKey}
-                    onActivate={setPickedKey}
-                    onClear={clearPoint}
-                    knownMm={knownMm}
-                    onKnownMm={setKnownMm}
-                    mmPerPx={mmPerPx}
-                    normPack={normPack}
-                    onNormPack={setNormPack}
-                  />
-                </CardContent>
-              </Card>
+              <Card><CardContent className="p-3">{canvas}</CardContent></Card>
+              <Card><CardContent className="p-4">{panel}</CardContent></Card>
             </div>
           </TabsContent>
 

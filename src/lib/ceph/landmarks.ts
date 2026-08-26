@@ -72,17 +72,46 @@ export const GROUP_COLORS: Record<LandmarkGroup, string> = {
   soft: '#ff8fb1',
 };
 
-/** Tracing lines drawn as soon as both ends exist. */
-export const TRACE_LINES: { a: string; b: string; label: string }[] = [
-  { a: 'S', b: 'N', label: 'SN' },
-  { a: 'N', b: 'A', label: 'N-A' },
-  { a: 'N', b: 'B', label: 'N-B' },
-  { a: 'N', b: 'Pog', label: 'Facial plane' },
-  { a: 'Po', b: 'Or', label: 'Frankfort' },
-  { a: 'Go', b: 'Me', label: 'Mandibular plane' },
-  { a: 'ANS', b: 'PNS', label: 'Palatal plane' },
-  { a: 'OcA', b: 'OcP', label: 'Occlusal plane' },
-  { a: 'U1a', b: 'U1i', label: 'U1 axis' },
-  { a: 'L1a', b: 'L1i', label: 'L1 axis' },
-  { a: 'Pn', b: "Pog'", label: 'E-plane' },
+/** Tracing layers — each drawn line belongs to exactly one toggleable layer. */
+export type TraceLayer = 'cranial' | 'maxilla' | 'mandible' | 'dental' | 'soft';
+
+export const TRACE_LAYERS: { k: TraceLayer; n: string }[] = [
+  { k: 'cranial', n: 'Cranial base' },
+  { k: 'maxilla', n: 'Maxilla' },
+  { k: 'mandible', n: 'Mandible' },
+  { k: 'dental', n: 'Dental' },
+  { k: 'soft', n: 'Soft tissue' },
 ];
+
+export const LAYER_COLORS: Record<TraceLayer, string> = {
+  cranial: '#7dd3fc',
+  maxilla: '#f2c14e',
+  mandible: '#a5b4fc',
+  dental: '#4fc3f7',
+  soft: '#ff8fb1',
+};
+
+/** Tracing lines drawn as soon as both ends exist. */
+export const TRACE_LINES: { a: string; b: string; label: string; layer: TraceLayer }[] = [
+  { a: 'S', b: 'N', label: 'SN', layer: 'cranial' },
+  { a: 'Po', b: 'Or', label: 'Frankfort', layer: 'cranial' },
+  { a: 'S', b: 'Ar', label: 'S-Ar', layer: 'cranial' },
+  { a: 'N', b: 'A', label: 'N-A', layer: 'maxilla' },
+  { a: 'ANS', b: 'PNS', label: 'Palatal plane', layer: 'maxilla' },
+  { a: 'N', b: 'B', label: 'N-B', layer: 'mandible' },
+  { a: 'N', b: 'Pog', label: 'Facial plane', layer: 'mandible' },
+  { a: 'Go', b: 'Me', label: 'Mandibular plane', layer: 'mandible' },
+  { a: 'Ar', b: 'Go', label: 'Ramus', layer: 'mandible' },
+  { a: 'OcA', b: 'OcP', label: 'Occlusal plane', layer: 'dental' },
+  { a: 'U1a', b: 'U1i', label: 'U1 axis', layer: 'dental' },
+  { a: 'L1a', b: 'L1i', label: 'L1 axis', layer: 'dental' },
+  { a: 'Pn', b: "Pog'", label: 'E-plane', layer: 'soft' },
+  { a: 'Sn', b: "Pog'", label: 'Sn-Pog′', layer: 'soft' },
+  { a: 'Sn', b: 'UL', label: 'Upper lip', layer: 'soft' },
+  { a: 'LL', b: 'Si', label: 'Lower lip', layer: 'soft' },
+];
+
+export const ALL_LAYERS_ON: Record<TraceLayer, boolean> = {
+  cranial: true, maxilla: true, mandible: true, dental: true, soft: true,
+};
+

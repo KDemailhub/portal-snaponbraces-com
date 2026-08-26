@@ -8,15 +8,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Check, Ruler, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Ruler, Trash2, X } from 'lucide-react';
 
 const GROUPS: LandmarkGroup[] = ['calib', 'skeletal', 'dental', 'soft'];
 
 interface Props {
   points: Points;
   activeKey: string | null;
+  selectedKey?: string | null;
   onActivate: (key: string) => void;
   onClear: (key: string) => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  onClearAll?: () => void;
   knownMm: number | null;
   onKnownMm: (mm: number | null) => void;
   mmPerPx: number | null;
@@ -25,7 +29,8 @@ interface Props {
 }
 
 export default function CephLandmarkPanel({
-  points, activeKey, onActivate, onClear, knownMm, onKnownMm, mmPerPx, normPack, onNormPack,
+  points, activeKey, selectedKey = null, onActivate, onClear, onPrev, onNext, onClearAll,
+  knownMm, onKnownMm, mmPerPx, normPack, onNormPack,
 }: Props) {
   const placed = LANDMARKS.filter((l) => points[l.k]).length;
   const required = LANDMARKS.filter((l) => !l.opt);
@@ -33,12 +38,34 @@ export default function CephLandmarkPanel({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
+      <div className="space-y-2">
         <p className="text-sm font-medium">Landmarks</p>
         <p className="text-xs text-muted-foreground">
           {placed} placed · {requiredPlaced}/{required.length} required
         </p>
+        <div className="flex items-center gap-1">
+          <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={onPrev} disabled={!onPrev} aria-label="Previous landmark">
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </Button>
+          <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={onNext} disabled={!onNext} aria-label="Next landmark">
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Button>
+          <Button
+            type="button" variant="outline" size="sm" className="h-7 text-xs"
+            onClick={() => selectedKey && onClear(selectedKey)}
+            disabled={!selectedKey || !points[selectedKey]}
+          >
+            <X className="w-3.5 h-3.5 mr-1" /> Delete point
+          </Button>
+          <Button
+            type="button" variant="ghost" size="sm" className="h-7 text-xs text-destructive ml-auto"
+            onClick={onClearAll} disabled={!onClearAll || placed === 0}
+          >
+            <Trash2 className="w-3.5 h-3.5 mr-1" /> Clear all
+          </Button>
+        </div>
       </div>
+
 
       <div className="space-y-3 max-h-[46vh] overflow-y-auto pr-1">
         {GROUPS.map((g) => (
