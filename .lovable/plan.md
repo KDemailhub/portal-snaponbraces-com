@@ -1,66 +1,81 @@
-# Vendors as First-Class Parties + External Messaging Assessment
+# Ceph-VTO Analysis Module
 
-Plan only — no code this turn. Two questions answered from live SQL and code, then a proposed scope.
+A cephalometric tracing + VTO simulation workspace inside the app, riding entirely on machinery that already exists. No new access decision anywhere.
 
-## Question 1 — How does a vendor exist today?
+## Answers first
 
-**Answer: it doesn't. The plumbing exists; the party does not.**
+### 1. Where analysis state lives
 
-Live evidence:
+Two tables, not many:
 
-- `settings_entities` holds 6 clinics, 8 doctors, 2 labs. Zero vendors, zero companies. `is_vendor` is false on every row and referenced by no application code — it is a dead column.
-- `vendor_orders` has **0 rows**. No outsource has ever been executed. Its `vendor_entity_id` FK → `settings_entities(id)` already exists structurally.
-- `OutsourceDialog` offers a pick list filtered to `entity_type IN ('vendor','lab','supplier')`. Since no `vendor`/`supplier` rows exist, the picker shows only the 2 labs. The **free-text vendor name is required**; the entity link is optional. So the UI trains users to type names, not link records.
-- `approve_device_lot_production` stores the free-text `vendor_name`, logs a communication of type `vendor_email`, and sets the order status to `email_sent` — **without enqueueing any email**. The status is aspirational; nothing is sent.
-- There is **no way to create a vendor**: Workspace Setup → Records has tabs for doctor / clinic / lab / company only.
-- Assignment plumbing excludes vendors: `ASSIGNMENT_TYPES` in both `AssignmentEditorDialog` and `ProvisionMemberDialog` is `['clinic','lab','company','doctor']`; the `sync_user_assignment_identity` trigger auto-resolves only those four types; the `validate_user_assignment_entity` trigger type-checks only those four.
+- `ceph_analyses` — one row per analysis. Columns: `patient_id` (the project id, the access anchor), `plan_id` (nullable), `image_asset_id` (nullable FK to `assets`), `title`, `norm_pack` (text key), `status` (`draft` | `complete`), `calibration` (jsonb), `landmarks` (jsonb), `measurements` (jsonb, derived + cached), `tracing` (jsonb), `created_by`, timestamps, `is_deleted`.
+- `ceph_vto_scenarios` — one row per what-if scenario on an analysis: `analysis_id`, `name`, `params` (jsonb), `outputs` (jsonb), `sort_order`, timestamps.
 
-What already works type-agnostically (verified in live function bodies):
+Landmarks/measurements/tracing are a single coherent document mutated as a whole — jsonb, not a row per landmark. Scenarios are separately listed, compared and deleted, so they get rows.
 
-- `ensure_entity_circle` — creates a Circle for any entity type; a vendor would get one automatically.
-- `can_read_entity` — the tenant-scoping predicate never mentions type; a vendor is scoped correctly with zero changes.
-- CRM Hub loads all `settings_entities` rows regardless of type — a vendor appears under existing scoping.
-- CirclesTab member picker has no type filter — vendors are pickable.
-- `v_vendor_performance` groups by `vendor_entity_id`/`vendor_name` — ready for linked orders.
+Relationship: `patient_id` is mandatory and is the only thing RLS reads. `plan_id` is optional — an analysis may stand alone or attach to a treatment plan. Recommendation: **either**, with attach-later supported, because the report path (below) is cheapest when a plan exists.
 
-### Recommended smallest change: `'vendor'` as a fifth entity type
+RLS on both tables: `USING (public.can_access_patient(auth.uid(), patient_id))` on `ceph_analyses`, and on `ceph_vto_scenarios` via `EXISTS (select 1 from ceph_analyses a where a.id = analysis_id and public.can_access_patient(auth.uid(), a.patient_id))`. No new predicate, no change to `can_access_patient`.
 
-Not the `is_vendor` flag (dead, and a lab that is also a vendor is a modelling trap), not a parallel system. One new value in the existing registry. There is no CHECK constraint on `entity_type`, so no constraint migration is needed.
+### 2. What a report becomes
 
-Scope (one turn):
+Your expectation holds, with one seam worth naming.
 
-1. **Records tab**: add a Vendors tab in `Settings.tsx` (same form as other types).
-2. **Assignments**: add `'vendor'` to `ASSIGNMENT_TYPES` in both dialogs and to the type lists in `sync_user_assignment_identity` and `validate_user_assignment_entity` (trigger bodies updated in one migration, parity snapshot before/after).
-3. **OutsourceDialog**: require picking a vendor/lab entity; keep the name as a snapshot for the message body. Free-text-only path removed for new orders.
-4. **Vendor Performance**: no change — already keyed on the FK.
-5. **Expense path**: no change — `vendor_orders.expense_id` already links an outsourced order to an expense; `expenses.vendor_name` stays a display snapshot.
+The report is generated as a self-contained HTML document, uploaded to `case-files` through the existing asset path, and recorded in `assets` (+ `asset_links` to the project) exactly like any other case file. Signed-URL reads use `getAssetUrl` unchanged.
 
-Verification: parity snapshots around the trigger migration; create one test vendor, confirm it gets a Circle, appears in CRM for the right logins only, is assignable, and can be linked from an outsource request. No backfill needed (0 vendor_orders).
+Sharing: the existing token mechanism is **owned by rows** — `treatment_plans.share_token` (+ `share_token_pin_hash`, `share_token_expires_at`, `share_token_revoked_at`), `phases`, `journeys`. `get-shared-report.server.ts` accepts exactly `report | phase | journey`. So:
 
-## Question 2 — External messaging
+- **Recommended, zero new mechanism:** publishing a ceph report writes a `plan_sections` row of `section_type = 'cephalometric'` (already rendered by `PlanContentTabs` and `ReportView`, with `htmlDoc`/`file_url` support) on the analysis's treatment plan. It then shares through the plan's existing token — same PIN, same expiry, same revoke, same `share_link_views` logging, same service-worker exclusion (share routes are already never cached).
+- **A standalone shareable analysis with no plan is the seam.** It would need a fourth `type` in `get-shared-report` plus its own token columns — i.e. a new share surface. Flagging it as you asked: my recommendation is do not build it. If an analysis has no plan, publishing prompts "attach to a plan (or create one) to share".
 
-**Answer: your understanding is correct. Nothing exists for composed outbound messaging.**
+### 3. Half-finished work
 
-- Internal messaging works: `communications` table, global hub + plan-scoped chat, direct messages. (The direct-message `type: 'external'` is a misnomer — recipients are internal user IDs.)
-- Outbound composed mail: **none**. The only `enqueue_email` callers are the auth email hook and the transactional/system notification path. The `vendor_email` communication type and `email_sent` order status are log entries — no message leaves the system. A vendor today never receives anything.
-- What exists that external mail would reuse: the managed email queue, `suppressed_emails`, `email_unsubscribe_tokens`, unsubscribe pages — the DPDP hooks are already stood up for system mail.
+`useDraftAutosave` does not fit — it is hard-wired to `case_requests` (`is_submitted`, `patient_name` heuristics). Analysis state is server-side by design, so it needs its own debounced saver: `useCephAutosave`, same shape (debounce, status, `savedAt`), writing to the `ceph_analyses` row created on first landmark. `status='draft'` until published. Resume is just reopening the row. Nothing lives only in localStorage, so leaving the tab or switching device resumes cleanly; offline behaves like every other mutation surface — `SubmitButton`/save gates on degraded/offline via the existing connection sensor.
 
-### Minimum path (when the time comes, in the email-configured workspace)
+### 4. The image path
 
-Compose on an entity record → server function → suppression check → `enqueue_email` to the entity's contact email → a `communications` row (`related_type='entity'`, `related_id=<entity>`, direction outbound) → thread rendered on the CRM entity detail. That is the whole spine.
+No new upload path.
 
-But external mail touches consent basis, unsubscribe enforcement, retention, and purpose limitation — it belongs inside the DPDP work block, not bolted on here. Recommend: **defer to the DPDP turn in the original workspace**, designed there as one item with the consent model.
+- Existing image: query `assets` for the project (via `case_id`/`related_id` + `asset_links`) filtered to image types, and offer them in a picker. Ceph candidates are surfaced first by existing `tags`/`category` (`lateral_ceph`, `radiograph`) with all project images available behind "show all".
+- New image: the existing project asset uploader, existing per-bucket size/MIME limits, existing `asset_links` write. The module records only `image_asset_id`.
 
-## Proposed sequence
+### 5. Roles
 
-1. **This turn**: plan only (this document).
-2. **Next turn (this workspace)**: Vendor fifth-type change above — one migration + three UI edits, parity-verified.
-3. **Later (original workspace)**: external messaging as part of the DPDP block, after the email domain is reconfigured.
+Rides on clinical — no new permission module. Reaching the module: `can_use_tool(auth.uid(), 'ceph-vto')` for the entry point (tool assignment already exists per role/user), and per-project access from `can_access_patient`. Publishing a report reuses the same check the plan editor already applies for editing plan content. Nothing new to seed beyond one row in `tools`/`tool_assignments`, which is data, not logic.
 
-## Technical details
+### 6. What this does not touch
 
-- Migration touches exactly two trigger functions (`sync_user_assignment_identity`, `validate_user_assignment_entity`) — adding `'vendor'` to existing `IN (...)` lists. No table changes, no constraint changes, no RLS changes.
-- Parity: `access_parity_take` before/after the migration; expected byte-identical (access predicates untouched).
-- UI files: `src/pages/Settings.tsx`, `src/components/organisations/AssignmentEditorDialog.tsx`, `src/components/organisations/ProvisionMemberDialog.tsx`, `src/components/lots/OutsourceDialog.tsx`.
-- Dead column note: `is_vendor` stays untouched; removing it is a separate cleanup decision.
-- Email: not attempted in this workspace, per standing instruction.
+- No money: no invoices, estimates, receipts, rate cards, contribution ledger.
+- No provisioning: no signup, invites, org creation, module toggles.
+- No org/Circle changes.
+- No change to `can_access_patient`, `can_read_entity`, `user_visible_project_count`, or any RLS helper.
+- No new share-link mechanism, no new token table, no change to `get-shared-report`'s accepted types.
+- No new upload path, bucket, or storage limit.
+- No changes to notifications, email, production, inventory, appointments.
+- No edge functions.
+
+## Turn-by-turn
+
+Parity (`access_parity_take`) is expected **byte-identical** through Turn 4, since nothing outside the module reads the new tables. Turn 5 is the first turn where an existing surface (plan/report rendering) reads ceph-authored content — and it reads `plan_sections`, which is already governed.
+
+**Turn 1 — Schema only.** `ceph_analyses`, `ceph_vto_scenarios`, grants, RLS via `can_access_patient`, `updated_at` triggers. Plus the `tools` row for `ceph-vto`. No UI. Proof: parity snapshot before/after identical; a non-member select returns zero rows.
+
+**Turn 2 — Module shell + image picker.** Route under `_shell` (`/ceph`, `/ceph/$analysisId`), project picker limited to projects the user can already see, existing-asset picker + existing uploader, create/resume list. Analysis row created, no tracing yet.
+
+**Turn 3 — Tracing and measurements.** Landmark placement on the signed image, calibration, norm pack selection, computed measurements table, autosave (`useCephAutosave`) with resume. Ported from the uploaded `inkd-ceph-master-suite-v32.html` reference as React components inside this app (not embedded as an iframe tool).
+
+**Turn 4 — VTO scenarios.** Scenario CRUD, parameter sliders, predicted overlay, comparison view.
+
+**Turn 5 — Report + share.** Generate the report document, store as an asset linked to the project, write the `cephalometric` `plan_sections` row on the attached plan, and share through the plan's existing token (PIN/expiry/revoke UI already exists). Standalone analyses prompt to attach a plan.
+
+**Turn 6 — Polish and guards.** Offline gating check, uncapped-query and schema-drift baselines unchanged, docs entry in the navigation map and role-access matrix.
+
+## Technical notes
+
+- Tables carry `is_deleted` to satisfy the soft-delete lint baseline; all module queries are `.limit()`-capped to satisfy the uncapped-query guard.
+- Report HTML is sanitized on render through the existing `HtmlDocFrame` path — the same one `cephalometric` sections already use.
+- Service-worker exclusion needs no change: `/report/*`, `/phase/*`, `/p/*` are already never cached.
+
+## Note on the email domain
+
+Reconfiguring `info.inkd.snaponbraces.com` is untouched by this work and can be picked up whenever you return to this workspace.
