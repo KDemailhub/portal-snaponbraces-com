@@ -57,6 +57,7 @@ export default function Ceph() {
     const ids = [...new Set(list.map((r) => r.patient_id))];
     if (ids.length) {
       const { data: pats } = await supabase
+        // soft-delete-ok: name lookup for analyses that exist, archived projects included
         .from('patients')
         .select('id, patient_name')
         .in('id', ids)
