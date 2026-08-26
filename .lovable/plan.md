@@ -1,103 +1,58 @@
-# Ceph-VTO Analysis Module
+# Ceph-VTO — Full Suite Integration
 
-A cephalometric tracing + VTO simulation workspace inside the app, riding entirely on machinery that already exists. No new access decision anywhere.
+Turns 1–3 shipped a working but deliberately minimal core: 28 landmarks, calibration, a 51-parameter table with norm bands, autosave and resume. The uploaded reference (`inkd-ceph-master-suite-v32-2.html`, 11,255 lines) is a far larger clinical instrument. This plan brings the whole thing in, rebuilt in this app's design system, on the tables and access rules that already exist.
 
-## Answers first
+Decisions locked from your answers: photograph morphing is **in**, fidelity is **feature-complete with app-native UI plus a real full-screen mode**, and state lives **in the database only** — no `.inkd.json` files, no scenario export/import.
 
-### 1. Where analysis state lives
+## What the reference has that we don't yet
 
-Two tables, not many:
+- **Landmarks/tracing** — full point set with prev/next/delete stepping, per-structure tracing layers with show-all/hide-all, pixel-nudge with a ×10 coarse mode, undo/redo, pan mode, keyboard shortcuts with a shortcuts sheet, and a "restore unsaved work" prompt.
+- **Parameters** — all eight norm sections (we ported four), an editable clinic-norms table, and a parameter reference with sources.
+- **VTO** — soft-tissue silhouette tracing and node editing, drawable hard-tissue regions, per-landmark soft-tissue response ratios (editable, resettable), mandibular autorotation computed from maxillary impaction, growth-increment fields by age/stage/sex, and a target-driven solver ("solve for these objectives").
+- **Scenarios** — save/update named scenarios, A/B compare with swap, hold-to-peek and wipe against the original, and a presentation mode.
+- **Photograph** — anchor-fit a facial photo to the tracing, solve the fit, anatomical mask, and morph the photo with the VTO.
+- **Report** — computed summary, master HTML report, print/PDF.
 
-- `ceph_analyses` — one row per analysis. Columns: `patient_id` (the project id, the access anchor), `plan_id` (nullable), `image_asset_id` (nullable FK to `assets`), `title`, `norm_pack` (text key), `status` (`draft` | `complete`), `calibration` (jsonb), `landmarks` (jsonb), `measurements` (jsonb, derived + cached), `tracing` (jsonb), `created_by`, timestamps, `is_deleted`.
-- `ceph_vto_scenarios` — one row per what-if scenario on an analysis: `analysis_id`, `name`, `params` (jsonb), `outputs` (jsonb), `sort_order`, timestamps.
+## How this integrates with projects and sharing
 
-Landmarks/measurements/tracing are a single coherent document mutated as a whole — jsonb, not a row per landmark. Scenarios are separately listed, compared and deleted, so they get rows.
+Nothing new in the access model. `patient_id` stays the only thing RLS reads, through `can_access_patient`.
 
-Relationship: `patient_id` is mandatory and is the only thing RLS reads. `plan_id` is optional — an analysis may stand alone or attach to a treatment plan. Recommendation: **either**, with attach-later supported, because the report path (below) is cheapest when a plan exists.
+**Past instances.** Every analysis is already a row, so "open a past instance" is a list, not a file. Two entry points: the existing `/ceph` index (search + status), and a new **Ceph** panel on the project itself listing that project's analyses with created/updated stamps and published state. Scenarios become rows in `ceph_vto_scenarios`, so A/B compare picks two rows and presentation mode plays a row — resumable on any device.
 
-RLS on both tables: `USING (public.can_access_patient(auth.uid(), patient_id))` on `ceph_analyses`, and on `ceph_vto_scenarios` via `EXISTS (select 1 from ceph_analyses a where a.id = analysis_id and public.can_access_patient(auth.uid(), a.patient_id))`. No new predicate, no change to `can_access_patient`.
+**Shareable reports** work exactly like every other shared link in this app, with no fourth token type:
 
-### 2. What a report becomes
+1. Publish renders the master report to a self-contained HTML document.
+2. It is stored through the existing asset path (`case-files`, existing size/MIME limits) and linked to the project via `asset_links`, so it also appears in the project's files.
+3. A plan section of type `'n'` (the cephalometric section the plan editor and `ReportView` already render through `HtmlDocFrame`) is written on the analysis's treatment plan and points at that asset.
+4. Sharing then uses the plan's existing share token — same PIN, same expiry, same revoke, same `share_link_views` logging, same never-cached share routes.
+5. An analysis with no plan prompts to attach or create one before publishing. That friction is intentional and already approved.
 
-Your expectation holds, with one seam worth naming.
+Publication rules stated in the earlier plan still hold: publish snapshots without freezing the draft, a published report never mutates, re-publish writes a new asset and repoints the same section keeping the same token, and the UI shows "Published … · edited since" with a single Re-publish action.
 
-The report is generated as a self-contained HTML document, uploaded to `case-files` through the existing asset path, and recorded in `assets` (+ `asset_links` to the project) exactly like any other case file. Signed-URL reads use `getAssetUrl` unchanged.
+## Turns
 
-Sharing: the existing token mechanism is **owned by rows** — `treatment_plans.share_token` (+ `share_token_pin_hash`, `share_token_expires_at`, `share_token_revoked_at`), `phases`, `journeys`. `get-shared-report.server.ts` accepts exactly `report | phase | journey`. So:
+Parity (`access_parity_take`) is expected byte-identical in every turn below — no RLS helper, grant or policy changes.
 
-- **Recommended, zero new mechanism:** publishing a ceph report writes a `plan_sections` row of `section_type = 'cephalometric'` (already rendered by `PlanContentTabs` and `ReportView`, with `htmlDoc`/`file_url` support) on the analysis's treatment plan. It then shares through the plan's existing token — same PIN, same expiry, same revoke, same `share_link_views` logging, same service-worker exclusion (share routes are already never cached).
-- **A standalone shareable analysis with no plan is the seam.** It would need a fourth `type` in `get-shared-report` plus its own token columns — i.e. a new share surface. Flagging it as you asked: my recommendation is do not build it. If an analysis has no plan, publishing prompts "attach to a plan (or create one) to share".
+**Turn 4 — Tracing workspace to reference standard.** Full landmark set and stepping controls, tracing layers with visibility toggles, undo/redo, nudge with coarse mode, pan mode, keyboard shortcuts + shortcuts sheet, and a distraction-free **full-screen mode** for the workspace (enter/exit, layout reflows, Esc exits) that the whole module reuses.
 
-### 3. Half-finished work
+**Turn 5 — Parameters complete.** Remaining four norm sections, all reference formulas, per-clinic editable norms persisted in the analysis (falling back to published means), parameter reference sheet, and the computed summary with copy.
 
-`useDraftAutosave` does not fit — it is hard-wired to `case_requests` (`is_submitted`, `patient_name` heuristics). Analysis state is server-side by design, so it needs its own debounced saver: `useCephAutosave`, same shape (debounce, status, `savedAt`), writing to the `ceph_analyses` row created on first landmark. `status='draft'` until published. Resume is just reopening the row. Nothing lives only in localStorage, so leaving the tab or switching device resumes cleanly; offline behaves like every other mutation surface — `SubmitButton`/save gates on degraded/offline via the existing connection sensor.
+**Turn 6 — VTO core.** Soft-tissue silhouette trace/edit, hard-tissue regions, response-ratio table with restore-defaults, autorotation from maxillary impaction, and the live predicted overlay with hold-to-peek and wipe.
 
-### 4. The image path
+**Turn 7 — Growth and solver.** Growth-increment field by years/stage/sex with vertical option, and the target-driven solver with undo-solve.
 
-No new upload path.
+**Turn 8 — Scenarios, compare, presentation.** Scenario rows (save/update/rename/delete/reorder), A/B compare with swap, and presentation mode — all reading from the database.
 
-- Existing image: query `assets` for the project (via `case_id`/`related_id` + `asset_links`) filtered to image types, and offer them in a picker. Ceph candidates are surfaced first by existing `tags`/`category` (`lateral_ceph`, `radiograph`) with all project images available behind "show all".
-- New image: the existing project asset uploader, existing per-bucket size/MIME limits, existing `asset_links` write. The module records only `image_asset_id`.
+**Turn 9 — Facial photograph.** Photo selection through the existing project-asset picker, anchor placement and solve-fit, adopt-shared-points from the tracing, anatomical mask, and morph driven by the VTO displacement field. Stored as `image_asset_id`-style reference plus fit parameters on the analysis.
 
-### 5. Roles
+**Turn 10 — Report, publish, share.** Master HTML report, print/PDF, publish to asset + `'n'` plan section, re-publish, and the published/edited-since state.
 
-Rides on clinical — no new permission module. Reaching the module: `can_use_tool(auth.uid(), 'ceph-vto')` for the entry point (tool assignment already exists per role/user), and per-project access from `can_access_patient`. Publishing a report reuses the same check the plan editor already applies for editing plan content. Nothing new to seed beyond one row in `tools`/`tool_assignments`, which is data, not logic.
-
-### 6. What this does not touch
-
-- No money: no invoices, estimates, receipts, rate cards, contribution ledger.
-- No provisioning: no signup, invites, org creation, module toggles.
-- No org/Circle changes.
-- No change to `can_access_patient`, `can_read_entity`, `user_visible_project_count`, or any RLS helper.
-- No new share-link mechanism, no new token table, no change to `get-shared-report`'s accepted types.
-- No new upload path, bucket, or storage limit.
-- No changes to notifications, email, production, inventory, appointments.
-- No edge functions.
-
-## Turn-by-turn
-
-Parity (`access_parity_take`) is expected **byte-identical** through Turn 4, since nothing outside the module reads the new tables. Turn 5 is the first turn where an existing surface (plan/report rendering) reads ceph-authored content — and it reads `plan_sections`, which is already governed.
-
-**Turn 1 — Schema only. SHIPPED.** `ceph_analyses`, `ceph_vto_scenarios`, grants, RLS via `can_access_patient`, `updated_at` triggers, plus the `tools` row for `ceph-vto` (`kind='app'`, `storage_path='native://ceph-vto'`, `visibility='roles'`, category `clinical`). No UI.
-
-Proof, measured (not service-role):
-
-- Seeded one `ceph_analyses` row + one `ceph_vto_scenarios` row on project `c944e607…` (Test Patient One) with the service key.
-- **Signed in for real via password grant as `test.doctor@inkd-test.local`** (member of that project's clinic): saw `1` analysis and `1` scenario; insert with `created_by = auth.uid()` returned `201`; update returned `200`.
-- **Signed in for real via password grant as `test.sales@inkd-test.local`** (sales role): `SELECT` on `ceph_analyses` returned `0` rows and on `ceph_vto_scenarios` returned `0` rows; insert was refused with `42501 new row violates row-level security policy`. This login holds no other path to that patient — `user_assignments` = 0, `circle_members` (member_type='user') = 0, projects where it is `primary_user_id`/`secondary_user_id` = 0, `user_roles.role='admin'` = 0.
-- Parity snapshot after (`post_ceph_turn1`): permission 1440 rows / 331 granted / `a7605cc8cae744d5448f802a78384589`; project 620 rows / 93 granted / `f7fd19cb271b48f2e755b036fac4b7e5` — identical to the standing baseline.
-- All proof rows deleted; `ceph_analyses` and `ceph_vto_scenarios` are empty. Temporary passwords were random per run and never recorded.
-
-
-**Turn 2 — Module shell + image picker. SHIPPED.** Routes `/ceph` and `/ceph/$analysisId` under `_shell` + `ProtectedRoute`; index lists analyses (capped 200) with search and a project picker limited to what RLS already returns; workspace page renames, selects/uploads the radiograph and previews it via the existing signed-URL path. `ToolViewer` now hands `native://` tools to their in-app route instead of the asset signer — that was the "Object not found" blank screen. Verified signed-in in a real browser: `/ceph` renders with its empty state, `/tools/ceph-vto` redirects to `/ceph`, no console errors. Guards after: soft-delete 78 (at baseline), uncapped-queries 242 (at baseline), schema-drift clean, project-surfaces pass.
-
-Original scope for reference — Route under `_shell` (`/ceph`, `/ceph/$analysisId`), project picker limited to projects the user can already see, existing-asset picker + existing uploader, create/resume list. Analysis row created, no tracing yet.
-
-**Turn 3 — Tracing and measurements. SHIPPED.** Landmark placement (28 points incl. optional), calibration (mm/px), norm-pack selection, 51-parameter measurement table with norm bands and readings, and server-side debounced autosave (`useCephAutosave`). Verified signed-in in a real browser on project LINDA MAY SCANLEN: placed all 18 required landmarks, entered a known distance (0.0906 mm/px), reloaded the page — points, calibration and norm pack all resumed, 45 of 51 parameters computed, no console errors. The active-landmark target is derived from placed points (no effect-driven state), which fixed a case where clicking the film placed nothing. Guards after: uncapped 242/242, soft-delete 78/78, schema-drift clean, build OK.
-
-Original scope for reference — Landmark placement on the signed image, calibration, norm pack selection, computed measurements table, autosave (`useCephAutosave`) with resume. Ported from the uploaded `inkd-ceph-master-suite-v32.html` reference as React components inside this app (not embedded as an iframe tool).
-
-**Turn 4 — VTO scenarios.** Scenario CRUD, parameter sliders, predicted overlay, comparison view.
-
-**Turn 5 — Report + share.** Generate the report document, store as an asset linked to the project, write the `cephalometric` `plan_sections` row on the attached plan, and share through the plan's existing token (PIN/expiry/revoke UI already exists). Standalone analyses prompt to attach a plan.
-
-Publication rule, stated up front (Turn 5 implements exactly this, no discovery-by-bug):
-
-1. **Publish snapshots; it does not freeze the analysis.** Publishing renders the current state into an immutable report asset and stamps `published_at`. The analysis row stays editable and autosave keeps writing to the same draft fields.
-2. **A published report never mutates.** Further edits do not change the already-shared document. The shared link always shows the exact snapshot that was published.
-3. **Revision = re-publish = new asset, same share token.** Re-publishing writes a new report asset and repoints the existing `plan_sections` row at it. PIN, expiry and revocation are untouched, so a recipient's link keeps working and shows the newest published snapshot. No new token is minted.
-4. **Mid-edit publish is allowed** — the snapshot is taken at the moment of the publish click; in-flight autosaves land in the draft and simply belong to the next revision.
-5. The UI shows "Published <time> · edited since" whenever `updated_at > published_at`, with a single **Re-publish** action.
-
-
-**Turn 6 — Polish and guards.** Offline gating check, uncapped-query and schema-drift baselines unchanged, docs entry in the navigation map and role-access matrix.
+**Turn 11 — Close-out.** Offline gating on every mutating control, guards at baseline (uncapped-queries, soft-delete, schema-drift, service worker), navigation map and role-access matrix entries, and a signed-in click-through of the whole flow on a real cephalogram.
 
 ## Technical notes
 
-- Tables carry `is_deleted` to satisfy the soft-delete lint baseline; all module queries are `.limit()`-capped to satisfy the uncapped-query guard.
-- Report HTML is sanitized on render through the existing `HtmlDocFrame` path — the same one `cephalometric` sections already use.
-- Service-worker exclusion needs no change: `/report/*`, `/phase/*`, `/p/*` are already never cached.
-
-## Note on the email domain
-
-Reconfiguring `info.inkd.snaponbraces.com` is untouched by this work and can be picked up whenever you return to this workspace.
+- One small migration, in Turn 6 or 7 as needed: added jsonb columns on `ceph_analyses` for tracing layers, silhouette, regions, ratios, growth and photo fit, plus `photo_asset_id`. Scenario `params`/`outputs` already exist as jsonb, so scenarios need no schema change.
+- All geometry, measurement, growth, ratio and solver code stays in pure modules under `src/lib/ceph/` so it is testable without the DOM; components only render.
+- Autosave continues through `useCephAutosave` — debounced, server-side, gated by the existing tri-state connection sensor.
+- The reference's `storeClear()` is recursively self-calling; local-storage bits are not being ported anyway.
+- Queries stay `.limit()`-capped and rows keep `is_deleted` so both lint baselines stay put.
