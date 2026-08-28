@@ -7953,12 +7953,7 @@ export type Database = {
         Args: { _item_id: string; _qty: number }
         Returns: number
       }
-      delete_email: {
-        Args: { message_id: number; queue_name: string }
-        Returns: boolean
-      }
       effective_project_count: { Args: { _user: string }; Returns: number }
-      email_queue_dispatch: { Args: never; Returns: undefined }
       emit_capacity_overload: {
         Args: { p_threshold?: number }
         Returns: number
@@ -7975,10 +7970,6 @@ export type Database = {
         Returns: string
       }
       emit_overdue_invoices: { Args: never; Returns: number }
-      enqueue_email: {
-        Args: { payload: Json; queue_name: string }
-        Returns: number
-      }
       ensure_auto_task: {
         Args: {
           _created_by: string
@@ -8219,15 +8210,6 @@ export type Database = {
         Args: { _body: string; _subject: string }
         Returns: number
       }
-      move_to_dlq: {
-        Args: {
-          dlq_name: string
-          message_id: number
-          payload: Json
-          source_queue: string
-        }
-        Returns: number
-      }
       my_entity_ids: { Args: never; Returns: string[] }
       my_org_ids: { Args: never; Returns: string[] }
       my_org_roles: {
@@ -8437,14 +8419,6 @@ export type Database = {
         Returns: undefined
       }
       reachable_admin_count: { Args: never; Returns: number }
-      read_email_batch: {
-        Args: { batch_size: number; queue_name: string; vt: number }
-        Returns: {
-          message: Json
-          msg_id: number
-          read_ct: number
-        }[]
-      }
       realtime_can_read_topic: { Args: { _topic: string }; Returns: boolean }
       receipt_duplicate_selftest: { Args: never; Returns: Json }
       record_ai_usage: {
