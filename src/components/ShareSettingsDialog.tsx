@@ -77,6 +77,9 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
   const [views, setViews] = useState<ShareViewRow[]>([]);
   const [viewsLoading, setViewsLoading] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  /** Guest remarks (plan links only): whether link holders may post, and the cap. */
+  const [guestEnabled, setGuestEnabled] = useState(true);
+  const [guestCap, setGuestCap] = useState<string>('3');
 
   useEffect(() => {
     if (!open || !rowId) return;
@@ -98,6 +101,17 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
         setCurrentToken((data as any)?.share_token ?? null);
         setLoading(false);
       });
+    if (target === 'plan') {
+      supabase.from('treatment_plans')
+        .select('guest_remarks_enabled, guest_remark_cap')
+        .eq('id', rowId)
+        .maybeSingle()
+        .then(({ data }) => {
+          setGuestEnabled((data as any)?.guest_remarks_enabled !== false);
+          const cap = (data as any)?.guest_remark_cap;
+          setGuestCap(cap === null || cap === undefined ? '' : String(cap));
+        });
+    }
     if (isPatient) {
       supabase.from('branding_settings')
         .select('watermark_text, watermark_position, watermark_opacity, allow_companion_download, logo_url')
@@ -142,6 +156,24 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
       if (error) throw error;
       toast.success(next ? 'Self-booking enabled' : 'Self-booking disabled');
       await refresh();
+    } catch (e: any) { toast.error(e?.message || 'Failed'); }
+    setBusy(false);
+  };
+
+  /** Persist the guest-remark switch / cap. Empty cap means unlimited. */
+  const saveGuestRemarks = async (next: { enabled?: boolean; cap?: string }) => {
+    const enabled = next.enabled ?? guestEnabled;
+    const capRaw = next.cap ?? guestCap;
+    const cap = capRaw.trim() === '' ? null : Math.max(0, parseInt(capRaw, 10) || 0);
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('treatment_plans')
+        .update({ guest_remarks_enabled: enabled, guest_remark_cap: cap } as any)
+        .eq('id', rowId);
+      if (error) throw error;
+      setGuestEnabled(enabled);
+      setGuestCap(cap === null ? '' : String(cap));
+      toast.success('Remark settings saved');
     } catch (e: any) { toast.error(e?.message || 'Failed'); }
     setBusy(false);
   };
@@ -193,7 +225,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
     const path =
       target === 'patient' ? `/p/${currentToken}` :
       target === 'phase' ? `/journey/${currentToken}` :
-      `/plan/share/${currentToken}`;
+      `/report/${currentToken}`;
     const url = `${origin}${path}`;
     try {
       await navigator.clipboard.writeText(url);
@@ -325,6 +357,30 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                 )}
               </div>
             </div>
+
+            {target === 'plan' && (
+              <div className="space-y-2 border rounded-md p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-xs">Remarks from link holders</Label>
+                    <p className="text-[11px] text-muted-foreground">Anyone with this link (and the PIN, if set) can leave a remark with their name and contact details.</p>
+                  </div>
+                  <Switch checked={guestEnabled} disabled={busy} onCheckedChange={(v) => saveGuestRemarks({ enabled: v })} />
+                </div>
+                {guestEnabled && (
+                  <div className="flex items-end gap-2 pt-1">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Max remarks per link (blank = unlimited)</Label>
+                      <Input value={guestCap} onChange={(e) => setGuestCap(e.target.value.replace(/[^0-9]/g, ''))} placeholder="3" className="h-8 w-24 text-xs" />
+                    </div>
+                    <Button size="sm" variant="outline" className="h-8 text-[11px]" disabled={busy} onClick={() => saveGuestRemarks({ cap: guestCap })}>
+                      <Save className="w-3 h-3 mr-1" /> Save
+                    </Button>
+                  </div>
+                )}
+                <p className="text-[10px] text-muted-foreground">Staff can delete a guest remark from the plan's Remarks tab.</p>
+              </div>
+            )}
 
             {/* Access log */}
             <div className="space-y-2 border rounded-md p-3">

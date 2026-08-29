@@ -152,8 +152,15 @@ interface Remark {
   plan_id: string;
   remark_text: string;
   created_at: string;
-  user_id: string;
+  user_id: string | null;
   display_name?: string;
+  /** Guest remarks arrive from share-link holders — identity is unverified. */
+  is_guest?: boolean;
+  guest_name?: string | null;
+  guest_phone?: string | null;
+  guest_email?: string | null;
+  guest_location?: string | null;
+  guest_ip?: string | null;
 }
 
 interface PatientData {
@@ -745,6 +752,14 @@ export default function PatientDetail() {
     const path = type === 'journey' ? 'journey' : type === 'phase' ? 'phase' : 'report';
     navigator.clipboard.writeText(`${SHARE_BASE_URL}/${path}/${shareToken}`);
     toast.success('Share link copied!');
+  };
+
+  /** Staff clean-up for unsolicited remarks left through a share link. */
+  const deleteGuestRemark = async (remarkId: string) => {
+    const { error } = await supabase.from('plan_remarks').delete().eq('id', remarkId);
+    if (error) { toast.error(error.message); return; }
+    setRemarks((prev) => prev.filter((r) => r.id !== remarkId));
+    toast.success('Guest remark deleted');
   };
 
   const addRemark = async (planId: string) => {
@@ -1416,6 +1431,7 @@ export default function PatientDetail() {
                                     allowDownload
                                     mediaMode="signed"
                                     presetFields={planPresetFields[plan.id]}
+                                    planUuid={plan.id}
                                   />
 
                                   {/* Remarks */}
@@ -1427,12 +1443,27 @@ export default function PatientDetail() {
                                       {planRemarks.map((r) =>
                                 <div key={r.id} className="flex items-start gap-2 p-2 rounded-lg bg-muted/30 text-xs">
                                           <div className="flex-1">
-                                            <div className="flex items-center gap-2 mb-0.5">
-                                              <span className="font-semibold text-foreground">{r.display_name || 'Unknown'}</span>
+                                            <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                                              <span className="font-semibold text-foreground">{r.is_guest ? (r.guest_name || 'Guest') : (r.display_name || 'Unknown')}</span>
+                                              {r.is_guest && <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">via link</span>}
                                               <span className="text-muted-foreground/60">{formatDateTime(r.created_at)}</span>
                                             </div>
+                                            {r.is_guest && (
+                                              <div className="mb-0.5 flex flex-wrap gap-2 text-[10px] text-muted-foreground">
+                                                {r.guest_phone && <span>{r.guest_phone}</span>}
+                                                {r.guest_email && <span>{r.guest_email}</span>}
+                                                {r.guest_location && <span>{r.guest_location}</span>}
+                                                {r.guest_ip && <span>IP {r.guest_ip}</span>}
+                                              </div>
+                                            )}
                                             <RichTextView html={r.remark_text} className="text-foreground/80" />
                                           </div>
+                                          {r.is_guest && (
+                                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" title="Delete guest remark"
+                                              onClick={() => deleteGuestRemark(r.id)}>
+                                              <Trash2 className="w-3 h-3" />
+                                            </Button>
+                                          )}
                                         </div>
                                 )}
                                     </div>

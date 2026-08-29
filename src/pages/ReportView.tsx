@@ -31,7 +31,10 @@ import PlanContentTabs from '@/components/plan/PlanContentTabs';
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
 interface SectionData { section_type: string; data_json: any; caption: string | null; file_url: string | null; sort_order: number; }
-interface RemarkData { remark_text: string; created_at: string; user_id?: string; }
+interface RemarkData {
+  remark_text: string; created_at: string; user_id?: string;
+  is_guest?: boolean; guest_name?: string | null; guest_location?: string | null;
+}
 
 export default function ReportView() {
   const { token } = useParams();
@@ -46,6 +49,9 @@ export default function ReportView() {
   const [pinMessage, setPinMessage] = useState<string | null>(null);
   const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
   const [presetFields, setPresetFields] = useState<unknown | null>(null);
+  const [guestStatus, setGuestStatus] = useState<{ enabled: boolean; remaining: number | null } | null>(null);
+  /** PIN accepted for this link — reused when refetching after a guest remark. */
+  const [activePin, setActivePin] = useState<string | null>(null);
   const allowDownload = branding?.allow_companion_download !== false;
 
   useEffect(() => { if (token) loadReport(token, null); }, [token]);
@@ -65,6 +71,8 @@ export default function ReportView() {
       setPlanData(data.plan);
       setSections(ensureBlankIPRSections(data.sections || []));
       setRemarks(data.remarks || []);
+      setGuestStatus(data.guest_remarks ? { enabled: !!data.guest_remarks.enabled, remaining: data.guest_remarks.remaining ?? null } : null);
+      setActivePin(pin);
       setPresetFields(data.presetFieldsByPlan ? Object.values(data.presetFieldsByPlan)[0] ?? null : null);
       if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
       else {
@@ -98,7 +106,7 @@ export default function ReportView() {
     ...(videoSections.length > 0 ? [{ id: 'video', label: 'Video' }] : []),
     ...(audioSections.length > 0 ? [{ id: 'audio', label: 'Audio' }] : []),
     ...(tableSections.length > 0 ? [{ id: 'tables', label: 'Tables' }] : []),
-    ...(remarks.length > 0 ? [{ id: 'remarks', label: 'Remarks' }] : []),
+    ...(remarks.length > 0 || guestStatus?.enabled ? [{ id: 'remarks', label: 'Remarks' }] : []),
   ];
 
   useDocumentTitle(
@@ -162,6 +170,10 @@ export default function ReportView() {
           allowDownload={allowDownload}
           mediaMode="public"
           presetFields={presetFields ?? undefined}
+          guestRemark={guestStatus?.enabled && token
+            ? { token, type: 'report', pin: activePin, enabled: true, remaining: guestStatus.remaining }
+            : null}
+          onGuestRemarkPosted={() => { if (token) loadReport(token, activePin); }}
         />
 
         <div className="text-center text-xs text-muted-foreground pt-8 border-t border-border/50 print:pt-4">
