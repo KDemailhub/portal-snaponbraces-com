@@ -1,66 +1,46 @@
-# Vendors as First-Class Parties + External Messaging Assessment
+# Hidden Embedded Viewer — a new plan section type
 
-Plan only — no code this turn. Two questions answered from live SQL and code, then a proposed scope.
+## What you get
 
-## Question 1 — How does a vendor exist today?
+A new plan section called **Embedded Viewer**. As admin/superadmin you paste a link, give it a title, save and publish. Everyone else — staff, doctor, patient portal, public shareable link — sees the live viewer inside the plan, can expand it to full screen, and never sees the address. The link is stored away from the plan content so it is not part of anything a viewer's browser receives.
 
-**Answer: it doesn't. The plumbing exists; the party does not.**
+Because it is a real section type, it behaves like every other section: it can be added to any plan preset, appears as its own tab/group, can be reordered, appears multiple times in one plan, and shows up in the shared/printed plan the same way.
 
-Live evidence:
+## Things you should know up front (plain language)
 
-- `settings_entities` holds 6 clinics, 8 doctors, 2 labs. Zero vendors, zero companies. `is_vendor` is false on every row and referenced by no application code — it is a dead column.
-- `vendor_orders` has **0 rows**. No outsource has ever been executed. Its `vendor_entity_id` FK → `settings_entities(id)` already exists structurally.
-- `OutsourceDialog` offers a pick list filtered to `entity_type IN ('vendor','lab','supplier')`. Since no `vendor`/`supplier` rows exist, the picker shows only the 2 labs. The **free-text vendor name is required**; the entity link is optional. So the UI trains users to type names, not link records.
-- `approve_device_lot_production` stores the free-text `vendor_name`, logs a communication of type `vendor_email`, and sets the order status to `email_sent` — **without enqueueing any email**. The status is aspirational; nothing is sent.
-- There is **no way to create a vendor**: Workspace Setup → Records has tabs for doctor / clinic / lab / company only.
-- Assignment plumbing excludes vendors: `ASSIGNMENT_TYPES` in both `AssignmentEditorDialog` and `ProvisionMemberDialog` is `['clinic','lab','company','doctor']`; the `sync_user_assignment_identity` trigger auto-resolves only those four types; the `validate_user_assignment_entity` trigger type-checks only those four.
+1. **Only the patient-style links will work.** I checked both of your samples live:
+   - `patient.smileinspector.io/...` — loads fine inside our page. Good.
+   - `viewer.smileinspector.io/...` — that site explicitly forbids being shown inside another site and also demands a Smile Inspector login. No product on earth can embed it; it will always show their error page. So the save form only accepts links from an approved list of hosts (starting with `patient.smileinspector.io`) and refuses others with a clear message. You can extend the approved list later from Admin settings.
+2. **The blue "open" icon** exists on the viewer.* app, not on the patient link — so no masking is needed now. The full-screen container is still built so that no address bar, no external-open control and no context menu is offered by us. If a future link does show such a control, I can add a corner mask then.
+3. **"Never visible" in honest terms.** The plan page, the portal and the shared link contain only an internal reference like `/pv/9f3a…` — no domain, no case code, nothing copy-pasteable. A determined technical person with developer tools open can still observe where that reference forwards to, because the browser must ultimately fetch the third party's page. The token is short-lived, tied to that one plan and that one viewer, and useless once expired. Making it invisible even to developer tools would mean piping their entire 3D app through our server — fragile and likely to break their viewer, so I'm not doing that.
+4. **Offline:** the embedded viewer is live third-party content, so it will show "needs a connection" when offline. Nothing about it is cached.
 
-What already works type-agnostically (verified in live function bodies):
+## How it works
 
-- `ensure_entity_circle` — creates a Circle for any entity type; a vendor would get one automatically.
-- `can_read_entity` — the tenant-scoping predicate never mentions type; a vendor is scoped correctly with zero changes.
-- CRM Hub loads all `settings_entities` rows regardless of type — a vendor appears under existing scoping.
-- CirclesTab member picker has no type filter — vendors are pickable.
-- `v_vendor_performance` groups by `vendor_entity_id`/`vendor_name` — ready for linked orders.
+```text
+Admin pastes URL ──► plan_embeds (URL lives here only, admin-read)
+                       │
+plan_sections row ─────┘  holds: embed id + title + height + share flag
+                       │
+Viewer opens plan ──► server mints short-lived token ──► <iframe src="/pv/{token}">
+                       │                                      │
+                  access checked (login or valid              server-side redirect
+                  share token, plan must match)               to the real URL
+```
 
-### Recommended smallest change: `'vendor'` as a fifth entity type
+## Build steps
 
-Not the `is_vendor` flag (dead, and a lab that is also a vendor is a modelling trap), not a parallel system. One new value in the existing registry. There is no CHECK constraint on `entity_type`, so no constraint migration is needed.
+1. **Storage**: new table `plan_embeds` (plan section owner, title, url, allowed-host check, created_by, timestamps) with grants and RLS — only admin/superadmin can read or write the URL; nobody else can select it. Plus `plan_embed_tokens` (opaque token, embed id, expiry, minted-for context) for the redirect hop.
+2. **Section entity wiring**: register `embed_url` as a section type end to end — preset builder element ("Embedded Viewer", with title/height/"show in shared links" options), preset → plan section mapping, PlanEditor add/edit/reorder/delete, plan save path, plan duplication/preset application, Journey tab mapping, and the report/print/share fetchers so the section is carried through instead of dropped.
+3. **Editor UI (admin only)**: paste link, title, frame height, "visible in shared links" toggle, live "test embed" button that confirms the host is embeddable before saving. Non-admin editors see the section with its title but never the address field.
+4. **Viewer component** (`PlanEmbedFrame`): responsive frame on phone/tablet/desktop, in-page and full-screen modes, no address exposure, no external-open button, sandboxed iframe with a loading and a "couldn't load / check connection" state.
+5. **Token endpoints**: one authenticated server function for signed-in and patient-portal viewers, one share-token-scoped server function for public plan/phase/journey/report links; both re-check access, honour the "visible in shared links" flag, mint a short-lived single-purpose token, and log the open. The `/pv/{token}` route validates and redirects; expired or mismatched tokens return a neutral "link expired" page.
+6. **Cross-module pass**: patient portal, public plan/phase/journey/report views, plan print/PDF (prints a title + "view online" note rather than a blank frame), assets/global-assets listing (embeds are not files, so excluded cleanly), audit log entries for create/edit/delete/open, realtime refresh on section change, and the offline-cache and uncapped-query lint guards kept green.
+7. **Verification**: add an Embedded Viewer section to a preset, build a plan from that preset, save and publish; open as admin, as a non-admin staff user, in the patient portal and through a public share link; confirm the viewer renders in all four, the address never appears in the page source, full screen works on desktop and mobile widths, a `viewer.smileinspector.io` link is rejected at save time with the reason, and an expired token fails closed.
 
-Scope (one turn):
+## Technical notes
 
-1. **Records tab**: add a Vendors tab in `Settings.tsx` (same form as other types).
-2. **Assignments**: add `'vendor'` to `ASSIGNMENT_TYPES` in both dialogs and to the type lists in `sync_user_assignment_identity` and `validate_user_assignment_entity` (trigger bodies updated in one migration, parity snapshot before/after).
-3. **OutsourceDialog**: require picking a vendor/lab entity; keep the name as a snapshot for the message body. Free-text-only path removed for new orders.
-4. **Vendor Performance**: no change — already keyed on the FK.
-5. **Expense path**: no change — `vendor_orders.expense_id` already links an outsourced order to an expense; `expenses.vendor_name` stays a display snapshot.
-
-Verification: parity snapshots around the trigger migration; create one test vendor, confirm it gets a Circle, appears in CRM for the right logins only, is assignable, and can be linked from an outsource request. No backfill needed (0 vendor_orders).
-
-## Question 2 — External messaging
-
-**Answer: your understanding is correct. Nothing exists for composed outbound messaging.**
-
-- Internal messaging works: `communications` table, global hub + plan-scoped chat, direct messages. (The direct-message `type: 'external'` is a misnomer — recipients are internal user IDs.)
-- Outbound composed mail: **none**. The only `enqueue_email` callers are the auth email hook and the transactional/system notification path. The `vendor_email` communication type and `email_sent` order status are log entries — no message leaves the system. A vendor today never receives anything.
-- What exists that external mail would reuse: the managed email queue, `suppressed_emails`, `email_unsubscribe_tokens`, unsubscribe pages — the DPDP hooks are already stood up for system mail.
-
-### Minimum path (when the time comes, in the email-configured workspace)
-
-Compose on an entity record → server function → suppression check → `enqueue_email` to the entity's contact email → a `communications` row (`related_type='entity'`, `related_id=<entity>`, direction outbound) → thread rendered on the CRM entity detail. That is the whole spine.
-
-But external mail touches consent basis, unsubscribe enforcement, retention, and purpose limitation — it belongs inside the DPDP work block, not bolted on here. Recommend: **defer to the DPDP turn in the original workspace**, designed there as one item with the consent model.
-
-## Proposed sequence
-
-1. **This turn**: plan only (this document).
-2. **Next turn (this workspace)**: Vendor fifth-type change above — one migration + three UI edits, parity-verified.
-3. **Later (original workspace)**: external messaging as part of the DPDP block, after the email domain is reconfigured.
-
-## Technical details
-
-- Migration touches exactly two trigger functions (`sync_user_assignment_identity`, `validate_user_assignment_entity`) — adding `'vendor'` to existing `IN (...)` lists. No table changes, no constraint changes, no RLS changes.
-- Parity: `access_parity_take` before/after the migration; expected byte-identical (access predicates untouched).
-- UI files: `src/pages/Settings.tsx`, `src/components/organisations/AssignmentEditorDialog.tsx`, `src/components/organisations/ProvisionMemberDialog.tsx`, `src/components/lots/OutsourceDialog.tsx`.
-- Dead column note: `is_vendor` stays untouched; removing it is a separate cleanup decision.
-- Email: not attempted in this workspace, per standing instruction.
+- URL secrecy relies on separation of storage (`plan_embeds` is admin-only under RLS) plus an opaque redirect, not on client-side hiding.
+- Iframe uses `sandbox` without `allow-same-origin`, `referrerPolicy="no-referrer"`, so the third party learns nothing about the portal and cannot touch app state.
+- Host allowlist is a settings row so new viewer domains can be approved without a code change; save-time validation performs a live embeddability check (`X-Frame-Options` / `frame-ancestors`).
+- Tokens: random, hashed at rest, ~10 minute TTL, bound to embed id + audience (user id or share token), consumed on redirect, refreshed transparently while the plan stays open.
