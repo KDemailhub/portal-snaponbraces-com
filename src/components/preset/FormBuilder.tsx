@@ -250,6 +250,7 @@ function defaultLabel(type: BuilderElementType): string {
     file: 'Attachment',
     table: 'Table',
     key_value_table: 'Key / value',
+    embed_url: 'Embedded viewer',
     tooth_chart: 'Tooth chart',
     feasibility: 'Feasibility',
     cephalometric: 'Cephalometric',

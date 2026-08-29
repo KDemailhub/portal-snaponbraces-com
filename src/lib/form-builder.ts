@@ -45,6 +45,8 @@ export type BuilderElementType =
   | 'ipr_only'         // IPR chart only
   | 'movement_only'    // Movement chart parser only
   | 'ipr_combined'     // Combined IPR + Movement parser
+  // Embedded external viewer (URL kept hidden from viewers)
+  | 'embed_url'
   // Consent
   | 'signature'
   // Back-compat legacy aliases (still rendered for old data)
@@ -187,6 +189,9 @@ export const ELEMENT_PALETTE: Record<string, Array<{ type: BuilderElementType; l
     { type: 'table', label: 'Table', icon: '🧮' },
     { type: 'key_value_table', label: 'Key / value table', icon: '🗂️' },
   ],
+  Embedded: [
+    { type: 'embed_url', label: 'Embedded viewer (hidden link)', icon: '🖥️' },
+  ],
   Clinical: [
     { type: 'tooth_chart', label: 'Dental / Palmer chart', icon: '🦷' },
     { type: 'ipr_only', label: 'IPR chart only', icon: '📊' },
@@ -217,7 +222,7 @@ export const SECTION_TEMPLATES: Array<{ title: string; elements: BuilderElementT
 /** Which element groups are valid for each builder kind. */
 export function paletteFor(kind: BuilderKind): string[] {
   switch (kind) {
-    case 'plan': return ['Form', 'Media', 'Tables', 'Clinical'];
+    case 'plan': return ['Form', 'Media', 'Tables', 'Embedded', 'Clinical'];
     case 'note': return ['Form', 'Media', 'Tables', 'Clinical'];
     case 'consent': return ['Form', 'Media', 'Tables', 'Consent'];
     case 'request': return ['Form', 'Media', 'Tables', 'Clinical'];

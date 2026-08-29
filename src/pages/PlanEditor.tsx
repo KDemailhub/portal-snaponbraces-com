@@ -299,6 +299,7 @@ export default function PlanEditor() {
       video: ['video'], audio: ['audio'],
       model_analysis: ['model_analysis'], cephalometric: ['cephalometric'],
       tooth_chart: ['tooth_chart'], table: ['table'], key_value_table: ['table'],
+      embed_url: ['embed'],
     };
     const byType: Record<string, string[]> = {};
     const bySectionId: Record<string, string> = {};

@@ -44,6 +44,7 @@ function elementTypesToPlanTypes(type: string): string[] {
     feasibility: ['feasibility'], image: ['image'], images: ['image'], gallery: ['image'],
     video: ['video'], audio: ['audio'], model_analysis: ['model_analysis'], cephalometric: ['cephalometric'],
     tooth_chart: ['tooth_chart'], table: ['table'], key_value_table: ['table'],
+      embed_url: ['embed'],
     single_line: ['form'], text: ['form'], multi_line: ['form'], textarea: ['form'], wysiwyg: ['form'],
     number: ['form'], date: ['form'], yes_no: ['form'], radio: ['form'], checkbox: ['form'], dropdown: ['form'],
     notes: ['form'], file: ['form'], pdf_doc: ['form'], html_doc: ['form'], signature: ['form'],
