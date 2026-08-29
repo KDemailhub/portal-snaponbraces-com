@@ -6,6 +6,8 @@
 import { getRequest } from '@tanstack/react-start/server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
+import { attachEmbedSources } from '@/lib/plan-embed.server';
+import { guestRemarkStatus } from '@/lib/guest-remark.server';
 
 export interface GetSharedReportInput {
   token: string;
@@ -34,7 +36,7 @@ async function sha256Hex(input: string): Promise<string> {
  * sha256(pin || row id). Returns null when access is allowed, or the payload
  * the public page should render instead.
  */
-async function pinGate(
+export async function pinGate(
   row: { id: string; share_token_pin_hash?: string | null },
   pin: string | null | undefined,
 ): Promise<{ ok: false; needs_pin: true; error: string } | null> {
@@ -47,13 +49,13 @@ async function pinGate(
   return null;
 }
 
-async function hashIp(ip: string): Promise<string> {
+export async function hashIp(ip: string): Promise<string> {
   const data = new TextEncoder().encode(ip + '|share-link-salt');
   const buf = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
 
-function isTokenLive(row: { share_token_revoked_at?: string | null; share_token_expires_at?: string | null }): boolean {
+export function isTokenLive(row: { share_token_revoked_at?: string | null; share_token_expires_at?: string | null }): boolean {
   if (row.share_token_revoked_at) return false;
   if (row.share_token_expires_at && new Date(row.share_token_expires_at) <= new Date()) return false;
   return true;
@@ -348,13 +350,13 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
 
       const [{ data: sections }, { data: remarks }] = await Promise.all([
         supabase.from('plan_sections').select('section_type, data_json, caption, file_url, sort_order').eq('plan_id', plan.id).order('sort_order'),
-        supabase.from('plan_remarks').select('remark_text, created_at, user_id').eq('plan_id', plan.id).order('created_at', { ascending: false }),
+        supabase.from('plan_remarks').select('remark_text, created_at, user_id, is_guest, guest_name, guest_location').eq('plan_id', plan.id).order('created_at', { ascending: false }),
       ]);
 
-      const resolvedSections = await resolveSectionMediaUrls(
-        supabase,
-        sections || [],
+      const resolvedSections = await attachEmbedSources(
+        await resolveSectionMediaUrls(supabase, sections || [], () => plan.id),
         () => plan.id,
+        token,
       );
 
       await logShareView(supabase, token, 'report', phase?.patient_id ?? null);
@@ -363,7 +365,16 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
         patient: patientInfo || { patient_name: 'Patient', patient_id_label: null },
         plan: { plan_name: plan.plan_name, plan_date: plan.plan_date, notes: sanitizeNotes(plan.notes) },
         sections: resolvedSections,
-        remarks: (remarks || []).map((r: any) => ({ remark_text: r.remark_text, created_at: r.created_at })),
+        remarks: (remarks || []).map((r: any) => ({
+          remark_text: r.remark_text,
+          created_at: r.created_at,
+          is_guest: !!r.is_guest,
+          // Guest contact details stay staff-only; holders of the link see the
+          // name and coarse location only.
+          guest_name: r.is_guest ? r.guest_name : null,
+          guest_location: r.is_guest ? r.guest_location : null,
+        })),
+        guest_remarks: await guestRemarkStatus(plan, token),
         branding,
         presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, [{ id: plan.id, notes: plan.notes, plan_preset_id: plan.plan_preset_id || null, case_request_id: plan.case_request_id || null }]),
       };
@@ -407,10 +418,18 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
         const planIds = plans.map((p: any) => p.id);
         const [{ data: secData }, { data: remData }] = await Promise.all([
           supabase.from('plan_sections').select('plan_id, section_type, data_json, file_url, caption, sort_order').in('plan_id', planIds).order('sort_order'),
-          supabase.from('plan_remarks').select('plan_id, remark_text, created_at').in('plan_id', planIds).order('created_at'),
+          supabase.from('plan_remarks').select('plan_id, remark_text, created_at, is_guest, guest_name, guest_location').in('plan_id', planIds).order('created_at'),
         ]);
-        sections = await resolveSectionMediaUrls(supabase, secData || [], (s: any) => s.plan_id);
-        remarks = remData || [];
+        sections = await attachEmbedSources(
+          await resolveSectionMediaUrls(supabase, secData || [], (s: any) => s.plan_id),
+          (s: any) => s.plan_id,
+          token,
+        );
+        remarks = (remData || []).map((r: any) => ({
+          ...r,
+          guest_name: r.is_guest ? r.guest_name : null,
+          guest_location: r.is_guest ? r.guest_location : null,
+        }));
       }
 
       await logShareView(supabase, token, 'phase', phase.patient_id);
@@ -477,14 +496,18 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
           const planIds = plans.map((p: any) => p.id);
           const [{ data: secData }, { data: remData }] = await Promise.all([
             supabase.from('plan_sections').select('plan_id, section_type, data_json, file_url, caption, sort_order').in('plan_id', planIds).order('sort_order'),
-            supabase.from('plan_remarks').select('plan_id, remark_text, created_at').in('plan_id', planIds).order('created_at'),
+            supabase.from('plan_remarks').select('plan_id, remark_text, created_at, is_guest, guest_name, guest_location').in('plan_id', planIds).order('created_at'),
           ]);
-          sections = await resolveSectionMediaUrls(
-            supabase,
-            secData || [],
+          sections = await attachEmbedSources(
+            await resolveSectionMediaUrls(supabase, secData || [], (section: any) => section.plan_id),
             (section: any) => section.plan_id,
+            token,
           );
-          remarks = remData || [];
+          remarks = (remData || []).map((r: any) => ({
+            ...r,
+            guest_name: r.is_guest ? r.guest_name : null,
+            guest_location: r.is_guest ? r.guest_location : null,
+          }));
         }
       }
 
