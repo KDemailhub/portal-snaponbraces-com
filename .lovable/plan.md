@@ -44,3 +44,22 @@ Viewer opens plan ──► server mints short-lived token ──► <iframe src
 - Iframe uses `sandbox` without `allow-same-origin`, `referrerPolicy="no-referrer"`, so the third party learns nothing about the portal and cannot touch app state.
 - Host allowlist is a settings row so new viewer domains can be approved without a code change; save-time validation performs a live embeddability check (`X-Frame-Options` / `frame-ancestors`).
 - Tokens: random, hashed at rest, ~10 minute TTL, bound to embed id + audience (user id or share token), consumed on redirect, refreshed transparently while the plan stays open.
+
+## Part 2 — Guest remarks on PIN-protected share links
+
+In Share settings for a plan, next to the PIN, a new toggle: **Allow replies in Remarks**. It only appears when a PIN is set. When on, the shared plan page shows a "Add a remark" box to the outside viewer. Before their first remark they enter name, phone (with country code) and email; the remark is then saved and shown in the plan's Remarks tab tagged with those details and marked clearly as an outside reply (e.g. "Guest · Dr. Rao · +91 …"). Staff replies stay tagged to the staff account as today.
+
+### Build steps (Part 2)
+
+8. **Remarks storage**: guest remarks share the same `plan_remarks` table so the Remarks tab, exports, action centre, dashboards and backup keep working unchanged. Adds nullable guest columns (name, phone with country code, email, share-token origin, IP-derived rate key) and makes the author column nullable with a guest/staff flag, plus a validation trigger so a row is either a real user or a complete guest identity — never neither.
+9. **Share settings**: `allow_remark_replies` flag on plan/phase share settings, only settable while a PIN exists (clearing the PIN turns replies off), surfaced in Share Settings with a one-line explanation.
+10. **Public write path**: a share-token + PIN-verified server function that validates the token, the PIN session, the flag, and the input (name/phone/email format, remark length limits), rate-limits per token and per identity, then inserts the remark. Public pages never get direct write access to the table.
+11. **Notification + audit wiring**: a guest remark raises the same in-app notification/action-centre item as a staff remark (routed to the plan owner and coordinators), writes an audit entry recording the guest identity and share token, and appears live via the existing realtime remarks subscription.
+12. **Verification**: with PIN + replies on, post a guest remark through the public link and confirm it appears in the app Remarks tab with the guest name and contact, raises a notification, and is audit-logged; confirm the box is hidden when the toggle is off or the PIN is removed; confirm a revoked/expired token, a wrong PIN, and a missing email are all rejected.
+
+### Concerns you should decide on (plain language)
+
+- **Spam:** anyone with the link and PIN can post. I'll cap it (a few remarks per viewer per hour) and let staff delete a guest remark. Say the word if you'd rather guest remarks land in a "pending approval" queue instead of appearing immediately.
+- **Contact details are unverified:** we collect name/phone/email but we do not send a code to prove them. If you want verified identity, that becomes an OTP step (extra work, extra SMS/email cost) — tell me and I'll add it later.
+- **Privacy:** the guest is giving personal contact details, so the box will carry a short consent line ("your name and contact are shared with the clinic"). Guest remarks are visible to other people holding the same PIN link unless you want them staff-only-visible — my default is visible to all holders of that link, same as existing remarks.
+- **Attachments:** guests get text only in this pass, no file uploads.
