@@ -61,6 +61,8 @@ import { undoToast } from '@/lib/undo-toast';
 import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
 import { resolvePresetFieldsForPlan, resolvePresetIdForPlan } from '@/lib/plan-preset-resolver';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
+import PlanEmbedFrame from '@/components/plan/PlanEmbedFrame';
+import { savePlanEmbed, getPlanEmbedUrl } from '@/lib/plan-embed.functions';
 import OwnerChips from '@/components/OwnerChips';
 import EntityRail from '@/components/EntityRail';
 
@@ -102,6 +104,8 @@ const FeasibilityField: React.FC<{
 
 export default function PlanEditor() {
   const callParseDocument = useServerFn(parseDocument);
+  const callSavePlanEmbed = useServerFn(savePlanEmbed);
+  const callGetPlanEmbedUrl = useServerFn(getPlanEmbedUrl);
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const isNew = id === 'new';
@@ -155,6 +159,11 @@ export default function PlanEditor() {
   const [cephSections, setCephSections] = useState<SectionItem[]>([]);
   const [toothChartSections, setToothChartSections] = useState<SectionItem[]>([]);
   const [tableSections, setTableSections] = useState<SectionItem[]>([]);
+  /** Embedded viewer sections. The URL itself is stored in `plan_embeds`
+   *  (admin-only) and never in plan_sections — only `embed_key` lives here. */
+  const [embedSections, setEmbedSections] = useState<SectionItem[]>([]);
+  /** section_key -> URL typed in this editing session, pending save. */
+  const [embedUrlDrafts, setEmbedUrlDrafts] = useState<Record<string, string>>({});
   /** Generic form elements coming from FormBuilder presets — yes/no, radio,
    *  checkbox, dropdown, single/multi line, WYSIWYG, number, date, notes.
    *  Each item stores element metadata in data_json so required/options/etc.
@@ -168,7 +177,7 @@ export default function PlanEditor() {
   // Collapsible state
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     info: true, feasibility: true, ipr: true, movement: true,
-    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false, tables: false, form: true,
+    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false, tables: false, embeds: false, form: true,
   });
 
   // Editing section name
@@ -278,7 +287,7 @@ export default function PlanEditor() {
     // Clear existing sections
     setIprSections([]); setMovementSections([]); setImageSections([]);
     setVideoSections([]); setAudioSections([]); setFeasibilitySections([]);
-    setModelSections([]); setCephSections([]); setToothChartSections([]); setTableSections([]); setFormSections([]);
+    setModelSections([]); setCephSections([]); setToothChartSections([]); setTableSections([]); setEmbedSections([]); setFormSections([]);
     setSelectedPresetId(presetId);
     applyPresetSections(preset.fields || []);
     toast.success(`Loaded preset: ${preset.name}`);
@@ -327,6 +336,7 @@ export default function PlanEditor() {
     setCephSections((prev) => overlay(prev, 'cephalometric'));
     setToothChartSections((prev) => overlay(prev, 'tooth_chart'));
     setTableSections((prev) => overlay(prev, 'table'));
+    setEmbedSections((prev) => overlay(prev, 'embed'));
     toast.success('Section names synced — click Save to persist');
   };
 
@@ -366,7 +376,7 @@ export default function PlanEditor() {
     if (!meta) return fallback;
     const sectionOrder = typeof meta.section_sort_order === 'number' ? meta.section_sort_order : 999;
     const elementOrder = typeof meta.element_sort_order === 'number' ? meta.element_sort_order : 0;
-    const typeOffset: Record<string, number> = { feasibility: 1, ipr: 2, movement: 3, image: 4, video: 5, audio: 6, model_analysis: 7, cephalometric: 8, tooth_chart: 9, table: 10, form: 11 };
+    const typeOffset: Record<string, number> = { feasibility: 1, ipr: 2, movement: 3, image: 4, video: 5, audio: 6, model_analysis: 7, cephalometric: 8, tooth_chart: 9, table: 10, embed: 11, form: 12 };
     return sectionOrder * 1000 + elementOrder * 20 + (typeOffset[section.section_type] || 19);
   };
 
@@ -428,6 +438,15 @@ export default function PlanEditor() {
         case 'tooth_chart':
           setToothChartSections(prev => [...prev, { ...item, section_type: 'tooth_chart', data_json: withBuilderMeta({ teeth: [], notes: '' }, f), sort_order: prev.length }]);
           setOpenSections(p => ({ ...p, tooth_chart: true }));
+          break;
+        case 'embed_url':
+          setEmbedSections(prev => [...prev, {
+            ...item,
+            section_type: 'embed',
+            data_json: withBuilderMeta({ embed_key: crypto.randomUUID(), aspect: '16/9', mask_corners: ['top-right'] }, f),
+            sort_order: prev.length,
+          }]);
+          setOpenSections(p => ({ ...p, embeds: true }));
           break;
         case 'table':
         case 'key_value_table':
@@ -531,7 +550,7 @@ export default function PlanEditor() {
       const ipr: SectionItem[] = [], mov: SectionItem[] = [], img: SectionItem[] = [],
         vid: SectionItem[] = [], aud: SectionItem[] = [], feas: SectionItem[] = [],
         model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [], tbl: SectionItem[] = [],
-        frm: SectionItem[] = [];
+        emb: SectionItem[] = [], frm: SectionItem[] = [];
 
       sections.forEach(s => {
         // Resolve media URL from storage_path if file_url is missing/blob
@@ -548,6 +567,7 @@ export default function PlanEditor() {
           case 'cephalometric': ceph.push(item); break;
           case 'tooth_chart': tooth.push(item); break;
           case 'table': tbl.push(item); break;
+          case 'embed': emb.push(item); break;
           case 'form': frm.push(item); break;
         }
       });
@@ -586,6 +606,7 @@ export default function PlanEditor() {
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
       setModelSections(model); setCephSections(ceph); setToothChartSections(tooth);
       setTableSections(tbl);
+      setEmbedSections(emb);
       setFormSections(frm);
 
       setOpenSections(prev => ({
@@ -600,10 +621,29 @@ export default function PlanEditor() {
         ceph: ceph.length > 0,
         tooth_chart: tooth.length > 0,
         tables: tbl.length > 0,
+        embeds: emb.length > 0,
         form: frm.length > 0,
       }));
     }
   };
+
+  // Admins editing a saved plan see the stored viewer link so they can change it.
+  useEffect(() => {
+    if (!isAdmin || !planId || embedSections.length === 0) return;
+    let alive = true;
+    (async () => {
+      for (const section of embedSections) {
+        const key = section.data_json?.embed_key;
+        if (!key || embedUrlDrafts[key] !== undefined) continue;
+        try {
+          const row: any = await callGetPlanEmbedUrl({ data: { plan_id: planId, section_key: key } });
+          if (alive && row?.url) setEmbedUrlDrafts(prev => ({ ...prev, [key]: row.url }));
+        } catch { /* non-admins and missing rows are expected */ }
+      }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, planId, embedSections.length]);
 
   const savePlan = async (): Promise<string | null> => {
     if (!user || !phaseId) return null;
@@ -629,7 +669,7 @@ export default function PlanEditor() {
       const allSections: SectionItem[] = [
         ...feasibilitySections, ...iprSections, ...movementSections, ...imageSections,
         ...videoSections, ...audioSections, ...modelSections, ...cephSections,
-        ...toothChartSections, ...tableSections, ...formSections,
+        ...toothChartSections, ...tableSections, ...embedSections, ...formSections,
       ]
         .map((s, i) => ({ ...s, sort_order: sectionSortValue(s, i * 10) }))
         .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
@@ -676,6 +716,26 @@ export default function PlanEditor() {
       await svcDeletePlanSections(currentPlanId);
       const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
       if (sectionInserts.length > 0) await insertPlanSections(sectionInserts);
+
+      // Hidden viewer URLs live in plan_embeds (admin-only), keyed by embed_key.
+      for (const section of embedSections) {
+        const key = section.data_json?.embed_key;
+        if (!key) continue;
+        const draft = embedUrlDrafts[key];
+        if (!draft || !draft.trim()) continue;
+        try {
+          await callSavePlanEmbed({ data: {
+            plan_id: currentPlanId,
+            section_key: key,
+            url: draft.trim(),
+            label: section.caption || null,
+            aspect: section.data_json?.aspect || '16/9',
+            mask_corners: section.data_json?.mask_corners || ['top-right'],
+          } });
+        } catch (e: any) {
+          toast.error(e?.message || 'Could not save the viewer link.');
+        }
+      }
 
       if (phaseData?.patient_id) {
         for (const section of allSections) {
@@ -802,6 +862,7 @@ export default function PlanEditor() {
     cephSections.forEach(s => pushInto(sectionTitleOf(s, 'Cephalometric'), asEl(s.caption || 'Cephalometric', 'cephalometric')));
     tableSections.forEach(s => pushInto(sectionTitleOf(s, 'Tables'), asEl(s.caption || 'Table', 'table')));
     toothChartSections.forEach(s => pushInto(sectionTitleOf(s, 'Tooth Chart'), asEl(s.caption || 'Tooth Chart', 'tooth_chart')));
+    embedSections.forEach(s => pushInto(sectionTitleOf(s, 'Viewer'), asEl(s.caption || 'Embedded viewer', 'embed_url')));
     formSections.forEach(s => {
       const el = s.data_json?.element || {};
       const title = sectionTitleOf(s, 'Form');
@@ -1213,6 +1274,7 @@ export default function PlanEditor() {
       cephalometric: [cephSections, setCephSections as any],
       tooth_chart: [toothChartSections, setToothChartSections as any],
       table: [tableSections, setTableSections as any],
+      embed: [embedSections, setEmbedSections as any],
       form: [formSections, setFormSections as any],
     };
     const entry = setterMap[type];
@@ -1234,7 +1296,7 @@ export default function PlanEditor() {
         return next;
       }),
     });
-  }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections, formSections]);
+  }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections, embedSections, formSections]);
 
   /** Move a section item up (-1) or down (+1) within its typed list and renumber
    *  `_builder.element_sort_order` so the new order survives save/reload
@@ -1285,6 +1347,7 @@ export default function PlanEditor() {
       case 'cephalometric': setCephSections(updater); break;
       case 'tooth_chart': setToothChartSections(updater); break;
       case 'table': setTableSections(updater); break;
+      case 'embed': setEmbedSections(updater); break;
       case 'form': setFormSections(updater); break;
     }
   };
@@ -1581,7 +1644,7 @@ export default function PlanEditor() {
     </CollapsibleTrigger>
   );
 
-  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length + tableSections.length + formSections.length;
+  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length + tableSections.length + embedSections.length + formSections.length;
   const readonlyPlanSections: SectionItem[] = [
     ...feasibilitySections,
     ...iprSections,
@@ -1593,6 +1656,7 @@ export default function PlanEditor() {
     ...cephSections,
     ...toothChartSections,
     ...tableSections,
+    ...embedSections,
     ...formSections,
   ]
     .map((s, i) => ({ ...s, sort_order: sectionSortValue(s, s.sort_order ?? i * 10) }))
@@ -2513,6 +2577,123 @@ export default function PlanEditor() {
         </Collapsible>
 
 
+        {/* Embedded viewers — hidden external link, admin-only */}
+        {(embedSections.length > 0 || (isEditing && isAdmin)) && (
+          <Collapsible open={openSections.embeds}>
+            <Card>
+              <SectionHeader sectionKey="embeds" icon={<Scan className="w-4 h-4 text-primary" />} title="Embedded viewer" count={embedSections.length}>
+                {isEditing && isAdmin && (
+                  <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => {
+                    e.stopPropagation();
+                    setEmbedSections(prev => [...prev, {
+                      section_type: 'embed',
+                      data_json: { embed_key: crypto.randomUUID(), aspect: '16/9', mask_corners: ['top-right'] },
+                      file_url: null,
+                      caption: `Viewer ${prev.length + 1}`,
+                      sort_order: prev.length,
+                    }]);
+                    setOpenSections(p => ({ ...p, embeds: true }));
+                  }}>
+                    <Plus className="w-3 h-3 mr-1" /> Add
+                  </Button>
+                )}
+              </SectionHeader>
+              <CollapsibleContent>
+                <CardContent className="pt-0 space-y-4">
+                  {embedSections.map((es, idx) => {
+                    const key: string = es.data_json?.embed_key || '';
+                    const draft = embedUrlDrafts[key] ?? '';
+                    return (
+                      <div key={key || idx} className="p-4 rounded-lg border border-border/50 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <Input
+                            value={es.caption || ''}
+                            onChange={e => updateSectionCaption('embed', idx, e.target.value)}
+                            placeholder={`Viewer ${idx + 1}`}
+                            className="h-7 text-sm font-semibold max-w-xs"
+                            disabled={!isEditing}
+                          />
+                          <div className="flex items-center gap-0.5">
+                            {reorderCtrls('embed', idx, embedSections.length)}
+                            {isEditing && isAdmin && (
+                              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('embed', idx)}>
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        {isEditing && isAdmin ? (
+                          <div className="space-y-2">
+                            <Label className="text-[10px] text-muted-foreground">Viewer link (never shown to viewers)</Label>
+                            <Input
+                              value={draft}
+                              onChange={e => setEmbedUrlDrafts(prev => ({ ...prev, [key]: e.target.value }))}
+                              placeholder="https://patient.example.com/..."
+                              className="h-8 text-xs font-mono"
+                            />
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Select
+                                value={es.data_json?.aspect || '16/9'}
+                                onValueChange={v => setEmbedSections(prev => prev.map((sec, i) => i === idx ? { ...sec, data_json: { ...(sec.data_json || {}), aspect: v } } : sec))}
+                              >
+                                <SelectTrigger className="h-7 w-28 text-[11px]"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="16/9">16 : 9</SelectItem>
+                                  <SelectItem value="4/3">4 : 3</SelectItem>
+                                  <SelectItem value="1/1">1 : 1</SelectItem>
+                                  <SelectItem value="3/4">3 : 4 (tall)</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              {(['top-right', 'top-left', 'bottom-right', 'bottom-left'] as const).map(corner => {
+                                const active: string[] = es.data_json?.mask_corners || ['top-right'];
+                                const on = active.includes(corner);
+                                return (
+                                  <Button
+                                    key={corner}
+                                    type="button"
+                                    size="sm"
+                                    variant={on ? 'default' : 'outline'}
+                                    className="h-7 text-[10px]"
+                                    onClick={() => setEmbedSections(prev => prev.map((sec, i) => {
+                                      if (i !== idx) return sec;
+                                      const cur: string[] = sec.data_json?.mask_corners || ['top-right'];
+                                      const next = cur.includes(corner) ? cur.filter(c => c !== corner) : [...cur, corner];
+                                      return { ...sec, data_json: { ...(sec.data_json || {}), mask_corners: next } };
+                                    }))}
+                                  >
+                                    Mask {corner.replace('-', ' ')}
+                                  </Button>
+                                );
+                              })}
+                            </div>
+                            <p className="text-[10px] text-muted-foreground leading-snug">
+                              Viewers see the content only — the link is stored separately and served through a short-lived internal address. Masked corners cover the external-open control on phone, tablet and desktop. Save the plan to apply.
+                            </p>
+                          </div>
+                        ) : null}
+
+                        {planId && key && (
+                          <PlanEmbedFrame
+                            planId={planId}
+                            sectionKey={key}
+                            label={null}
+                            aspect={es.data_json?.aspect}
+                            maskCorners={es.data_json?.mask_corners}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                  {embedSections.length === 0 && (
+                    <p className="text-xs text-muted-foreground text-center py-4">No viewer yet. Click "Add" to embed an external viewer with a hidden link.</p>
+                  )}
+                </CardContent>
+              </CollapsibleContent>
+            </Card>
+          </Collapsible>
+        )}
+
         {formSections.length > 0 && (
           <Collapsible open={openSections.form}>
             <Card>
@@ -2698,6 +2879,7 @@ export default function PlanEditor() {
             {videoSections.length > 0 && <Badge variant="secondary">✓ {videoSections.length} Videos</Badge>}
             {audioSections.length > 0 && <Badge variant="secondary">✓ {audioSections.length} Audio</Badge>}
             {tableSections.length > 0 && <Badge variant="secondary">✓ {tableSections.length} Tables</Badge>}
+            {embedSections.length > 0 && <Badge variant="secondary">✓ {embedSections.length} Viewer</Badge>}
             {formSections.length > 0 && <Badge variant="secondary">✓ {formSections.length} Form fields</Badge>}
           </div>
         )}
