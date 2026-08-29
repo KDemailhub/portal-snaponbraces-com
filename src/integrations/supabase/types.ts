@@ -5276,30 +5276,136 @@ export type Database = {
           },
         ]
       }
+      plan_embed_tokens: {
+        Row: {
+          created_at: string
+          embed_id: string
+          expires_at: string
+          minted_for: string | null
+          share_token: string | null
+          token: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          embed_id: string
+          expires_at: string
+          minted_for?: string | null
+          share_token?: string | null
+          token: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          embed_id?: string
+          expires_at?: string
+          minted_for?: string | null
+          share_token?: string | null
+          token?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_embed_tokens_embed_id_fkey"
+            columns: ["embed_id"]
+            isOneToOne: false
+            referencedRelation: "plan_embeds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_embeds: {
+        Row: {
+          aspect: string
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string | null
+          mask_corners: Json
+          plan_id: string
+          section_key: string
+          updated_at: string
+          url: string
+        }
+        Insert: {
+          aspect?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string | null
+          mask_corners?: Json
+          plan_id: string
+          section_key: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          aspect?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string | null
+          mask_corners?: Json
+          plan_id?: string
+          section_key?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_embeds_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_remarks: {
         Row: {
           attachments: Json | null
           created_at: string
+          guest_email: string | null
+          guest_ip: string | null
+          guest_location: string | null
+          guest_name: string | null
+          guest_phone: string | null
           id: string
+          is_guest: boolean
           plan_id: string
           remark_text: string
-          user_id: string
+          share_token: string | null
+          user_id: string | null
         }
         Insert: {
           attachments?: Json | null
           created_at?: string
+          guest_email?: string | null
+          guest_ip?: string | null
+          guest_location?: string | null
+          guest_name?: string | null
+          guest_phone?: string | null
           id?: string
+          is_guest?: boolean
           plan_id: string
           remark_text: string
-          user_id: string
+          share_token?: string | null
+          user_id?: string | null
         }
         Update: {
           attachments?: Json | null
           created_at?: string
+          guest_email?: string | null
+          guest_ip?: string | null
+          guest_location?: string | null
+          guest_name?: string | null
+          guest_phone?: string | null
           id?: string
+          is_guest?: boolean
           plan_id?: string
           remark_text?: string
-          user_id?: string
+          share_token?: string | null
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -7123,6 +7229,8 @@ export type Database = {
         Row: {
           case_request_id: string | null
           created_at: string
+          guest_remark_cap: number | null
+          guest_remarks_enabled: boolean
           id: string
           is_deleted: boolean | null
           is_finalized: boolean | null
@@ -7143,6 +7251,8 @@ export type Database = {
         Insert: {
           case_request_id?: string | null
           created_at?: string
+          guest_remark_cap?: number | null
+          guest_remarks_enabled?: boolean
           id?: string
           is_deleted?: boolean | null
           is_finalized?: boolean | null
@@ -7163,6 +7273,8 @@ export type Database = {
         Update: {
           case_request_id?: string | null
           created_at?: string
+          guest_remark_cap?: number | null
+          guest_remarks_enabled?: boolean
           id?: string
           is_deleted?: boolean | null
           is_finalized?: boolean | null

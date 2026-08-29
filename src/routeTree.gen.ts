@@ -47,6 +47,7 @@ import { Route as EstimateTokenRouteImport } from './routes/estimate.$token'
 import { Route as JourneyTokenRouteImport } from './routes/journey.$token'
 import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PhaseTokenRouteImport } from './routes/phase.$token'
+import { Route as PvTokenRouteImport } from './routes/pv.$token'
 import { Route as ReportTokenRouteImport } from './routes/report.$token'
 import { Route as SnapTokenRouteImport } from './routes/snap.$token'
 import { Route as VIdRouteImport } from './routes/v.$id'
@@ -311,6 +312,11 @@ const PTokenRoute = PTokenRouteImport.update({
 const PhaseTokenRoute = PhaseTokenRouteImport.update({
   id: '/phase/$token',
   path: '/phase/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PvTokenRoute = PvTokenRouteImport.update({
+  id: '/pv/$token',
+  path: '/pv/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportTokenRoute = ReportTokenRouteImport.update({
@@ -728,6 +734,7 @@ export interface FileRoutesByFullPath {
   '/journey/$token': typeof JourneyTokenRoute
   '/p/$token': typeof PTokenRoute
   '/phase/$token': typeof PhaseTokenRoute
+  '/pv/$token': typeof PvTokenRoute
   '/report/$token': typeof ReportTokenRoute
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
@@ -839,6 +846,7 @@ export interface FileRoutesByTo {
   '/journey/$token': typeof JourneyTokenRoute
   '/p/$token': typeof PTokenRoute
   '/phase/$token': typeof PhaseTokenRoute
+  '/pv/$token': typeof PvTokenRoute
   '/report/$token': typeof ReportTokenRoute
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
@@ -953,6 +961,7 @@ export interface FileRoutesById {
   '/journey/$token': typeof JourneyTokenRoute
   '/p/$token': typeof PTokenRoute
   '/phase/$token': typeof PhaseTokenRoute
+  '/pv/$token': typeof PvTokenRoute
   '/report/$token': typeof ReportTokenRoute
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
@@ -1068,6 +1077,7 @@ export interface FileRouteTypes {
     | '/journey/$token'
     | '/p/$token'
     | '/phase/$token'
+    | '/pv/$token'
     | '/report/$token'
     | '/snap/$token'
     | '/v/$id'
@@ -1179,6 +1189,7 @@ export interface FileRouteTypes {
     | '/journey/$token'
     | '/p/$token'
     | '/phase/$token'
+    | '/pv/$token'
     | '/report/$token'
     | '/snap/$token'
     | '/v/$id'
@@ -1292,6 +1303,7 @@ export interface FileRouteTypes {
     | '/journey/$token'
     | '/p/$token'
     | '/phase/$token'
+    | '/pv/$token'
     | '/report/$token'
     | '/snap/$token'
     | '/v/$id'
@@ -1385,6 +1397,7 @@ export interface RootRouteChildren {
   JourneyTokenRoute: typeof JourneyTokenRoute
   PTokenRoute: typeof PTokenRoute
   PhaseTokenRoute: typeof PhaseTokenRoute
+  PvTokenRoute: typeof PvTokenRoute
   ReportTokenRoute: typeof ReportTokenRoute
   SnapTokenRoute: typeof SnapTokenRoute
   VIdRoute: typeof VIdRoute
@@ -1665,6 +1678,13 @@ declare module '@tanstack/react-router' {
       path: '/phase/$token'
       fullPath: '/phase/$token'
       preLoaderRoute: typeof PhaseTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pv/$token': {
+      id: '/pv/$token'
+      path: '/pv/$token'
+      fullPath: '/pv/$token'
+      preLoaderRoute: typeof PvTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/report/$token': {
@@ -2373,6 +2393,7 @@ const rootRouteChildren: RootRouteChildren = {
   JourneyTokenRoute: JourneyTokenRoute,
   PTokenRoute: PTokenRoute,
   PhaseTokenRoute: PhaseTokenRoute,
+  PvTokenRoute: PvTokenRoute,
   ReportTokenRoute: ReportTokenRoute,
   SnapTokenRoute: SnapTokenRoute,
   VIdRoute: VIdRoute,
