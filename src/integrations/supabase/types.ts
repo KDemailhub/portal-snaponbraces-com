@@ -5216,6 +5216,8 @@ export type Database = {
           case_request_item_id: string | null
           created_at: string
           description: string | null
+          guest_remark_cap: number | null
+          guest_remarks_enabled: boolean
           id: string
           is_deleted: boolean | null
           patient_id: string
@@ -5234,6 +5236,8 @@ export type Database = {
           case_request_item_id?: string | null
           created_at?: string
           description?: string | null
+          guest_remark_cap?: number | null
+          guest_remarks_enabled?: boolean
           id?: string
           is_deleted?: boolean | null
           patient_id: string
@@ -5252,6 +5256,8 @@ export type Database = {
           case_request_item_id?: string | null
           created_at?: string
           description?: string | null
+          guest_remark_cap?: number | null
+          guest_remarks_enabled?: boolean
           id?: string
           is_deleted?: boolean | null
           patient_id?: string

@@ -73,53 +73,58 @@ export async function handleSubmitGuestRemark(input: GuestRemarkInput) {
   const rl = await checkRateLimit(supabaseAdmin, null, `guest-remark:${ipHash}`, 6, 3600);
   if (!rl.ok) throw new RateLimitError(rl);
 
-  let plan: any = null;
+  // The row that owns the share token governs remarks: a plan link reads the
+  // plan's settings, a phase link reads the phase's own settings.
+  let planId: string | null = null;
+  let settings: { guest_remarks_enabled?: boolean | null; guest_remark_cap?: number | null } | null = null;
+
   if (input.type === 'report') {
-    const { data } = await supabase
+    const { data: plan } = await supabase
       .from('treatment_plans')
-      .select('id, share_token, share_token_pin_hash, share_token_revoked_at, share_token_expires_at, guest_remarks_enabled, guest_remark_cap')
+      .select('id, share_token_pin_hash, share_token_revoked_at, share_token_expires_at, guest_remarks_enabled, guest_remark_cap')
       .eq('share_token', input.token)
       .maybeSingle();
-    plan = data;
+    if (!plan || !isTokenLive(plan)) return { ok: false, error: 'This link is no longer active.' };
+    const gate = await pinGate(plan, input.pin);
+    if (gate) return gate;
+    planId = plan.id;
+    settings = plan;
   } else {
     const { data: phase } = await supabase
       .from('phases')
-      .select('id, share_token_pin_hash, share_token_revoked_at, share_token_expires_at')
+      .select('id, share_token_pin_hash, share_token_revoked_at, share_token_expires_at, guest_remarks_enabled, guest_remark_cap')
       .eq('share_token', input.token)
       .maybeSingle();
-    if (!phase) return { ok: false, error: 'This link is no longer active.' };
-    if (!isTokenLive(phase)) return { ok: false, error: 'This link is no longer active.' };
+    if (!phase || !isTokenLive(phase)) return { ok: false, error: 'This link is no longer active.' };
     const gate = await pinGate(phase, input.pin);
     if (gate) return gate;
     if (!input.plan_id) return { ok: false, error: 'Choose a plan to comment on.' };
-    const { data } = await supabase
+    const { data: plan } = await supabase
       .from('treatment_plans')
-      .select('id, guest_remarks_enabled, guest_remark_cap')
+      .select('id')
       .eq('id', input.plan_id)
       .eq('phase_id', phase.id)
       .maybeSingle();
-    plan = data ? { ...data, share_token_pin_hash: null, share_token_revoked_at: null, share_token_expires_at: null } : null;
+    if (!plan) return { ok: false, error: 'This link is no longer active.' };
+    planId = plan.id;
+    settings = phase;
   }
 
-  if (!plan) return { ok: false, error: 'This link is no longer active.' };
-  if (input.type === 'report') {
-    if (!isTokenLive(plan)) return { ok: false, error: 'This link is no longer active.' };
-    const gate = await pinGate(plan, input.pin);
-    if (gate) return gate;
-  }
-  if (plan.guest_remarks_enabled === false) {
+  if (!planId || !settings) return { ok: false, error: 'This link is no longer active.' };
+  if (settings.guest_remarks_enabled !== true) {
     return { ok: false, error: 'Remarks are turned off for this link.' };
   }
 
-  const cap: number | null = plan.guest_remark_cap === null || plan.guest_remark_cap === undefined
+  const cap: number | null = settings.guest_remark_cap === null || settings.guest_remark_cap === undefined
     ? null
-    : Number(plan.guest_remark_cap);
+    : Number(settings.guest_remark_cap);
   if (cap !== null) {
     if (cap <= 0) return { ok: false, error: 'Remarks are turned off for this link.' };
+    // The cap is per share link, so count every guest remark posted through
+    // this token — for a phase link that spans all plans under the phase.
     const { count } = await supabase
       .from('plan_remarks')
       .select('id', { count: 'exact', head: true })
-      .eq('plan_id', plan.id)
       .eq('is_guest', true)
       .eq('share_token', input.token);
     if ((count ?? 0) >= cap) {
@@ -128,7 +133,7 @@ export async function handleSubmitGuestRemark(input: GuestRemarkInput) {
   }
 
   const { error } = await supabase.from('plan_remarks').insert({
-    plan_id: plan.id,
+    plan_id: planId,
     user_id: null,
     is_guest: true,
     remark_text: escapeText(input.remark_text),
@@ -144,22 +149,26 @@ export async function handleSubmitGuestRemark(input: GuestRemarkInput) {
   return { ok: true as const };
 }
 
-/** Remaining allowance for a share link, used to render the public form. */
+/**
+ * Remaining allowance for a share link, used to render the public form.
+ * `row` is the token owner — a treatment plan for /report links, a phase for
+ * /phase links.
+ */
 export async function guestRemarkStatus(
-  plan: { id: string; guest_remarks_enabled?: boolean | null; guest_remark_cap?: number | null },
+  row: { id: string; guest_remarks_enabled?: boolean | null; guest_remark_cap?: number | null },
   shareToken: string,
 ) {
-  const enabled = plan.guest_remarks_enabled !== false;
-  const cap = plan.guest_remark_cap === null || plan.guest_remark_cap === undefined
+  const enabled = row.guest_remarks_enabled === true;
+  const cap = row.guest_remark_cap === null || row.guest_remark_cap === undefined
     ? null
-    : Number(plan.guest_remark_cap);
+    : Number(row.guest_remark_cap);
   if (!enabled || cap === 0) return { enabled: false, cap, used: 0, remaining: 0 };
   const { count } = await (supabaseAdmin as any)
     .from('plan_remarks')
     .select('id', { count: 'exact', head: true })
-    .eq('plan_id', plan.id)
     .eq('is_guest', true)
     .eq('share_token', shareToken);
   const used = count ?? 0;
   return { enabled: true, cap, used, remaining: cap === null ? null : Math.max(0, cap - used) };
 }
+
