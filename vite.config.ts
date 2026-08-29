@@ -99,7 +99,7 @@ const pwaPlugin = VitePWA({
       // there, on the FIRST event, so the offline strip appears with the shell
       // rather than up to 40s after it.
       {
-        urlPattern: /^https?:\/\/[^/]+\/(?!api\/|lovable\/|_serverFn\/|~oauth|auth|kiosk|p\/|b\/|book\/|estimate\/|report\/|journey\/|phase\/|snap\/|v\/).*$/,
+        urlPattern: /^https?:\/\/[^/]+\/(?!api\/|lovable\/|_serverFn\/|~oauth|auth|kiosk|p\/|b\/|book\/|estimate\/|report\/|journey\/|phase\/|snap\/|pv\/|v\/).*$/,
         handler: "NetworkFirst",
         method: "GET",
         options: {
