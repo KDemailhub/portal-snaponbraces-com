@@ -19,6 +19,9 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { sanitizeSvg } from '@/lib/sanitize';
 import { resolveMediaUrl } from '@/lib/media-utils';
 import { useFocusTarget } from '@/hooks/useFocusTarget';
+import PlanEmbedFrame, { type MaskCorner } from '@/components/plan/PlanEmbedFrame';
+import GuestRemarkForm, { type GuestRemarkConfig } from '@/components/plan/GuestRemarkForm';
+import { Trash2, User } from 'lucide-react';
 
 export interface PlanContentSection {
   id?: string;
@@ -36,6 +39,13 @@ export interface PlanContentRemark {
   remark_text: string;
   created_at: string;
   display_name?: string;
+  /** Guest remarks come from share-link holders — unverified identity. */
+  is_guest?: boolean;
+  guest_name?: string | null;
+  guest_location?: string | null;
+  guest_ip?: string | null;
+  guest_phone?: string | null;
+  guest_email?: string | null;
 }
 
 interface Props {
@@ -50,6 +60,15 @@ interface Props {
    *  current preset section title is used for tab labels so Catalogue renames
    *  update existing app/shared views without re-saving every plan. */
   presetFields?: unknown;
+  /** Real plan id — needed to open hidden embedded viewers in signed-in views. */
+  planUuid?: string;
+  /** When supplied, share-link holders can post a guest remark. */
+  guestRemark?: GuestRemarkConfig | null;
+  /** Staff-only: show guest contact details and allow deleting guest remarks. */
+  showGuestDetails?: boolean;
+  onDeleteRemark?: (remarkId: string) => void;
+  /** Called after a guest remark is posted so the caller can refetch. */
+  onGuestRemarkPosted?: () => void;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -64,6 +83,7 @@ const TYPE_LABELS: Record<string, string> = {
   cephalometric: 'Cephalometric',
   table: 'Tables',
   form: 'Form',
+  embed: 'Viewer',
 };
 
 function splitBuilderCaption(caption: string | null | undefined) {
@@ -97,6 +117,7 @@ const ELEMENT_TO_SECTION_TYPE: Record<string, string[]> = {
   model_analysis: ['model_analysis'], cephalometric: ['cephalometric'],
   tooth_chart: ['tooth_chart'],
   table: ['table'], key_value_table: ['table'],
+  embed_url: ['embed'],
   single_line: ['form'], text: ['form'], multi_line: ['form'], textarea: ['form'],
   wysiwyg: ['form'], number: ['form'], date: ['form'], yes_no: ['form'],
   radio: ['form'], checkbox: ['form'], dropdown: ['form'], notes: ['form'],
@@ -156,6 +177,11 @@ export default function PlanContentTabs({
   mediaMode = 'public',
   className,
   presetFields,
+  planUuid,
+  guestRemark = null,
+  showGuestDetails = false,
+  onDeleteRemark,
+  onGuestRemarkPosted,
 }: Props) {
   useFocusTarget('remark');
   const [activeByPlan, setActiveByPlan] = useState<Record<string, string>>({});
@@ -223,9 +249,11 @@ export default function PlanContentTabs({
       };
       list.sort((a, b) => orderIdx(a.label) - orderIdx(b.label));
     }
-    if (includeRemarks && remarks.length > 0) list.push({ key: 'remarks', label: 'Remarks', sections: [] });
+    if (includeRemarks && (remarks.length > 0 || guestRemark?.enabled)) {
+      list.push({ key: 'remarks', label: 'Remarks', sections: [] });
+    }
     return list;
-  }, [sections, remarks.length, includeRemarks, overlay]);
+  }, [sections, remarks.length, includeRemarks, overlay, guestRemark?.enabled]);
 
   const activeKey = activeByPlan[planId] || groups[0]?.key || '';
   const activeGroup = groups.find((g) => g.key === activeKey) || groups[0];
@@ -377,6 +405,20 @@ export default function PlanContentTabs({
           </div>
         );
       }
+      case 'embed': {
+        const embedSrc: string | null = section.data_json?.embed_src ?? null;
+        return (
+          <PlanEmbedFrame
+            key={section.id || idx}
+            embedSrc={embedSrc}
+            planId={embedSrc ? null : (section.plan_id || planUuid || null)}
+            sectionKey={section.data_json?.embed_key || null}
+            label={label}
+            aspect={section.data_json?.aspect}
+            maskCorners={(section.data_json?.mask_corners as MaskCorner[]) || null}
+          />
+        );
+      }
       case 'table':
         return <TableSectionView key={section.id || idx} data={section.data_json} caption={label} />;
       case 'form':
@@ -406,13 +448,44 @@ export default function PlanContentTabs({
       )}
 
       {activeGroup.key === 'remarks' ? (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          {remarks.length === 0 && (
+            <p className="text-xs text-muted-foreground">No remarks yet.</p>
+          )}
           {remarks.map((remark, i) => (
             <div key={remark.id || i} data-focus-id={remark.id} className="flex gap-2 text-sm">
               <span className="text-xs text-muted-foreground shrink-0">{formatDateTime(remark.created_at)}</span>
-              <RichTextView html={remark.remark_text} className="text-sm" />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                {remark.is_guest && (
+                  <div className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+                    <User className="h-3 w-3" />
+                    <span className="font-medium text-foreground">{remark.guest_name || 'Guest'}</span>
+                    <span className="rounded bg-muted px-1">via link</span>
+                    {remark.guest_location && <span>· {remark.guest_location}</span>}
+                    {showGuestDetails && remark.guest_phone && <span>· {remark.guest_phone}</span>}
+                    {showGuestDetails && remark.guest_email && <span>· {remark.guest_email}</span>}
+                    {showGuestDetails && remark.guest_ip && <span>· IP {remark.guest_ip}</span>}
+                  </div>
+                )}
+                <RichTextView html={remark.remark_text} className="text-sm" />
+              </div>
+              {showGuestDetails && remark.is_guest && remark.id && onDeleteRemark && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 shrink-0 text-destructive print:hidden"
+                  title="Delete guest remark"
+                  onClick={() => onDeleteRemark(remark.id!)}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              )}
             </div>
           ))}
+          {guestRemark?.enabled && (
+            <GuestRemarkForm config={guestRemark} onPosted={onGuestRemarkPosted} />
+          )}
         </div>
       ) : (
         <div className={activeGroup.sections.some((s) => s.section_type === 'image') && activeGroup.sections.every((s) => s.section_type === 'image') ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'space-y-4'}>
