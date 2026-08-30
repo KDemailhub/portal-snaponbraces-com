@@ -19,6 +19,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { revokeShareToken, setShareTokenExpiry, regenerateShareToken, fetchShareLinkViews, setSharePin, type ShareViewRow, type ShareTarget } from '@/lib/share-tokens';
 import { getPublicBaseUrl } from '@/lib/share-utils';
 import { useRole } from '@/hooks/useRole';
+import { useOrgRole } from '@/hooks/useOrgRole';
+import { usePermissions } from '@/hooks/usePermissions';
 import { formatProjectDate, formatProjectDateTime } from '@/lib/format';
 import { toast } from 'sonner';
 
@@ -63,6 +65,14 @@ const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
 
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, targetId, target = 'patient', patientName, entityLabel }: Props) {
   const { isAdmin } = useRole();
+  const { isAnyOrgLead } = useOrgRole();
+  const { can } = usePermissions();
+  /**
+   * Who may open remarks to people without an account. This collects names,
+   * contact details and IP, so it stays with platform admins, organisation
+   * owners/admins, and anyone holding clinical edit rights.
+   */
+  const canManageRemarks = isAdmin || isAnyOrgLead || can('clinical', 'edit');
   const rowId = (target === 'patient' ? patientId : targetId) || patientId || targetId || '';
   const tableName: 'patients' | 'phases' | 'treatment_plans' =
     target === 'patient' ? 'patients' : target === 'phase' ? 'phases' : 'treatment_plans';
@@ -77,8 +87,8 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
   const [views, setViews] = useState<ShareViewRow[]>([]);
   const [viewsLoading, setViewsLoading] = useState(false);
   const [showLog, setShowLog] = useState(false);
-  /** Guest remarks (plan links only): whether link holders may post, and the cap. */
-  const [guestEnabled, setGuestEnabled] = useState(true);
+  /** Guest remarks (plan and phase links): whether link holders may post, and the cap. */
+  const [guestEnabled, setGuestEnabled] = useState(false);
   const [guestCap, setGuestCap] = useState<string>('3');
 
   useEffect(() => {
@@ -101,13 +111,13 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
         setCurrentToken((data as any)?.share_token ?? null);
         setLoading(false);
       });
-    if (target === 'plan') {
-      supabase.from('treatment_plans')
+    if (!isPatient) {
+      supabase.from(tableName as any)
         .select('guest_remarks_enabled, guest_remark_cap')
         .eq('id', rowId)
         .maybeSingle()
         .then(({ data }) => {
-          setGuestEnabled((data as any)?.guest_remarks_enabled !== false);
+          setGuestEnabled((data as any)?.guest_remarks_enabled === true);
           const cap = (data as any)?.guest_remark_cap;
           setGuestCap(cap === null || cap === undefined ? '' : String(cap));
         });
@@ -167,7 +177,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
     const cap = capRaw.trim() === '' ? null : Math.max(0, parseInt(capRaw, 10) || 0);
     setBusy(true);
     try {
-      const { error } = await supabase.from('treatment_plans')
+      const { error } = await supabase.from(tableName as any)
         .update({ guest_remarks_enabled: enabled, guest_remark_cap: cap } as any)
         .eq('id', rowId);
       if (error) throw error;
@@ -358,27 +368,44 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
               </div>
             </div>
 
-            {target === 'plan' && (
+            {/* Remarks from link holders — the link that was opened governs:
+                a plan link reads the plan's setting, a phase link its own. */}
+            {!isPatient && (
               <div className="space-y-2 border rounded-md p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <Label className="text-xs">Remarks from link holders</Label>
-                    <p className="text-[11px] text-muted-foreground">Anyone with this link (and the PIN, if set) can leave a remark with their name and contact details.</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Off by default. When on, anyone with this {target === 'phase' ? 'phase' : 'plan'} link (and the PIN, if set) can leave a remark with their name and contact details.
+                    </p>
                   </div>
-                  <Switch checked={guestEnabled} disabled={busy} onCheckedChange={(v) => saveGuestRemarks({ enabled: v })} />
+                  <Switch checked={guestEnabled} disabled={busy || !canManageRemarks} onCheckedChange={(v) => saveGuestRemarks({ enabled: v })} />
                 </div>
                 {guestEnabled && (
                   <div className="flex items-end gap-2 pt-1">
                     <div className="space-y-1">
                       <Label className="text-[11px] text-muted-foreground">Max remarks per link (blank = unlimited)</Label>
-                      <Input value={guestCap} onChange={(e) => setGuestCap(e.target.value.replace(/[^0-9]/g, ''))} placeholder="3" className="h-8 w-24 text-xs" />
+                      <Input value={guestCap} onChange={(e) => setGuestCap(e.target.value.replace(/[^0-9]/g, ''))} placeholder="3" className="h-8 w-24 text-xs" disabled={!canManageRemarks} />
                     </div>
-                    <Button size="sm" variant="outline" className="h-8 text-[11px]" disabled={busy} onClick={() => saveGuestRemarks({ cap: guestCap })}>
+                    <Button size="sm" variant="outline" className="h-8 text-[11px]" disabled={busy || !canManageRemarks} onClick={() => saveGuestRemarks({ cap: guestCap })}>
                       <Save className="w-3 h-3 mr-1" /> Save
                     </Button>
                   </div>
                 )}
-                <p className="text-[10px] text-muted-foreground">Staff can delete a guest remark from the plan's Remarks tab.</p>
+                <p className="text-[10px] text-muted-foreground">
+                  {canManageRemarks
+                    ? "Staff can delete a guest remark from the plan's Remarks tab. The cap counts remarks per link, not per person."
+                    : 'Only an administrator or organisation owner can change this.'}
+                </p>
+              </div>
+            )}
+
+            {isPatient && (
+              <div className="space-y-1 border rounded-md p-3">
+                <Label className="text-xs">Remarks from link holders</Label>
+                <p className="text-[11px] text-muted-foreground">
+                  The companion mini-app does not collect guest remarks — the patient replies through <strong>Messaging</strong> above. Remarks are set per plan or phase share link.
+                </p>
               </div>
             )}
 

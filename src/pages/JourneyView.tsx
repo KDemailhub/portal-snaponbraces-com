@@ -66,6 +66,10 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [searchQuery, setSearchQuery] = useState('');
   const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
   const [presetFieldsByPlan, setPresetFieldsByPlan] = useState<Record<string, unknown>>({});
+  /** Guest remarks on a phase link (off unless staff enabled it). */
+  const [guestStatus, setGuestStatus] = useState<{ enabled: boolean; remaining: number | null } | null>(null);
+  /** PIN accepted for this link — reused when refetching after a guest remark. */
+  const [activePin, setActivePin] = useState<string | null>(null);
   const allowDownload = branding?.allow_companion_download !== false; // default true if no branding row
 
   useEffect(() => { if (token) loadJourney(token, null); }, [token, shareType]);
@@ -90,6 +94,8 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
       setSections(ensureBlankIPRSections(data.sections || []));
       setRemarks(data.remarks || []);
       setPresetFieldsByPlan(data.presetFieldsByPlan || {});
+      setActivePin(pin);
+      setGuestStatus(data.guest_remarks ? { enabled: !!data.guest_remarks.enabled, remaining: data.guest_remarks.remaining ?? null } : null);
       if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
       else {
         // Fallback: fetch branding directly (public SELECT policy allows anon).
@@ -144,6 +150,10 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
           allowDownload={allowDownload}
           mediaMode="public"
           presetFields={presetFieldsByPlan[plan.id]}
+          guestRemark={guestStatus?.enabled && token && shareType === 'phase'
+            ? { token, type: 'phase', pin: activePin, planId: plan.id, enabled: true, remaining: guestStatus.remaining }
+            : null}
+          onGuestRemarkPosted={() => token && loadJourney(token, activePin)}
         />
       </div>
     );

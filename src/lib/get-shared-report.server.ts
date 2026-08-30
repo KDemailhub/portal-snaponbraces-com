@@ -383,7 +383,7 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
     if (type === 'phase') {
       const { data: phase, error: phErr } = await supabase
         .from('phases')
-        .select('id, phase_name, phase_order, patient_id, share_token_revoked_at, share_token_expires_at, share_token_pin_hash')
+        .select('id, phase_name, phase_order, patient_id, share_token_revoked_at, share_token_expires_at, share_token_pin_hash, guest_remarks_enabled, guest_remark_cap')
         .eq('share_token', token)
         .or('is_deleted.is.null,is_deleted.eq.false')
         .single();
@@ -440,6 +440,8 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
         plans,
         sections,
         remarks,
+        // Phase links carry their own remark switch and cap.
+        guest_remarks: await guestRemarkStatus(phase, token),
         branding,
         presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, rawPlans),
       };
