@@ -440,6 +440,8 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
         plans,
         sections,
         remarks,
+        // Phase links carry their own remark switch and cap.
+        guest_remarks: await guestRemarkStatus(phase, token),
         branding,
         presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, rawPlans),
       };
