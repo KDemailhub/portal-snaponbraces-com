@@ -111,7 +111,7 @@ import { EntityAvatar } from '@/components/ui/entity-avatar';
 import { ImagePlus } from 'lucide-react';
 import RecordPaymentDialog from '@/components/billing/RecordPaymentDialog';
 import { canRecordPayment, canEditInvoice, canDeleteInvoice, canViewInvoice } from '@/lib/billing-permissions';
-import { MoreVertical, Eye, Pencil } from 'lucide-react';
+import { MoreVertical, Eye, Pencil, Settings as SettingsIcon } from 'lucide-react';
 import SendToProductionDialog from '@/components/production/SendToProductionDialog';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
@@ -1012,7 +1012,7 @@ export default function PatientDetail() {
                   <DropdownMenuItem onClick={() => setShareBookingOpen(true)} disabled={!user?.id}>
                     <Calendar className="w-3 h-3 mr-2" /> Share booking link (appointments)
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setShareSettingsOpen(true)}>
+                  <DropdownMenuItem onClick={() => { setShareSettingsTarget({ target: 'patient', id: id! }); setShareSettingsOpen(true); }}>
                     <ShieldCheck className="w-3 h-3 mr-2" /> Companion link settings (PIN, expiry, revoke)
                   </DropdownMenuItem>
                 </DropdownMenuContent>
