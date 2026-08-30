@@ -378,6 +378,8 @@ export default function PatientDetail() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
+  /** Which link the Share settings dialog is managing (companion, phase or plan). */
+  const [shareSettingsTarget, setShareSettingsTarget] = useState<{ target: 'patient' | 'phase' | 'plan'; id: string; label?: string }>({ target: 'patient', id: '' });
   const [shareBookingOpen, setShareBookingOpen] = useState(false);
   const [deleteType, setDeleteType] = useState<'phase' | 'plan'>('phase');
   const [deleteTargetId, setDeleteTargetId] = useState<string>('');
@@ -1245,6 +1247,11 @@ export default function PatientDetail() {
                           <Share2 className="w-3 h-3 mr-1" /> Phase Link
                         </Button>
                 }
+                    {activePhase.share_token &&
+                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setShareSettingsTarget({ target: 'phase', id: activePhase.id, label: activePhase.phase_name }); setShareSettingsOpen(true); }}>
+                          <SettingsIcon className="w-3 h-3 mr-1" /> Link settings
+                        </Button>
+                }
                     {/* Admin-only phase actions */}
                     {isAdmin &&
                 <div className="flex items-center gap-2">
@@ -1410,6 +1417,9 @@ export default function PatientDetail() {
                                    {isAdmin && patient && <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${plan.id}?from=patient:${patient.id}&edit=1`)}><Edit className="w-3 h-3 mr-1" /> Edit</Button>}
                                   {plan.share_token && plan.status === 'published' &&
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyShareLink(plan.share_token!, 'plan')}><Copy className="w-3 h-3" /></Button>
+                            }
+                                  {plan.share_token && plan.status === 'published' &&
+                            <Button variant="ghost" size="icon" className="h-8 w-8" title="Share link settings" onClick={() => { setShareSettingsTarget({ target: 'plan', id: plan.id, label: plan.plan_name }); setShareSettingsOpen(true); }}><SettingsIcon className="w-3 h-3" /></Button>
                             }
                                   {isAdmin && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={(e) => confirmDeletePlan(plan.id, plan.plan_name, e)}><Trash2 className="w-3 h-3" /></Button>}
                                 </div>
@@ -2063,7 +2073,10 @@ export default function PatientDetail() {
       <ShareSettingsDialog
         open={shareSettingsOpen}
         onOpenChange={setShareSettingsOpen}
+        target={shareSettingsTarget.target}
         patientId={id!}
+        targetId={shareSettingsTarget.target === 'patient' ? undefined : shareSettingsTarget.id}
+        entityLabel={shareSettingsTarget.label}
         patientName={patientName || patient?.patient_name}
       />
 

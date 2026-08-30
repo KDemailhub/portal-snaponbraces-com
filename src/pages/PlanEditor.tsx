@@ -1689,6 +1689,13 @@ export default function PlanEditor() {
                 <Pencil className="w-3 h-3 mr-1" /> Edit
               </Button>
             )}
+            {/* Share settings stay reachable in read-only mode — link controls
+                (expiry, PIN, remarks) are not an editing action. */}
+            {planStatus === 'published' && planId && (
+              <Button variant="outline" size="sm" onClick={() => setShareSettingsOpen(true)}>
+                <Share2 className="w-3 h-3 mr-1" /> Share settings
+              </Button>
+            )}
             {isEditing && (
               <>
                 {!isNew && (
@@ -1706,11 +1713,6 @@ export default function PlanEditor() {
                 {canApprovePlan && planStatus === 'published' && (
                   <Button variant="outline" size="sm" className="text-warning border-warning/30" onClick={() => setConfirmUnpublishOpen(true)}>
                     <Undo2 className="w-3 h-3 mr-1" /> Unpublish
-                  </Button>
-                )}
-                {planStatus === 'published' && planId && (
-                  <Button variant="outline" size="sm" onClick={() => setShareSettingsOpen(true)}>
-                    <Share2 className="w-3 h-3 mr-1" /> Share settings
                   </Button>
                 )}
                 {isAdmin && (
