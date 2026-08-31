@@ -85,7 +85,7 @@ export default function ThumbnailPickerSheet({
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'upload' | 'media'>('upload');
   const [busy, setBusy] = useState(false);
-  const [mediaList, setMediaList] = useState<Array<{ id: string; file_url: string }>>([]);
+  const [mediaList, setMediaList] = useState<MediaRow[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
 
   useEffect(() => {
