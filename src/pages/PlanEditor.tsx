@@ -525,11 +525,11 @@ export default function PlanEditor() {
         .then(({ data }) => {
           if (!data?.patient_id) return;
           setOwnerPatientId(data.patient_id);
-          supabase.from('patients').select('clinic_name, doctor_name, name').eq('id', data.patient_id).single()
+          supabase.from('patients').select('clinic_name, doctor_name, patient_name').eq('id', data.patient_id).single()
             .then(({ data: pt }) => {
               setOwnerClinic(pt?.clinic_name || null);
               setOwnerDoctor(pt?.doctor_name || null);
-              setOwnerPatientName((pt as any)?.name || null);
+              setOwnerPatientName(pt?.patient_name || null);
             });
         });
     }
