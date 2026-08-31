@@ -103,7 +103,13 @@ export default function ThumbnailPickerSheet({
       .limit(60)
       .then(({ data }) => {
         const imgs = (data || []).filter((r: any) => (r.file_type || '').startsWith('image/') && r.file_url);
-        setMediaList(imgs as any);
+        // Same priority as the automatic resolver, so the recommended shot is first.
+        const rank = (r: any) => {
+          const tags = (r.tags || []).map((t: string) => t.toLowerCase());
+          const i = THUMBNAIL_FALLBACK_TAGS.findIndex(t => tags.includes(t.toLowerCase()));
+          return i === -1 ? THUMBNAIL_FALLBACK_TAGS.length : i;
+        };
+        setMediaList([...imgs].sort((a, b) => rank(a) - rank(b)) as any);
         setLoadingMedia(false);
       });
   }, [open, tab, patientId, entityId, table]);
