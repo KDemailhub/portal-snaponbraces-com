@@ -14,6 +14,54 @@ import { supabase } from '@/integrations/supabase/client';
 import { uploadAsset } from '@/services/assets';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { Badge } from '@/components/ui/badge';
+
+type MediaRow = { id: string; file_url: string; file_name?: string | null; tags?: string[] | null };
+
+/**
+ * One media tile. Asset URLs live in a private bucket, so the raw `file_url`
+ * cannot render directly — it must be signed first, otherwise the grid shows
+ * empty boxes with no way to tell the images apart.
+ */
+function MediaTile({ item, disabled, onPick }: { item: MediaRow; disabled?: boolean; onPick: () => void }) {
+  const url = useAssetUrl(item.file_url);
+  const tags = (item.tags || []).filter(Boolean);
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onPick}
+      title={[item.file_name, ...tags].filter(Boolean).join(' · ')}
+      className="text-left rounded border hover:ring-2 hover:ring-primary transition disabled:opacity-50 overflow-hidden"
+    >
+      <div className="aspect-square bg-muted flex items-center justify-center">
+        {url
+          ? <img src={url} alt={item.file_name || 'media'} className="w-full h-full object-cover" />
+          : <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+      </div>
+      <div className="p-1 space-y-0.5">
+        <p className="text-[10px] truncate text-muted-foreground">{item.file_name || 'Untitled'}</p>
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-0.5">
+            {tags.slice(0, 2).map((t) => (
+              <Badge key={t} variant="secondary" className="px-1 py-0 text-[9px] leading-4">{t}</Badge>
+            ))}
+            {tags.length > 2 && <span className="text-[9px] text-muted-foreground">+{tags.length - 2}</span>}
+          </div>
+        )}
+      </div>
+    </button>
+  );
+}
+
+/** Current-thumbnail preview, signed the same way as the grid tiles. */
+function CurrentThumb({ url }: { url: string }) {
+  const signed = useAssetUrl(url);
+  return signed
+    ? <img src={signed} alt="current" className="w-12 h-12 rounded object-cover border" />
+    : <div className="w-12 h-12 rounded border bg-muted flex items-center justify-center"><Loader2 className="w-3 h-3 animate-spin text-muted-foreground" /></div>;
+}
 
 type TableName = 'patients' | 'settings_entities' | 'profiles' | 'organisations';
 
