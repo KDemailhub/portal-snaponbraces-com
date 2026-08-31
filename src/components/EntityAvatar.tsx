@@ -5,6 +5,7 @@
  * Shows the thumbnail when one is set, otherwise deterministic initials on a
  * stable colour derived from the name, so lists stay scannable without images.
  */
+import { useAssetUrl } from '@/hooks/useAssetUrl';
 interface Props {
   name: string;
   url?: string | null;
