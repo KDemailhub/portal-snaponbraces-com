@@ -14,6 +14,55 @@ import { supabase } from '@/integrations/supabase/client';
 import { uploadAsset } from '@/services/assets';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
+import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { Badge } from '@/components/ui/badge';
+import { THUMBNAIL_FALLBACK_TAGS } from '@/lib/tag-presets';
+
+type MediaRow = { id: string; file_url: string; file_name?: string | null; tags?: string[] | null };
+
+/**
+ * One media tile. Asset URLs live in a private bucket, so the raw `file_url`
+ * cannot render directly — it must be signed first, otherwise the grid shows
+ * empty boxes with no way to tell the images apart.
+ */
+function MediaTile({ item, disabled, onPick }: { item: MediaRow; disabled?: boolean; onPick: () => void }) {
+  const url = useAssetUrl(item.file_url);
+  const tags = (item.tags || []).filter(Boolean);
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onPick}
+      title={[item.file_name, ...tags].filter(Boolean).join(' · ')}
+      className="text-left rounded border hover:ring-2 hover:ring-primary transition disabled:opacity-50 overflow-hidden"
+    >
+      <div className="aspect-square bg-muted flex items-center justify-center">
+        {url
+          ? <img src={url} alt={item.file_name || 'media'} className="w-full h-full object-cover" />
+          : <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+      </div>
+      <div className="p-1 space-y-0.5">
+        <p className="text-[10px] truncate text-muted-foreground">{item.file_name || 'Untitled'}</p>
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-0.5">
+            {tags.slice(0, 2).map((t) => (
+              <Badge key={t} variant="secondary" className="px-1 py-0 text-[9px] leading-4">{t}</Badge>
+            ))}
+            {tags.length > 2 && <span className="text-[9px] text-muted-foreground">+{tags.length - 2}</span>}
+          </div>
+        )}
+      </div>
+    </button>
+  );
+}
+
+/** Current-thumbnail preview, signed the same way as the grid tiles. */
+function CurrentThumb({ url }: { url: string }) {
+  const signed = useAssetUrl(url);
+  return signed
+    ? <img src={signed} alt="current" className="w-12 h-12 rounded object-cover border" />
+    : <div className="w-12 h-12 rounded border bg-muted flex items-center justify-center"><Loader2 className="w-3 h-3 animate-spin text-muted-foreground" /></div>;
+}
 
 type TableName = 'patients' | 'settings_entities' | 'profiles' | 'organisations';
 
@@ -37,7 +86,7 @@ export default function ThumbnailPickerSheet({
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'upload' | 'media'>('upload');
   const [busy, setBusy] = useState(false);
-  const [mediaList, setMediaList] = useState<Array<{ id: string; file_url: string }>>([]);
+  const [mediaList, setMediaList] = useState<MediaRow[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
 
   useEffect(() => {
@@ -48,14 +97,20 @@ export default function ThumbnailPickerSheet({
     setLoadingMedia(true);
     supabase
       .from('assets')
-      .select('id, file_url, file_type')
+      .select('id, file_url, file_type, file_name, tags')
       .eq('case_id', caseId)
       .eq('is_deleted', false)
       .order('created_at', { ascending: false })
       .limit(60)
       .then(({ data }) => {
         const imgs = (data || []).filter((r: any) => (r.file_type || '').startsWith('image/') && r.file_url);
-        setMediaList(imgs as any);
+        // Same priority as the automatic resolver, so the recommended shot is first.
+        const rank = (r: any) => {
+          const tags = (r.tags || []).map((t: string) => t.toLowerCase());
+          const i = THUMBNAIL_FALLBACK_TAGS.findIndex(t => tags.includes(t.toLowerCase()));
+          return i === -1 ? THUMBNAIL_FALLBACK_TAGS.length : i;
+        };
+        setMediaList([...imgs].sort((a, b) => rank(a) - rank(b)) as any);
         setLoadingMedia(false);
       });
   }, [open, tab, patientId, entityId, table]);
@@ -108,7 +163,7 @@ export default function ThumbnailPickerSheet({
         <div className="mt-4 space-y-4">
           {currentUrl && (
             <div className="flex items-center gap-2 text-xs">
-              <img src={currentUrl} alt="current" className="w-12 h-12 rounded object-cover border" />
+              <CurrentThumb url={currentUrl} />
               <span className="text-muted-foreground">Current thumbnail</span>
               <Button size="sm" variant="ghost" className="ml-auto h-7 text-destructive" onClick={() => persist(null)} disabled={busy}>
                 <X className="w-3 h-3 mr-1" /> Remove
@@ -139,15 +194,7 @@ export default function ThumbnailPickerSheet({
               ) : (
                 <div className="grid grid-cols-3 gap-2 max-h-[60vh] overflow-y-auto">
                   {mediaList.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => persist(m.file_url)}
-                      className="aspect-square rounded overflow-hidden border hover:ring-2 hover:ring-primary transition disabled:opacity-50"
-                    >
-                      <img src={m.file_url} alt="" className="w-full h-full object-cover" />
-                    </button>
+                    <MediaTile key={m.id} item={m} disabled={busy} onPick={() => persist(m.file_url)} />
                   ))}
                 </div>
               )}

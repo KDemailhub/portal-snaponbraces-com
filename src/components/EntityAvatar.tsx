@@ -5,6 +5,7 @@
  * Shows the thumbnail when one is set, otherwise deterministic initials on a
  * stable colour derived from the name, so lists stay scannable without images.
  */
+import { useAssetUrl } from '@/hooks/useAssetUrl';
 interface Props {
   name: string;
   url?: string | null;
@@ -46,10 +47,12 @@ function toneOf(name: string): string {
 
 export default function EntityAvatar({ name, url, size = 'md', className = '' }: Props) {
   const box = `${SIZES[size]} shrink-0 rounded-md overflow-hidden`;
-  if (url) {
+  // Thumbnails may be stored as private-bucket paths; sign before rendering.
+  const signed = useAssetUrl(url ?? null);
+  if (url && signed) {
     return (
       <img
-        src={url}
+        src={signed}
         alt={name}
         loading="lazy"
         className={`${box} object-cover ${className}`}
