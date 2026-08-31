@@ -35,7 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
 import { closeTab } from '@/hooks/useOpenTabs';
-import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, ChevronUp, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, ChevronUp, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2, User } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, createBlankIPRFromMovement, IPRData, ToothMovementData } from '@/lib/csv-parser';
