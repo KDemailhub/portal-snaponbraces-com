@@ -33,7 +33,12 @@ export const CLINICAL_TAG_PRESETS: TagPresetCategory[] = [
 
 // Identifiers used by the thumbnail resolver — kept in priority order.
 export const THUMBNAIL_FALLBACK_TAGS = [
+  // 1. Extraoral frontal wins, then any other extraoral view…
   'Extraoral Frontal',
+  'Extraoral Lateral',
+  'Extraoral Oblique',
+  'Smiling',
+  // …then clinical stand-ins, before falling back to "any image".
   'Lateral Cephalogram',
   'Cephalometric',
   'Intraoral Frontal',
