@@ -96,7 +96,7 @@ export default function ThumbnailPickerSheet({
     setLoadingMedia(true);
     supabase
       .from('assets')
-      .select('id, file_url, file_type')
+      .select('id, file_url, file_type, file_name, tags')
       .eq('case_id', caseId)
       .eq('is_deleted', false)
       .order('created_at', { ascending: false })
