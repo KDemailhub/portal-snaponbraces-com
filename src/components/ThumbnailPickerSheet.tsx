@@ -156,7 +156,7 @@ export default function ThumbnailPickerSheet({
         <div className="mt-4 space-y-4">
           {currentUrl && (
             <div className="flex items-center gap-2 text-xs">
-              <img src={currentUrl} alt="current" className="w-12 h-12 rounded object-cover border" />
+              <CurrentThumb url={currentUrl} />
               <span className="text-muted-foreground">Current thumbnail</span>
               <Button size="sm" variant="ghost" className="ml-auto h-7 text-destructive" onClick={() => persist(null)} disabled={busy}>
                 <X className="w-3 h-3 mr-1" /> Remove
