@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { Badge } from '@/components/ui/badge';
+import { THUMBNAIL_FALLBACK_TAGS } from '@/lib/tag-presets';
 
 type MediaRow = { id: string; file_url: string; file_name?: string | null; tags?: string[] | null };
 
