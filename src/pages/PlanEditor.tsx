@@ -35,7 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
 import { closeTab } from '@/hooks/useOpenTabs';
-import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, ChevronUp, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, ChevronUp, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2, User } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, createBlankIPRFromMovement, IPRData, ToothMovementData } from '@/lib/csv-parser';
@@ -128,15 +128,15 @@ export default function PlanEditor() {
   const publishGuard = useSubmitGuard();
   const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
 
-  // Keep edit mode in sync with the URL. The Edit button writes `?edit=1`,
-  // Save/Cancel strip it. Without this, navigating between plans or back/
-  // forward leaves `isEditing` stale and the UI looks "glitchy" — the Edit
-  // button is still visible while destructive controls are also active.
+  // Keep edit mode in sync with the URL, one-way: the URL can only turn edit
+  // mode ON (Edit button writes `?edit=1`, deep links can too). Turning it OFF
+  // is an explicit user action (Cancel / Save), so a not-yet-flushed URL can
+  // never fight the button — that was the "several clicks to edit" symptom.
   useEffect(() => {
-    const wantEdit = isNew || searchParams.get('edit') === '1';
-    setIsEditing(wantEdit);
+    if (isNew || searchParams.get('edit') === '1') setIsEditing(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, searchParams]);
+
 
   // Plan info
   const [planName, setPlanName] = useState('Treatment Plan');
@@ -147,6 +147,7 @@ export default function PlanEditor() {
   const [ownerClinic, setOwnerClinic] = useState<string | null>(null);
   const [ownerDoctor, setOwnerDoctor] = useState<string | null>(null);
   const [ownerPatientId, setOwnerPatientId] = useState<string | null>(null);
+  const [ownerPatientName, setOwnerPatientName] = useState<string | null>(null);
 
   // Sections
   const [iprSections, setIprSections] = useState<SectionItem[]>([]);
@@ -524,8 +525,12 @@ export default function PlanEditor() {
         .then(({ data }) => {
           if (!data?.patient_id) return;
           setOwnerPatientId(data.patient_id);
-          supabase.from('patients').select('clinic_name, doctor_name').eq('id', data.patient_id).single()
-            .then(({ data: pt }) => { setOwnerClinic(pt?.clinic_name || null); setOwnerDoctor(pt?.doctor_name || null); });
+          supabase.from('patients').select('clinic_name, doctor_name, patient_name').eq('id', data.patient_id).single()
+            .then(({ data: pt }) => {
+              setOwnerClinic(pt?.clinic_name || null);
+              setOwnerDoctor(pt?.doctor_name || null);
+              setOwnerPatientName(pt?.patient_name || null);
+            });
         });
     }
     // Resolve renamed preset section titles so view-mode tabs reflect the
@@ -715,7 +720,11 @@ export default function PlanEditor() {
 
       await svcDeletePlanSections(currentPlanId);
       const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
-      if (sectionInserts.length > 0) await insertPlanSections(sectionInserts);
+      if (sectionInserts.length > 0) {
+        // Surface a rejected insert instead of silently losing every section.
+        const { error: sectionError } = (await insertPlanSections(sectionInserts)) as any;
+        if (sectionError) throw new Error(sectionError.message || 'Plan content could not be saved.');
+      }
 
       // Hidden viewer URLs live in plan_embeds (admin-only), keyed by embed_key.
       for (const section of embedSections) {
@@ -1680,6 +1689,16 @@ export default function PlanEditor() {
             <SnaponLogo size={24} showText={false} />
             <span className="font-semibold text-sm">{isNew ? 'New Plan' : planName}</span>
             {!isNew && id && <PlanTrackingChip planId={id} />}
+            {ownerPatientName && ownerPatientId && (
+              <Badge
+                variant="outline"
+                className="hidden sm:inline-flex shrink-0 cursor-pointer gap-1 hover:bg-accent"
+                onClick={() => navigate(`/patient/${ownerPatientId}`)}
+                title="Open project"
+              >
+                <User className="h-3 w-3" /> {ownerPatientName}
+              </Badge>
+            )}
             <OwnerChips clinicName={ownerClinic} doctorName={ownerDoctor} className="ml-1" />
             {ownerPatientId && <EntityRail patientId={ownerPatientId} />}
           </div>
