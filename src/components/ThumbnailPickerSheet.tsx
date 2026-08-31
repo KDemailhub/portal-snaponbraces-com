@@ -187,15 +187,7 @@ export default function ThumbnailPickerSheet({
               ) : (
                 <div className="grid grid-cols-3 gap-2 max-h-[60vh] overflow-y-auto">
                   {mediaList.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => persist(m.file_url)}
-                      className="aspect-square rounded overflow-hidden border hover:ring-2 hover:ring-primary transition disabled:opacity-50"
-                    >
-                      <img src={m.file_url} alt="" className="w-full h-full object-cover" />
-                    </button>
+                    <MediaTile key={m.id} item={m} disabled={busy} onPick={() => persist(m.file_url)} />
                   ))}
                 </div>
               )}
