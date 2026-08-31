@@ -720,7 +720,11 @@ export default function PlanEditor() {
 
       await svcDeletePlanSections(currentPlanId);
       const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
-      if (sectionInserts.length > 0) await insertPlanSections(sectionInserts);
+      if (sectionInserts.length > 0) {
+        // Surface a rejected insert instead of silently losing every section.
+        const { error: sectionError } = (await insertPlanSections(sectionInserts)) as any;
+        if (sectionError) throw new Error(sectionError.message || 'Plan content could not be saved.');
+      }
 
       // Hidden viewer URLs live in plan_embeds (admin-only), keyed by embed_key.
       for (const section of embedSections) {
@@ -1685,6 +1689,16 @@ export default function PlanEditor() {
             <SnaponLogo size={24} showText={false} />
             <span className="font-semibold text-sm">{isNew ? 'New Plan' : planName}</span>
             {!isNew && id && <PlanTrackingChip planId={id} />}
+            {ownerPatientName && ownerPatientId && (
+              <Badge
+                variant="outline"
+                className="hidden sm:inline-flex shrink-0 cursor-pointer gap-1 hover:bg-accent"
+                onClick={() => navigate(`/patient/${ownerPatientId}`)}
+                title="Open project"
+              >
+                <User className="h-3 w-3" /> {ownerPatientName}
+              </Badge>
+            )}
             <OwnerChips clinicName={ownerClinic} doctorName={ownerDoctor} className="ml-1" />
             {ownerPatientId && <EntityRail patientId={ownerPatientId} />}
           </div>
