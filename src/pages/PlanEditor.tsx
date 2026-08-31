@@ -128,15 +128,15 @@ export default function PlanEditor() {
   const publishGuard = useSubmitGuard();
   const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
 
-  // Keep edit mode in sync with the URL. The Edit button writes `?edit=1`,
-  // Save/Cancel strip it. Without this, navigating between plans or back/
-  // forward leaves `isEditing` stale and the UI looks "glitchy" — the Edit
-  // button is still visible while destructive controls are also active.
+  // Keep edit mode in sync with the URL, one-way: the URL can only turn edit
+  // mode ON (Edit button writes `?edit=1`, deep links can too). Turning it OFF
+  // is an explicit user action (Cancel / Save), so a not-yet-flushed URL can
+  // never fight the button — that was the "several clicks to edit" symptom.
   useEffect(() => {
-    const wantEdit = isNew || searchParams.get('edit') === '1';
-    setIsEditing(wantEdit);
+    if (isNew || searchParams.get('edit') === '1') setIsEditing(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, searchParams]);
+
 
   // Plan info
   const [planName, setPlanName] = useState('Treatment Plan');
@@ -147,6 +147,7 @@ export default function PlanEditor() {
   const [ownerClinic, setOwnerClinic] = useState<string | null>(null);
   const [ownerDoctor, setOwnerDoctor] = useState<string | null>(null);
   const [ownerPatientId, setOwnerPatientId] = useState<string | null>(null);
+  const [ownerPatientName, setOwnerPatientName] = useState<string | null>(null);
 
   // Sections
   const [iprSections, setIprSections] = useState<SectionItem[]>([]);
@@ -524,8 +525,12 @@ export default function PlanEditor() {
         .then(({ data }) => {
           if (!data?.patient_id) return;
           setOwnerPatientId(data.patient_id);
-          supabase.from('patients').select('clinic_name, doctor_name').eq('id', data.patient_id).single()
-            .then(({ data: pt }) => { setOwnerClinic(pt?.clinic_name || null); setOwnerDoctor(pt?.doctor_name || null); });
+          supabase.from('patients').select('clinic_name, doctor_name, name').eq('id', data.patient_id).single()
+            .then(({ data: pt }) => {
+              setOwnerClinic(pt?.clinic_name || null);
+              setOwnerDoctor(pt?.doctor_name || null);
+              setOwnerPatientName((pt as any)?.name || null);
+            });
         });
     }
     // Resolve renamed preset section titles so view-mode tabs reflect the
