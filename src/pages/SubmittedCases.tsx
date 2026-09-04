@@ -39,6 +39,9 @@ export default function SubmittedCases() {
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
   const [cases, setCases] = useState<CaseRequest[]>([]);
+  /** case_request_id → number of per-service files (case_service_attachments) */
+  const [serviceFileCounts, setServiceFileCounts] = useState<Record<string, number>>({});
+
   const [presets, setPresets] = useState<Preset[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -104,6 +107,24 @@ export default function SubmittedCases() {
 
       setCases(allCases);
       setLoading(false);
+
+      // Per-service files live in `case_service_attachments`, not in the
+      // case-level `attachments` JSON — count them so a case whose files were
+      // attached to a service line no longer reads as having none.
+      const ids = allCases.map(c => c.id).slice(0, 200);
+      if (ids.length > 0) {
+        const { data: svc } = await capped<any>(
+          supabase.from('case_service_attachments').select('case_request_id').in('case_request_id', ids),
+          1000,
+          'SubmittedCases.case_service_attachments',
+        );
+        const counts: Record<string, number> = {};
+        (svc || []).forEach((r: any) => {
+          counts[r.case_request_id] = (counts[r.case_request_id] || 0) + 1;
+        });
+        setServiceFileCounts(counts);
+      }
+
     };
     if (!scopeLoading) fetchCases();
 
