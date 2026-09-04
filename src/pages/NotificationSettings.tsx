@@ -156,6 +156,8 @@ const EVENT_SOURCE: Record<string, EventSource> = Object.fromEntries(
 );
 
 /** `recipient_roles` is jsonb — tolerate legacy rows that stored `{}` or null. */
+type FilterKey = 'all' | 'has_rule' | 'cannot_fire' | 'never_fired' | 'fired_recently' | 'retired';
+
 const asRoles = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
 
 /**
@@ -248,7 +250,6 @@ export default function NotificationSettings() {
   const [editDrafts, setEditDrafts] = useState<Record<string, Partial<Template>>>({});
   const [testEmailTarget, setTestEmailTarget] = useState('');
   const [sendingTest, setSendingTest] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
   const [stats, setStats] = useState<Record<string, EventStat>>({});
@@ -280,49 +281,6 @@ export default function NotificationSettings() {
     toast.success('Template back in use');
   };
 
-  const seedDefaultTemplates = async () => {
-    setSeeding(true);
-    try {
-      const defaults: Omit<Template, 'id'>[] = [
-        { event_type: 'new_case', title_template: 'New Case: {{patient_name}}', body_template: 'A new {{request_type}} case has been submitted by {{user_name}} for {{patient_name}} from {{clinic_name}}.', is_email_enabled: true },
-        { event_type: 'case_accepted', title_template: 'Case Accepted: {{patient_name}}', body_template: 'The case for {{patient_name}} has been accepted. Status: {{case_status}}.', is_email_enabled: true },
-        { event_type: 'case_rejected', title_template: 'Case Rejected: {{patient_name}}', body_template: 'The case for {{patient_name}} has been rejected. Status: {{case_status}}. Please contact {{clinic_name}} for details.', is_email_enabled: true },
-        { event_type: 'case_converted', title_template: 'Case Converted: {{patient_name}}', body_template: '{{patient_name}} case has been converted to project {{project_name}} by {{user_name}}.', is_email_enabled: true },
-        { event_type: 'plan_published', title_template: 'Plan Published: {{plan_name}}', body_template: 'A treatment plan "{{plan_name}}" for {{patient_name}} (Phase: {{phase_name}}) has been published by {{user_name}}.', is_email_enabled: true },
-        { event_type: 'plan_approved', title_template: 'Plan Approved: {{plan_name}}', body_template: 'The treatment plan "{{plan_name}}" for {{patient_name}} (Phase: {{phase_name}}) has been approved by {{user_name}}.', is_email_enabled: true },
-        { event_type: 'plan_rejected', title_template: 'Plan Rejected: {{plan_name}}', body_template: 'The treatment plan "{{plan_name}}" for {{patient_name}} (Phase: {{phase_name}}) has been rejected by {{user_name}}.', is_email_enabled: true },
-        { event_type: 'invoice_created', title_template: 'Invoice Created: {{invoice_number}}', body_template: 'Invoice {{invoice_number}} for {{patient_name}} has been created. Amount: {{amount}}. Clinic: {{clinic_name}}.', is_email_enabled: true },
-        { event_type: 'invoice_paid', title_template: 'Invoice Paid: {{invoice_number}}', body_template: 'Invoice {{invoice_number}} for {{patient_name}} has been fully paid. Amount: {{amount}}.', is_email_enabled: true },
-        { event_type: 'payment_recorded', title_template: 'Payment Recorded: {{invoice_number}}', body_template: 'A payment of {{amount}} via {{payment_method}} has been recorded for invoice {{invoice_number}} ({{patient_name}}).', is_email_enabled: true },
-        { event_type: 'new_remark', title_template: 'New Remark on {{plan_name}}', body_template: '{{user_name}} commented on plan "{{plan_name}}" for {{patient_name}}: "{{remark_text}}"', is_email_enabled: true },
-        { event_type: 'new_message', title_template: 'New Message from {{sender_name}}', body_template: '{{sender_name}} sent you a message regarding {{patient_name}}: "{{message_text}}"', is_email_enabled: true },
-        { event_type: 'asset_uploaded', title_template: 'Asset Uploaded: {{file_name}}', body_template: '{{user_name}} uploaded "{{file_name}}" ({{category}}) for {{patient_name}}.', is_email_enabled: false },
-        { event_type: 'user_registered', title_template: 'New User: {{display_name}}', body_template: 'A new user has registered: {{display_name}} ({{email}}).', is_email_enabled: true },
-        { event_type: 'phase_created', title_template: 'Phase Created: {{phase_name}}', body_template: '{{user_name}} created a new phase "{{phase_name}}" for {{patient_name}}.', is_email_enabled: false },
-      ];
-
-      // Filter out events that already have templates
-      const existingTypes = templates.map(t => t.event_type);
-      const toInsert = defaults.filter(d => !existingTypes.includes(d.event_type));
-
-      if (toInsert.length === 0) {
-        toast.info('All default templates already exist');
-        setSeeding(false);
-        return;
-      }
-
-      const { data, error } = await supabase.from('notification_templates').insert(toInsert).select();
-      if (!error && data) {
-        setTemplates(prev => [...prev, ...(data as Template[])]);
-        toast.success(`${data.length} default templates seeded!`);
-      } else {
-        toast.error('Failed to seed templates');
-      }
-    } catch {
-      toast.error('Failed to seed templates');
-    }
-    setSeeding(false);
-  };
 
   const addTemplate = async () => {
     if (!newTemplate.event_type || !newTemplate.title_template) { toast.error('Fill required fields'); return; }
