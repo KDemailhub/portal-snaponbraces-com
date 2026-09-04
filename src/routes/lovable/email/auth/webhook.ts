@@ -8,12 +8,8 @@ import { RecoveryEmail } from '@/lib/email-templates/recovery'
 import { EmailChangeEmail } from '@/lib/email-templates/email-change'
 import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
-// Configuration
-const SITE_NAME = "snaponbraces"
-const SENDER_DOMAIN = "inkd.snaponbraces.com"
-const ROOT_DOMAIN = "inkd.snaponbraces.com"
-const FROM_DOMAIN = "inkd.snaponbraces.com"
-const SITE_URL = `https://${ROOT_DOMAIN}`
+// Brand + sender configuration (env-overridable) lives in one place.
+import { SITE_NAME, SENDER_DOMAIN, SITE_URL, FROM_ADDRESS } from '@/lib/email-templates/brand'
 
 // The SDK handler owns verification, dispatch, and retry semantics; this file
 // owns only the email decisions: subjects, templates, and per-type props.

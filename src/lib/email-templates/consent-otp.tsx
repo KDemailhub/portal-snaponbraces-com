@@ -4,7 +4,7 @@ import {
 } from '@react-email/components'
 import type { TemplateEntry } from './registry'
 
-const SITE_NAME = 'Snap-on Braces Portal'
+import { SITE_NAME } from './brand'
 
 interface ConsentOtpProps { code?: string; signerName?: string }
 

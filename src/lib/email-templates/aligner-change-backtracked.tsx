@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Body, Container, Head, Heading, Html, Preview, Text, Hr, Section } from '@react-email/components'
 import type { TemplateEntry } from './registry'
 
-const SITE_NAME = 'Snapon Braces Portal'
+import { SITE_NAME } from './brand'
 interface Props { patient_name?: string; aligner_number?: string|number; arch?: string; date?: string; note_line?: string; link?: string }
 
 const Email = ({ patient_name, aligner_number, arch, date, note_line, link }: Props) => (
