@@ -4473,6 +4473,9 @@ export type Database = {
           notify_admins: boolean
           notify_related_parties: boolean
           recipient_roles: Json
+          retired_at: string | null
+          retired_reason: string | null
+          superseded_by: string | null
           title_template: string
         }
         Insert: {
@@ -4486,6 +4489,9 @@ export type Database = {
           notify_admins?: boolean
           notify_related_parties?: boolean
           recipient_roles?: Json
+          retired_at?: string | null
+          retired_reason?: string | null
+          superseded_by?: string | null
           title_template: string
         }
         Update: {
@@ -4499,6 +4505,9 @@ export type Database = {
           notify_admins?: boolean
           notify_related_parties?: boolean
           recipient_roles?: Json
+          retired_at?: string | null
+          retired_reason?: string | null
+          superseded_by?: string | null
           title_template?: string
         }
         Relationships: []
@@ -8358,6 +8367,15 @@ export type Database = {
           rule_count: number
           template_enabled: boolean
           verdict: string
+        }[]
+      }
+      notification_template_stats: {
+        Args: never
+        Returns: {
+          active_rules: number
+          bus_events: number
+          event_type: string
+          last_bus_event: string
         }[]
       }
       org_assignment_overview: {
