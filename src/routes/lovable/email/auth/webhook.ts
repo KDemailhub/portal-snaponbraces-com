@@ -10,9 +10,9 @@ import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
 // Configuration
 const SITE_NAME = "snaponbraces"
-const SENDER_DOMAIN = "info.inkd.snaponbraces.com"
+const SENDER_DOMAIN = "inkd.snaponbraces.com"
 const ROOT_DOMAIN = "inkd.snaponbraces.com"
-const FROM_DOMAIN = "info.inkd.snaponbraces.com"
+const FROM_DOMAIN = "inkd.snaponbraces.com"
 const SITE_URL = `https://${ROOT_DOMAIN}`
 
 // The SDK handler owns verification, dispatch, and retry semantics; this file
