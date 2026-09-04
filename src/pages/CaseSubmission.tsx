@@ -1051,7 +1051,10 @@ export default function CaseSubmission() {
           {/* Attachments */}
           {allAttachments.length > 0 && (
             <Card>
-              <CardHeader className="pb-3"><CardTitle className="text-sm">Attachments ({allAttachments.length})</CardTitle></CardHeader>
+              <CardHeader className="pb-3 flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-sm">Attachments ({allAttachments.length})</CardTitle>
+                <DownloadAllButton files={allAttachments as any} zipName={`${caseData.patient_name || 'case'}-attachments`} />
+              </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {allAttachments.map((file, i) => (
