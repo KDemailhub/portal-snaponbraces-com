@@ -28,6 +28,7 @@ interface DomainEvent {
   aggregate_type: string;
   aggregate_id: string;
   patient_id: string | null;
+  actor_id: string | null;
   payload: Record<string, unknown>;
   attempts: number;
   depth: number;
@@ -485,7 +486,50 @@ async function fanoutEmail(
     }
   }
 
+  // Standing recipients for every notification email, unless a reaction opts
+  // out: the organisation inbox, every platform admin, and the person whose
+  // action raised the event. These are additive to the resolved recipients.
+  if (cfg.email_org !== false) {
+    const { data: setting } = await sb
+      .from("app_settings")
+      .select("value")
+      .eq("key", "org_profile")
+      .maybeSingle();
+    const orgEmail = (setting as { value?: { email?: string | null } } | null)?.value?.email;
+    if (orgEmail) addresses.add(orgEmail.toLowerCase());
+  }
+
+  if (cfg.email_admins !== false) {
+    const { data: adminRows } = await sb
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin")
+      .limit(200);
+    const adminIds = (adminRows ?? []).map((r: { user_id: string }) => r.user_id);
+    if (adminIds.length) {
+      const { data: adminProfiles } = await sb
+        .from("profiles")
+        .select("email")
+        .in("user_id", adminIds)
+        .limit(200);
+      (adminProfiles ?? []).forEach((p: { email: string | null }) => {
+        if (p.email) addresses.add(p.email.toLowerCase());
+      });
+    }
+  }
+
+  if (cfg.email_actor !== false && ev.actor_id) {
+    const { data: actor } = await sb
+      .from("profiles")
+      .select("email")
+      .eq("user_id", ev.actor_id)
+      .maybeSingle();
+    const actorEmail = (actor as { email?: string | null } | null)?.email;
+    if (actorEmail) addresses.add(actorEmail.toLowerCase());
+  }
+
   if (!addresses.size) return { emailed: 0, failed: 0 };
+
 
   const { title, body, link } = renderTitleBody(ev, cfg);
   let emailed = 0;
