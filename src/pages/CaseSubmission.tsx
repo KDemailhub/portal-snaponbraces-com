@@ -332,8 +332,21 @@ export default function CaseSubmission() {
                     } as CaseItemDraft;
                 draft.qty = Number(it.qty) || draft.qty;
                 draft.rate = Number(it.rate) || draft.rate;
+                // Restore the richer fields the autosave mirror now carries.
+                if (it.item_code) draft.itemCode = it.item_code;
+                if (it.unit) draft.unit = it.unit;
+                if (it.arch_scope) draft.archScope = it.arch_scope;
+                if (Array.isArray(it.tooth_selection) && it.tooth_selection.length > 0) {
+                  draft.toothSelection = it.tooth_selection.map(String);
+                }
+                if (it.parameters && typeof it.parameters === 'object' && Object.keys(it.parameters).length > 0) {
+                  draft.parameters = { ...(draft.parameters || {}), ...it.parameters };
+                }
+                if (it.notes) draft.notes = it.notes;
+                if (typeof it.sort_order === 'number') draft.sortOrder = it.sort_order;
                 if (savedWorkOrderForms?.[draft.id]) draft.parameters = savedWorkOrderForms[draft.id];
                 return draft;
+
               });
             }
             if (data.request_type) {
@@ -498,10 +511,19 @@ export default function CaseSubmission() {
     lab_name: formData.lab_name,
     attachments: existingAttachments,
     patient_id: selectedPatientId,
-    // Legacy mirror for back-compat readers
-    request_items: items.map(it => ({
+    // Legacy mirror for back-compat readers — carries the FULL item shape so an
+    // autosaved draft (which does not write case_request_items) reopens intact.
+    request_items: items.map((it, idx) => ({
       request_type: it.name, qty: it.qty, rate: it.rate, preset_id: it.presetId,
+      item_code: it.itemCode || null,
+      unit: it.unit || null,
+      arch_scope: it.archScope || null,
+      tooth_selection: it.toothSelection || [],
+      parameters: it.parameters || {},
+      notes: it.notes || '',
+      sort_order: it.sortOrder ?? idx,
     })),
+
     dynamic_data: {
       ...(Object.keys(toothParamMap).length > 0
         ? { tooth_param_map: toothParamMap }
@@ -1024,7 +1046,7 @@ export default function CaseSubmission() {
           </Card>
 
           {/* Services & Parameters — structured per-item view */}
-          <SubmittedItemsCard items={submittedItems} patientId={caseData.patient_id} currency="USD" />
+          <SubmittedItemsCard items={submittedItems} patientId={caseData.patient_id} currency="USD" caseRequestId={caseData.id} />
 
           {/* Attachments */}
           {allAttachments.length > 0 && (

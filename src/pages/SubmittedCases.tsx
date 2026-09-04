@@ -39,6 +39,9 @@ export default function SubmittedCases() {
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
   const [cases, setCases] = useState<CaseRequest[]>([]);
+  /** case_request_id → number of per-service files (case_service_attachments) */
+  const [serviceFileCounts, setServiceFileCounts] = useState<Record<string, number>>({});
+
   const [presets, setPresets] = useState<Preset[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -104,6 +107,24 @@ export default function SubmittedCases() {
 
       setCases(allCases);
       setLoading(false);
+
+      // Per-service files live in `case_service_attachments`, not in the
+      // case-level `attachments` JSON — count them so a case whose files were
+      // attached to a service line no longer reads as having none.
+      const ids = allCases.map(c => c.id).slice(0, 200);
+      if (ids.length > 0) {
+        const { data: svc } = await capped<any>(
+          supabase.from('case_service_attachments').select('case_request_id').in('case_request_id', ids),
+          1000,
+          'SubmittedCases.case_service_attachments',
+        );
+        const counts: Record<string, number> = {};
+        (svc || []).forEach((r: any) => {
+          counts[r.case_request_id] = (counts[r.case_request_id] || 0) + 1;
+        });
+        setServiceFileCounts(counts);
+      }
+
     };
     if (!scopeLoading) fetchCases();
 
@@ -335,7 +356,11 @@ export default function SubmittedCases() {
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
                       {c.request_type} • {formatDate(c.created_at)}
-                      {c.attachments && c.attachments.length > 0 && ` • ${c.attachments.length} files`}
+                      {(() => {
+                        const total = (c.attachments?.length || 0) + (serviceFileCounts[c.id] || 0);
+                        return total > 0 ? ` • ${total} file${total !== 1 ? 's' : ''}` : null;
+                      })()}
+
                     </div>
                     {(c as any).patient_id && (
                       <div className="mt-1">
@@ -425,9 +450,13 @@ export default function SubmittedCases() {
                   </div>
                   <p className="text-xs text-muted-foreground">{c.request_type}</p>
                   <p className="text-[10px] text-muted-foreground">{formatDate(c.created_at)}</p>
-                  {c.attachments && c.attachments.length > 0 && (
-                    <p className="text-[10px] text-muted-foreground">{c.attachments.length} file{c.attachments.length !== 1 ? 's' : ''}</p>
-                  )}
+                  {(() => {
+                    const total = (c.attachments?.length || 0) + (serviceFileCounts[c.id] || 0);
+                    return total > 0 ? (
+                      <p className="text-[10px] text-muted-foreground">{total} file{total !== 1 ? 's' : ''}</p>
+                    ) : null;
+                  })()}
+
                   <div className="flex items-center gap-1 pt-1">
                     {isAdmin && c.status === 'pending' && (
                       <>

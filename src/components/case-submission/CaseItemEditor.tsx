@@ -117,8 +117,14 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
   }, [caseRequestId, index]);
 
   const uploadServiceFiles = async (files: FileList | null) => {
-    if (!files || !caseRequestId) return;
+    if (!files) return;
+    if (!caseRequestId) {
+      toast.error('Save the draft first — service files need a saved case to attach to.');
+      return;
+    }
     setUploading(true);
+    let ok = 0;
+    let failed = 0;
     try {
       const { data: u } = await supabase.auth.getUser();
       const uid = u.user?.id;
@@ -140,16 +146,25 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
             file_type: up.mime,
             uploaded_by: uid,
           });
-          if (insErr) toast.error(`Save failed: ${file.name}`);
+          if (insErr) {
+            failed++;
+            console.error('[service attachment insert failed]', file.name, insErr);
+            toast.error(`Save failed: ${file.name} — ${insErr.message}`);
+          } else {
+            ok++;
+          }
         } catch (e: any) {
-          toast.error(`Upload failed: ${file.name}`);
+          failed++;
+          console.error('[service attachment upload failed]', file.name, e);
+          toast.error(`Upload failed: ${file.name} — ${e?.message || e?.error || 'Unknown error'}`);
         }
       }
-      toast.success('Attached to service');
+      if (ok > 0) toast.success(`${ok} file${ok === 1 ? '' : 's'} attached to service${failed ? ` · ${failed} failed` : ''}`);
     } finally {
       setUploading(false);
     }
   };
+
 
   const removeAttachment = async (a: ServiceAtt) => {
     await supabase.storage.from('case-files').remove([a.storage_path]).catch(() => {});

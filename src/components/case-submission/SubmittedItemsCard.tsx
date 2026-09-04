@@ -17,7 +17,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
 import PalmerToothGrid from '@/components/clinical/PalmerToothGrid';
+import ServiceFilesStrip from '@/components/case-submission/ServiceFilesStrip';
 import { useNavigate } from '@/lib/router-compat';
+
 
 export interface SubmittedItem {
   id: string;
@@ -40,19 +42,24 @@ interface Props {
   items: SubmittedItem[];
   patientId?: string | null;
   currency?: string;
+  /** Needed to surface per-service files (case_service_attachments) */
+  caseRequestId?: string | null;
 }
 
-const SubmittedItemsCard: React.FC<Props> = ({ items, patientId, currency = 'USD' }) => {
+const SubmittedItemsCard: React.FC<Props> = ({ items, patientId, currency = 'USD', caseRequestId }) => {
+
   const navigate = useNavigate();
   if (!items || items.length === 0) {
     return (
       <Card>
         <CardHeader className="pb-3"><CardTitle className="text-sm">Services & Parameters</CardTitle></CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           <p className="text-xs text-muted-foreground italic">
             No structured services on this case (legacy entry — open in editor for details).
           </p>
+          <ServiceFilesStrip caseRequestId={caseRequestId} serviceIndex={0} />
         </CardContent>
+
       </Card>
     );
   }
@@ -143,11 +150,14 @@ const SubmittedItemsCard: React.FC<Props> = ({ items, patientId, currency = 'USD
                   </div>
                 )}
 
+                <ServiceFilesStrip caseRequestId={caseRequestId} serviceIndex={idx} />
+
                 {teeth.size === 0 && paramEntries.length === 0 && !it.notes && (
                   <p className="text-[11px] text-muted-foreground italic">
                     No additional parameters captured for this service.
                   </p>
                 )}
+
               </CardContent>
             </Card>
           );
