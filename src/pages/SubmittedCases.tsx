@@ -356,7 +356,11 @@ export default function SubmittedCases() {
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
                       {c.request_type} • {formatDate(c.created_at)}
-                      {c.attachments && c.attachments.length > 0 && ` • ${c.attachments.length} files`}
+                      {(() => {
+                        const total = (c.attachments?.length || 0) + (serviceFileCounts[c.id] || 0);
+                        return total > 0 ? ` • ${total} file${total !== 1 ? 's' : ''}` : null;
+                      })()}
+
                     </div>
                     {(c as any).patient_id && (
                       <div className="mt-1">
