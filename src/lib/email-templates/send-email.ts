@@ -6,13 +6,8 @@ import { TEMPLATES } from './registry'
 // Server-only: reads LOVABLE_API_KEY. Never import from client components.
 
 // Configuration baked in at scaffold time
-const SITE_NAME = "snaponbraces"
-// SENDER_DOMAIN is the verified sender subdomain FQDN (e.g., "notify.example.com").
-// It MUST match the subdomain delegated to Lovable's nameservers. NEVER use the root domain.
-const SENDER_DOMAIN = "inkd.snaponbraces.com"
-// FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
-// Can be the root domain when display_from_root is enabled — this is cosmetic only.
-const FROM_DOMAIN = "inkd.snaponbraces.com"
+// Brand + sender configuration lives in one place (env-overridable).
+export { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS } from './brand'
 
 export type SendTemplateEmailResult =
   | { sent: true }
