@@ -157,7 +157,11 @@ const handlers: Record<
    * scope is missing for events that need it.
    */
   async notify_role(sb, ev, reaction) {
-    const cfg = (reaction.config || {}) as { roles?: string[]; title?: string; body?: string };
+    const cfg = (reaction.config || {}) as {
+      roles?: string[]; title?: string; body?: string;
+      notify_assigned?: boolean; notify_submitter?: boolean;
+      self_title?: string; self_body?: string;
+    };
     const roles = cfg.roles && cfg.roles.length ? cfg.roles : defaultRolesForEvent(ev.event_type);
     if (!roles.length) return { ok: false, error: "no roles configured", skip: true };
 
@@ -593,6 +597,52 @@ async function fanoutEmail(
  * whatever the per-event branch produced. Some branches read cfg.title/cfg.body
  * raw, which used to leak literal "{{patient_name}}" into notifications.
  */
+/** Renders a `{{placeholder}}` string against the event payload. */
+function renderTemplate(tpl: string, ev: DomainEvent): string {
+  return interpolate(tpl, (ev.payload || {}) as Record<string, unknown>);
+}
+
+/**
+ * assignedStaffFor — users assigned to the clinic / doctor / lab behind this
+ * event. The identity links live on `case_requests` for pre-project events and
+ * on `patients` once the project exists, so both are resolved.
+ */
+async function assignedStaffFor(sb: Sb, ev: DomainEvent): Promise<string[]> {
+  const entityIds = new Set<string>();
+  const p = (ev.payload || {}) as Record<string, unknown>;
+  for (const key of ["clinic_id", "doctor_id", "lab_id"]) {
+    const v = p[key];
+    if (typeof v === "string" && v) entityIds.add(v);
+  }
+  if (ev.aggregate_type === "case_request" && ev.aggregate_id) {
+    const { data } = await sb
+      .from("case_requests")
+      .select("clinic_id, doctor_id, lab_id")
+      .eq("id", ev.aggregate_id)
+      .maybeSingle();
+    for (const v of Object.values((data ?? {}) as Record<string, string | null>)) {
+      if (v) entityIds.add(v);
+    }
+  }
+  if (ev.patient_id) {
+    const { data } = await sb
+      .from("patients")
+      .select("clinic_id, doctor_id, lab_id")
+      .eq("id", ev.patient_id)
+      .maybeSingle();
+    for (const v of Object.values((data ?? {}) as Record<string, string | null>)) {
+      if (v) entityIds.add(v);
+    }
+  }
+  if (entityIds.size === 0) return [];
+  const { data: rows } = await sb
+    .from("user_assignments")
+    .select("user_id")
+    .in("assignment_entity_id", Array.from(entityIds))
+    .limit(200);
+  return Array.from(new Set<string>((rows ?? []).map((r: { user_id: string }) => r.user_id)));
+}
+
 function renderTitleBody(
   ev: DomainEvent,
   cfg: Record<string, unknown>,
