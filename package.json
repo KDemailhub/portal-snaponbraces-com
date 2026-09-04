@@ -7,7 +7,7 @@
     "dev": "vite dev",
     "build": "node scripts/lint-uncapped-queries.mjs && node scripts/lint-schema-drift.mjs && node scripts/lint-offline-cache.mjs && vite build && node scripts/lint-service-worker.mjs && node scripts/lint-notification-links.mjs",
     "build:dev": "vite build --mode development",
-    "lint": "eslint . && node scripts/lint-uncapped-queries.mjs && node scripts/lint-soft-delete.mjs && node scripts/lint-schema-drift.mjs && node scripts/lint-service-worker.mjs",
+    "lint": "eslint . && node scripts/lint-uncapped-queries.mjs && node scripts/lint-soft-delete.mjs && node scripts/lint-schema-drift.mjs && node scripts/lint-service-worker.mjs && node scripts/lint-notification-links.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
