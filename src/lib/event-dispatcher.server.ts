@@ -28,6 +28,7 @@ interface DomainEvent {
   aggregate_type: string;
   aggregate_id: string;
   patient_id: string | null;
+  actor_id: string | null;
   payload: Record<string, unknown>;
   attempts: number;
   depth: number;
