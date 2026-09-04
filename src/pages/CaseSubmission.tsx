@@ -54,6 +54,7 @@ import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide
 import { undoToast } from '@/lib/undo-toast';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import CancelExitButton from '@/components/CancelExitButton';
+import DownloadAllButton from '@/components/case-submission/DownloadAllButton';
 
 const normalizePresetForCaseRequest = (preset: any): Preset => ({
   ...preset,
@@ -1051,7 +1052,10 @@ export default function CaseSubmission() {
           {/* Attachments */}
           {allAttachments.length > 0 && (
             <Card>
-              <CardHeader className="pb-3"><CardTitle className="text-sm">Attachments ({allAttachments.length})</CardTitle></CardHeader>
+              <CardHeader className="pb-3 flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-sm">Attachments ({allAttachments.length})</CardTitle>
+                <DownloadAllButton files={allAttachments as any} zipName={`${caseData.patient_name || 'case'}-attachments`} />
+              </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {allAttachments.map((file, i) => (
