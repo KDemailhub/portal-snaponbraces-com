@@ -165,18 +165,46 @@ const handlers: Record<
       .from("user_roles")
       .select("user_id")
       .in("role", roles);
-    const userIds = Array.from(new Set<string>((roleRows ?? []).map((r: { user_id: string }) => r.user_id)));
+    const roleUsers = new Set<string>((roleRows ?? []).map((r: { user_id: string }) => r.user_id));
 
-    if (userIds.length) {
-      const { title, body, link } = renderTitleBody(ev, cfg);
-      const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+    // Staff assigned to the clinic / doctor / lab behind this event. Role
+    // fan-out alone misses them whenever they hold none of the configured roles.
+    const assigned = cfg.notify_assigned === false ? [] : await assignedStaffFor(sb, ev);
+
+    // The person whose action raised the event: a submitter should see their own
+    // submission confirmed in-app, not only in their mailbox.
+    const submitter = cfg.notify_submitter === false
+      ? null
+      : (ev.actor_id || (typeof (ev.payload || {}).user_id === "string" ? ((ev.payload as Record<string, string>).user_id) : null));
+
+    const others = new Set<string>([...roleUsers, ...assigned]);
+    if (submitter) others.delete(submitter);
+
+    const { title, body, link } = renderTitleBody(ev, cfg);
+    const rows: Array<Record<string, unknown>> = Array.from(others).map((uid) => ({
+      user_id: uid, title, body, link, is_read: false,
+    }));
+    if (submitter) {
+      rows.push({
+        user_id: submitter,
+        title: typeof cfg.self_title === "string" ? cfg.self_title : title,
+        body: typeof cfg.self_body === "string" ? renderTemplate(cfg.self_body, ev) : body,
+        link,
+        is_read: false,
+      });
+    }
+    if (rows.length) {
       const { error } = await sb.from("notifications").insert(rows);
       if (error) return { ok: false, error: error.message };
     }
+    const userIds = rows.map((r) => r.user_id as string);
     // Email leg: role recipients + any external address the reaction opts into.
     const email = await fanoutEmail(sb, ev, cfg as Record<string, unknown>, userIds);
     if (!userIds.length && !email) return { ok: true, result: { skipped: "no_users" } };
-    return { ok: true, result: { notified: userIds.length, email } };
+    return {
+      ok: true,
+      result: { notified: userIds.length, assigned: assigned.length, submitter: submitter ? 1 : 0, email },
+    };
   },
 
 
