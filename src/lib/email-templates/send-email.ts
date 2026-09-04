@@ -6,8 +6,27 @@ import { TEMPLATES } from './registry'
 // Server-only: reads LOVABLE_API_KEY. Never import from client components.
 
 // Brand + sender configuration lives in one place (env-overridable): ./brand
-import { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS, SUPPORT_EMAIL } from './brand'
-export { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS, SUPPORT_EMAIL }
+import { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS, SUPPORT_EMAIL, SITE_URL } from './brand'
+import { absoluteLink } from '../notification-links'
+export { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS, SUPPORT_EMAIL, SITE_URL }
+
+/**
+ * Email clients cannot resolve a relative path such as `/patient/123`, so every
+ * link-shaped field is rewritten to an absolute URL on the configured site
+ * before the template renders. Already-absolute and mailto: values pass through.
+ */
+const LINK_FIELDS = /(^|_)(link|url)$/i
+
+export function absolutiseLinks(data: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = { ...data }
+  for (const [key, value] of Object.entries(out)) {
+    if (typeof value !== 'string' || !value) continue
+    if (!LINK_FIELDS.test(key)) continue
+    if (/^(https?:|mailto:|tel:)/i.test(value)) continue
+    out[key] = absoluteLink(value, SITE_URL)
+  }
+  return out
+}
 
 export type SendTemplateEmailResult =
   | { sent: true }
