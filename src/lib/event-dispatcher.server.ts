@@ -291,7 +291,9 @@ const handlers: Record<
       user_id: targetId, title, body, link, is_read: false,
     });
     if (error) return { ok: false, error: error.message };
-    return { ok: true, result: { notified: 1, user_id: targetId } };
+    const email = await fanoutEmail(sb, ev, cfg as Record<string, unknown>, [targetId]);
+    return { ok: true, result: { notified: 1, user_id: targetId, email } };
+
   },
 
   /**
