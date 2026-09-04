@@ -27,7 +27,7 @@ or rebranding for a new clinic.
 ## 3. Email infrastructure
 
 - [ ] Confirm the new app-email sending domain (previously
-      `info.inkd.snaponbraces.com`) is verified in Lovable Cloud → Emails.
+      `inkd.snaponbraces.com`) is verified in Lovable Cloud → Emails.
       Lovable manages SPF / DKIM / DMARC automatically via NS delegation —
       see `docs/email-domain-handover.md` for the exact steps.
 - [ ] Update the sender constants at the top of

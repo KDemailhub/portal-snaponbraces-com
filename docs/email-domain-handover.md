@@ -1,9 +1,9 @@
-# Email-domain handover — info.inkd.snaponbraces.com
+# Email-domain handover — inkd.snaponbraces.com
 
 This project is currently running with **Lovable Emails** disabled (auth +
 app emails use the default Lovable templates). When the project is
 transferred to the production workspace and you want to send branded mail
-from `info.inkd.snaponbraces.com`, follow the steps below — no code change
+from `inkd.snaponbraces.com`, follow the steps below — no code change
 is required, only DNS + a one-shot scaffold.
 
 ## 1. DNS prerequisites
@@ -25,7 +25,7 @@ SendGrid in parallel; it will break verification.
 ## 2. One-shot scaffold (in the new workspace)
 
 1. Open the project in the destination workspace.
-2. In chat, ask Lovable to "set up email domain for info.inkd.snaponbraces.com".
+2. In chat, ask Lovable to "set up email domain for inkd.snaponbraces.com".
 3. Lovable will:
    - call `email_domain--setup_email_infra` (creates pgmq queues,
      `email_send_log`, `suppressed_emails`, `email_unsubscribe_tokens`,
@@ -42,8 +42,8 @@ SendGrid in parallel; it will break verification.
 ## 3. Sender addresses
 
 Default `from:` after scaffolding:
-- auth — `auth@info.inkd.snaponbraces.com`
-- app  — `notify@info.inkd.snaponbraces.com`
+- auth — `auth@inkd.snaponbraces.com`
+- app  — `notify@inkd.snaponbraces.com`
 - replies — `support@inkd.snaponbraces.com`
 
 To change them, edit the scaffolded constant blocks at the top of
