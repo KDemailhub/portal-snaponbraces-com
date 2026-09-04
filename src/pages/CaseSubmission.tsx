@@ -1024,7 +1024,7 @@ export default function CaseSubmission() {
           </Card>
 
           {/* Services & Parameters — structured per-item view */}
-          <SubmittedItemsCard items={submittedItems} patientId={caseData.patient_id} currency="USD" />
+          <SubmittedItemsCard items={submittedItems} patientId={caseData.patient_id} currency="USD" caseRequestId={caseData.id} />
 
           {/* Attachments */}
           {allAttachments.length > 0 && (

@@ -53,11 +53,13 @@ const SubmittedItemsCard: React.FC<Props> = ({ items, patientId, currency = 'USD
     return (
       <Card>
         <CardHeader className="pb-3"><CardTitle className="text-sm">Services & Parameters</CardTitle></CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           <p className="text-xs text-muted-foreground italic">
             No structured services on this case (legacy entry — open in editor for details).
           </p>
+          <ServiceFilesStrip caseRequestId={caseRequestId} serviceIndex={0} />
         </CardContent>
+
       </Card>
     );
   }
