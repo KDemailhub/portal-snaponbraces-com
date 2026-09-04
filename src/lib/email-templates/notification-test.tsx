@@ -4,7 +4,7 @@ import {
 } from '@react-email/components'
 import type { TemplateEntry } from './registry'
 
-const SITE_NAME = 'Snapon Braces Portal'
+import { SITE_NAME } from './brand'
 
 interface NotificationTestProps {
   title?: string
