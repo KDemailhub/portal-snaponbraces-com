@@ -26,7 +26,19 @@ interface Template {
   notify_actor?: boolean;
   notify_admins?: boolean;
   recipient_roles?: string[];
+  retired_at?: string | null;
+  retired_reason?: string | null;
+  superseded_by?: string | null;
 }
+
+/** Per-event activity, from public.notification_template_stats(). */
+interface EventStat {
+  event_type: string;
+  bus_events: number;
+  last_bus_event: string | null;
+  active_rules: number;
+}
+
 
 const ROLE_OPTIONS: { value: string; label: string }[] = [
   { value: 'admin', label: 'Admins' },
