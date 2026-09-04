@@ -163,7 +163,7 @@ const handlers: Record<
       .from("user_roles")
       .select("user_id")
       .in("role", roles);
-    const userIds = Array.from(new Set((roleRows ?? []).map((r: { user_id: string }) => r.user_id)));
+    const userIds = Array.from(new Set<string>((roleRows ?? []).map((r: { user_id: string }) => r.user_id)));
 
     if (userIds.length) {
       const { title, body, link } = renderTitleBody(ev, cfg);
