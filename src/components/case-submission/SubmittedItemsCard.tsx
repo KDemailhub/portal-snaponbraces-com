@@ -17,7 +17,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
 import PalmerToothGrid from '@/components/clinical/PalmerToothGrid';
+import ServiceFilesStrip from '@/components/case-submission/ServiceFilesStrip';
 import { useNavigate } from '@/lib/router-compat';
+
 
 export interface SubmittedItem {
   id: string;
@@ -146,11 +148,14 @@ const SubmittedItemsCard: React.FC<Props> = ({ items, patientId, currency = 'USD
                   </div>
                 )}
 
+                <ServiceFilesStrip caseRequestId={caseRequestId} serviceIndex={idx} />
+
                 {teeth.size === 0 && paramEntries.length === 0 && !it.notes && (
                   <p className="text-[11px] text-muted-foreground italic">
                     No additional parameters captured for this service.
                   </p>
                 )}
+
               </CardContent>
             </Card>
           );
