@@ -21,7 +21,6 @@ export type LinkTargetKind =
   | "project"
   | "case_request"
   | "plan"
-  | "phase"
   | "invoice"
   | "estimate"
   | "receipt"
@@ -29,8 +28,7 @@ export type LinkTargetKind =
   | "work_order"
   | "appointment"
   | "shipment"
-  | "device_lot"
-  | "vendor_order"
+  | "production"
   | "team"
   | "inbox"
   | "messages"
@@ -50,6 +48,8 @@ const SECTIONS: Record<string, string> = {
   expenses: "/billing/expenses",
   billing: "/billing",
   dispatch: "/dispatch",
+  production: "/production/",
+  shipment: "/dispatch",
   notifications: "/notifications",
   home: "/",
 };
@@ -59,16 +59,12 @@ const RECORDS: Partial<Record<LinkTargetKind, (id: string) => string>> = {
   project: (id) => `/patient/${id}`,
   case_request: (id) => `/case-submission/${id}`,
   plan: (id) => `/plan/${id}`,
-  phase: (id) => `/phase/${id}`,
   invoice: (id) => `/billing/${id}`,
   estimate: (id) => `/billing/estimate/${id}`,
-  receipt: (id) => `/billing/receipt/${id}`,
+  receipt: () => `/billing/receipts`,
   production_job: (id) => `/production/job/${id}`,
   work_order: (id) => `/work-order/${id}`,
-  appointment: (id) => `/appointments/${id}`,
-  shipment: (id) => `/dispatch/${id}`,
-  device_lot: (id) => `/lots/${id}`,
-  vendor_order: (id) => `/vendor-orders/${id}`,
+  appointment: (id) => `/visit/${id}`,
 };
 
 /**
@@ -92,12 +88,6 @@ export function notificationLink(kind: LinkTargetKind, id?: string | null): stri
       return "/production";
     case "appointment":
       return "/appointments";
-    case "shipment":
-      return "/dispatch";
-    case "device_lot":
-      return "/lots";
-    case "vendor_order":
-      return "/vendor-orders";
     default:
       return "/";
   }
