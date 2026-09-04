@@ -515,10 +515,25 @@ async function fanoutEmail(
   return { emailed, failed };
 }
 
+/**
+ * renderTitleBody — always interpolates {{placeholders}} from the event payload,
+ * whatever the per-event branch produced. Some branches read cfg.title/cfg.body
+ * raw, which used to leak literal "{{patient_name}}" into notifications.
+ */
 function renderTitleBody(
   ev: DomainEvent,
   cfg: Record<string, unknown>,
 ): { title: string; body: string; link: string | null } {
+  const out = renderTitleBodyRaw(ev, cfg);
+  const p = (ev.payload || {}) as Record<string, unknown>;
+  return { ...out, title: interpolate(out.title, p), body: interpolate(out.body, p) };
+}
+
+function renderTitleBodyRaw(
+  ev: DomainEvent,
+  cfg: Record<string, unknown>,
+): { title: string; body: string; link: string | null } {
+
   const p = (ev.payload || {}) as Record<string, unknown>;
   const link = ev.patient_id ? `/patient/${ev.patient_id}` : null;
   const billingLink = ev.aggregate_id ? `/billing/${ev.aggregate_id}` : "/billing";
