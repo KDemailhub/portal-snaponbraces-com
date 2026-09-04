@@ -17,6 +17,7 @@
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
+import { notificationLink } from '@/lib/notification-links';
 
 
 const BATCH = 50;
@@ -662,13 +663,13 @@ function renderTitleBodyRaw(
       return {
         title: (cfg.title as string) || "Case request submitted",
         body: (cfg.body as string) || `${p.patient_name || "A new case"} was submitted for review.`,
-        link: ev.aggregate_id ? `/case-submission?focus=${ev.aggregate_id}` : "/cases",
+        link: notificationLink("case_request", ev.aggregate_id),
       };
     case "case_request.converted":
       return {
         title: (cfg.title as string) || "Case request converted",
         body: (cfg.body as string) || `${p.patient_name || "Case"} has been converted into a project.`,
-        link: p.patient_id ? `/patient/${p.patient_id}` : (ev.aggregate_id ? `/case-submission?focus=${ev.aggregate_id}` : "/cases"),
+        link: p.patient_id ? notificationLink("project", String(p.patient_id)) : notificationLink("case_request", ev.aggregate_id),
       };
     case "shipment.created":
       return {
