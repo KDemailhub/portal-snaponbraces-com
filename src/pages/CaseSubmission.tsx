@@ -54,6 +54,7 @@ import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide
 import { undoToast } from '@/lib/undo-toast';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import CancelExitButton from '@/components/CancelExitButton';
+import DownloadAllButton from '@/components/case-submission/DownloadAllButton';
 
 const normalizePresetForCaseRequest = (preset: any): Preset => ({
   ...preset,
