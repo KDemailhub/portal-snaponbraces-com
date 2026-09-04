@@ -40,9 +40,12 @@ interface Props {
   items: SubmittedItem[];
   patientId?: string | null;
   currency?: string;
+  /** Needed to surface per-service files (case_service_attachments) */
+  caseRequestId?: string | null;
 }
 
-const SubmittedItemsCard: React.FC<Props> = ({ items, patientId, currency = 'USD' }) => {
+const SubmittedItemsCard: React.FC<Props> = ({ items, patientId, currency = 'USD', caseRequestId }) => {
+
   const navigate = useNavigate();
   if (!items || items.length === 0) {
     return (
