@@ -34,7 +34,7 @@ export const template = {
   component: Email,
   subject: 'Your Snapon Braces account is ready',
   displayName: 'Signup approved',
-  previewData: { applicant_name: 'Priya', role: 'doctor', action_link: 'https://portal.snaponbraces.in/reset-password' },
+  previewData: { applicant_name: 'Priya', role: 'doctor', action_link: 'https://inkd.snaponbraces.com/reset-password' },
 } satisfies TemplateEntry
 
 const main = { backgroundColor: '#ffffff', fontFamily: "'DM Sans', Arial, sans-serif" }
