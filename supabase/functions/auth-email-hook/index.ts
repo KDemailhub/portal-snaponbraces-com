@@ -36,10 +36,10 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = "Snap-on Braces Portal"
-const ROOT_DOMAIN = "inkd.snaponbraces.com"
-const SENDER_DOMAIN = "inkd.snaponbraces.com"
-const FROM_ADDRESS = `${SITE_NAME} <notify@${SENDER_DOMAIN}>`
+const SITE_NAME = Deno.env.get("EMAIL_SITE_NAME") ?? "Snaponbraces"
+const ROOT_DOMAIN = Deno.env.get("EMAIL_FROM_DOMAIN") ?? "inkd.snaponbraces.com"
+const SENDER_DOMAIN = Deno.env.get("EMAIL_SENDER_DOMAIN") ?? "inkd.snaponbraces.com"
+const FROM_ADDRESS = `${SITE_NAME} <noreply@${SENDER_DOMAIN}>`
 
 // Sample data for preview mode ONLY (not used in actual email sending).
 // URLs are baked in at scaffold time from the project's real data.
