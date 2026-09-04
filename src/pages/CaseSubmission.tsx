@@ -332,8 +332,21 @@ export default function CaseSubmission() {
                     } as CaseItemDraft;
                 draft.qty = Number(it.qty) || draft.qty;
                 draft.rate = Number(it.rate) || draft.rate;
+                // Restore the richer fields the autosave mirror now carries.
+                if (it.item_code) draft.itemCode = it.item_code;
+                if (it.unit) draft.unit = it.unit;
+                if (it.arch_scope) draft.archScope = it.arch_scope;
+                if (Array.isArray(it.tooth_selection) && it.tooth_selection.length > 0) {
+                  draft.toothSelection = it.tooth_selection.map(String);
+                }
+                if (it.parameters && typeof it.parameters === 'object' && Object.keys(it.parameters).length > 0) {
+                  draft.parameters = { ...(draft.parameters || {}), ...it.parameters };
+                }
+                if (it.notes) draft.notes = it.notes;
+                if (typeof it.sort_order === 'number') draft.sortOrder = it.sort_order;
                 if (savedWorkOrderForms?.[draft.id]) draft.parameters = savedWorkOrderForms[draft.id];
                 return draft;
+
               });
             }
             if (data.request_type) {
