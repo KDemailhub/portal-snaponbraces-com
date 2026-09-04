@@ -164,14 +164,19 @@ const handlers: Record<
       .select("user_id")
       .in("role", roles);
     const userIds = Array.from(new Set((roleRows ?? []).map((r: { user_id: string }) => r.user_id)));
-    if (!userIds.length) return { ok: true, result: { skipped: "no_users" } };
 
-    const { title, body, link } = renderTitleBody(ev, cfg);
-    const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
-    const { error } = await sb.from("notifications").insert(rows);
-    if (error) return { ok: false, error: error.message };
-    return { ok: true, result: { notified: userIds.length } };
+    if (userIds.length) {
+      const { title, body, link } = renderTitleBody(ev, cfg);
+      const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+      const { error } = await sb.from("notifications").insert(rows);
+      if (error) return { ok: false, error: error.message };
+    }
+    // Email leg: role recipients + any external address the reaction opts into.
+    const email = await fanoutEmail(sb, ev, cfg as Record<string, unknown>, userIds);
+    if (!userIds.length && !email) return { ok: true, result: { skipped: "no_users" } };
+    return { ok: true, result: { notified: userIds.length, email } };
   },
+
 
   /**
    * notify_billing_stakeholders — invoice/receipt notifications for users who
