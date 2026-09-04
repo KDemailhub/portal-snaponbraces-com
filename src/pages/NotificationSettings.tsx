@@ -249,12 +249,36 @@ export default function NotificationSettings() {
   const [testEmailTarget, setTestEmailTarget] = useState('');
   const [sendingTest, setSendingTest] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [stats, setStats] = useState<Record<string, EventStat>>({});
 
   useEffect(() => {
     supabase.from('notification_templates').select('*').order('event_type').then(({ data }) => {
       setTemplates(((data || []) as Template[]).map((t) => ({ ...t, recipient_roles: asRoles(t.recipient_roles) })));
     });
+    supabase.rpc('notification_template_stats').then(({ data }) => {
+      const rows = (data || []) as EventStat[];
+      setStats(Object.fromEntries(rows.map((r) => [r.event_type, r])));
+    });
   }, []);
+
+  /** Retire, never delete — wording is kept for when the event is wired. */
+  const retireTemplate = async (id: string, reason: string) => {
+    const patch = { retired_at: new Date().toISOString(), retired_reason: reason };
+    const { error } = await supabase.from('notification_templates').update(patch).eq('id', id);
+    if (error) { toast.error('Could not retire this template'); return; }
+    setTemplates(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t));
+    toast.success('Template retired — wording kept');
+  };
+
+  const restoreTemplate = async (id: string) => {
+    const patch = { retired_at: null, retired_reason: null };
+    const { error } = await supabase.from('notification_templates').update(patch).eq('id', id);
+    if (error) { toast.error('Could not restore this template'); return; }
+    setTemplates(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t));
+    toast.success('Template back in use');
+  };
 
   const seedDefaultTemplates = async () => {
     setSeeding(true);
@@ -451,9 +475,6 @@ export default function NotificationSettings() {
               <Textarea value={newTemplate.body_template} onChange={e => setNewTemplate(p => ({ ...p, body_template: e.target.value }))} rows={2} className="text-xs" />
             </div>
             <Button onClick={addTemplate} size="sm" className="gap-1"><Plus className="w-3 h-3" /> Add</Button>
-            <Button onClick={seedDefaultTemplates} size="sm" variant="outline" disabled={seeding} className="gap-1 ml-2">
-              {seeding ? 'Seeding...' : '🌱 Seed All Defaults'}
-            </Button>
           </CardContent>
         </Card>
 
