@@ -498,10 +498,19 @@ export default function CaseSubmission() {
     lab_name: formData.lab_name,
     attachments: existingAttachments,
     patient_id: selectedPatientId,
-    // Legacy mirror for back-compat readers
-    request_items: items.map(it => ({
+    // Legacy mirror for back-compat readers — carries the FULL item shape so an
+    // autosaved draft (which does not write case_request_items) reopens intact.
+    request_items: items.map((it, idx) => ({
       request_type: it.name, qty: it.qty, rate: it.rate, preset_id: it.presetId,
+      item_code: it.itemCode || null,
+      unit: it.unit || null,
+      arch_scope: it.archScope || null,
+      tooth_selection: it.toothSelection || [],
+      parameters: it.parameters || {},
+      notes: it.notes || '',
+      sort_order: it.sortOrder ?? idx,
     })),
+
     dynamic_data: {
       ...(Object.keys(toothParamMap).length > 0
         ? { tooth_param_map: toothParamMap }
