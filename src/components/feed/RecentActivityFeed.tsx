@@ -18,6 +18,7 @@ import {
   Factory, Truck, Wallet, ClipboardCheck, AlertTriangle, type LucideIcon,
 } from 'lucide-react';
 import RelationalChip from '@/components/RelationalChip';
+import { notificationLink } from '@/lib/notification-links';
 
 interface Row {
   id: string;
@@ -57,7 +58,7 @@ function meta(ev: Row): { module: PermModule | null; icon: LucideIcon; title: st
   if (t.startsWith('case_request.')) {
     const verb = t === 'case_request.converted' ? 'converted to project' : 'submitted';
     return { module: 'clinical', icon: FileText, title: `Case ${verb} — ${patientName}`,
-             link: t === 'case_request.converted' ? patientLink : `/submitted-cases?focus=${ev.aggregate_id ?? ''}`,
+             link: t === 'case_request.converted' ? patientLink : notificationLink('case_request', ev.aggregate_id),
              chip: projectChip };
   }
   if (t === 'treatment_plan_option.executed' || t === 'plan_finalized' || t === 'plan.published') {
@@ -79,13 +80,13 @@ function meta(ev: Row): { module: PermModule | null; icon: LucideIcon; title: st
   if (t.startsWith('appointment')) {
     const verb = t.includes('rescheduled') ? 'rescheduled' : t.includes('requested') ? 'requested' : 'scheduled';
     return { module: 'appointments', icon: CalendarDays, title: `Appointment ${verb} — ${patientName}`,
-             link: ev.aggregate_id ? `/appointments?focus=${ev.aggregate_id}` : '/appointments',
+             link: notificationLink('appointment', ev.aggregate_id),
              chip: projectChip };
   }
   if (t.startsWith('job.') || t === 'stage_backward') {
     const stage = (p.new_stage as string) || (p.stage as string) || '';
     return { module: 'production', icon: Factory, title: `Production: ${stage || 'stage changed'} — ${patientName}`,
-             link: ev.aggregate_id ? `/production?focus=${ev.aggregate_id}` : '/production',
+             link: notificationLink('production_job', ev.aggregate_id),
              chip: projectChip };
   }
   if (t.startsWith('shipment')) {

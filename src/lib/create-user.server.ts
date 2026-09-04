@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
+import { notificationLink } from '@/lib/notification-links';
 
 const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer', 'receptionist', 'patient'] as const;
 
@@ -123,7 +124,7 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
         user_id: a.user_id,
         title: 'New user created',
         body: `${display_name || email} was added as ${effectiveRole}.`,
-        link: '/admin/team',
+        link: notificationLink('team'),
         is_read: false,
       });
     }

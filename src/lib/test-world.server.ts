@@ -250,7 +250,7 @@ export async function seedTestWorld(admin: any, actorId: string) {
   await ensure(admin, counts, 'tasks', { patient_id: pA.id, title: 'TEST task — chase records' }, { description: 'TEST DATA', assigned_to: authUsers['coordinator'], due_date: day(2), status: 'pending', created_by: actorId });
   await ensure(admin, counts, 'tasks', { patient_id: pB.id, title: 'TEST task — confirm delivery date' }, { description: 'TEST DATA', assigned_to: authUsers['dispatch'], due_date: day(6), status: 'pending', created_by: actorId });
   await ensure(admin, counts, 'communications', { subject: 'TEST thread — case discussion' }, { sender_id: authUsers['doctor'], sender_name: 'ZZ TEST Dr. Doctor', content: 'TEST DATA — seeded message on the test project.', message: 'TEST DATA — seeded message on the test project.', type: 'message', related_type: 'patient', related_id: pA.id, case_id: pA.id, recipient_ids: [authUsers['coordinator']] });
-  await ensure(admin, counts, 'notifications', { user_id: authUsers['coordinator'], title: 'TEST notification — review the test project' }, { body: 'TEST DATA — seeded notification.', link: `/patients/${pA.id}`, is_read: false });
+  await ensure(admin, counts, 'notifications', { user_id: authUsers['coordinator'], title: 'TEST notification — review the test project' }, { body: 'TEST DATA — seeded notification.', link: `/patient/${pA.id}`, is_read: false });
   await ensure(admin, counts, 'quick_captures', { user_id: authUsers['doctor'], body_text: 'TEST quick capture — check 26 next visit' }, { teeth: ['26'], suggested_patient_id: pA.id, status: 'open', labels: ['TEST'], event_name: 'TEST capture' });
 
   /* ---------- 15. assets ---------- */

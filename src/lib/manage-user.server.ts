@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
+import { notificationLink } from '@/lib/notification-links';
 
 const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer'];
 
@@ -110,7 +111,7 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
             user_id: a.user_id,
             title: 'User role changed',
             body: `${target?.display_name || target?.email || user_id} is now ${new_role}.`,
-            link: '/admin/team',
+            link: notificationLink('team'),
             is_read: false,
           });
         }

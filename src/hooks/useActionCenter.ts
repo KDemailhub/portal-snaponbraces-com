@@ -252,7 +252,7 @@ export function useActionCenter(tab: ActionTab) {
           title: 'Quick capture pending',
           subtitle: (c.body_text || (c.labels || []).join(', ') || 'Untitled').slice(0, 80),
           createdAt: c.created_at,
-          link: '/inbox?tab=captures',
+          link: '/inbox?view=captures',
           entityId: c.id,
           entityType: 'quick_capture',
           permission: { module: 'clinical', action: 'create' },
