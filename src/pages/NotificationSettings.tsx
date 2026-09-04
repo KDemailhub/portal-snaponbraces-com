@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { Plus, Trash2, Save, Send, Info } from 'lucide-react';
+import { Plus, Trash2, Save, Send, Info, Search, Archive, RotateCcw } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 interface Template {
@@ -374,6 +374,46 @@ export default function NotificationSettings() {
 
   const getPlaceholdersForType = (eventType: string) => PLACEHOLDER_MAP[eventType] || [];
 
+  const statFor = (eventType: string) => stats[eventType];
+  const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
+
+  /** A template "cannot fire" when nothing listens for its event and the app
+   *  has no direct send path for it. */
+  const cannotFire = (t: Template) => {
+    const st = statFor(t.event_type);
+    const source = EVENT_SOURCE[t.event_type];
+    if (source === 'direct') return false;
+    return (st?.active_rules ?? 0) === 0;
+  };
+
+  const visibleTemplates = templates.filter((t) => {
+    const q = search.trim().toLowerCase();
+    if (q && !`${t.event_type} ${t.title_template} ${t.body_template}`.toLowerCase().includes(q)) return false;
+    const st = statFor(t.event_type);
+    const retired = Boolean(t.retired_at);
+    if (filter === 'retired') return retired;
+    if (retired) return false;
+    if (filter === 'has_rule') return (st?.active_rules ?? 0) > 0;
+    if (filter === 'cannot_fire') return cannotFire(t);
+    if (filter === 'never_fired') return (st?.bus_events ?? 0) === 0;
+    if (filter === 'fired_recently') {
+      return Boolean(st?.last_bus_event) && Date.now() - new Date(st!.last_bus_event!).getTime() < THIRTY_DAYS;
+    }
+    return true;
+  });
+
+  const fmtDate = (iso: string | null | undefined) =>
+    iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'never';
+
+  const FILTERS: { key: FilterKey; label: string }[] = [
+    { key: 'all', label: 'All in use' },
+    { key: 'has_rule', label: 'Has an active rule' },
+    { key: 'cannot_fire', label: 'Cannot fire' },
+    { key: 'never_fired', label: 'Never fired' },
+    { key: 'fired_recently', label: 'Fired in last 30 days' },
+    { key: 'retired', label: 'Retired' },
+  ];
+
   return (
     <div className="min-h-screen bg-background">
       <Header title="Notification Templates" />
@@ -407,7 +447,9 @@ export default function NotificationSettings() {
                   <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select event..." /></SelectTrigger>
                   <SelectContent>
                     {EVENT_TYPES.map(et => (
-                      <SelectItem key={et.value} value={et.value}>{et.label}</SelectItem>
+                      <SelectItem key={et.value} value={et.value}>
+                        {et.label}{et.source === 'missing' ? ' — not wired yet' : ''}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -436,8 +478,39 @@ export default function NotificationSettings() {
           </CardContent>
         </Card>
 
+        {/* Search + filters — the list is long, so it has to be findable. */}
+        <Card>
+          <CardContent className="p-3 space-y-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-2 top-2.5 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search by event name, title or message text..."
+                className="h-8 text-xs pl-7"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {FILTERS.map(f => (
+                <Button
+                  key={f.key}
+                  size="sm"
+                  variant={filter === f.key ? 'default' : 'outline'}
+                  className="h-6 text-[10px] px-2"
+                  onClick={() => setFilter(f.key)}
+                >
+                  {f.label}
+                </Button>
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Showing {visibleTemplates.length} of {templates.length} templates
+            </p>
+          </CardContent>
+        </Card>
+
         {/* Existing Templates */}
-        {templates.map(t => {
+        {visibleTemplates.map(t => {
           const draft = editDrafts[t.id] || {};
           const currentTitle = draft.title_template ?? t.title_template;
           const currentBody = draft.body_template ?? t.body_template;
@@ -448,11 +521,36 @@ export default function NotificationSettings() {
             <Card key={t.id}>
               <CardContent className="p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-medium">{eventLabel}</span>
                     <Badge variant="secondary" className="text-[9px]">{t.event_type}</Badge>
+                    {t.retired_at && (
+                      <Badge variant="outline" className="text-[9px] text-muted-foreground">
+                        Retired{t.superseded_by ? ` → ${t.superseded_by}` : ''}
+                      </Badge>
+                    )}
+                    {!t.retired_at && cannotFire(t) && (
+                      <Badge variant="destructive" className="text-[9px]">No rule — cannot fire</Badge>
+                    )}
+                    <span className="text-[10px] text-muted-foreground">
+                      fired {statFor(t.event_type)?.bus_events ?? 0}× · last {fmtDate(statFor(t.event_type)?.last_bus_event)}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    {t.retired_at ? (
+                      <Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => restoreTemplate(t.id)}>
+                        <RotateCcw className="w-3 h-3 mr-1" /> Restore
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-[10px]"
+                        onClick={() => retireTemplate(t.id, 'Retired from Notification Templates screen')}
+                      >
+                        <Archive className="w-3 h-3 mr-1" /> Retire
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteTemplate(t.id)}><Trash2 className="w-3 h-3" /></Button>
                   </div>
                 </div>
