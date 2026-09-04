@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { Plus, Trash2, Save, Send, Info } from 'lucide-react';
+import { Plus, Trash2, Save, Send, Info, Search, Archive, RotateCcw } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 interface Template {
@@ -26,7 +26,19 @@ interface Template {
   notify_actor?: boolean;
   notify_admins?: boolean;
   recipient_roles?: string[];
+  retired_at?: string | null;
+  retired_reason?: string | null;
+  superseded_by?: string | null;
 }
+
+/** Per-event activity, from public.notification_template_stats(). */
+interface EventStat {
+  event_type: string;
+  bus_events: number;
+  last_bus_event: string | null;
+  active_rules: number;
+}
+
 
 const ROLE_OPTIONS: { value: string; label: string }[] = [
   { value: 'admin', label: 'Admins' },
@@ -42,114 +54,194 @@ const ROLE_OPTIONS: { value: string; label: string }[] = [
   { value: 'sales', label: 'Sales' },
 ];
 
-const EVENT_TYPES = [
-  { value: 'new_case', label: 'New Case Submitted' },
-  { value: 'case_accepted', label: 'Case Accepted' },
-  { value: 'case_rejected', label: 'Case Rejected' },
-  { value: 'case_converted', label: 'Case Converted to Project' },
-  { value: 'plan_published', label: 'Plan Published' },
-  { value: 'plan_approved', label: 'Plan Approved' },
-  { value: 'plan_rejected', label: 'Plan Rejected' },
-  { value: 'plan_finalized', label: 'Plan Finalized' },
-  { value: 'plan_unfinalized', label: 'Plan Un-finalized' },
-  { value: 'invoice_created', label: 'Invoice Created' },
-  { value: 'invoice_paid', label: 'Invoice Paid' },
-  { value: 'payment_recorded', label: 'Payment Recorded' },
-  { value: 'new_remark', label: 'New Remark / Comment' },
-  { value: 'new_message', label: 'New Message' },
-  { value: 'asset_uploaded', label: 'Asset Uploaded' },
-  { value: 'user_registered', label: 'User Registered' },
-  { value: 'phase_created', label: 'Phase Created' },
-  { value: 'appointment_created', label: 'Appointment Created' },
-  { value: 'appointment_rescheduled', label: 'Appointment Rescheduled' },
-  { value: 'appointment_cancelled', label: 'Appointment Cancelled' },
-  { value: 'patient_checked_in', label: 'Patient Checked In' },
-  { value: 'finding_created', label: 'Clinical Finding Created' },
-  { value: 'procedure_started', label: 'Procedure Started' },
-  { value: 'procedure_completed', label: 'Procedure Completed' },
-  { value: 'consent_signed', label: 'Consent Signed' },
-  { value: 'entry_deleted', label: 'Entry Deleted' },
-  { value: 'entry_restored', label: 'Entry Restored' },
-  { value: 'critical_event', label: 'Critical Event (Security)' },
-  // Production lot lifecycle
-  { value: 'device_lot.created', label: 'Lot Created' },
-  { value: 'device_lot.approved', label: 'Lot Approved for Production' },
-  { value: 'device_lot.shipped', label: 'Lot Shipped' },
-  { value: 'device_lot.delivered', label: 'Lot Delivered' },
-  { value: 'device_lot.handed_over', label: 'Lot Handed Over' },
-  { value: 'device_lot.cancelled', label: 'Lot Cancelled' },
-  // Vendor / outsourced order lifecycle
-  { value: 'vendor_order.created', label: 'Vendor Order Sent' },
-  { value: 'vendor_order.acknowledged', label: 'Vendor Acknowledged' },
-  { value: 'vendor_order.shipped', label: 'Vendor Shipped' },
-  { value: 'vendor_order.received', label: 'Vendor Order Received' },
-  { value: 'vendor_order.ack_overdue', label: 'Vendor Acknowledgement Overdue' },
-  { value: 'vendor_order.eta_overdue', label: 'Vendor ETA Overdue' },
-  { value: 'vendor_order.cancelled', label: 'Vendor Order Cancelled' },
+/**
+ * Event catalogue. Only events the system can actually produce appear here —
+ * a dropdown offering events that can never fire is a trap, not an option.
+ *
+ *  source 'bus'     — recorded in domain_events by a trigger or service, then
+ *                     fanned out by the event dispatcher.
+ *  source 'direct'  — sent straight to a user by app code (no event row).
+ *  source 'missing' — the user-facing action exists but nothing emits an event
+ *                     yet, so a template here cannot fire until it is wired.
+ */
+type EventSource = 'bus' | 'direct' | 'missing';
+const EVENT_TYPES: { value: string; label: string; source: EventSource }[] = [
+  // ---- case requests / projects ----
+  { value: 'case_request.submitted', label: 'Case request submitted', source: 'bus' },
+  { value: 'case_request.converted', label: 'Case request converted to project', source: 'bus' },
+  { value: 'case_accepted', label: 'Case accepted', source: 'missing' },
+  { value: 'case_rejected', label: 'Case rejected', source: 'missing' },
+  { value: 'case_converted', label: 'Case converted (sent by app)', source: 'direct' },
+  // ---- treatment plans ----
+  { value: 'treatment_plan.approved', label: 'Treatment plan approved', source: 'bus' },
+  { value: 'treatment_plan.completed', label: 'Treatment plan completed', source: 'bus' },
+  { value: 'treatment_plan_option.executed', label: 'Plan option executed', source: 'bus' },
+  { value: 'plan.published', label: 'Plan published', source: 'missing' },
+  { value: 'plan_rejected', label: 'Plan rejected', source: 'missing' },
+  { value: 'plan_finalized', label: 'Plan finalised', source: 'direct' },
+  { value: 'plan_unfinalized', label: 'Plan un-finalised', source: 'direct' },
+  { value: 'new_remark', label: 'New remark / comment', source: 'direct' },
+  { value: 'mention', label: 'Mentioned in a comment', source: 'direct' },
+  // ---- billing ----
+  { value: 'invoice.created', label: 'Invoice created', source: 'bus' },
+  { value: 'invoice.sent', label: 'Invoice sent', source: 'bus' },
+  { value: 'invoice.updated', label: 'Invoice updated', source: 'bus' },
+  { value: 'invoice.paid', label: 'Invoice paid', source: 'bus' },
+  { value: 'invoice.credited', label: 'Credit note issued', source: 'bus' },
+  { value: 'invoice.cancelled', label: 'Invoice cancelled', source: 'bus' },
+  { value: 'invoice.overdue', label: 'Invoice overdue', source: 'bus' },
+  { value: 'receipt.recorded', label: 'Payment received', source: 'bus' },
+  { value: 'expense.recorded', label: 'Expense recorded', source: 'bus' },
+  { value: 'estimate.created', label: 'Estimate created', source: 'bus' },
+  { value: 'estimate.sent', label: 'Estimate shared with client', source: 'bus' },
+  { value: 'estimate.updated', label: 'Estimate updated', source: 'bus' },
+  { value: 'estimate.approved', label: 'Estimate approved by client', source: 'bus' },
+  { value: 'estimate.rejected', label: 'Estimate declined by client', source: 'bus' },
+  // ---- clinical ----
+  { value: 'clinical_finding.created', label: 'Clinical finding recorded', source: 'bus' },
+  { value: 'consent.signed', label: 'Consent signed', source: 'bus' },
+  { value: 'consent_signed', label: 'Consent signed (sent by app)', source: 'direct' },
+  { value: 'finding_created', label: 'Finding created (sent by app)', source: 'direct' },
+  { value: 'procedure_started', label: 'Procedure started', source: 'direct' },
+  { value: 'procedure_completed', label: 'Procedure completed', source: 'direct' },
+  { value: 'progress_photo_uploaded', label: 'Progress photo uploaded', source: 'direct' },
+  // ---- appointments & booking ----
+  { value: 'appointment.confirmed', label: 'Appointment confirmed', source: 'bus' },
+  { value: 'appointment.rescheduled', label: 'Appointment rescheduled', source: 'bus' },
+  { value: 'appointment.cancelled', label: 'Appointment cancelled', source: 'bus' },
+  { value: 'appointment.checked_in', label: 'Patient checked in', source: 'bus' },
+  { value: 'appointment.completed', label: 'Appointment completed', source: 'bus' },
+  { value: 'appointment.no_show', label: 'No-show', source: 'bus' },
+  { value: 'appointment.change_requested', label: 'Appointment change requested', source: 'bus' },
+  { value: 'booking_request.received', label: 'Booking request received', source: 'bus' },
+  { value: 'booking.approved', label: 'Booking approved', source: 'bus' },
+  { value: 'booking_link.minted', label: 'Booking link issued', source: 'bus' },
+  { value: 'booking_link.revoked', label: 'Booking link revoked', source: 'bus' },
+  { value: 'appointment_created', label: 'Appointment booked (sent by app)', source: 'direct' },
+  { value: 'appointment_rescheduled', label: 'Appointment moved (sent by app)', source: 'direct' },
+  { value: 'appointment_requested', label: 'Appointment requested (sent by app)', source: 'direct' },
+  // ---- production, dispatch, stock ----
+  { value: 'job.stage_changed', label: 'Production stage changed', source: 'bus' },
+  { value: 'production.stage_changed', label: 'Production stage changed (legacy key)', source: 'bus' },
+  { value: 'production.capacity_overload', label: 'Production capacity overload', source: 'bus' },
+  { value: 'shipment.created', label: 'Shipment created', source: 'bus' },
+  { value: 'shipment.delivered', label: 'Shipment delivered', source: 'bus' },
+  { value: 'inventory.low_stock', label: 'Low stock', source: 'bus' },
+  { value: 'aligner_lot.production_due', label: 'Aligner lot due for production', source: 'bus' },
+  { value: 'aligner_lot.production_started', label: 'Aligner lot in production', source: 'bus' },
+  { value: 'aligner_lot.acknowledged', label: 'Aligner lot receipt acknowledged', source: 'bus' },
+  { value: 'aligner_lot.handed_over', label: 'Aligner lot handed over', source: 'bus' },
+  { value: 'stage_backward', label: 'Stage moved backward (sent by app)', source: 'direct' },
+  { value: 'low_stock_alert', label: 'Low stock alert (sent by app)', source: 'direct' },
+  { value: 'aligner_team_update', label: 'Aligner team update (sent by app)', source: 'direct' },
+  // ---- organisation & people ----
+  { value: 'user.role_assigned', label: 'Role assigned', source: 'bus' },
+  { value: 'organisation.created', label: 'Organisation created', source: 'bus' },
+  { value: 'organisation.updated', label: 'Organisation updated', source: 'bus' },
+  { value: 'organisation.module_changed', label: 'Organisation module changed', source: 'bus' },
+  { value: 'module.enabled', label: 'Module enabled', source: 'bus' },
+  { value: 'module.disabled', label: 'Module disabled', source: 'bus' },
+  { value: 'critical_event', label: 'Critical security event', source: 'direct' },
+  { value: 'user_registered', label: 'User registered', source: 'missing' },
+  // ---- still to be wired ----
+  { value: 'new_message', label: 'New message', source: 'missing' },
+  { value: 'asset_uploaded', label: 'File uploaded', source: 'missing' },
+  { value: 'phase_created', label: 'Phase created', source: 'missing' },
+  { value: 'entry_deleted', label: 'Entry deleted', source: 'missing' },
+  { value: 'entry_restored', label: 'Entry restored', source: 'missing' },
 ];
 
-// Estimate lifecycle (billing share links) — editable here so wording/routing
-// for client-facing estimate outcomes is manageable without code changes.
-EVENT_TYPES.push(
-  { value: 'estimate.created', label: 'Estimate Created' },
-  { value: 'estimate.sent', label: 'Estimate Shared with Client' },
-  { value: 'estimate.approved', label: 'Estimate Approved by Client' },
-  { value: 'estimate.rejected', label: 'Estimate Declined by Client' },
-  { value: 'mention', label: 'Mentioned in a Comment' },
+const EVENT_SOURCE: Record<string, EventSource> = Object.fromEntries(
+  EVENT_TYPES.map((e) => [e.value, e.source]),
 );
 
 /** `recipient_roles` is jsonb — tolerate legacy rows that stored `{}` or null. */
+type FilterKey = 'all' | 'has_rule' | 'cannot_fire' | 'never_fired' | 'fired_recently' | 'retired';
+
 const asRoles = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
 
+/**
+ * Placeholders per event, checked against the fields the payload really carries.
+ * `patient_name` is always safe on project-scoped events — it is resolved from
+ * the project record at send time even when the payload omits it.
+ */
 const PLACEHOLDER_MAP: Record<string, string[]> = {
-  new_case: ['patient_name', 'request_type', 'user_name', 'clinic_name', 'doctor_name', 'lab_name'],
-  case_accepted: ['patient_name', 'case_status', 'user_name', 'clinic_name'],
-  case_rejected: ['patient_name', 'case_status', 'user_name', 'clinic_name'],
-  case_converted: ['patient_name', 'project_name', 'user_name', 'clinic_name'],
-  plan_published: ['patient_name', 'plan_name', 'phase_name', 'project_name', 'user_name'],
-  plan_approved: ['patient_name', 'plan_name', 'phase_name', 'user_name'],
-  plan_rejected: ['patient_name', 'plan_name', 'phase_name', 'user_name'],
+  'case_request.submitted': ['patient_name', 'request_type', 'display_id'],
+  'case_request.converted': ['patient_name', 'display_id'],
+  case_accepted: ['patient_name'],
+  case_rejected: ['patient_name'],
+  case_converted: ['patient_name', 'project_name', 'user_name'],
+  'treatment_plan.approved': ['patient_name', 'status', 'previous_status'],
+  'treatment_plan.completed': ['patient_name', 'status', 'previous_status'],
+  'treatment_plan_option.executed': ['triggered_by_procedure'],
+  'plan.published': ['patient_name', 'plan_name'],
+  plan_rejected: ['patient_name', 'plan_name'],
   plan_finalized: ['patient_name', 'plan_name'],
   plan_unfinalized: ['patient_name', 'plan_name'],
-  invoice_created: ['patient_name', 'invoice_number', 'amount', 'user_name', 'clinic_name'],
-  invoice_paid: ['patient_name', 'invoice_number', 'amount', 'user_name'],
-  payment_recorded: ['patient_name', 'invoice_number', 'amount', 'payment_method', 'user_name'],
   new_remark: ['patient_name', 'plan_name', 'remark_text', 'user_name'],
-  new_message: ['patient_name', 'message_text', 'sender_name'],
-  asset_uploaded: ['patient_name', 'file_name', 'category', 'user_name'],
-  user_registered: ['display_name', 'email', 'user_id'],
-  phase_created: ['patient_name', 'phase_name', 'user_name'],
-  appointment_created: ['patient_name', 'date', 'time', 'type'],
-  appointment_rescheduled: ['patient_name', 'date', 'time', 'old_date', 'old_time'],
-  appointment_cancelled: ['patient_name', 'date', 'time'],
-  patient_checked_in: ['patient_name', 'time', 'room'],
+  mention: ['patient_name', 'user_name', 'message_text'],
+  'invoice.created': ['patient_name', 'invoice_number', 'total', 'balance_due', 'status'],
+  'invoice.sent': ['patient_name', 'invoice_number', 'total', 'balance_due', 'status'],
+  'invoice.updated': ['patient_name', 'invoice_number', 'total', 'balance_due', 'new_status', 'previous_status'],
+  'invoice.paid': ['patient_name', 'invoice_number', 'total', 'balance_due'],
+  'invoice.credited': ['invoice_number', 'amount', 'credit_note_number', 'new_balance_due', 'reason'],
+  'invoice.cancelled': ['patient_name', 'invoice_number', 'total', 'previous_status'],
+  'invoice.overdue': ['patient_name', 'invoice_number', 'balance_due'],
+  'receipt.recorded': ['patient_name', 'invoice_number', 'amount', 'payment_method'],
+  'expense.recorded': ['amount', 'category'],
+  'estimate.created': ['patient_name', 'invoice_number'],
+  'estimate.sent': ['patient_name', 'invoice_number'],
+  'estimate.updated': ['patient_name', 'total'],
+  'estimate.approved': ['patient_name', 'note'],
+  'estimate.rejected': ['patient_name', 'note'],
+  'clinical_finding.created': ['patient_name', 'severity', 'tooth_numbers', 'icd10_codes'],
+  'consent.signed': ['patient_name', 'consent_name'],
+  consent_signed: ['patient_name', 'consent_name'],
   finding_created: ['patient_name', 'description', 'teeth'],
   procedure_started: ['patient_name', 'procedure_name'],
   procedure_completed: ['patient_name', 'procedure_name'],
-  consent_signed: ['patient_name', 'consent_name'],
+  progress_photo_uploaded: ['patient_name', 'user_name'],
+  'appointment.confirmed': ['patient_name', 'date', 'time'],
+  'appointment.rescheduled': ['patient_name', 'new_date', 'new_time', 'old_date', 'old_time'],
+  'appointment.cancelled': ['patient_name'],
+  'appointment.checked_in': ['patient_name'],
+  'appointment.completed': ['patient_name'],
+  'appointment.no_show': ['patient_name'],
+  'appointment.change_requested': ['patient_name', 'reason'],
+  'booking_request.received': ['requester_name', 'requester_phone', 'requester_email'],
+  'booking.approved': ['requester_name', 'requester_phone', 'decision_note'],
+  'booking_link.minted': ['user_name'],
+  'booking_link.revoked': ['user_name'],
+  appointment_created: ['patient_name', 'date', 'time', 'type'],
+  appointment_rescheduled: ['patient_name', 'date', 'time', 'old_date', 'old_time'],
+  appointment_requested: ['patient_name', 'date', 'time'],
+  'job.stage_changed': ['display_id', 'new_stage', 'previous_stage'],
+  'production.stage_changed': ['display_id', 'new_stage'],
+  'production.capacity_overload': ['stage', 'job_count'],
+  'shipment.created': ['patient_name', 'tracking_number', 'courier_name'],
+  'shipment.delivered': ['patient_name', 'tracking_number', 'courier_name'],
+  'inventory.low_stock': ['item_name', 'current_stock', 'min_stock'],
+  'aligner_lot.production_due': ['patient_name', 'lot_number'],
+  'aligner_lot.production_started': ['patient_name', 'lot_number'],
+  'aligner_lot.acknowledged': ['patient_name', 'lot_number'],
+  'aligner_lot.handed_over': ['patient_name', 'lot_number'],
+  stage_backward: ['display_id', 'new_stage', 'user_name'],
+  low_stock_alert: ['item_name', 'current_stock', 'min_stock'],
+  aligner_team_update: ['patient_name', 'user_name'],
+  'user.role_assigned': ['role', 'previous_role'],
+  'organisation.created': ['name'],
+  'organisation.updated': ['name'],
+  'organisation.module_changed': ['name', 'module'],
+  'module.enabled': ['module'],
+  'module.disabled': ['module'],
+  critical_event: ['action', 'user_name', 'target_type', 'target_name', 'details'],
+  user_registered: ['display_name', 'email'],
+  new_message: ['patient_name', 'message_text', 'sender_name'],
+  asset_uploaded: ['patient_name', 'file_name', 'category', 'user_name'],
+  phase_created: ['patient_name', 'phase_name', 'user_name'],
   entry_deleted: ['entity_type', 'entity_name', 'user_name'],
   entry_restored: ['entity_type', 'entity_name', 'user_name'],
-  critical_event: ['action', 'user_name', 'target_type', 'target_name', 'details'],
-  'device_lot.created': ['patient_name', 'device_type', 'quantity', 'user_name'],
-  'device_lot.approved': ['patient_name', 'device_type', 'user_name'],
-  'device_lot.shipped': ['patient_name', 'device_type', 'tracking_number', 'carrier'],
-  'device_lot.delivered': ['patient_name', 'device_type'],
-  'device_lot.handed_over': ['patient_name', 'device_type', 'user_name'],
-  'device_lot.cancelled': ['patient_name', 'device_type', 'reason', 'user_name'],
-  'vendor_order.created': ['patient_name', 'vendor_name', 'device_type', 'expected_arrival_date'],
-  'vendor_order.acknowledged': ['patient_name', 'vendor_name', 'device_type'],
-  'vendor_order.shipped': ['patient_name', 'vendor_name', 'tracking_number', 'carrier'],
-  'vendor_order.received': ['patient_name', 'vendor_name', 'device_type'],
-  'vendor_order.ack_overdue': ['patient_name', 'vendor_name', 'hours_overdue'],
-  'vendor_order.eta_overdue': ['patient_name', 'vendor_name', 'days_overdue'],
-  'vendor_order.cancelled': ['patient_name', 'vendor_name', 'reason'],
 };
-
-PLACEHOLDER_MAP['estimate.created'] = ['patient_name', 'invoice_number', 'user_name'];
-PLACEHOLDER_MAP['estimate.sent'] = ['patient_name', 'invoice_number', 'user_name'];
-PLACEHOLDER_MAP['estimate.approved'] = ['patient_name', 'invoice_number', 'note'];
-PLACEHOLDER_MAP['estimate.rejected'] = ['patient_name', 'invoice_number', 'note'];
-PLACEHOLDER_MAP['mention'] = ['patient_name', 'user_name', 'message_text'];
 
 export default function NotificationSettings() {
   const sendTransactionalEmailFn = useServerFn(sendTransactionalEmail);
@@ -158,57 +250,37 @@ export default function NotificationSettings() {
   const [editDrafts, setEditDrafts] = useState<Record<string, Partial<Template>>>({});
   const [testEmailTarget, setTestEmailTarget] = useState('');
   const [sendingTest, setSendingTest] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [stats, setStats] = useState<Record<string, EventStat>>({});
 
   useEffect(() => {
     supabase.from('notification_templates').select('*').order('event_type').then(({ data }) => {
       setTemplates(((data || []) as Template[]).map((t) => ({ ...t, recipient_roles: asRoles(t.recipient_roles) })));
     });
+    supabase.rpc('notification_template_stats').then(({ data }) => {
+      const rows = (data || []) as EventStat[];
+      setStats(Object.fromEntries(rows.map((r) => [r.event_type, r])));
+    });
   }, []);
 
-  const seedDefaultTemplates = async () => {
-    setSeeding(true);
-    try {
-      const defaults: Omit<Template, 'id'>[] = [
-        { event_type: 'new_case', title_template: 'New Case: {{patient_name}}', body_template: 'A new {{request_type}} case has been submitted by {{user_name}} for {{patient_name}} from {{clinic_name}}.', is_email_enabled: true },
-        { event_type: 'case_accepted', title_template: 'Case Accepted: {{patient_name}}', body_template: 'The case for {{patient_name}} has been accepted. Status: {{case_status}}.', is_email_enabled: true },
-        { event_type: 'case_rejected', title_template: 'Case Rejected: {{patient_name}}', body_template: 'The case for {{patient_name}} has been rejected. Status: {{case_status}}. Please contact {{clinic_name}} for details.', is_email_enabled: true },
-        { event_type: 'case_converted', title_template: 'Case Converted: {{patient_name}}', body_template: '{{patient_name}} case has been converted to project {{project_name}} by {{user_name}}.', is_email_enabled: true },
-        { event_type: 'plan_published', title_template: 'Plan Published: {{plan_name}}', body_template: 'A treatment plan "{{plan_name}}" for {{patient_name}} (Phase: {{phase_name}}) has been published by {{user_name}}.', is_email_enabled: true },
-        { event_type: 'plan_approved', title_template: 'Plan Approved: {{plan_name}}', body_template: 'The treatment plan "{{plan_name}}" for {{patient_name}} (Phase: {{phase_name}}) has been approved by {{user_name}}.', is_email_enabled: true },
-        { event_type: 'plan_rejected', title_template: 'Plan Rejected: {{plan_name}}', body_template: 'The treatment plan "{{plan_name}}" for {{patient_name}} (Phase: {{phase_name}}) has been rejected by {{user_name}}.', is_email_enabled: true },
-        { event_type: 'invoice_created', title_template: 'Invoice Created: {{invoice_number}}', body_template: 'Invoice {{invoice_number}} for {{patient_name}} has been created. Amount: {{amount}}. Clinic: {{clinic_name}}.', is_email_enabled: true },
-        { event_type: 'invoice_paid', title_template: 'Invoice Paid: {{invoice_number}}', body_template: 'Invoice {{invoice_number}} for {{patient_name}} has been fully paid. Amount: {{amount}}.', is_email_enabled: true },
-        { event_type: 'payment_recorded', title_template: 'Payment Recorded: {{invoice_number}}', body_template: 'A payment of {{amount}} via {{payment_method}} has been recorded for invoice {{invoice_number}} ({{patient_name}}).', is_email_enabled: true },
-        { event_type: 'new_remark', title_template: 'New Remark on {{plan_name}}', body_template: '{{user_name}} commented on plan "{{plan_name}}" for {{patient_name}}: "{{remark_text}}"', is_email_enabled: true },
-        { event_type: 'new_message', title_template: 'New Message from {{sender_name}}', body_template: '{{sender_name}} sent you a message regarding {{patient_name}}: "{{message_text}}"', is_email_enabled: true },
-        { event_type: 'asset_uploaded', title_template: 'Asset Uploaded: {{file_name}}', body_template: '{{user_name}} uploaded "{{file_name}}" ({{category}}) for {{patient_name}}.', is_email_enabled: false },
-        { event_type: 'user_registered', title_template: 'New User: {{display_name}}', body_template: 'A new user has registered: {{display_name}} ({{email}}).', is_email_enabled: true },
-        { event_type: 'phase_created', title_template: 'Phase Created: {{phase_name}}', body_template: '{{user_name}} created a new phase "{{phase_name}}" for {{patient_name}}.', is_email_enabled: false },
-      ];
-
-      // Filter out events that already have templates
-      const existingTypes = templates.map(t => t.event_type);
-      const toInsert = defaults.filter(d => !existingTypes.includes(d.event_type));
-
-      if (toInsert.length === 0) {
-        toast.info('All default templates already exist');
-        setSeeding(false);
-        return;
-      }
-
-      const { data, error } = await supabase.from('notification_templates').insert(toInsert).select();
-      if (!error && data) {
-        setTemplates(prev => [...prev, ...(data as Template[])]);
-        toast.success(`${data.length} default templates seeded!`);
-      } else {
-        toast.error('Failed to seed templates');
-      }
-    } catch {
-      toast.error('Failed to seed templates');
-    }
-    setSeeding(false);
+  /** Retire, never delete — wording is kept for when the event is wired. */
+  const retireTemplate = async (id: string, reason: string) => {
+    const patch = { retired_at: new Date().toISOString(), retired_reason: reason };
+    const { error } = await supabase.from('notification_templates').update(patch).eq('id', id);
+    if (error) { toast.error('Could not retire this template'); return; }
+    setTemplates(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t));
+    toast.success('Template retired — wording kept');
   };
+
+  const restoreTemplate = async (id: string) => {
+    const patch = { retired_at: null, retired_reason: null };
+    const { error } = await supabase.from('notification_templates').update(patch).eq('id', id);
+    if (error) { toast.error('Could not restore this template'); return; }
+    setTemplates(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t));
+    toast.success('Template back in use');
+  };
+
 
   const addTemplate = async () => {
     if (!newTemplate.event_type || !newTemplate.title_template) { toast.error('Fill required fields'); return; }
@@ -302,6 +374,46 @@ export default function NotificationSettings() {
 
   const getPlaceholdersForType = (eventType: string) => PLACEHOLDER_MAP[eventType] || [];
 
+  const statFor = (eventType: string) => stats[eventType];
+  const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
+
+  /** A template "cannot fire" when nothing listens for its event and the app
+   *  has no direct send path for it. */
+  const cannotFire = (t: Template) => {
+    const st = statFor(t.event_type);
+    const source = EVENT_SOURCE[t.event_type];
+    if (source === 'direct') return false;
+    return (st?.active_rules ?? 0) === 0;
+  };
+
+  const visibleTemplates = templates.filter((t) => {
+    const q = search.trim().toLowerCase();
+    if (q && !`${t.event_type} ${t.title_template} ${t.body_template}`.toLowerCase().includes(q)) return false;
+    const st = statFor(t.event_type);
+    const retired = Boolean(t.retired_at);
+    if (filter === 'retired') return retired;
+    if (retired) return false;
+    if (filter === 'has_rule') return (st?.active_rules ?? 0) > 0;
+    if (filter === 'cannot_fire') return cannotFire(t);
+    if (filter === 'never_fired') return (st?.bus_events ?? 0) === 0;
+    if (filter === 'fired_recently') {
+      return Boolean(st?.last_bus_event) && Date.now() - new Date(st!.last_bus_event!).getTime() < THIRTY_DAYS;
+    }
+    return true;
+  });
+
+  const fmtDate = (iso: string | null | undefined) =>
+    iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'never';
+
+  const FILTERS: { key: FilterKey; label: string }[] = [
+    { key: 'all', label: 'All in use' },
+    { key: 'has_rule', label: 'Has an active rule' },
+    { key: 'cannot_fire', label: 'Cannot fire' },
+    { key: 'never_fired', label: 'Never fired' },
+    { key: 'fired_recently', label: 'Fired in last 30 days' },
+    { key: 'retired', label: 'Retired' },
+  ];
+
   return (
     <div className="min-h-screen bg-background">
       <Header title="Notification Templates" />
@@ -335,7 +447,9 @@ export default function NotificationSettings() {
                   <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select event..." /></SelectTrigger>
                   <SelectContent>
                     {EVENT_TYPES.map(et => (
-                      <SelectItem key={et.value} value={et.value}>{et.label}</SelectItem>
+                      <SelectItem key={et.value} value={et.value}>
+                        {et.label}{et.source === 'missing' ? ' — not wired yet' : ''}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -361,14 +475,42 @@ export default function NotificationSettings() {
               <Textarea value={newTemplate.body_template} onChange={e => setNewTemplate(p => ({ ...p, body_template: e.target.value }))} rows={2} className="text-xs" />
             </div>
             <Button onClick={addTemplate} size="sm" className="gap-1"><Plus className="w-3 h-3" /> Add</Button>
-            <Button onClick={seedDefaultTemplates} size="sm" variant="outline" disabled={seeding} className="gap-1 ml-2">
-              {seeding ? 'Seeding...' : '🌱 Seed All Defaults'}
-            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Search + filters — the list is long, so it has to be findable. */}
+        <Card>
+          <CardContent className="p-3 space-y-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-2 top-2.5 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search by event name, title or message text..."
+                className="h-8 text-xs pl-7"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {FILTERS.map(f => (
+                <Button
+                  key={f.key}
+                  size="sm"
+                  variant={filter === f.key ? 'default' : 'outline'}
+                  className="h-6 text-[10px] px-2"
+                  onClick={() => setFilter(f.key)}
+                >
+                  {f.label}
+                </Button>
+              ))}
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              Showing {visibleTemplates.length} of {templates.length} templates
+            </p>
           </CardContent>
         </Card>
 
         {/* Existing Templates */}
-        {templates.map(t => {
+        {visibleTemplates.map(t => {
           const draft = editDrafts[t.id] || {};
           const currentTitle = draft.title_template ?? t.title_template;
           const currentBody = draft.body_template ?? t.body_template;
@@ -379,11 +521,36 @@ export default function NotificationSettings() {
             <Card key={t.id}>
               <CardContent className="p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-medium">{eventLabel}</span>
                     <Badge variant="secondary" className="text-[9px]">{t.event_type}</Badge>
+                    {t.retired_at && (
+                      <Badge variant="outline" className="text-[9px] text-muted-foreground">
+                        Retired{t.superseded_by ? ` → ${t.superseded_by}` : ''}
+                      </Badge>
+                    )}
+                    {!t.retired_at && cannotFire(t) && (
+                      <Badge variant="destructive" className="text-[9px]">No rule — cannot fire</Badge>
+                    )}
+                    <span className="text-[10px] text-muted-foreground">
+                      fired {statFor(t.event_type)?.bus_events ?? 0}× · last {fmtDate(statFor(t.event_type)?.last_bus_event)}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    {t.retired_at ? (
+                      <Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => restoreTemplate(t.id)}>
+                        <RotateCcw className="w-3 h-3 mr-1" /> Restore
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-[10px]"
+                        onClick={() => retireTemplate(t.id, 'Retired from Notification Templates screen')}
+                      >
+                        <Archive className="w-3 h-3 mr-1" /> Retire
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteTemplate(t.id)}><Trash2 className="w-3 h-3" /></Button>
                   </div>
                 </div>
