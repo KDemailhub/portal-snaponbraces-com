@@ -450,9 +450,13 @@ export default function SubmittedCases() {
                   </div>
                   <p className="text-xs text-muted-foreground">{c.request_type}</p>
                   <p className="text-[10px] text-muted-foreground">{formatDate(c.created_at)}</p>
-                  {c.attachments && c.attachments.length > 0 && (
-                    <p className="text-[10px] text-muted-foreground">{c.attachments.length} file{c.attachments.length !== 1 ? 's' : ''}</p>
-                  )}
+                  {(() => {
+                    const total = (c.attachments?.length || 0) + (serviceFileCounts[c.id] || 0);
+                    return total > 0 ? (
+                      <p className="text-[10px] text-muted-foreground">{total} file{total !== 1 ? 's' : ''}</p>
+                    ) : null;
+                  })()}
+
                   <div className="flex items-center gap-1 pt-1">
                     {isAdmin && c.status === 'pending' && (
                       <>
