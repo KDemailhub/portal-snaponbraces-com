@@ -5,9 +5,9 @@ import { TEMPLATES } from './registry'
 
 // Server-only: reads LOVABLE_API_KEY. Never import from client components.
 
-// Configuration baked in at scaffold time
-// Brand + sender configuration lives in one place (env-overridable).
-export { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS } from './brand'
+// Brand + sender configuration lives in one place (env-overridable): ./brand
+import { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS, SUPPORT_EMAIL } from './brand'
+export { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS, SUPPORT_EMAIL }
 
 export type SendTemplateEmailResult =
   | { sent: true }
