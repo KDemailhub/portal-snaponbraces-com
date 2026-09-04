@@ -38,7 +38,8 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 // Configuration
 const SITE_NAME = Deno.env.get("EMAIL_SITE_NAME") ?? "Snaponbraces"
 const ROOT_DOMAIN = Deno.env.get("EMAIL_FROM_DOMAIN") ?? "inkd.snaponbraces.com"
-const SENDER_DOMAIN = Deno.env.get("EMAIL_SENDER_DOMAIN") ?? "inkd.snaponbraces.com"
+// Must match the delegated subdomain in Lovable Cloud → Emails.
+const SENDER_DOMAIN = Deno.env.get("EMAIL_SENDER_DOMAIN") ?? "info.inkd.snaponbraces.com"
 const FROM_ADDRESS = `${SITE_NAME} <noreply@${SENDER_DOMAIN}>`
 
 // Sample data for preview mode ONLY (not used in actual email sending).

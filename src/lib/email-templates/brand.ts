@@ -17,8 +17,11 @@ const env = (key: string, fallback: string): string => {
 /** Company name shown in subjects, headings and footers. */
 export const SITE_NAME = env('EMAIL_SITE_NAME', 'Snaponbraces')
 
-/** Verified sender subdomain delegated for email (used for API lookup). */
-export const SENDER_DOMAIN = env('EMAIL_SENDER_DOMAIN', 'inkd.snaponbraces.com')
+/**
+ * Verified sender subdomain delegated for email (used for API lookup).
+ * This must match the delegated subdomain in Lovable Cloud → Emails.
+ */
+export const SENDER_DOMAIN = env('EMAIL_SENDER_DOMAIN', 'info.inkd.snaponbraces.com')
 
 /** Domain shown in the From: header. */
 export const FROM_DOMAIN = env('EMAIL_FROM_DOMAIN', 'inkd.snaponbraces.com')
