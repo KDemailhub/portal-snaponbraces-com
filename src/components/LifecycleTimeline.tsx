@@ -95,8 +95,16 @@ function humanise(ev: DomainEventRow): string {
       return `Appointment rescheduled to ${p.new_date || ''} ${String(p.new_time || '').substring(0,5)}`.trim();
     case 'consent.signed': return 'Consent signed by patient';
     case 'clinical_finding.created': return 'Clinical finding logged';
-    case 'case_request.submitted': return 'Case request submitted';
-    case 'case_request.converted': return 'Case request converted to project';
+    case 'case_request.submitted': {
+      const who = (p.user_name as string) || '';
+      const what = (p.request_type as string) || '';
+      const ref = (p.display_id as string) || '';
+      return `Case request submitted${ref ? ` (${ref})` : ''}${what ? ` — ${what}` : ''}${who ? ` by ${who}` : ''}`;
+    }
+    case 'case_request.converted': {
+      const ref = (p.display_id as string) || '';
+      return `Case request${ref ? ` ${ref}` : ''} converted to project`;
+    }
     case 'shipment.created': return 'Shipment created';
     case 'shipment.delivered': return 'Shipment delivered';
     case 'aligner.change_overdue': return `Aligner #${p.aligner_number || ''} overdue`.trim();
@@ -152,7 +160,9 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
 
   const merged: MergedItem[] = useMemo(() => {
     const fromEvents: MergedItem[] = events.map((ev) => {
-      const jumpTo = ev.aggregate_type === 'aligner_treatment'
+      const jumpTo = ev.aggregate_type === 'case_request'
+        ? `/case-submission/${ev.aggregate_id}`
+        : ev.aggregate_type === 'aligner_treatment'
         ? `/patient/${patientId}?tab=aligners`
         : ev.aggregate_type === 'treatment_plan'
           ? `/patient/${patientId}?tab=workbench`
