@@ -1,100 +1,76 @@
-# Investigation report + proposed fixes: notification links, case-request emails, pre-project history
+# Four items: health report, searchable selects, magic link, visual hierarchy
 
-No code was changed this turn. Everything below is from the live database and the current source.
+No email work in this workspace. Nothing in items 1 or 4 touches access, money or data logic — if any proposed change would, I stop and report instead.
 
----
+## What I already verified (before this plan)
 
-## 1. Notification navigation — it is a class, not an instance
+Live database, read-only:
 
-Confirmed with your case request `093d9508` (Rahul Ramesh). The six alert rows created for it all carry:
+- Paid invoices not locked: **0** of 107 invoices — clean.
+- Invoice status spread: paid 67, sent 21, draft 12, issued 3, rejected 2, overdue 1, approved 1.
+- Credit lots: 2 lots, issued 93.34, remaining 93.34, **0 negative**, 0 over-remaining.
+- Contribution claims: 5 `void`, 1 `shadow` — **0 live claims**, as expected.
+- Vendor orders: **0 rows** — nothing stuck, but also nothing exercised.
+- Inventory items with negative stock: **0**.
+- Production jobs: 22 rows, all with a stage set (queued 17, delivered 2, design 1, design approval 1, dispatched 1) — 0 with no stage.
+- The self-check routines do exist (`invoice_reconciliation_report`, `invoice_transition_selftest`, `credit_note_selftest`, `identity_writes_selftest`, plus `bill_procedures_selftest`, `credit_lot_selftest`, `receipt_duplicate_selftest`, `plan_estimate_selftest`, `lock_backfill_selftest`, `notification_key_reconciliation`), but **both read-only database tools are denied permission to execute them**. So I have not run them yet and will not claim their result.
+- Dropdowns: 74 files import the select control; the control itself has **no search at all**. Biggest lists: rate cards 29 options, billing 26, preset forms 25, billing list 21, plus ~39 more files whose options are generated from live data (entities, presets, catalogue, recipients, assignment targets) and can be far longer than their code suggests.
+- Sign-in: only password and Google today. No passwordless code path anywhere in the app.
 
-`/case-submission?focus=093d9508-...`
+## Order of work
 
-The id **is** in the link, but the destination page reads the record id from the URL *path* (`/case-submission/<id>`), never from a `focus=` query value. So the page opens as an empty new request form. Same shape in three other places: a query value is written that the receiving page never reads.
+### Step 1 — Module health report (report only, no fixes)
 
-### Audit table
+Cover billing, operations, production, dispatch, inventory, vendor, rate cards, contribution ledger, financial ledger. For each: does the page load, does its main action complete, does its data add up.
 
-| # | Alert / chip / email | Target written | Route exists | Id present | Lands on the record? |
-|---|---|---|---|---|---|
-| 1 | case request submitted | `/case-submission?focus=<id>` | yes | yes | **No — opens blank new form** |
-| 2 | case request (fallback) | `/cases` | **No such page** | no | **No — dead link** |
-| 3 | case converted | `/patient/<id>` | yes | yes | Yes |
-| 4 | role granted / new user | `/admin/team` | **No such page** (real one is `/team`) | no | **No — dead link** |
-| 5 | activity feed → case | `/submitted-cases?focus=<id>` | yes | yes | **No — lands on the list** |
-| 6 | activity feed → appointment | `/appointments?focus=<id>` | yes | yes | **No — lands on the calendar** |
-| 7 | activity feed → production | `/production?focus=<id>` | yes | yes | **No — lands on the board** |
-| 8 | action centre → captures | `/inbox?tab=captures` | yes | n/a | **No — page reads `view=`, not `tab=`** |
-| 9 | test-world seed alert | `/patients/<id>` (plural) | **No such page** | yes | **No — dead link** |
-| 10 | invoice / receipt / estimate alerts | `/billing/<id>`, `/billing/estimate/<id>` | yes | yes | Yes |
-| 11 | plan, aligner, consent, visit, work order, production job alerts | `/plan/<id>`, `/patient/<id>?tab=…`, `/visit/<id>`, `/work-order/<id>`, `/production/job/<id>` | yes | yes | Yes |
-| 12 | entity chips (patient, invoice, plan, case, job, finding, plan option, remark) | path-based, id included | yes | yes | Yes — the chip layer is healthy |
-| 13 | every email action button | the same stored relative path, e.g. `/patient/<id>` | n/a | yes | **No — no site address is prefixed, so the button does not open from an email client** |
+Method:
+- Run every self-check routine through a signed-in privileged session (the browser-driven route), since the read-only tools cannot execute them. If a routine still cannot be run, I will say so plainly and reproduce its logic as a plain read-only query rather than report a number I did not get.
+- Walk each module's page in a signed-in browser session and record: renders / renders empty / errors, plus one primary action attempted per module.
+- Paste every figure you listed, including reconciliation drift per row and the pass/fail counts.
 
-Broken items with locations:
+Findings get listed and ranked. Nothing is fixed in this step — you pick the order.
 
-- `src/lib/event-dispatcher.server.ts:665` and `:671` — `?focus=` link and `/cases` fallback.
-- `src/lib/create-user.server.ts:126`, `src/lib/manage-user.server.ts:113` — `/admin/team`.
-- `src/components/feed/RecentActivityFeed.tsx:60, 82, 88` — three `?focus=` links.
-- `src/hooks/useActionCenter.ts:255` — `tab=` vs `view=`.
-- `src/lib/test-world.server.ts:253` — `/patients/<id>`.
-- All templates in `src/lib/email-templates/` render the raw relative link (fed from `src/lib/notifications.ts:303`).
+Note in advance: vendor orders and expenses have almost no rows (0 and 4), so those modules can only be reported as "renders, untested by real data" unless you want me to exercise them with a test record.
 
-Healthy: the notification page's own link-to-chip parser already handles `/work-order/` and `/production/job/`; the chip system resolves records correctly.
+### Step 2 — One searchable select, used everywhere
 
----
+1. Publish the full audit table first: control, file, option count, source (fixed list vs live data), has search today. Every one of the 74 files, not a sample.
+2. Add a single searchable select built from the components already in the project (the existing command/popover pieces, same as the two pickers that already work well). One component, one behaviour, keyboard navigable.
+3. Convert only the controls above roughly 8 options, and every control whose options come from live data. Short fixed lists stay plain.
+4. Convert in batches by module, checking the app after each batch. Selected value, saved value and validation behaviour stay identical — this is presentation only.
+5. Add a lint rule so a new long dropdown without search fails the check, to stop the pattern re-growing.
 
-## 2. Were the emails actually sent for that case request?
+The event-type dropdown on notification templates is included, but as one of the converted list, not a one-off patch.
 
-Yes. Your expectation of "in-app only, nothing left the system" is not what happened.
+### Step 3 — Magic link: answer, then your decision
 
-Trace for case `093d9508`:
+Written answer covering what the platform supports, what the app does today, what it would cost to add, and my recommendation with reasoning about mailbox-as-key risk. No code this step. My recommendation is previewed below.
 
-- Event `case_request.submitted` recorded 16:27:49, processed 16:28:05, no errors.
-- Rule `notify_case_submitted` matched (admin + coordinator roles, template `case-submitted`).
-- 6 in-app alerts created at 16:28:00.
-- 7 email attempts, of which 3 genuinely left the system with message ids:
-  - `testkd@kdx.8shield.net` — sent, id `20260904162801.146e60f8…`
-  - `info@snaponbraces.com` (organisation inbox) — sent, id `20260904162804.bb858ff1…`
-  - `apeksha9@hotmail.com` (Dr. Apeksha Anand, the person who submitted) — sent, id `20260904162805.b1067f79…`
-  - 4 ZZ TEST accounts — suppressed, reason `undeliverable_domain` (they use a fake `.local` address).
-- Conversion at 17:45 also emailed Dr. Apeksha, id `20260904174558.f86eff86…`, and created her in-app alert plus 10 invoice alerts.
+### Step 4 — Visual hierarchy: proposal, then approval
 
-Who should have been notified vs was:
+Written proposal with the four state rules, the depth rules, collapsed-state rules, message-tone rules and clickable-vs-static rule, all expressed with the colours and components already in the project. Two or three example screens rendered for your review before anything is applied broadly.
 
-| Party | In-app | Email |
-|---|---|---|
-| Requesting user (Dr. Apeksha) | **No** for submission (only on conversion) | Yes |
-| Platform admins / coordinators | Yes (6) | Yes where the address is real; 4 test accounts suppressed |
-| Organisation inbox | n/a | Yes |
-| Assigned staff for the request | **No** — no rule targets the assignee | **No** |
+## Magic link — my answer up front
 
-So: two real gaps — the submitter gets no in-app confirmation of their own submission, and an explicitly assigned staff member is not notified at all.
+The platform does support passwordless email links and one-time codes for existing accounts; the app has never used them. Sign-in today is password or Google, with a hard gate that signs out anyone without a registered profile or role. Templates for a login-link email already exist from earlier email work, unused.
 
-Coverage counts: 76 notification templates exist; **60 have never fired once**, and **55 have no active rule at all** — they cannot fire. On the other side, **6 rules listen for events that are never emitted** (`estimate.created`, `estimate.sent`, `job.stage_changed`, `new_remark`, `plan.published`, plus the disabled `plan_finalized`).
+Cost to add: a second tab on the sign-in screen, a per-user or per-role switch, and the same registered-user gate applied to the link path. Small.
 
----
+My recommendation: **offer it, but gated by role.** Allow the login link for patients and external doctors, who are occasional users with no password worth remembering, and require a password for every internal staff role and every administrator. Reasoning: a login link makes the mailbox the key, and for staff that key opens many patients' records at once, so the blast radius of a shared or compromised inbox is unacceptable; for a patient the link opens only their own record, which the same inbox already receives notifications about, so the link adds little new exposure. Second best is not offering it at all. I would not offer it to staff under any configuration.
 
-## 3. Case requests as pre-project history
+## Visual hierarchy — direction I would propose
 
-Links exist in both directions: the case request stores the project it became (`patient_id`, plus `converted_at`), and plans, invoices, production jobs, device lots and service files each store the case request they came from. Nothing needs copying.
+Refinement, not restyle. Existing colours and components only.
 
-What the project timeline shows today: it reads events filtered by project. **17 of 20 "case request submitted" events carry no project id** (the project does not exist yet at that moment), so the originating request is invisible on the project's timeline. The "converted" event does appear, but with no clickable target and no detail of who asked, what was asked, or what was decided.
+- **Four states, one rule each.** Editable: normal surface, visible border, cursor changes on hover. Read-only: no border, quieter text, no hover response — it reads as printed, not broken. Not permitted: same quiet treatment plus a lock cue and a short reason on hover, so it never looks like a bug. Busy: the control keeps its shape and colour, gains a spinner and holds its label, so a slow save never looks like a dead button.
+- **Depth by weight, not by borders.** Page title largest and boldest, section headings smaller with a hairline rule, cards raised slightly off the page, rows flat inside the card with hover only on rows that do something. Four levels, each visibly different without counting lines.
+- **Collapsed sections announce themselves**: a chevron that rotates, a count or summary of what is inside, and a tinted left edge while open.
+- **Message tone as four fixed shapes**: informational quiet grey, instruction with an accent left edge, warning amber, error red — never grey text carrying a warning.
+- **Clickable vs static**: anything you can click gets a hover response and a pointer cursor; anything static gets neither, everywhere, extending what already happens on chips.
 
-### Proposed fix (no duplication)
+## Technical notes
 
-- On load, the project timeline additionally fetches the one case request whose `patient_id` is this project, then fetches that request's own events by its id, and merges them in as a "Before the project" group. Pure read, joining rows that already exist.
-- Render three synthetic-but-derived entries from the existing request row: requested (by whom, when, what was asked, from the stored items), any decision recorded in the request's status/history, and converted (date), each linking to `/case-submission/<request id>`.
-- Backfill the project id onto historical `case_request.submitted` events where the request has since been converted, so future timeline reads are a single query.
-
----
-
-## Proposed work if you approve
-
-1. **One shared link builder.** A single function that maps `(entity type, id)` to a real path, used by the dispatcher, the activity feed, the action centre, and user-management alerts. Fix all nine broken links above through it; delete the `?focus=` pattern in favour of `/case-submission/<id>`, `/production/job/<id>`, `/submitted-cases` + record path, `/team`, `/patient/<id>`.
-2. **A guard that fails the build** when an alert link does not match any real page, so this class cannot come back a fourth time.
-3. **Absolute links in email.** Prefix every email action button with the configured site address.
-4. **Notify the submitter in-app** on their own submission, and notify the assigned staff member.
-5. **Timeline join** for pre-project history, plus the historical project-id backfill.
-6. **Template hygiene report** in the admin area listing templates that can never fire and rules listening for events never emitted, so the 60/6 numbers become visible instead of hidden.
-
-Suggested order: 1 + 2 first (one turn), then 3 + 4, then 5, then 6.
+- Self-check routines are `SECURITY DEFINER` with execute revoked from the read roles; the health report therefore runs them from an authenticated privileged session in the browser rather than the SQL tools.
+- Invoice reconciliation drift comes from `invoice_reconciliation_report()`; invoice amounts live in `amount_base` / `amount_usd`, so any hand-rolled fallback check uses those columns.
+- The searchable select wraps the existing command primitive and keeps the current select's props, so call sites change import and markup only, never handlers.
+- Visual hierarchy changes land in the shared UI primitives and token file, so 112 pages inherit them without per-page edits.
