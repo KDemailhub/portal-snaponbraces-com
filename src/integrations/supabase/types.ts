@@ -7468,7 +7468,9 @@ export type Database = {
           carrier: string | null
           client_visible: boolean
           cost_amount: number
+          cost_base_currency: string
           cost_currency: string
+          cost_fx_rate: number | null
           created_at: string
           created_by: string | null
           expected_arrival_date: string | null
@@ -7497,7 +7499,9 @@ export type Database = {
           carrier?: string | null
           client_visible?: boolean
           cost_amount?: number
+          cost_base_currency?: string
           cost_currency?: string
+          cost_fx_rate?: number | null
           created_at?: string
           created_by?: string | null
           expected_arrival_date?: string | null
@@ -7526,7 +7530,9 @@ export type Database = {
           carrier?: string | null
           client_visible?: boolean
           cost_amount?: number
+          cost_base_currency?: string
           cost_currency?: string
+          cost_fx_rate?: number | null
           created_at?: string
           created_by?: string | null
           expected_arrival_date?: string | null

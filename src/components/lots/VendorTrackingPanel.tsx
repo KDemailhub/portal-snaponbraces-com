@@ -23,6 +23,7 @@ import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Switch } from '@/components/ui/switch';
 import { IndianRupee, X } from 'lucide-react';
+import { BASE_CURRENCY, formatBase, getCurrencySettings, getDefaultFx } from '@/lib/money';
 
 interface Props {
   lotKind: 'aligner_lot' | 'device_lot';
@@ -176,20 +177,41 @@ function ReceiveButton({ onConfirm }: { onConfirm: (notes: string) => void }) {
 }
 
 function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => void }) {
+  const currency = ((order as any).cost_currency || 'INR') as string;
+  const isForeign = currency !== BASE_CURRENCY;
   const [amount, setAmount] = useState(String((order as any).cost_amount ?? 0));
+  const [fx, setFx] = useState(String((order as any).cost_fx_rate ?? ''));
   const [billable, setBillable] = useState<boolean>(!!(order as any).is_billable);
   const [visible, setVisible] = useState<boolean>(!!(order as any).client_visible);
   const [saving, setSaving] = useState(false);
+
+  // Prefill the rate once, from settings, so the person can see and override it
+  // before it is frozen onto the record.
+  useEffect(() => {
+    if (!isForeign || fx) return;
+    void (async () => {
+      const settings = await getCurrencySettings();
+      setFx(String(getDefaultFx(currency, settings)));
+    })();
+  }, [isForeign, currency, fx]);
+
   const dirty =
     Number(amount || 0) !== Number((order as any).cost_amount ?? 0) ||
+    Number(fx || 0) !== Number((order as any).cost_fx_rate ?? 0) ||
     billable !== !!(order as any).is_billable ||
     visible !== !!(order as any).client_visible;
+
+  const baseEquivalent =
+    isForeign && Number(fx) > 0 ? Number(amount || 0) / Number(fx) : Number(amount || 0);
 
   const save = async () => {
     setSaving(true);
     try {
-      await setVendorOrderCost(order.id, Number(amount || 0), (order as any).cost_currency || 'INR', billable, visible);
-      toast({ title: 'Vendor cost updated', description: 'Linked expense synced.' });
+      await setVendorOrderCost(
+        order.id, Number(amount || 0), currency, billable, visible,
+        isForeign ? Number(fx || 0) : 1,
+      );
+      toast({ title: 'Vendor cost updated', description: 'Rate frozen on the record; linked expense synced.' });
       onSaved();
     } catch (e: any) {
       toast({ title: 'Failed', description: e.message, variant: 'destructive' });
@@ -199,7 +221,7 @@ function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => voi
   return (
     <div className="flex flex-wrap items-end gap-2 pt-1 border-t border-border/50">
       <div className="min-w-[110px]">
-        <Label className="text-[10px] text-muted-foreground">Vendor cost</Label>
+        <Label className="text-[10px] text-muted-foreground">Vendor cost ({currency})</Label>
         <div className="relative">
           <IndianRupee className="h-3 w-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -208,6 +230,22 @@ function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => voi
           />
         </div>
       </div>
+      {isForeign && (
+        <div className="min-w-[130px]">
+          <Label className="text-[10px] text-muted-foreground">
+            Rate (1 {BASE_CURRENCY} = ? {currency})
+          </Label>
+          <Input
+            value={fx} onChange={(e) => setFx(e.target.value)}
+            className="h-8 text-xs" inputMode="decimal" placeholder="e.g. 83"
+          />
+        </div>
+      )}
+      {isForeign && (
+        <span className="text-[11px] text-muted-foreground pb-2">
+          ≈ {formatBase(baseEquivalent)}
+        </span>
+      )}
       <div className="flex items-center gap-1.5 text-[11px]">
         <Switch id={`billable-${order.id}`} checked={billable} onCheckedChange={setBillable} />
         <Label htmlFor={`billable-${order.id}`} className="text-[11px] cursor-pointer">Billable</Label>
@@ -216,9 +254,15 @@ function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => voi
         <Switch id={`visible-${order.id}`} checked={visible} onCheckedChange={setVisible} />
         <Label htmlFor={`visible-${order.id}`} className="text-[11px] cursor-pointer">Show client</Label>
       </div>
-      <Button size="sm" disabled={!dirty || saving} onClick={save} className="h-8">
+      <Button
+        size="sm"
+        disabled={!dirty || saving || (isForeign && !(Number(fx) > 0))}
+        onClick={save}
+        className="h-8"
+      >
         {saving ? 'Saving…' : 'Save'}
       </Button>
     </div>
   );
 }
+
