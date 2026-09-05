@@ -13,7 +13,7 @@ import { Notice } from '@/components/ui/notice';
 import { RefChip } from '@/components/ui/ref-chip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { StatusBadge } from '@/components/ui/status-badge';
+import StatusBadge from '@/components/ui/status-badge';
 
 export default function AdminDesignSystem() {
   const [name, setName] = useState('Illusion Aligners');
