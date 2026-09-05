@@ -312,13 +312,12 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
               </div>
             </div>
 
-            {/* Creating a clinic / lab / doctor record is a platform-admin right today
-                (settings_entities is admin-write only). An organisation owner is told
-                what to ask for instead of being shown a button that would be refused. */}
-            {!isAdmin ? (
+            {/* Platform admins, and owners/admins of THIS organisation, may add a
+                record here. Anyone else is told what to ask for rather than shown a
+                button that would be refused. */}
+            {!canCreateRecord ? (
               <p className="text-[11px] text-muted-foreground">
-                Can’t find the {assignmentType}? Ask a platform admin to add it — creating {assignmentType} records is
-                not part of an organisation owner’s rights.
+                Can’t find the {assignmentType}? Ask an organisation owner or platform admin to add it.
               </p>
             ) : !showCreateRecord ? (
               <button
