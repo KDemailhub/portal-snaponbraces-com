@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { useRole } from '@/hooks/useRole';
+import { useOrgRole } from '@/hooks/useOrgRole';
 
 const GLOBAL_ROLES = ['user', 'clinic', 'lab', 'doctor', 'coordinator', 'production', 'dispatch', 'designer', 'accounts', 'sales', 'customer_agent', 'admin'];
 const ORG_ROLES = ['viewer', 'member', 'admin', 'owner'] as const;
