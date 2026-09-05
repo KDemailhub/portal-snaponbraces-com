@@ -17,6 +17,7 @@ import InstallAppPrompt from '@/components/InstallAppPrompt';
 import { HelpCircle, LogIn, KeyRound, UserPlus, Mail } from 'lucide-react';
 import { COUNTRIES, tzForCountry } from '@/lib/countries';
 import RequestAccessForm from '@/components/auth/RequestAccessForm';
+import { requestMagicLink } from '@/lib/magic-link.functions';
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -47,6 +48,7 @@ export default function Auth() {
   const [mfaChallenge, setMfaChallenge] = useState<{ factorId: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [magicSending, setMagicSending] = useState(false);
   const [signupsEnabled, setSignupsEnabled] = useState<boolean>(true);
   const [externalRequestsEnabled, setExternalRequestsEnabled] = useState<boolean>(true);
   const { signIn, signUp } = useAuth();
@@ -247,6 +249,32 @@ export default function Auth() {
                     Forgot Password?
                   </button>
                 </form>
+
+                {/* Emailed sign-in link — patients and external doctors only.
+                    Eligibility is decided on the server; staff and admins are
+                    refused there and always keep the password path. */}
+                <button
+                  type="button"
+                  className="w-full text-xs text-muted-foreground hover:text-primary hover:underline"
+                  disabled={magicSending}
+                  onClick={async () => {
+                    if (!email) { toast.error('Enter your email first'); return; }
+                    setMagicSending(true);
+                    try {
+                      const res = await requestMagicLink({
+                        data: { email, redirectTo: next && next.startsWith('/') ? next : '/' },
+                      });
+                      toast.success(res.message);
+                    } catch {
+                      toast.error('Could not send a link just now. Please try again.');
+                    } finally {
+                      setMagicSending(false);
+                    }
+                  }}
+                >
+                  {magicSending ? 'Sending link…' : 'Patient or visiting doctor? Email me a sign-in link'}
+                </button>
+
 
                 <div className="relative">
                   <Separator />
