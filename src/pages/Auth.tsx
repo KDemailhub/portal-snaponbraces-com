@@ -17,6 +17,7 @@ import InstallAppPrompt from '@/components/InstallAppPrompt';
 import { HelpCircle, LogIn, KeyRound, UserPlus, Mail } from 'lucide-react';
 import { COUNTRIES, tzForCountry } from '@/lib/countries';
 import RequestAccessForm from '@/components/auth/RequestAccessForm';
+import { requestMagicLink } from '@/lib/magic-link.functions';
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -47,6 +48,7 @@ export default function Auth() {
   const [mfaChallenge, setMfaChallenge] = useState<{ factorId: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [magicSending, setMagicSending] = useState(false);
   const [signupsEnabled, setSignupsEnabled] = useState<boolean>(true);
   const [externalRequestsEnabled, setExternalRequestsEnabled] = useState<boolean>(true);
   const { signIn, signUp } = useAuth();
