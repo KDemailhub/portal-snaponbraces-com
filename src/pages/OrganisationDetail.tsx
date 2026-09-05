@@ -301,6 +301,10 @@ export default function OrganisationDetail() {
           />
         </TabsContent>
 
+        <TabsContent value="records" className="mt-4">
+          <OrgRecordsCard orgId={orgId} canManage={isAdmin || myOrgRole === 'owner' || myOrgRole === 'admin'} />
+        </TabsContent>
+
         <TabsContent value="people" className="mt-4">
           <Card>
             <CardHeader>
