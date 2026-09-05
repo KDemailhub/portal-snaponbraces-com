@@ -4385,8 +4385,10 @@ export type Database = {
           email: string
           global_role: string
           id: string
+          intentional_no_access: boolean
           invited_by: string | null
           last_error: string | null
+          no_access_reason: string | null
           org_id: string
           org_role: string
           status: string
@@ -4404,8 +4406,10 @@ export type Database = {
           email: string
           global_role?: string
           id?: string
+          intentional_no_access?: boolean
           invited_by?: string | null
           last_error?: string | null
+          no_access_reason?: string | null
           org_id: string
           org_role?: string
           status?: string
@@ -4423,8 +4427,10 @@ export type Database = {
           email?: string
           global_role?: string
           id?: string
+          intentional_no_access?: boolean
           invited_by?: string | null
           last_error?: string | null
+          no_access_reason?: string | null
           org_id?: string
           org_role?: string
           status?: string
@@ -7966,6 +7972,7 @@ export type Database = {
         Args: { _limit?: number; _user_id: string }
         Returns: boolean
       }
+      circle_delete_preview: { Args: { _circle: string }; Returns: Json }
       circle_has_member: {
         Args: { _circle: string; _user: string }
         Returns: boolean
@@ -8125,6 +8132,7 @@ export type Database = {
           subject: string
         }[]
       }
+      entity_delete_preview: { Args: { _entity: string }; Returns: Json }
       estimate_from_plan_option: {
         Args: { _mode?: string; _option_id: string; _plan_id?: string }
         Returns: Json
@@ -8469,8 +8477,10 @@ export type Database = {
           email: string
           global_role: string
           id: string
+          intentional_no_access: boolean
           invited_by: string | null
           last_error: string | null
+          no_access_reason: string | null
           org_id: string
           org_role: string
           status: string
@@ -8515,8 +8525,50 @@ export type Database = {
           email: string
           global_role: string
           id: string
+          intentional_no_access: boolean
           invited_by: string | null
           last_error: string | null
+          no_access_reason: string | null
+          org_id: string
+          org_role: string
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "member_invites"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      provision_park_no_access: {
+        Args: {
+          _assignment_entity_id?: string
+          _assignment_type?: string
+          _assignment_value?: string
+          _display_name?: string
+          _email: string
+          _global_role?: string
+          _org: string
+          _org_role?: string
+          _reason?: string
+        }
+        Returns: {
+          approved_by: string | null
+          assignment_entity_id: string | null
+          assignment_type: string | null
+          assignment_value: string | null
+          auth_user_id: string | null
+          completed_at: string | null
+          created_at: string
+          display_name: string | null
+          email: string
+          global_role: string
+          id: string
+          intentional_no_access: boolean
+          invited_by: string | null
+          last_error: string | null
+          no_access_reason: string | null
           org_id: string
           org_role: string
           status: string
