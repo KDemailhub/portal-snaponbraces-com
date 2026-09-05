@@ -38,7 +38,19 @@ export function useSubmitGuard(onHardTimeout?: () => void) {
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<string | null>(null);
 
-  useEffect(() => () => { mounted.current = false; }, []);
+  /**
+   * Effect SETUP must re-arm `mounted`, not only teardown disarm it.
+   *
+   * React's development remount check mounts, unmounts and remounts every
+   * component. With teardown-only bookkeeping the flag stayed `false` for the
+   * lifetime of the second mount, so a request that SUCCEEDED never cleared
+   * `busy` — the create button sat spinning on a row that had already been
+   * written. Re-arming on setup keeps the flag honest across remounts.
+   */
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   /**
    * `fn` optionally receives a `setStage` reporter. Long actions should call it
@@ -89,7 +101,11 @@ export function useSubmitGuard(onHardTimeout?: () => void) {
       if (soft) clearTimeout(soft);
       if (hard) clearTimeout(hard);
       inFlight.current = false;
-      if (mounted.current) { setBusy(false); setStage(null); }
+      // Release the button on EVERY settled outcome — success, returned error
+      // or thrown failure. A stale `mounted` flag must never be able to leave
+      // a spinner turning on work that has finished.
+      setBusy(false);
+      setStage(null);
     }
   }, [onHardTimeout]);
 

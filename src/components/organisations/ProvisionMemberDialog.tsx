@@ -50,14 +50,16 @@ const ORG_ROLE_RANK: Record<string, number> = { viewer: 1, member: 2, admin: 3, 
 type Entity = { id: string; entity_name: string; entity_type: string };
 type Circle = { id: string; name: string };
 
-export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone: () => void }) {
+export function ProvisionMemberDialog({ orgId, onDone, autoOpen = false }: { orgId: string; onDone: () => void; autoOpen?: boolean }) {
   const { isAdmin } = useRole();
   // An organisation owner/admin may add records inside their OWN organisation.
   // Deleting one stays a platform-admin decision (it cascades rate cards and
   // settlement terms), and the organisation is stamped by the database.
   const { isLeadOf } = useOrgRole();
   const canCreateRecord = isAdmin || isLeadOf(orgId);
-  const [open, setOpen] = useState(false);
+  // Arriving from a deep link (…?tab=people&add=1) opens this ONCE. The flag is
+  // consumed on first render so closing the dialog does not reopen it.
+  const [open, setOpen] = useState(autoOpen);
   const [entities, setEntities] = useState<Entity[]>([]);
   const [circles, setCircles] = useState<Circle[]>([]);
   const [email, setEmail] = useState('');

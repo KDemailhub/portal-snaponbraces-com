@@ -15,13 +15,15 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Building2, ChevronRight } from 'lucide-react';
+import { Archive, Building2, ChevronRight, UserPlus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import OrgRetireDialog, { type RetireTarget } from '@/components/organisations/OrgRetireDialog';
 import { NewOrganisationDialog } from '@/components/organisations/NewOrganisationDialog';
 import EntityAvatar from '@/components/EntityAvatar';
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 
-type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null };
+type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null; archived_at: string | null };
 
 export default function Organisations() {
   const { isAdmin } = useRole();
@@ -29,20 +31,26 @@ export default function Organisations() {
   const { memberships, loading: orgRoleLoading } = useOrgRole();
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
+  const [retireTarget, setRetireTarget] = useState<RetireTarget | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [archivedCount, setArchivedCount] = useState(0);
   const [modules, setModules] = useState<Record<string, { on: number; total: number }>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       const [o, m] = await Promise.all([
-        supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url').order('name'),
+        supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url, archived_at').order('name'),
         supabase.from('org_modules').select('org_id, enabled'),
       ]);
       // A platform admin sees every tenant. Anyone else — an organisation
       // owner or admin on an ordinary global role — sees only their own.
       const all = (o.data as Org[]) ?? [];
       const mine = new Set(memberships.map((m) => m.org_id));
-      setOrgs(isAdmin ? all : all.filter((x) => mine.has(x.id)));
+      // Archived tenants stay out of the working list until asked for.
+      const visible = all.filter((x) => showArchived || !x.archived_at);
+      setOrgs(isAdmin ? visible : visible.filter((x) => mine.has(x.id)));
+      setArchivedCount(all.filter((x) => x.archived_at).length);
       const agg: Record<string, { on: number; total: number }> = {};
       ((m.data as { org_id: string; enabled: boolean }[]) ?? []).forEach((r) => {
         const cur = agg[r.org_id] ?? { on: 0, total: 0 };
@@ -53,7 +61,7 @@ export default function Organisations() {
       setModules(agg);
       setLoading(false);
     })();
-  }, [reloadKey, isAdmin, memberships]);
+  }, [reloadKey, isAdmin, memberships, showArchived]);
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
@@ -90,6 +98,7 @@ export default function Organisations() {
                 <TableHead>Organisation</TableHead>
                 <TableHead>Kind</TableHead>
                 <TableHead>Modules enabled</TableHead>
+                <TableHead className="w-56 text-right">Actions</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -105,6 +114,11 @@ export default function Organisations() {
                           <Link to={`/organisations/${o.id}`} className="font-medium hover:underline">
                             {o.name}
                           </Link>
+                          {o.archived_at && (
+                            <Badge variant="outline" className="ml-2 text-[10px]">
+                              Archived
+                            </Badge>
+                          )}
                           {o.is_default && (
                             <Badge variant="secondary" className="ml-2 text-[10px]">
                               Default
@@ -118,6 +132,26 @@ export default function Organisations() {
                     <TableCell className="text-sm">
                       {m ? `${m.on} of ${m.total}` : 'not configured (all enabled)'}
                     </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button asChild size="sm" variant="outline" className="gap-1">
+                          <Link to={`/organisations/${o.id}?tab=people&add=1`} aria-label={`Add a person to ${o.name}`}>
+                            <UserPlus className="h-3.5 w-3.5" /> Add person
+                          </Link>
+                        </Button>
+                        {isAdmin && !o.is_default && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Retire ${o.name}`}
+                            title={o.archived_at ? 'Archived — restore or remove' : 'Archive or remove'}
+                            onClick={() => setRetireTarget({ id: o.id, name: o.name, archived: !!o.archived_at })}
+                          >
+                            <Archive className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <Link to={`/organisations/${o.id}`} aria-label={`Open ${o.name}`}>
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -130,6 +164,17 @@ export default function Organisations() {
           </Table>
         </Card>
       )}
+      {archivedCount > 0 && (
+        <Button variant="ghost" size="sm" className="mt-3" onClick={() => setShowArchived((v) => !v)}>
+          {showArchived ? 'Hide archived' : `Show ${archivedCount} archived`}
+        </Button>
+      )}
+
+      <OrgRetireDialog
+        target={retireTarget}
+        onClose={() => setRetireTarget(null)}
+        onDone={() => setReloadKey((k) => k + 1)}
+      />
     </div>
   );
 }
