@@ -68,16 +68,16 @@ export async function handleMagicLinkRequest(input: MagicLinkInput): Promise<Mag
   // Resolve the account by email without exposing the lookup to the caller.
   const { data: profile } = await supabaseAdmin
     .from('profiles')
-    .select('id, email')
+    .select('user_id, email')
     .ilike('email', input.email)
     .maybeSingle();
 
-  if (!profile?.id) return UNIFORM;
+  if (!profile?.user_id) return UNIFORM;
 
   const { data: roleRows, error: roleErr } = await supabaseAdmin
     .from('user_roles')
     .select('role')
-    .eq('user_id', profile.id);
+    .eq('user_id', profile.user_id);
 
   if (roleErr) return UNIFORM;
 
