@@ -1,7 +1,25 @@
 /**
- * One screen that adds a person: login + role + assignment + membership.
+ * "Add a person" — one screen for the whole job: login, global role,
+ * organisation role, record assignment, Circle membership.
+ *
  * The live "projects they will see" figure is the same number the database
- * refuses to commit on when it reaches zero.
+ * refuses to commit on when it reaches zero. This screen makes the existing
+ * rules visible; it does not soften any of them:
+ *
+ *  - the zero-access guard is untouched. Provision stays refused at 0.
+ *  - "Create with no access yet" does NOT provision. It parks a recorded
+ *    entry (public.provision_park_no_access) that shows on the reconciliation
+ *    list with its reason, so it can never pass as a normal add.
+ *  - creating a missing record is a SECOND, separate click. Submitting the
+ *    form never creates a record as a side effect, and a brand-new record has
+ *    no projects, so it can never be used to satisfy the guard.
+ *  - Circle membership is offered because it is part of setting someone up,
+ *    and is labelled for what it is: shared tools and documents, not clinical
+ *    access.
+ *
+ * Scope for an organisation owner/admin (not a platform admin): their own
+ * organisation only, their own organisation's records only, and any elevated
+ * combination is parked for platform-admin approval by the database.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -11,159 +29,361 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, TriangleAlert, UserPlus } from 'lucide-react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
+import { Plus, ShieldAlert, TriangleAlert, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
+import { useRole } from '@/hooks/useRole';
 
 const GLOBAL_ROLES = ['user', 'clinic', 'lab', 'doctor', 'coordinator', 'production', 'dispatch', 'designer', 'accounts', 'sales', 'customer_agent', 'admin'];
-const ORG_ROLES = ['member', 'viewer', 'admin', 'owner'] as const;
+const ORG_ROLES = ['viewer', 'member', 'admin', 'owner'] as const;
 const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor', 'vendor'] as const;
+const ORG_ROLE_RANK: Record<string, number> = { viewer: 1, member: 2, admin: 3, owner: 4 };
 
 type Entity = { id: string; entity_name: string; entity_type: string };
+type Circle = { id: string; name: string };
 
 export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone: () => void }) {
+  const { isAdmin } = useRole();
   const [open, setOpen] = useState(false);
   const [entities, setEntities] = useState<Entity[]>([]);
+  const [circles, setCircles] = useState<Circle[]>([]);
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [globalRole, setGlobalRole] = useState('user');
   const [orgRole, setOrgRole] = useState<(typeof ORG_ROLES)[number]>('member');
   const [assignmentType, setAssignmentType] = useState<(typeof ASSIGNMENT_TYPES)[number]>('clinic');
   const [entityId, setEntityId] = useState<string>('');
+  const [circleId, setCircleId] = useState<string>('');
   const [preview, setPreview] = useState<number | null>(null);
+  const [showCreateRecord, setShowCreateRecord] = useState(false);
+  const [newRecordName, setNewRecordName] = useState('');
+  const [orgRoleCap, setOrgRoleCap] = useState<string>('owner');
 
+  const load = useCallback(async () => {
+    const [e, c] = await Promise.all([
+      supabase
+        .from('settings_entities')
+        .select('id, entity_name, entity_type')
+        .eq('org_id', orgId)
+        .eq('is_deleted', false)
+        .order('entity_name'),
+      supabase.from('circles').select('id, name').eq('org_id', orgId).eq('is_deleted', false).order('name'),
+    ]);
+    setEntities((e.data as Entity[]) ?? []);
+    setCircles((c.data as Circle[]) ?? []);
+  }, [orgId]);
+
+  useEffect(() => { if (open) void load(); }, [open, load]);
+
+  // The cap comes from the database, so the screen can never offer an
+  // organisation role the rules would not allow for that global role.
   useEffect(() => {
     if (!open) return;
     void (async () => {
-      const { data } = await supabase
-        .from('settings_entities')
-        .select('id, entity_name, entity_type')
-        .or(`org_id.eq.${orgId},org_id.is.null`)
-        .order('entity_name');
-      setEntities((data as Entity[]) ?? []);
+      const { data } = await supabase.rpc('org_role_cap', { _global_role: globalRole } as never);
+      setOrgRoleCap(typeof data === 'string' ? data : 'owner');
     })();
-  }, [open, orgId]);
+  }, [open, globalRole]);
+
+  useEffect(() => {
+    const cap = ORG_ROLE_RANK[orgRoleCap] ?? 4;
+    if ((ORG_ROLE_RANK[orgRole] ?? 1) > cap) {
+      setOrgRole((ORG_ROLES.find((r) => ORG_ROLE_RANK[r] === cap) ?? 'viewer'));
+    }
+  }, [orgRoleCap, orgRole]);
 
   const options = useMemo(
     () => entities.filter((e) => (e.entity_type || '').toLowerCase() === assignmentType),
     [entities, assignmentType],
   );
+  const chosenEntity = entities.find((e) => e.id === entityId) ?? null;
 
   const refreshPreview = useCallback(async () => {
     const { data } = await supabase.rpc('provision_preview_access', {
       _global_role: globalRole,
       _assignment_type: entityId ? assignmentType : null,
-      _assignment_value: entities.find((e) => e.id === entityId)?.entity_name ?? null,
+      _assignment_value: chosenEntity?.entity_name ?? null,
       _assignment_entity_id: entityId || null,
-    } as any);
+    } as never);
     setPreview(typeof data === 'number' ? data : null);
-  }, [globalRole, assignmentType, entityId, entities]);
+  }, [globalRole, assignmentType, entityId, chosenEntity]);
 
   useEffect(() => { if (open) void refreshPreview(); }, [open, refreshPreview]);
 
   const { busy: guardBusy, stage, run } = useSubmitGuard();
+  const parkGuard = useSubmitGuard();
+  const createGuard = useSubmitGuard();
+
+  const reset = () => {
+    setEmail(''); setDisplayName(''); setEntityId(''); setCircleId('');
+    setShowCreateRecord(false); setNewRecordName('');
+  };
+
+  const needsApproval = !isAdmin && (orgRole === 'owner' || orgRole === 'admin' || globalRole === 'admin');
+
+  // A deliberate, separate click. Never triggered by submitting the form.
+  const createRecord = () =>
+    createGuard.run(async () => {
+      const name = newRecordName.trim();
+      if (!name) return;
+      const { data, error } = await supabase
+        .from('settings_entities')
+        .insert({ entity_name: name, entity_type: assignmentType, org_id: orgId })
+        .select('id, entity_name, entity_type')
+        .single();
+      if (error) { toast.error(error.message); return; }
+      setEntities((prev) => [...prev, data as Entity]);
+      setEntityId((data as Entity).id);
+      setShowCreateRecord(false);
+      setNewRecordName('');
+      toast.success(`${assignmentType} "${name}" created. It has no projects yet, so it grants nothing on its own.`);
+    }).catch(() => { /* surfaced */ });
+
+  const joinCircle = async (userId: string) => {
+    if (!circleId) return;
+    const { error } = await supabase
+      .from('circle_members')
+      .insert({ circle_id: circleId, member_type: 'user', member_id: userId });
+    if (error) toast.error(`Person added, but joining the Circle failed: ${error.message}`);
+  };
 
   const submit = () => run(async (setStage) => {
     setStage('Checking access…');
-      const res: any = await provisionOrgMember({
-        data: {
-          org_id: orgId,
-          email: email.trim(),
-          display_name: displayName.trim() || undefined,
-          global_role: globalRole,
-          org_role: orgRole,
-          assignment_type: entityId ? assignmentType : null,
-          assignment_value: entities.find((e) => e.id === entityId)?.entity_name ?? null,
-          assignment_entity_id: entityId || null,
-        },
-      }).catch((e: any) => { toast.error(e?.message ?? 'Provisioning was refused'); throw e; });
+    const res: any = await provisionOrgMember({
+      data: {
+        org_id: orgId,
+        email: email.trim(),
+        display_name: displayName.trim() || undefined,
+        global_role: globalRole,
+        org_role: orgRole,
+        assignment_type: entityId ? assignmentType : null,
+        assignment_value: chosenEntity?.entity_name ?? null,
+        assignment_entity_id: entityId || null,
+      },
+    }).catch((e: any) => { toast.error(e?.message ?? 'Provisioning was refused'); throw e; });
     setStage('Creating account…');
-      if (res?.awaiting_approval) {
-        toast.info(res.message);
-      } else if (res?.idempotent) {
-        toast.info(`${email} already exists in this organisation — nothing was duplicated.`);
-      } else {
-        toast.success(`${email} provisioned with ${res?.projects_visible ?? 0} projects visible.`);
-      }
-      setOpen(false);
-      setEmail(''); setDisplayName('');
-      onDone();
+    if (res?.awaiting_approval) {
+      toast.info(res.message);
+    } else if (res?.idempotent) {
+      toast.info(`${email} already exists in this organisation — nothing was duplicated.`);
+    } else {
+      if (res?.user_id) { setStage('Joining Circle…'); await joinCircle(res.user_id as string); }
+      toast.success(`${email} provisioned with ${res?.projects_visible ?? 0} projects visible.`);
+    }
+    setOpen(false);
+    reset();
+    onDone();
   }).catch(() => { /* error already surfaced */ });
 
+  // Recorded as a park, never as a normal add: no login, no role, no assignment.
+  const parkNoAccess = () =>
+    parkGuard.run(async () => {
+      const { error } = await supabase.rpc('provision_park_no_access', {
+        _org: orgId,
+        _email: email.trim(),
+        _display_name: displayName.trim() || null,
+        _global_role: globalRole,
+        _org_role: orgRole,
+        _assignment_type: entityId ? assignmentType : null,
+        _assignment_value: chosenEntity?.entity_name ?? null,
+        _assignment_entity_id: entityId || null,
+        _reason: chosenEntity
+          ? `Created with no access yet — ${assignmentType} "${chosenEntity.entity_name}" has no projects`
+          : 'Created with no access yet — no record assignment chosen',
+      } as never);
+      if (error) { toast.error(error.message); return; }
+      toast.success('Recorded as “created with no access yet”. No login was created. It is on the reconciliation list until you finish it.');
+      setOpen(false);
+      reset();
+      onDone();
+    }).catch(() => { /* surfaced */ });
+
   const zero = preview === 0;
+  const capRank = ORG_ROLE_RANK[orgRoleCap] ?? 4;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
         <Button size="sm" className="gap-1"><UserPlus className="h-4 w-4" /> Add person</Button>
       </DialogTrigger>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add a person to this organisation</DialogTitle>
           <DialogDescription>
-            Login, role, record assignment and membership are created together. If the result would be an empty app, it is refused.
+            Login, role, record assignment and Circle membership in one place. If the result would be an empty app, it is refused.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="pm-email">Email</Label>
-            <Input id="pm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="person@clinic.com" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="pm-name">Name</Label>
-            <Input id="pm-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Full name" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-4">
+          {/* 1 — Person */}
+          <div className="grid gap-3">
+            <div className="text-xs font-semibold uppercase text-muted-foreground">1 · Person</div>
             <div className="grid gap-1.5">
-              <Label>Global role</Label>
-              <Select value={globalRole} onValueChange={setGlobalRole}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{GLOBAL_ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
-              </Select>
+              <Label htmlFor="pm-email">Email</Label>
+              <Input id="pm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="person@clinic.com" />
             </div>
             <div className="grid gap-1.5">
-              <Label>Organisation role</Label>
-              <Select value={orgRole} onValueChange={(v) => setOrgRole(v as any)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{ORG_ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label>Assignment</Label>
-              <Select value={assignmentType} onValueChange={(v) => { setAssignmentType(v as any); setEntityId(''); }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{ASSIGNMENT_TYPES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Record</Label>
-              <Select value={entityId} onValueChange={setEntityId}>
-                <SelectTrigger><SelectValue placeholder="Pick a record" /></SelectTrigger>
-                <SelectContent>
-                  {options.length === 0
-                    ? <SelectItem value="" disabled>No {assignmentType} records</SelectItem>
-                    : options.map((e) => <SelectItem key={e.id} value={e.id}>{e.entity_name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="pm-name">Name</Label>
+              <Input id="pm-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Full name" />
             </div>
           </div>
 
+          <Separator />
+
+          {/* 2 — Roles */}
+          <div className="grid gap-3">
+            <div className="text-xs font-semibold uppercase text-muted-foreground">2 · Role</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label>Global role</Label>
+                <SearchableSelect
+                  value={globalRole}
+                  onValueChange={setGlobalRole}
+                  options={GLOBAL_ROLES.map((r) => ({
+                    value: r,
+                    label: r,
+                    hint: !isAdmin && r === 'admin' ? 'needs approval' : undefined,
+                  }))}
+                  placeholder="Pick a role"
+                  aria-label="Global role"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Organisation role</Label>
+                <Select value={orgRole} onValueChange={(v) => setOrgRole(v as (typeof ORG_ROLES)[number])}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {ORG_ROLES.map((r) => (
+                      <SelectItem key={r} value={r} disabled={(ORG_ROLE_RANK[r] ?? 1) > capRank}>
+                        {r}{(ORG_ROLE_RANK[r] ?? 1) > capRank ? ` — not available for ${globalRole}` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-muted-foreground">Capped at <strong>{orgRoleCap}</strong> for a {globalRole}.</p>
+              </div>
+            </div>
+            {needsApproval && (
+              <Alert>
+                <AlertDescription className="flex items-start gap-2 text-xs">
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5" />
+                  This combination grants elevated rights. It will be parked for platform-admin approval instead of being created now.
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
+
+          <Separator />
+
+          {/* 3 — Record */}
+          <div className="grid gap-3">
+            <div className="text-xs font-semibold uppercase text-muted-foreground">3 · Record they work under</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label>Kind</Label>
+                <Select value={assignmentType} onValueChange={(v) => { setAssignmentType(v as (typeof ASSIGNMENT_TYPES)[number]); setEntityId(''); }}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{ASSIGNMENT_TYPES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Record</Label>
+                <SearchableSelect
+                  value={entityId}
+                  onValueChange={setEntityId}
+                  options={options.map((e) => ({ value: e.id, label: e.entity_name }))}
+                  placeholder={options.length ? 'Search records' : `No ${assignmentType} records`}
+                  emptyText={`No ${assignmentType} matches that.`}
+                  aria-label="Record"
+                />
+              </div>
+            </div>
+
+            {!showCreateRecord ? (
+              <button
+                type="button"
+                className="justify-self-start text-xs text-primary underline-offset-2 hover:underline"
+                onClick={() => setShowCreateRecord(true)}
+              >
+                Can’t find the {assignmentType}? Create it
+              </button>
+            ) : (
+              <div className="rounded-md border p-3 space-y-2">
+                <Label className="text-xs">New {assignmentType} name</Label>
+                <div className="flex gap-2">
+                  <Input value={newRecordName} onChange={(e) => setNewRecordName(e.target.value)} placeholder={`e.g. Northgate ${assignmentType}`} />
+                  <SubmitButton
+                    busy={createGuard.busy}
+                    stage={createGuard.stage}
+                    size="sm"
+                    disabled={!newRecordName.trim()}
+                    onClick={createRecord}
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Create
+                  </SubmitButton>
+                  <Button variant="ghost" size="sm" onClick={() => { setShowCreateRecord(false); setNewRecordName(''); }}>Cancel</Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  A separate, deliberate step — submitting this form never creates a record. A new record has no projects yet,
+                  so it does not satisfy the access check on its own.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <Separator />
+
+          {/* 4 — Circle */}
+          <div className="grid gap-1.5">
+            <div className="text-xs font-semibold uppercase text-muted-foreground">4 · Circle (optional)</div>
+            <SearchableSelect
+              value={circleId}
+              onValueChange={setCircleId}
+              options={circles.map((c) => ({ value: c.id, label: c.name }))}
+              placeholder={circles.length ? 'Search Circles' : 'No Circles in this organisation'}
+              emptyText="No Circle matches that."
+              aria-label="Circle"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Circles share tools and knowledge documents. They do not grant access to projects or clinical records.
+            </p>
+          </div>
+
           <Alert variant={zero ? 'destructive' : 'default'}>
-            <AlertDescription className="flex items-center gap-2 text-sm">
+            <AlertDescription className="flex flex-wrap items-center gap-2 text-sm">
               {zero && <TriangleAlert className="h-4 w-4" />}
               Projects this person will see:{' '}
               <Badge variant={zero ? 'destructive' : 'secondary'}>{preview ?? '—'}</Badge>
               {zero && <span>— provisioning will be refused.</span>}
             </AlertDescription>
           </Alert>
+
+          {zero && (
+            <div className="rounded-md border p-3 space-y-2">
+              <div className="text-sm font-medium">Set them up anyway, on the record?</div>
+              <p className="text-xs text-muted-foreground">
+                No login is created. The entry is recorded as “created with no access yet”, with the reason, and appears on the
+                reconciliation list in Activity until it is finished or cancelled. It does not count as a normal add.
+              </p>
+              <SubmitButton
+                busy={parkGuard.busy}
+                stage={parkGuard.stage}
+                variant="outline"
+                size="sm"
+                disabled={!email.trim()}
+                onClick={parkNoAccess}
+              >
+                Create with no access yet
+              </SubmitButton>
+            </div>
+          )}
         </div>
 
         <DialogFooter>
