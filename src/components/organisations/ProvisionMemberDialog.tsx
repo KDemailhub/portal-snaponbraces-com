@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { useRole } from '@/hooks/useRole';
+import { useOrgRole } from '@/hooks/useOrgRole';
 
 const GLOBAL_ROLES = ['user', 'clinic', 'lab', 'doctor', 'coordinator', 'production', 'dispatch', 'designer', 'accounts', 'sales', 'customer_agent', 'admin'];
 const ORG_ROLES = ['viewer', 'member', 'admin', 'owner'] as const;
@@ -51,6 +52,11 @@ type Circle = { id: string; name: string };
 
 export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   const { isAdmin } = useRole();
+  // An organisation owner/admin may add records inside their OWN organisation.
+  // Deleting one stays a platform-admin decision (it cascades rate cards and
+  // settlement terms), and the organisation is stamped by the database.
+  const { isLeadOf } = useOrgRole();
+  const canCreateRecord = isAdmin || isLeadOf(orgId);
   const [open, setOpen] = useState(false);
   const [entities, setEntities] = useState<Entity[]>([]);
   const [circles, setCircles] = useState<Circle[]>([]);
@@ -133,14 +139,20 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
     createGuard.run(async () => {
       const name = newRecordName.trim();
       if (!name) return;
-      const { data, error } = await supabase
+      // The id is generated here rather than read back: the read rule resolves
+      // through a function that cannot see a row inside its own insert
+      // statement, so asking for it back would be refused for an org owner.
+      const id = crypto.randomUUID();
+      const row: Entity = { id, entity_name: name, entity_type: assignmentType };
+      const { error } = await supabase
         .from('settings_entities')
-        .insert({ entity_name: name, entity_type: assignmentType, org_id: orgId })
-        .select('id, entity_name, entity_type')
-        .single();
+        .insert({ id, entity_name: name, entity_type: assignmentType, org_id: orgId });
       if (error) { toast.error(error.message); return; }
-      setEntities((prev) => [...prev, data as Entity]);
-      setEntityId((data as Entity).id);
+      // Same auto-Circle every record gets, so shared tools/documents work at once.
+      const { error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: id });
+      if (cErr) toast.error(`Record created, but its Circle was not set up: ${cErr.message}`);
+      setEntities((prev) => [...prev, row]);
+      setEntityId(id);
       setShowCreateRecord(false);
       setNewRecordName('');
       toast.success(`${assignmentType} "${name}" created. It has no projects yet, so it grants nothing on its own.`);
@@ -306,13 +318,12 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
               </div>
             </div>
 
-            {/* Creating a clinic / lab / doctor record is a platform-admin right today
-                (settings_entities is admin-write only). An organisation owner is told
-                what to ask for instead of being shown a button that would be refused. */}
-            {!isAdmin ? (
+            {/* Platform admins, and owners/admins of THIS organisation, may add a
+                record here. Anyone else is told what to ask for rather than shown a
+                button that would be refused. */}
+            {!canCreateRecord ? (
               <p className="text-[11px] text-muted-foreground">
-                Can’t find the {assignmentType}? Ask a platform admin to add it — creating {assignmentType} records is
-                not part of an organisation owner’s rights.
+                Can’t find the {assignmentType}? Ask an organisation owner or platform admin to add it.
               </p>
             ) : !showCreateRecord ? (
               <button

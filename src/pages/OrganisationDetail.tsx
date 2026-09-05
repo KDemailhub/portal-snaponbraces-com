@@ -41,6 +41,7 @@ import OrgModulesPanel from '@/components/organisations/OrgModulesPanel';
 import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organisations/AssignmentEditorDialog';
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 import ViewAsButton from '@/components/ViewAsButton';
+import OrgRecordsCard from '@/components/organisations/OrgRecordsCard';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
@@ -284,6 +285,7 @@ export default function OrganisationDetail() {
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="people">People</TabsTrigger>
           <TabsTrigger value="access">Access</TabsTrigger>
+          <TabsTrigger value="records">Records</TabsTrigger>
           <TabsTrigger value="finance">Finance</TabsTrigger>
           <TabsTrigger value="modules">Modules</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -298,6 +300,10 @@ export default function OrganisationDetail() {
             modulesTotal={modules.length}
             onSaved={load}
           />
+        </TabsContent>
+
+        <TabsContent value="records" className="mt-4">
+          <OrgRecordsCard orgId={orgId} canManage={isAdmin || myOrgRole === 'owner' || myOrgRole === 'admin'} />
         </TabsContent>
 
         <TabsContent value="people" className="mt-4">
