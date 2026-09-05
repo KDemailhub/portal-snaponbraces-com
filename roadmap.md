@@ -9,3 +9,21 @@ Approved order (revised by user 2026-09-04):
 3. [done] Absolute (site-prefixed) links in email action buttons.
 4. [done] Notify the submitter in-app on their own submission; notify assigned staff.
 5. [done] Project timeline join for pre-project case-request history + backfill project id on historical `case_request.submitted` events.
+
+## Round 2 — approved 2026-09-05
+
+6. [in progress] Module health report (report only): billing, operations, production, dispatch, inventory, vendor, rate cards, contribution ledger, financial ledger. Includes reconciliation drift, locked-invoice check, credit lots, claims, vendor orders, inventory, job stages, and all self-checks.
+   - 6a. Exercise vendor + expenses with `ZZ TEST` records: vendor entity, outsourced lot, order must read `ready_to_send` (not `email_sent`), link an expense, confirm vendor performance picks it up, then delete and prove removal with counts.
+7. [ ] Publish the full 74-file dropdown audit table, then one shared searchable select for every list over ~8 options / any live-data list. Add lint guard. Presentation only.
+8. [ ] Magic link for patients + external doctors only. Server-side role gate; most-restrictive-wins (any staff/admin role => password required).
+9. [ ] Visual hierarchy proposal (4 states, depth, collapsed state, message tone, clickable vs static) with 2-3 example screens before broad application. Existing tokens/components only.
+
+## Round 2 — status
+- [x] 6. Module health report + ZZ TEST vendor/expense lifecycle → docs/module-health-report.md
+- [x] 7. Full 74-file dropdown audit table (published, no conversions yet)
+- [ ] 7b. Shared SearchableSelect + lint guard + batch conversion (awaiting go-ahead)
+- [ ] 8. Magic link, server-gated, patients/external doctors only (design confirmed)
+- [ ] 9. Visual hierarchy proposal (propose before applying)
+- [ ] BUG: tg_vendor_order_autoexpense writes expenses.updated_at (column missing) — blocks clearing vendor order cost
+- [ ] BUG: expense fx_rate always 1.0 — INR spend booked as base USD 1:1
+- [ ] Cleanup: 2 leftover test invoices, 3 leftover ZZ TEST entities from 15 Aug
