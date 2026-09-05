@@ -140,8 +140,8 @@ export default function EntityMembershipCard() {
             options={entities.map((e) => ({
               value: e.id,
               label: e.entity_name,
-              hint: e.entity_type,
-              keywords: e.entity_type,
+              hint: e.entity_type ?? undefined,
+              keywords: e.entity_type ?? '',
             }))}
             placeholder="Clinic / doctor / lab / company"
             searchPlaceholder="Search records…"
