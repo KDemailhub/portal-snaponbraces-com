@@ -4656,6 +4656,9 @@ export type Database = {
       }
       organisations: {
         Row: {
+          archive_reason: string | null
+          archived_at: string | null
+          archived_by: string | null
           created_at: string
           credit_expiry_months: number
           id: string
@@ -4667,6 +4670,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          archive_reason?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           created_at?: string
           credit_expiry_months?: number
           id?: string
@@ -4678,6 +4684,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archive_reason?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           created_at?: string
           credit_expiry_months?: number
           id?: string
@@ -8049,6 +8058,9 @@ export type Database = {
           _slug?: string
         }
         Returns: {
+          archive_reason: string | null
+          archived_at: string | null
+          archived_by: string | null
           created_at: string
           credit_expiry_months: number
           id: string
@@ -8456,6 +8468,7 @@ export type Database = {
       org_role_cap: { Args: { _global_role: string }; Returns: string }
       org_role_of: { Args: { _org: string; _user: string }; Returns: string }
       org_role_rank: { Args: { _role: string }; Returns: number }
+      organisation_delete_preview: { Args: { _org: string }; Returns: Json }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
         Args: { _batch_size?: number; _treatment_id: string }
@@ -8687,6 +8700,19 @@ export type Database = {
         Args: { p_entity_id: string; p_reason?: string }
         Returns: boolean
       }
+      retire_money_document_set: {
+        Args: {
+          _credit_note: string
+          _invoice: string
+          _reason: string
+          _receipt: string
+        }
+        Returns: Json
+      }
+      retire_organisation: {
+        Args: { _mode: string; _org: string; _reason?: string }
+        Returns: Json
+      }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
       revert_invoice_lock_backfill: {
         Args: { _batch?: string; _invoice_id?: string }
@@ -8794,6 +8820,9 @@ export type Database = {
           _slug?: string
         }
         Returns: {
+          archive_reason: string | null
+          archived_at: string | null
+          archived_by: string | null
           created_at: string
           credit_expiry_months: number
           id: string

@@ -39,23 +39,33 @@ export function NewOrganisationDialog({ onCreated }: { onCreated?: (orgId?: stri
       .then(({ data }) => setPeople((data as Person[]) ?? []));
   }, [open]);
 
+  /**
+   * Close and reset ONLY on success. A refused create (duplicate name, caller
+   * not a platform admin) keeps the dialog open with what was typed still in
+   * it, shows the database's own words, and re-enables the button — the guard's
+   * `finally` does that for every outcome, including a thrown failure.
+   */
   const submit = () =>
     run(async () => {
-      const { data, error } = await supabase.rpc('create_organisation', {
-        _name: name,
-        _kind: kind,
-        ...(ownerId ? { _owner_user_id: ownerId } : {}),
-      });
-      if (error) {
-        toast.error(error.message);
-        return;
+      try {
+        const { data, error } = await supabase.rpc('create_organisation', {
+          _name: name,
+          _kind: kind,
+          ...(ownerId ? { _owner_user_id: ownerId } : {}),
+        });
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
+        const created = data as { id?: string; name?: string } | null;
+        toast.success(`Organisation "${created?.name ?? name}" created — next: name its owner`);
+        setOpen(false);
+        setName('');
+        setOwnerId('');
+        onCreated?.(created?.id);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Could not create the organisation — nothing was saved.');
       }
-      const created = data as { id?: string; name?: string } | null;
-      toast.success(`Organisation "${created?.name ?? name}" created — next: name its owner`);
-      setOpen(false);
-      setName('');
-      setOwnerId('');
-      onCreated?.(created?.id);
     });
 
   return (

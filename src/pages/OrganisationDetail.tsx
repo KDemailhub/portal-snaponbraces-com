@@ -18,7 +18,7 @@
  */
 import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from '@/lib/router-compat';
+import { Link, useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,7 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Building2, Eye, TriangleAlert, Users, Wrench } from 'lucide-react';
+import { Archive, Building2, Eye, TriangleAlert, UserPlus, Users, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ProvisionMemberDialog } from '@/components/organisations/ProvisionMemberDialog';
@@ -42,8 +42,9 @@ import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organ
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 import ViewAsButton from '@/components/ViewAsButton';
 import OrgRecordsCard from '@/components/organisations/OrgRecordsCard';
+import OrgRetireDialog, { type RetireTarget } from '@/components/organisations/OrgRetireDialog';
 
-type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null };
+type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null; archived_at: string | null };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
 type Person = {
   user_id: string; display_name: string | null; email: string | null;
@@ -112,6 +113,8 @@ export default function OrganisationDetail() {
   // THIS organisation. The database enforces the same rule independently.
   const myOrgRole = roleFor(orgId);
   const mayAdminister = isAdmin || isLeadOf(orgId);
+  const mayAdministerPeople = mayAdminister;
+  const navigate = useNavigate();
 
   const [org, setOrg] = useState<Org | null>(null);
   const [modules, setModules] = useState<ModuleRow[]>([]);
@@ -124,11 +127,12 @@ export default function OrganisationDetail() {
   const [loading, setLoading] = useState(true);
   const [assignDraft, setAssignDraft] = useState<AssignmentDraft | null>(null);
   const [roleTarget, setRoleTarget] = useState<OrgRoleTarget | null>(null);
+  const [retireTarget, setRetireTarget] = useState<RetireTarget | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     const [o, m, p, a, rates, terms, claims, rc] = await Promise.all([
-      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url').eq('id', orgId).maybeSingle(),
+      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url, archived_at').eq('id', orgId).maybeSingle(),
       supabase.from('org_modules').select('module, enabled, updated_at').eq('org_id', orgId).order('module'),
       supabase.rpc('org_people_overview', { _org: orgId }),
       supabase.rpc('org_assignment_overview', { _org: orgId }),
@@ -276,8 +280,35 @@ export default function OrganisationDetail() {
                 <Eye className="h-3 w-3" /> Profile & modules read-only
               </Badge>
             )}
+            {mayAdministerPeople && (
+              <Button asChild size="sm" className="gap-1">
+                <Link to={`/organisations/${orgId}?tab=people&add=1`}>
+                  <UserPlus className="h-4 w-4" /> Add person
+                </Link>
+              </Button>
+            )}
+            {isAdmin && !org.is_default && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1"
+                onClick={() => setRetireTarget({ id: orgId, name: org.name, archived: !!org.archived_at })}
+              >
+                <Archive className="h-4 w-4" /> Retire
+              </Button>
+            )}
           </div>
         }
+      />
+
+      <OrgRetireDialog
+        target={retireTarget}
+        onClose={() => setRetireTarget(null)}
+        onDone={(mode) => {
+          // A removed organisation has no detail page left to reload.
+          if (mode === 'delete') navigate('/organisations');
+          else void load();
+        }}
       />
 
       <Tabs defaultValue={initialTab}>
@@ -311,7 +342,11 @@ export default function OrganisationDetail() {
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
                 <CardTitle className="text-base">People</CardTitle>
-                <ProvisionMemberDialog orgId={orgId} onDone={() => void load()} />
+                <ProvisionMemberDialog
+                  orgId={orgId}
+                  autoOpen={searchParams.get('add') === '1'}
+                  onDone={() => void load()}
+                />
               </div>
               <p className="text-sm text-muted-foreground">
                 "Projects visible" is computed with the same access function the database uses. A person showing 0 can sign in but sees nothing.
