@@ -50,13 +50,14 @@ export default function OrgRecordsCard({ orgId, canManage }: { orgId: string; ca
     createGuard.run(async () => {
       const n = name.trim();
       if (!n) return;
-      const { data, error } = await supabase
+      // Id generated here, not read back — the read rule cannot see a row inside
+      // its own insert statement, so RETURNING would be refused for an owner.
+      const id = crypto.randomUUID();
+      const { error } = await supabase
         .from('settings_entities')
-        .insert({ entity_name: n, entity_type: type, org_id: orgId })
-        .select('id')
-        .single();
+        .insert({ id, entity_name: n, entity_type: type, org_id: orgId });
       if (error) { toast.error(error.message); return; }
-      const { error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: (data as { id: string }).id });
+      const { error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: id });
       if (cErr) toast.error(`Record created, but its Circle was not set up: ${cErr.message}`);
       setName('');
       toast.success(`${type} "${n}" added. It has no projects yet, so it grants nobody access on its own.`);
