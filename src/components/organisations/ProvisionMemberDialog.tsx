@@ -139,17 +139,20 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
     createGuard.run(async () => {
       const name = newRecordName.trim();
       if (!name) return;
-      const { data, error } = await supabase
+      // The id is generated here rather than read back: the read rule resolves
+      // through a function that cannot see a row inside its own insert
+      // statement, so asking for it back would be refused for an org owner.
+      const id = crypto.randomUUID();
+      const row: Entity = { id, entity_name: name, entity_type: assignmentType };
+      const { error } = await supabase
         .from('settings_entities')
-        .insert({ entity_name: name, entity_type: assignmentType, org_id: orgId })
-        .select('id, entity_name, entity_type')
-        .single();
+        .insert({ id, entity_name: name, entity_type: assignmentType, org_id: orgId });
       if (error) { toast.error(error.message); return; }
       // Same auto-Circle every record gets, so shared tools/documents work at once.
-      const { error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: (data as Entity).id });
+      const { error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: id });
       if (cErr) toast.error(`Record created, but its Circle was not set up: ${cErr.message}`);
-      setEntities((prev) => [...prev, data as Entity]);
-      setEntityId((data as Entity).id);
+      setEntities((prev) => [...prev, row]);
+      setEntityId(id);
       setShowCreateRecord(false);
       setNewRecordName('');
       toast.success(`${assignmentType} "${name}" created. It has no projects yet, so it grants nothing on its own.`);
