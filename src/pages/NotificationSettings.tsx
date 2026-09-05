@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { Plus, Trash2, Save, Send, Info, Search, Archive, RotateCcw } from 'lucide-react';
@@ -443,16 +444,21 @@ export default function NotificationSettings() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Event Type</Label>
-                <Select value={newTemplate.event_type} onValueChange={v => setNewTemplate(p => ({ ...p, event_type: v }))}>
-                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select event..." /></SelectTrigger>
-                  <SelectContent>
-                    {EVENT_TYPES.map(et => (
-                      <SelectItem key={et.value} value={et.value}>
-                        {et.label}{et.source === 'missing' ? ' — not wired yet' : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={newTemplate.event_type}
+                  onValueChange={v => setNewTemplate(p => ({ ...p, event_type: v }))}
+                  options={EVENT_TYPES.map(et => ({
+                    value: et.value,
+                    label: et.label,
+                    hint: et.source === 'missing' ? 'not wired yet' : undefined,
+                    keywords: et.value,
+                  }))}
+                  placeholder="Select event..."
+                  searchPlaceholder="Search events…"
+                  emptyText="No matching event."
+                  className="h-8 text-xs"
+                />
+
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Title Template</Label>

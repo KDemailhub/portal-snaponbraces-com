@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { toast } from '@/hooks/use-toast';
 import SubmitButton from '@/components/ui/submit-button';
 import { supabase } from '@/integrations/supabase/client';
@@ -91,12 +92,14 @@ export default function OutsourceDialog({ lotId, deviceLabel, open, onOpenChange
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label>Vendor record *</Label>
-            <Select value={vendorId} onValueChange={pickEntity}>
-              <SelectTrigger><SelectValue placeholder="Pick a vendor…" /></SelectTrigger>
-              <SelectContent>
-                {entities.map((e) => <SelectItem key={e.id} value={e.id}>{e.entity_name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={vendorId}
+              onValueChange={pickEntity}
+              options={[
+                ...entities.map((e) => ({ value: e.id, label: String(e.entity_name) })),
+              ]}
+              placeholder="Pick a vendor…"
+            />
             <p className="text-[11px] text-muted-foreground">
               Vendors are managed under Settings → Vendors. Add the record there first if it is missing.
             </p>

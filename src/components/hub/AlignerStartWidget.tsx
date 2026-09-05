@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
@@ -271,31 +272,27 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
             <Label className="text-xs">Primary doctor</Label>
-            <Select value={primaryDoctor || 'none'} onValueChange={(v) => setPrimaryDoctor(v === 'none' ? '' : v)}>
-              <SelectTrigger><SelectValue placeholder="Select doctor" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">— None —</SelectItem>
-                {profiles.map((p) => (
-                  <SelectItem key={p.user_id} value={p.user_id}>
-                    {p.display_name || p.email || p.user_id.slice(0, 8)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={primaryDoctor || 'none'}
+              onValueChange={(v) => setPrimaryDoctor(v === 'none' ? '' : v)}
+              options={[
+                { value: "none", label: "— None —" },
+                ...profiles.map((p) => ({ value: p.user_id, label: String("p.display_name || p.email || p.user_id.slice(0, 8)") })),
+              ]}
+              placeholder="Select doctor"
+            />
           </div>
           <div>
             <Label className="text-xs">Designer (optional)</Label>
-            <Select value={designer || 'none'} onValueChange={(v) => setDesigner(v === 'none' ? '' : v)}>
-              <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {profiles.map((p) => (
-                  <SelectItem key={p.user_id} value={p.user_id}>
-                    {p.display_name || p.email || p.user_id.slice(0, 8)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={designer || 'none'}
+              onValueChange={(v) => setDesigner(v === 'none' ? '' : v)}
+              options={[
+                { value: "none", label: "None" },
+                ...profiles.map((p) => ({ value: p.user_id, label: String("p.display_name || p.email || p.user_id.slice(0, 8)") })),
+              ]}
+              placeholder="None"
+            />
           </div>
           <div>
             <Label className="text-xs">Add to secondary team</Label>

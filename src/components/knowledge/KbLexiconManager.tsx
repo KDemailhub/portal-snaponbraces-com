@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -257,12 +258,14 @@ export default function KbLexiconManager() {
         </div>
         <div className="space-y-1">
           <Label className="text-[11px]">Category</Label>
-          <Select value={category} onValueChange={setCategory}>
-            <SelectTrigger className="h-9 text-xs w-[130px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {CATEGORIES.map((c) => <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={category}
+            onValueChange={setCategory}
+            options={[
+              ...CATEGORIES.map((c) => ({ value: c, label: String("c") })),
+            ]}
+            className="h-9 text-xs w-[130px]"
+          />
         </div>
         <Button size="sm" onClick={add} disabled={saving} className="gap-1">
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Add
@@ -282,13 +285,15 @@ export default function KbLexiconManager() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <Select value={filterCat} onValueChange={setFilterCat}>
-          <SelectTrigger className="h-9 text-xs w-[150px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all" className="text-xs">All categories</SelectItem>
-            {CATEGORIES.map((c) => <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <SearchableSelect
+          value={filterCat}
+          onValueChange={setFilterCat}
+          options={[
+            { value: "all", label: "All categories" },
+            ...CATEGORIES.map((c) => ({ value: c, label: String("c") })),
+          ]}
+          className="h-9 text-xs w-[150px]"
+        />
         <span className="text-[11px] text-muted-foreground">{filtered.length} shown</span>
       </div>
 

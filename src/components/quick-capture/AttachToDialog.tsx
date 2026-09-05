@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Loader2, Search, Stethoscope, FilePlus, FolderOpen, ClipboardList, FileText, MessageSquare, Layers, Receipt, NotebookPen, CalendarClock, Factory } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -642,12 +643,14 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
                 {suggestedPatient && appointments.length > 0 && (
                   <div className="flex items-center gap-1 px-1">
                     <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <Select value={selectedAppointmentId} onValueChange={setSelectedAppointmentId}>
-                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Attach to visit…" /></SelectTrigger>
-                      <SelectContent>
-                        {appointments.map((a) => <SelectItem key={a.id} value={a.id} className="text-xs">{apptLabel(a)}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <SearchableSelect
+                      value={selectedAppointmentId}
+                      onValueChange={setSelectedAppointmentId}
+                      options={appointments.map((a) => ({ value: a.id, label: apptLabel(a) }))}
+                      placeholder="Attach to visit…"
+                      searchPlaceholder="Search visits…"
+                      className="h-7 text-xs flex-1"
+                    />
                     <Button
                       size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedAppointment || busy}
                       onClick={() => selectedAppointment && suggestedPatient && performAttach({
@@ -662,12 +665,14 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
                 {suggestedPatient && jobs.length > 0 && (
                   <div className="flex items-center gap-1 px-1">
                     <Factory className="h-3.5 w-3.5 text-muted-foreground" />
-                    <Select value={selectedJobId} onValueChange={setSelectedJobId}>
-                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Attach to production job…" /></SelectTrigger>
-                      <SelectContent>
-                        {jobs.map((j) => <SelectItem key={j.id} value={j.id} className="text-xs">{jobLabel(j)}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <SearchableSelect
+                      value={selectedJobId}
+                      onValueChange={setSelectedJobId}
+                      options={jobs.map((j) => ({ value: j.id, label: jobLabel(j) }))}
+                      placeholder="Attach to production job…"
+                      searchPlaceholder="Search jobs…"
+                      className="h-7 text-xs flex-1"
+                    />
                     <Button
                       size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedJob || busy}
                       onClick={() => selectedJob && suggestedPatient && performAttach({
@@ -682,12 +687,14 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
                 {suggestedPatient && plans.length > 0 && (
                   <div className="flex items-center gap-1 px-1">
                     <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                    <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
-                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Append to plan…" /></SelectTrigger>
-                      <SelectContent>
-                        {plans.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.plan_name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <SearchableSelect
+                      value={selectedPlanId}
+                      onValueChange={setSelectedPlanId}
+                      options={plans.map((p) => ({ value: p.id, label: p.plan_name }))}
+                      placeholder="Append to plan…"
+                      searchPlaceholder="Search plans…"
+                      className="h-7 text-xs flex-1"
+                    />
                     <Button
                       size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedPlan || busy}
                       onClick={() => selectedPlan && suggestedPatient && performAttach({
@@ -702,12 +709,14 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
                 {suggestedPatient && phases.length > 0 && (
                   <div className="flex items-center gap-1 px-1">
                     <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                    <Select value={selectedPhaseId} onValueChange={setSelectedPhaseId}>
-                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Add phase note…" /></SelectTrigger>
-                      <SelectContent>
-                        {phases.map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.phase_name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <SearchableSelect
+                      value={selectedPhaseId}
+                      onValueChange={setSelectedPhaseId}
+                      options={phases.map((p) => ({ value: p.id, label: p.phase_name }))}
+                      placeholder="Add phase note…"
+                      searchPlaceholder="Search phases…"
+                      className="h-7 text-xs flex-1"
+                    />
                     <Button
                       size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedPhase || busy}
                       onClick={() => selectedPhase && suggestedPatient && performAttach({
@@ -722,12 +731,14 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
                 {suggestedPatient && invoices.length > 0 && (
                   <div className="flex items-center gap-1 px-1">
                     <Receipt className="h-3.5 w-3.5 text-muted-foreground" />
-                    <Select value={selectedInvoiceId} onValueChange={setSelectedInvoiceId}>
-                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Attach to invoice…" /></SelectTrigger>
-                      <SelectContent>
-                        {invoices.map((i) => <SelectItem key={i.id} value={i.id} className="text-xs">{i.invoice_number || i.display_id || i.id.slice(0, 8)}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <SearchableSelect
+                      value={selectedInvoiceId}
+                      onValueChange={setSelectedInvoiceId}
+                      options={invoices.map((i) => ({ value: i.id, label: i.invoice_number || i.display_id || i.id.slice(0, 8) }))}
+                      placeholder="Attach to invoice…"
+                      searchPlaceholder="Search invoices…"
+                      className="h-7 text-xs flex-1"
+                    />
                     <Button
                       size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedInvoice || busy}
                       onClick={() => selectedInvoice && suggestedPatient && performAttach({
