@@ -62,6 +62,9 @@ export default function Settings() {
   const [seedResults, setSeedResults] = useState<{ password: string; results: { email: string; status: string; error?: string }[] } | null>(null);
   const [seedConfirmOpen, setSeedConfirmOpen] = useState(false);
   const [thumbTarget, setThumbTarget] = useState<Entity | null>(null);
+  // Deleting a record always shows its consequences first (rate card and
+  // settlement terms named explicitly) — see DeleteImpactDialog.
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
   const downloadHandbook = async () => {
     setDownloadingHandbook(true);
