@@ -1,69 +1,76 @@
-# Organisation safety, discoverability, and test-ledger cleanup
+# "Add a person" flow — proposal (item 1)
 
-## Confirmed current state
+One screen on the People tab that does the whole job: login, global role, organisation role,
+record assignment, Circle membership — with the "projects they will see" number live, and the
+same refusal the database already enforces when that number is zero.
 
-- The stuck create state comes from the shared submit guard: its mounted flag starts `true`, is set `false` by effect cleanup, and is never restored by effect setup. Under the development remount check, the request can succeed while the guard's `finally` skips clearing `busy`.
-- There are five organisations including the default platform organisation. The four non-default organisations are:
-  - **Pan Dental Surgery** — 1 member, 1 entity, 2 Circles, 12 projects and 13 active invoices. Not removable.
-  - **ZZ TEST — Northgate Dental (TEST)** — 9 members, 2 entities, 3 Circles, 1 invite, 1 knowledge document, 1 tool, 8 projects, 2 active invoices and 1 receipt. Keep unless the whole test world is deliberately retired later.
-  - **ZZ TEST — Apex Dental Lab (TEST)** — 5 members, 1 entity, 1 Circle, 2 invites, 8 projects, 2 active invoices and 1 receipt. Keep unless the whole test world is deliberately retired later.
-  - **dasfcasdfcasdf** — no people, entities, Circles, invites, rate cards, terms, projects, clinical records or financial records; only automatically seeded module rows. This is the sole safely removable junk organisation.
-- The remaining test money set is one linked trio: paid invoice **TEST-INV-PAID** (8,000), issued credit note **CN-2026-0003** (-500), and receipt **TEST-RCPT-001** (8,000). It has no contribution claims/postings, credit applications, credit lots or shadow claims. Four historical domain events reference it; those remain as immutable history. Issued credit notes are protected from ordinary updates, so cleanup needs one explicit audited maintenance operation rather than three independent UI writes.
+Nothing here changes who can see what. The rules stay exactly as they are; the screen only
+makes the existing rules visible and reversible.
 
-## 1. Fix the stuck create dialog first
+## Who can use it
 
-- Correct the shared submit guard lifecycle so each effect setup marks the component mounted and every settled request releases `busy` in `finally`.
-- Keep duplicate-submit protection intact while a request is active.
-- In the organisation dialog:
-  - close and reset only after a successful response;
-  - refresh the organisation list after success;
-  - show the returned error and remain open on failure;
-  - always restore the enabled submit state after success, failure, or thrown error.
-- Add focused regression coverage for success, returned database error, and thrown request failure. Reproduce the original flow in the live preview and confirm one click creates exactly one organisation.
+**Platform admin and organisation owner/admin — recommended.** Reasoning: the guard that
+matters is already in the database (`provision_invite` runs the zero-access pre-check,
+`provision_commit` re-asserts effective access and rolls back on zero), and elevated invites
+already route to `awaiting_approval` for platform-admin sign-off. So letting an owner add
+people cannot manufacture access their own org does not have. Limits for an owner:
+- only their own organisation, only records belonging to it,
+- global role offered is capped by their own (existing org-role cap rule),
+- granting `admin`, or `owner` of the org, still goes to `awaiting_approval`.
+Viewers and members: read-only, as today.
 
-## 2. Add guarded organisation retirement
+## Edit: what follows, what goes stale
 
-Build a platform-admin-only impact preview and action. The preview will name:
+Verified against the live database, not migrations.
 
-- people losing organisation membership;
-- entities owned by the organisation;
-- Circles and their memberships/resources;
-- rate cards and settlement terms;
-- invites, modules, tools and knowledge records;
-- projects linked through its entities;
-- clinical and financial records tied to those projects or the organisation.
+| Change | Follows automatically | Does not follow |
+| --- | --- | --- |
+| Assignment record swapped | Project visibility (`can_access_patient` reads `assignment_entity_id` live) | The stored `assignment_value` name string on the row; inbox/notification lists cached in the open tab until refresh |
+| Global role changed | Permissions, menus, `user_visible_project_count` | Rows already written with the old role in audit/attribution (correct, by design) |
+| Org role changed | Org-scoped screens, invite rights | Nothing found |
+| Circle membership changed | Project visibility via the Circle branch | Nothing found |
+| Record **renamed** | Everything — access is by id today (0 of 7 assignments rely on a name) | The historical name copy on the assignment row, and the name fallback path if it is ever switched on. This is the failure you lived; it is fixed at the root, and the screen will keep the copy in step so it cannot come back |
+| Record **soft-deleted** | Disappears from pickers | **Assignments to it keep granting access silently** — the access check does not test the record's deleted flag |
+| Circle **soft-deleted** | Access drops immediately | Drops *silently* — 2 deleted Circles exist today; nobody was told |
 
-Rules:
+Two fixes in scope, both presentation/consistency only, neither touching the access rules:
+1. On rename, update the assignment's stored name copy so the two can never disagree.
+2. Warn, on the screen, when a person's only link is a deleted record or Circle.
 
-- **Hard delete** is offered only when the organisation has no real clinical/financial history and no meaningful dependants beyond generated module rows.
-- If real history exists, hard delete is refused and the dialog explains exactly why.
-- **Archive** is the non-destructive alternative: add an explicit archived state, hide archived organisations from normal working lists, block new membership/record creation under them, and preserve historical links and reports.
-- Default/platform organisation deletion is always refused.
-- Database preview and commit re-check the same predicates in one protected function so the state cannot change between the warning and action.
-- Record an audit row with actor, organisation, action and impact counts.
+## Delete: refuse or warn, never silent
 
-After verification, hard-delete only **dasfcasdfcasdf** and reconcile that no rows still reference its id. Do not remove or archive the other organisations.
+Live foreign-key behaviour, so the warnings name real consequences:
 
-## 3. Add the two discoverability links only
+- **Remove a person** — their assignments and memberships go with them (cascade). Their
+  authored history stays. Warning lists what they were the only link for; if they are the
+  last owner of the organisation, refuse and name who else could take it.
+- **Delete a record (clinic/lab/doctor/company/vendor)** — refuse when it is in use, and say
+  what by: projects, invoices, cases, appointments, vendor orders all lose their link
+  (`SET NULL`), and its **rate card and finance terms are deleted outright** (`CASCADE`,
+  1 rate card exists). Offer the alternatives: rename, merge into another record, or archive.
+- **Delete a Circle** — warn with the count of people who lose project access, and list them.
 
-- On every organisation row in Workspace Setup, add **Add person**, linking to `/organisations/{id}?tab=people&add=1`.
-- Add the same affordance to the organisation page header.
-- Make `add=1` open the existing Add-a-person dialog once, then remove/consume the flag so closing it does not reopen it.
-- Do not add a Settings/Team entry point and do not create another screen.
+Every one of these gets a preview count before the button commits, in the same style as the
+existing zero-access refusal.
 
-## 4. Retire the linked test money trio atomically
+## Inline creation stays deliberate
 
-- Add/use one platform-admin maintenance operation that soft-deletes the receipt, issued credit note and paid invoice together in one transaction.
-- Use the existing explicit invoice override only inside that protected operation; ordinary issued-credit-note immutability remains unchanged.
-- Re-run contribution/shadow reconciliation in the same transaction and write one audit record naming all three ids.
-- Preserve the four historical domain events rather than deleting history.
-- Abort the entire transaction if any newly discovered dependent money row exists.
+Typing "Northgate" that matches nothing shows: *No clinic matches "Northgate".* with a
+**Create clinic "Northgate"** button — a second, separate click, never a side effect of
+submitting the form. And the two guards stay independent:
+- creating a record never satisfies the zero-access guard, because a brand-new clinic has no
+  projects, so the preview count stays 0 and Provision stays refused;
+- the person is only creatable once the preview is above zero, or the admin explicitly
+  chooses "create with no access yet", which is recorded as such and shows on the
+  reconciliation list rather than passing as a normal add.
 
-## Verification and stopping rules
+That way a fresh clinic can be set up, but nobody can be quietly created broken.
 
-- Take access parity snapshots before and after. Expected result: byte-identical; any access-cell change stops the turn.
-- Verify create success and failure from the live interface, including dialog state and list refresh.
-- Verify organisation preview/refusal as platform admin: empty junk organisation deletable; Pan Dental and both ZZ TEST organisations refused for hard deletion.
-- After deleting the junk organisation, confirm zero remaining references to it.
-- After retiring the test trio, confirm genuine zero active rows for the three document references and amounts, zero dangling money dependencies, and reconciled contribution/credit/shadow totals.
-- Run focused tests, type checks, route/link guards, schema-drift guard and the production build; report any pre-existing warnings separately.
+## Build shape
+
+- One dialog, four steps in a single scroll: Person → Role → Record → Circle, live preview
+  chip at the bottom, existing `provisionOrgMember` server path unchanged.
+- People list gains: projects-visible count per row, warning chip for stale/deleted link,
+  Edit and Remove with the previews above.
+- Parity snapshot taken before and after the turn; if any cell moves, it is reported per
+  person with the reason.
