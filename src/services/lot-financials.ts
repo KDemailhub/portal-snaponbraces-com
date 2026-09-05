@@ -35,16 +35,42 @@ export async function listLotFinancialsForPatient(patient_id: string): Promise<L
   return (data ?? []) as unknown as LotFinancials[];
 }
 
+/**
+ * Save a vendor cost with its exchange rate FROZEN on the row.
+ *
+ * The rate is captured at save time and stored, exactly like invoices do — it is
+ * never looked up "now", so a later rate change cannot rewrite history. The
+ * database refuses a foreign-currency cost that arrives without a real rate
+ * rather than silently booking it 1:1.
+ */
 export async function setVendorOrderCost(
   vendor_order_id: string,
   cost_amount: number,
   cost_currency = 'INR',
   is_billable = false,
   client_visible = false,
+  cost_fx_rate?: number,
 ) {
+  const base = BASE_CURRENCY;
+  let fx = cost_currency === base ? 1 : round6(cost_fx_rate ?? 0);
+  if (cost_currency !== base && (!fx || fx <= 0 || fx === 1)) {
+    // No rate given: freeze the app's configured rate now, at save time.
+    const settings = await getCurrencySettings();
+    fx = round6(getDefaultFx(cost_currency, settings));
+  }
+  if (cost_currency !== base && (!fx || fx <= 0 || fx === 1)) {
+    throw new Error(`No exchange rate available for ${cost_currency} — enter one before saving this cost.`);
+  }
   const { error } = await supabase
     .from('vendor_orders' as never)
-    .update({ cost_amount, cost_currency, is_billable, client_visible } as never)
+    .update({
+      cost_amount,
+      cost_currency,
+      cost_base_currency: base,
+      cost_fx_rate: fx,
+      is_billable,
+      client_visible,
+    } as never)
     .eq('id', vendor_order_id);
   if (error) throw error;
 }
