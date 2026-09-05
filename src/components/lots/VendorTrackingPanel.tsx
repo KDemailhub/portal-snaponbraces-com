@@ -23,6 +23,7 @@ import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Switch } from '@/components/ui/switch';
 import { IndianRupee, X } from 'lucide-react';
+import { BASE_CURRENCY, formatBase, getCurrencySettings, getDefaultFx } from '@/lib/money';
 
 interface Props {
   lotKind: 'aligner_lot' | 'device_lot';
