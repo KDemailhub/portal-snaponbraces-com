@@ -27,3 +27,11 @@ Approved order (revised by user 2026-09-04):
 - [ ] BUG: tg_vendor_order_autoexpense writes expenses.updated_at (column missing) — blocks clearing vendor order cost
 - [ ] BUG: expense fx_rate always 1.0 — INR spend booked as base USD 1:1
 - [ ] Cleanup: 2 leftover test invoices, 3 leftover ZZ TEST entities from 15 Aug
+
+## Round 3 — approved 2026-09-05 (re-ordered by user)
+- [in progress] TURN A: access defect alone — soft-deleted entity must stop granting in can_access_patient and can_read_entity; report affected people first, parity snapshot before/after, true→false only.
+- [ ] TURN B: "Add a person" flow (People tab): one dialog, live projects-visible count, edit/delete previews + refusals, deliberate inline record creation.
+- [ ] Remove the 2 leftover test drafts (45,000 / 12,000) after confirming safe.
+- [ ] Notification wiring pass (absolute email URLs, submitter confirmation, assigned-staff rule, pre-project timeline join + backfill, 28 retired names split dead/renamed/should-be-emitted).
+- [ ] Visual hierarchy proposal + apply (after the person flow).
+- [ ] Magic link — LAST, in the email-configured workspace only.

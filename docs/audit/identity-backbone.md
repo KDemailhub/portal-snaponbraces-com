@@ -89,3 +89,27 @@ matching; it has always been ID-, membership- and Circle-derived.
 `app_settings.identity_name_fallback` and `identity_name_fallback_enabled()` are now
 inert for project access. The 11 projects carrying `lab_name = "Pan Dental Surgery"`
 already had `lab_id` set; only their `clinic_name` is blank.
+
+## Deleted records stop granting (5 Sep 2026, Turn A)
+
+Defect: `can_access_patient` matched `user_assignments.assignment_entity_id` and the Circle
+source record without testing `settings_entities.is_deleted`, so deleting a clinic left every
+person assigned to it still seeing its projects. `can_read_entity` had the same hole in three
+branches (target record, member's own record, same-organisation shortcut).
+
+Live exposure at time of fix: **0** — no soft-deleted entity rows existed, so 0 assignments
+and 0 people were affected. Latent, not active.
+
+Both predicates now require the record (and the member's own record) to be alive.
+
+| Snapshot | Project pairs | Granted | Permission pairs | Granted |
+| --- | --- | --- | --- | --- |
+| `pre_deleted_entity_gap` | 680 | 98 | 1440 | 331 |
+| `post_deleted_entity_gap` | 680 | 98 | 1440 | 331 |
+
+Gained cells: 0 (the migration refuses to commit on any gain). Lost cells: 0.
+Behavioural proof: each of the 7 live assignments grants 0/4/8/8/8/8/12 projects today and
+exactly 0 under the new rule once its record is deleted.
+
+The 2 soft-deleted Circles ("Browser Check Circle", "probe-1786783687953", 15 Aug) had zero
+members and zero resources — no access was lost by anyone.
