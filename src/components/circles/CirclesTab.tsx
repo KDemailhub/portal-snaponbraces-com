@@ -27,6 +27,7 @@ import TwoPaneMemberPicker, { RESOURCE_FILTERS, type PickableMember } from './Tw
 import EntityCircleBackfillPanel from './EntityCircleBackfillPanel';
 import { Users, Trash2, Pencil, Copy } from 'lucide-react';
 import EntityAvatar from '@/components/EntityAvatar';
+import DeleteImpactDialog, { type DeleteTarget } from '@/components/organisations/DeleteImpactDialog';
 
 type CircleRow = { id: string; org_id: string; name: string; kind: string | null; is_system: boolean; source_entity_id: string | null };
 
@@ -57,6 +58,8 @@ export default function CirclesTab() {
   const createGuard = useSubmitGuard();
   const renameGuard = useSubmitGuard();
   const deleteGuard = useSubmitGuard();
+  // Retiring a Circle names who loses project access before it happens.
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const copyGuard = useSubmitGuard();
 
   // Platform admin manages every organisation; everyone else only the ones
@@ -495,7 +498,7 @@ export default function CirclesTab() {
                     busy={deleteGuard.busy}
                     notPermitted={!isLead}
                     notPermittedReason={LEAD_ONLY}
-                    onClick={retireCircle}
+                    onClick={() => setDeleteTarget({ kind: 'circle', id: active.id, label: active.name })}
                   >
                     <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete Circle
                   </SubmitButton>
@@ -575,6 +578,12 @@ export default function CirclesTab() {
           </CardContent>
         </Card>
       </div>
+
+      <DeleteImpactDialog
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={retireCircle}
+      />
 
       {isLead && <EntityCircleBackfillPanel onApplied={() => void loadCircles()} />}
     </div>

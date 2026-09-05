@@ -27,6 +27,7 @@ import AssetAccessPoliciesCard from '@/components/admin/AssetAccessPoliciesCard'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import EntityAvatar from '@/components/EntityAvatar';
 import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
+import DeleteImpactDialog, { type DeleteTarget } from '@/components/organisations/DeleteImpactDialog';
 
 interface Entity {
   id: string;
@@ -61,6 +62,9 @@ export default function Settings() {
   const [seedResults, setSeedResults] = useState<{ password: string; results: { email: string; status: string; error?: string }[] } | null>(null);
   const [seedConfirmOpen, setSeedConfirmOpen] = useState(false);
   const [thumbTarget, setThumbTarget] = useState<Entity | null>(null);
+  // Deleting a record always shows its consequences first (rate card and
+  // settlement terms named explicitly) — see DeleteImpactDialog.
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
   const downloadHandbook = async () => {
     setDownloadingHandbook(true);
@@ -317,7 +321,7 @@ export default function Settings() {
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); startEdit(entity); }}>
               <Edit className="w-3.5 h-3.5" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={(e) => { e.stopPropagation(); deleteEntity(entity.id); }}>
+            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" title="Delete record" onClick={(e) => { e.stopPropagation(); setDeleteTarget({ kind: 'entity', id: entity.id, label: entity.entity_name }); }}>
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </div>
@@ -579,6 +583,11 @@ export default function Settings() {
           }}
         />
       )}
+      <DeleteImpactDialog
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => { if (deleteTarget) await deleteEntity(deleteTarget.id); }}
+      />
     </div>
   );
 }

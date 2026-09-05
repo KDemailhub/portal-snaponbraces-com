@@ -57,7 +57,7 @@ type Assignment = {
 };
 type Audit = { id: string; action: string; target_type: string; target_name: string | null; user_name: string | null; created_at: string; severity: string | null };
 type Reconcile = {
-  stale_invites: Array<{ invite_id: string; email: string; display_name: string | null; status: string; org_role: string; global_role: string; auth_user_id: string | null; created_at: string; last_error: string | null; has_membership: boolean; remedy: string }>;
+  stale_invites: Array<{ invite_id: string; email: string; display_name: string | null; status: string; org_role: string; global_role: string; auth_user_id: string | null; created_at: string; last_error: string | null; has_membership: boolean; remedy: string; intentional_no_access?: boolean; no_access_reason?: string | null }>;
   roleless_accounts: Array<{ user_id: string; email: string | null; created_at: string; last_sign_in_at: string | null; reason: string }>;
   dead_assignments: Array<{ assignment_id: string; user_id: string; display_name: string | null; email: string | null; assignment_type: string; assignment_value: string | null; resolves_to_entity: boolean; reason: string }>;
 };
@@ -605,10 +605,16 @@ export default function OrganisationDetail() {
                             <div className="font-medium">{i.display_name || i.email}</div>
                             <div className="text-xs text-muted-foreground">{i.global_role} · {i.org_role}</div>
                           </TableCell>
-                          <TableCell><Badge variant="outline">{i.status.replace(/_/g, ' ')}</Badge></TableCell>
+                          <TableCell>
+                            {i.intentional_no_access ? (
+                              <Badge variant="destructive">created with no access yet</Badge>
+                            ) : (
+                              <Badge variant="outline">{i.status.replace(/_/g, ' ')}</Badge>
+                            )}
+                          </TableCell>
                           <TableCell>{i.auth_user_id ? <Badge variant="secondary">exists</Badge> : <Badge variant="outline">none</Badge>}</TableCell>
                           <TableCell className="text-sm">{fmt(i.created_at)}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground max-w-[18rem] truncate">{i.last_error || '—'}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-[18rem] truncate">{i.no_access_reason || i.last_error || '—'}</TableCell>
                           <TableCell className="text-right">
                             {i.remedy === 'finish' && (
                               <Button size="sm" className="gap-1" disabled={fixing === i.invite_id} onClick={() => void finish(i.invite_id)}>
@@ -621,6 +627,16 @@ export default function OrganisationDetail() {
                               </Button>
                             )}
                             {i.remedy === 'approve' && <Badge variant="outline">awaiting platform admin</Badge>}
+                            {i.remedy === 'parked' && (
+                              <div className="flex items-center justify-end gap-1">
+                                <Button size="sm" className="gap-1" disabled={fixing === i.invite_id} onClick={() => void finish(i.invite_id)}>
+                                  <Wrench className="h-3 w-3" /> Finish now
+                                </Button>
+                                <Button size="sm" variant="outline" disabled={fixing === i.invite_id} onClick={() => void cancelInvite(i.invite_id)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))}
