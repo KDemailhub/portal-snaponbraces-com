@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Loader2, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSubmitGuard } from '@/lib/submit-guard';
@@ -151,12 +152,14 @@ export default function AssignmentEditorDialog({
           {!draft.assignment_id && people.length > 0 && (
             <div className="space-y-1.5">
               <Label>Person</Label>
-              <Select value={userId} onValueChange={setUserId}>
-                <SelectTrigger><SelectValue placeholder="Pick a person" /></SelectTrigger>
-                <SelectContent className="max-h-64">
-                  {people.map((p) => <SelectItem key={p.user_id} value={p.user_id}>{p.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={userId}
+                onValueChange={setUserId}
+                options={people.map((p) => ({ value: p.user_id, label: p.label }))}
+                placeholder="Pick a person"
+                searchPlaceholder="Search people…"
+              />
+
             </div>
           )}
 
@@ -178,14 +181,18 @@ export default function AssignmentEditorDialog({
 
           <div className="space-y-1.5">
             <Label>{type} record</Label>
-            <Select value={entityId} onValueChange={setEntityId}>
-              <SelectTrigger><SelectValue placeholder={`Pick a ${type}`} /></SelectTrigger>
-              <SelectContent className="max-h-64">
-                {options.length === 0
-                  ? <div className="px-3 py-2 text-sm text-muted-foreground">No {type} records exist yet</div>
-                  : options.map((e) => <SelectItem key={e.id} value={e.id}>{e.entity_name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            {options.length === 0 ? (
+              <div className="rounded-md border px-3 py-2 text-sm text-muted-foreground">No {type} records exist yet</div>
+            ) : (
+              <SearchableSelect
+                value={entityId}
+                onValueChange={setEntityId}
+                options={options.map((e) => ({ value: e.id, label: e.entity_name }))}
+                placeholder={`Pick a ${type}`}
+                searchPlaceholder={`Search ${type} records…`}
+              />
+            )}
+
             <p className="text-[11px] text-muted-foreground">Only {type} records are offered — a {type} assignment cannot point at another kind of record.</p>
           </div>
 

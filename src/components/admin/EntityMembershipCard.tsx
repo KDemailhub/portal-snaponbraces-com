@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { Plus, Trash2, Users } from 'lucide-react';
@@ -133,24 +134,30 @@ export default function EntityMembershipCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
-          <Select value={entityId} onValueChange={setEntityId}>
-            <SelectTrigger><SelectValue placeholder="Clinic / doctor / lab / company" /></SelectTrigger>
-            <SelectContent>
-              {entities.map((e) => (
-                <SelectItem key={e.id} value={e.id}>{e.entity_name} · {e.entity_type}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={userId} onValueChange={setUserId}>
-            <SelectTrigger><SelectValue placeholder="Person" /></SelectTrigger>
-            <SelectContent>
-              {people.map((p) => (
-                <SelectItem key={p.user_id} value={p.user_id}>
-                  {p.display_name || p.email || p.user_id.slice(0, 8)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={entityId}
+            onValueChange={setEntityId}
+            options={entities.map((e) => ({
+              value: e.id,
+              label: e.entity_name,
+              hint: e.entity_type,
+              keywords: e.entity_type,
+            }))}
+            placeholder="Clinic / doctor / lab / company"
+            searchPlaceholder="Search records…"
+          />
+          <SearchableSelect
+            value={userId}
+            onValueChange={setUserId}
+            options={people.map((p) => ({
+              value: p.user_id,
+              label: p.display_name || p.email || p.user_id.slice(0, 8),
+              keywords: p.email ?? '',
+            }))}
+            placeholder="Person"
+            searchPlaceholder="Search people…"
+          />
+
           <Select value={memberRole} onValueChange={setMemberRole}>
             <SelectTrigger className="min-w-[10rem]"><SelectValue /></SelectTrigger>
             <SelectContent>
