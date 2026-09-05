@@ -122,7 +122,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       const userIds = [...new Set(rows.map(d => d.created_by).filter(Boolean))] as string[];
       const nameMap: Record<string, string> = {};
       if (userIds.length > 0) {
-        const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
+        const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds).limit(500);
         profiles?.forEach(p => { if (p.user_id) nameMap[p.user_id] = p.display_name || 'Unknown'; });
       }
       setOptions(rows.map(d => ({
