@@ -1432,6 +1432,21 @@ export default function PatientDetail() {
                                   {isAdmin && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={(e) => confirmDeletePlan(plan.id, plan.plan_name, e)}><Trash2 className="w-3 h-3" /></Button>}
                                 </div>
                               </div>
+                              {plan.notes && (
+                                <div className="text-xs text-muted-foreground max-h-40 overflow-y-auto pr-1">
+                                  <RichTextView html={plan.notes} />
+                                </div>
+                              )}
+                              {plan.share_token && plan.status === 'published' && (
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
+                                    <ExternalLink className="w-2.5 h-2.5" /> Published Report
+                                  </Badge>
+                                </div>
+                              )}
+                              <ProductionStatusStrip planId={plan.id} />
+                            </div>
+
 
                               {/* Sub-tabs: Details | Files | Chat */}
                               <Tabs value={planSubTab} onValueChange={setPlanSubTab} className="w-full">
