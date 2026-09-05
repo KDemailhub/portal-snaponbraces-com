@@ -248,6 +248,32 @@ export default function Auth() {
                   </button>
                 </form>
 
+                {/* Emailed sign-in link — patients and external doctors only.
+                    Eligibility is decided on the server; staff and admins are
+                    refused there and always keep the password path. */}
+                <button
+                  type="button"
+                  className="w-full text-xs text-muted-foreground hover:text-primary hover:underline"
+                  disabled={magicSending}
+                  onClick={async () => {
+                    if (!email) { toast.error('Enter your email first'); return; }
+                    setMagicSending(true);
+                    try {
+                      const res = await requestMagicLink({
+                        data: { email, redirectTo: next && next.startsWith('/') ? next : '/' },
+                      });
+                      toast.success(res.message);
+                    } catch {
+                      toast.error('Could not send a link just now. Please try again.');
+                    } finally {
+                      setMagicSending(false);
+                    }
+                  }}
+                >
+                  {magicSending ? 'Sending link…' : 'Patient or visiting doctor? Email me a sign-in link'}
+                </button>
+
+
                 <div className="relative">
                   <Separator />
                   <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">or</span>
