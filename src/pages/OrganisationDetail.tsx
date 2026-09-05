@@ -41,6 +41,7 @@ import OrgModulesPanel from '@/components/organisations/OrgModulesPanel';
 import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organisations/AssignmentEditorDialog';
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 import ViewAsButton from '@/components/ViewAsButton';
+import OrgRecordsCard from '@/components/organisations/OrgRecordsCard';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
