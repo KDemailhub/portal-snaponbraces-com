@@ -1335,30 +1335,15 @@ export default function PatientDetail() {
                     return (
                       <Card className="overflow-hidden">
                               {/* Plan header */}
-                              <div className="flex flex-col sm:flex-row items-start justify-between gap-2 px-4 py-3 border-b border-border/50">
-                                <div className="min-w-0 flex-1">
-
-                                  <div className="flex items-center gap-2 flex-wrap">
+                              <div className="px-4 py-3 border-b border-border/50 space-y-2">
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 flex-wrap min-w-0">
                                     <span className="font-semibold text-lg">{plan.plan_name}</span>
                                     <Badge variant={plan.status === 'published' ? 'default' : 'outline'} className="text-xs">{plan.status}</Badge>
                                     {plan.plan_date && <span className="text-xs text-muted-foreground">{formatDate(plan.plan_date)}</span>}
                                     {activePhase && <Badge variant="outline" className="text-[9px]">Phase: {activePhase.phase_name}</Badge>}
                                   </div>
-                                  {plan.notes && (
-                                    <div className="text-xs text-muted-foreground mt-1 max-h-40 overflow-y-auto pr-1">
-                                      <RichTextView html={plan.notes} />
-                                    </div>
-                                  )}
 
-                                  {plan.share_token && plan.status === 'published' && (
-                                    <div className="flex items-center gap-2 mt-1">
-                                      <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
-                                        <ExternalLink className="w-2.5 h-2.5" /> Published Report
-                                      </Badge>
-                                    </div>
-                                  )}
-                                  <ProductionStatusStrip planId={plan.id} />
-                                </div>
                                 <div className="flex gap-1 shrink-0 flex-wrap">
                                   {/* Approve/Reject for non-admin users on published/ongoing plans */}
                                   {!isAdmin && ['published', 'ongoing'].includes(plan.status) && (
@@ -1432,6 +1417,21 @@ export default function PatientDetail() {
                                   {isAdmin && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={(e) => confirmDeletePlan(plan.id, plan.plan_name, e)}><Trash2 className="w-3 h-3" /></Button>}
                                 </div>
                               </div>
+                              {plan.notes && (
+                                <div className="text-xs text-muted-foreground max-h-40 overflow-y-auto pr-1">
+                                  <RichTextView html={plan.notes} />
+                                </div>
+                              )}
+                              {plan.share_token && plan.status === 'published' && (
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
+                                    <ExternalLink className="w-2.5 h-2.5" /> Published Report
+                                  </Badge>
+                                </div>
+                              )}
+                              <ProductionStatusStrip planId={plan.id} />
+                            </div>
+
 
                               {/* Sub-tabs: Details | Files | Chat */}
                               <Tabs value={planSubTab} onValueChange={setPlanSubTab} className="w-full">
