@@ -583,6 +583,11 @@ export default function Settings() {
           }}
         />
       )}
+      <DeleteImpactDialog
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => { if (deleteTarget) await deleteEntity(deleteTarget.id); }}
+      />
     </div>
   );
 }
