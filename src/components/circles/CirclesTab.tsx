@@ -495,7 +495,7 @@ export default function CirclesTab() {
                     busy={deleteGuard.busy}
                     notPermitted={!isLead}
                     notPermittedReason={LEAD_ONLY}
-                    onClick={retireCircle}
+                    onClick={() => setDeleteTarget({ kind: 'circle', id: active.id, label: active.name })}
                   >
                     <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete Circle
                   </SubmitButton>
