@@ -1,20 +1,17 @@
 {
   "src/components/clinical/DentalHistoryForm.tsx": 15,
   "src/components/clinical/MedicalHistoryForm.tsx": 14,
-  "src/components/hub/AlignerManageWidget.tsx": 12,
-  "src/components/hub/AlignerStartWidget.tsx": 10,
   "src/pages/AppointmentCalendar.tsx": 13,
   "src/pages/Billing.tsx": 26,
   "src/pages/BillingList.tsx": 21,
   "src/pages/CaseSubmission.tsx": 15,
   "src/pages/ClientDashboard.tsx": 10,
   "src/pages/Dashboard.tsx": 15,
-  "src/pages/FinanceRateCards.tsx": 29,
+  "src/pages/FinanceRateCards.tsx": 27,
   "src/pages/GlobalKanban.tsx": 13,
-  "src/pages/PatientDetail.tsx": 18,
+  "src/pages/PatientDetail.tsx": 14,
   "src/pages/PlanEditor.tsx": 10,
   "src/pages/PresetForms.tsx": 26,
   "src/pages/ProductionDashboard.tsx": 9,
-  "src/pages/SubmittedCases.tsx": 13,
   "src/pages/UserDashboard.tsx": 10
 }
