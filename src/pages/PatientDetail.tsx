@@ -51,6 +51,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import JobStageStrip from '@/components/production/JobStageStrip';
@@ -844,26 +845,31 @@ export default function PatientDetail() {
   const renderEntitySelect = (label: string, value: string, onChange: (v: string) => void, entities: {entity_name: string;}[], placeholder: string) =>
   <div className="space-y-1">
       <Label className="text-xs">{label}</Label>
-      <Select value={value || '__none__'} onValueChange={(v) => onChange(v === '__none__' ? '' : v)}>
-        <SelectTrigger className="h-9"><SelectValue placeholder={placeholder} /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__none__">None</SelectItem>
-          {entities.map((e) => <SelectItem key={e.entity_name} value={e.entity_name}>{e.entity_name}</SelectItem>)}
-        </SelectContent>
-      </Select>
+      <SearchableSelect
+        value={value || '__none__'}
+        onValueChange={(v) => onChange(v === '__none__' ? '' : v)}
+        options={[
+          { value: "__none__", label: "None" },
+          ...entities.map((e) => ({ value: e.entity_name, label: String(e.entity_name) })),
+        ]}
+        className="h-9"
+      />
     </div>;
 
 
   const renderUserSelect = (label: string, value: string, onChange: (v: string) => void) =>
   <div className="space-y-1">
       <Label className="text-xs">{label}</Label>
-      <Select value={value || '__none__'} onValueChange={(v) => onChange(v === '__none__' ? '' : v)}>
-        <SelectTrigger className="h-9"><SelectValue placeholder="Select user..." /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="__none__">None</SelectItem>
-          {allProfiles.map((p) => <SelectItem key={p.user_id} value={p.user_id}>{formatAssigneeLabel(p)}</SelectItem>)}
-        </SelectContent>
-      </Select>
+      <SearchableSelect
+        value={value || '__none__'}
+        onValueChange={(v) => onChange(v === '__none__' ? '' : v)}
+        options={[
+          { value: "__none__", label: "None" },
+          ...allProfiles.map((p) => ({ value: p.user_id, label: String("formatAssigneeLabel(p)") })),
+        ]}
+        placeholder="Select user..."
+        className="h-9"
+      />
     </div>;
 
 

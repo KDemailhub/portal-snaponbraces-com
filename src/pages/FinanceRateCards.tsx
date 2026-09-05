@@ -29,6 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { formatDate } from '@/lib/utils';
 import { safeNum, round2 } from '@/lib/money';
 import { toast } from 'sonner';
@@ -476,14 +477,14 @@ export default function FinanceRateCards() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>Organisation</Label>
-                <Select value={card.org_id} onValueChange={(v) => setCard({ ...card, org_id: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>
-                    {orgOptions.map((o) => (
-                      <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={card.org_id}
+                  onValueChange={(v) => setCard({ ...card, org_id: v })}
+                  options={[
+                    ...orgOptions.map((o) => ({ value: o.id, label: String(o.name) })),
+                  ]}
+                  placeholder="Select"
+                />
               </div>
               <div>
                 <Label>Claim type</Label>
@@ -574,14 +575,14 @@ export default function FinanceRateCards() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>Organisation</Label>
-                <Select value={tf.org_id} onValueChange={(v) => setTf({ ...tf, org_id: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>
-                    {orgOptions.map((o) => (
-                      <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={tf.org_id}
+                  onValueChange={(v) => setTf({ ...tf, org_id: v })}
+                  options={[
+                    ...orgOptions.map((o) => ({ value: o.id, label: String(o.name) })),
+                  ]}
+                  placeholder="Select"
+                />
               </div>
               <div>
                 <Label>Party</Label>
