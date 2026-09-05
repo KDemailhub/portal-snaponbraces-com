@@ -1335,8 +1335,9 @@ export default function PatientDetail() {
                     return (
                       <Card className="overflow-hidden">
                               {/* Plan header */}
-                              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-4 py-3 border-b border-border/50">
-                                <div>
+                              <div className="flex flex-col sm:flex-row items-start justify-between gap-2 px-4 py-3 border-b border-border/50">
+                                <div className="min-w-0 flex-1">
+
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className="font-semibold text-lg">{plan.plan_name}</span>
                                     <Badge variant={plan.status === 'published' ? 'default' : 'outline'} className="text-xs">{plan.status}</Badge>
@@ -1344,10 +1345,11 @@ export default function PatientDetail() {
                                     {activePhase && <Badge variant="outline" className="text-[9px]">Phase: {activePhase.phase_name}</Badge>}
                                   </div>
                                   {plan.notes && (
-                                    <div className="text-xs text-muted-foreground mt-1">
+                                    <div className="text-xs text-muted-foreground mt-1 max-h-40 overflow-y-auto pr-1">
                                       <RichTextView html={plan.notes} />
                                     </div>
                                   )}
+
                                   {plan.share_token && plan.status === 'published' && (
                                     <div className="flex items-center gap-2 mt-1">
                                       <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
