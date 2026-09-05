@@ -321,7 +321,7 @@ export default function Settings() {
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); startEdit(entity); }}>
               <Edit className="w-3.5 h-3.5" />
             </Button>
-            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={(e) => { e.stopPropagation(); deleteEntity(entity.id); }}>
+            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" title="Delete record" onClick={(e) => { e.stopPropagation(); setDeleteTarget({ kind: 'entity', id: entity.id, label: entity.entity_name }); }}>
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </div>
