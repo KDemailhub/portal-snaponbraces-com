@@ -10,6 +10,16 @@
  * one, fails unless run with --allow-baseline-raise and --reason "...". Same
  * guard shape as lint-uncapped-queries / lint-schema-drift, for the same reason:
  * a baseline that silently drifts upward is not a baseline.
+ *
+ * KNOWN LIMITS — this guard is a floor, not a proof:
+ *  - it counts LITERAL <SelectItem> per FILE, not per control, so a file with
+ *    three 9-item selects and a file with one 27-item select look identical;
+ *  - it cannot see options built from `.map()` over live data (entities,
+ *    people, presets, invoices), which are the lists that actually grow past
+ *    8 rows in production. Those must be converted by review, not by count;
+ *  - native <select>, aliased imports and selects composed in helper
+ *    functions are invisible to it.
+ * Treat a clean run as "no NEW static long dropdown", nothing stronger.
  */
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
