@@ -1345,10 +1345,11 @@ export default function PatientDetail() {
                                     {activePhase && <Badge variant="outline" className="text-[9px]">Phase: {activePhase.phase_name}</Badge>}
                                   </div>
                                   {plan.notes && (
-                                    <div className="text-xs text-muted-foreground mt-1">
+                                    <div className="text-xs text-muted-foreground mt-1 max-h-40 overflow-y-auto pr-1">
                                       <RichTextView html={plan.notes} />
                                     </div>
                                   )}
+
                                   {plan.share_token && plan.status === 'published' && (
                                     <div className="flex items-center gap-2 mt-1">
                                       <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
