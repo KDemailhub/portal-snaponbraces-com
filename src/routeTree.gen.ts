@@ -59,6 +59,7 @@ import { Route as ShellAdminAutomationRouteImport } from './routes/_shell/admin.
 import { Route as ShellAdminCatalogRouteImport } from './routes/_shell/admin.catalog'
 import { Route as ShellAdminCriticalTransitionsRouteImport } from './routes/_shell/admin.critical-transitions'
 import { Route as ShellAdminDataQualityRouteImport } from './routes/_shell/admin.data-quality'
+import { Route as ShellAdminDesignSystemRouteImport } from './routes/_shell/admin.design-system'
 import { Route as ShellAdminExportsRouteImport } from './routes/_shell/admin.exports'
 import { Route as ShellAdminHealthRouteImport } from './routes/_shell/admin.health'
 import { Route as ShellAdminIdentityRouteImport } from './routes/_shell/admin.identity'
@@ -374,6 +375,11 @@ const ShellAdminCriticalTransitionsRoute =
 const ShellAdminDataQualityRoute = ShellAdminDataQualityRouteImport.update({
   id: '/admin/data-quality',
   path: '/admin/data-quality',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellAdminDesignSystemRoute = ShellAdminDesignSystemRouteImport.update({
+  id: '/admin/design-system',
+  path: '/admin/design-system',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellAdminExportsRoute = ShellAdminExportsRouteImport.update({
@@ -746,6 +752,7 @@ export interface FileRoutesByFullPath {
   '/admin/catalog': typeof ShellAdminCatalogRoute
   '/admin/critical-transitions': typeof ShellAdminCriticalTransitionsRoute
   '/admin/data-quality': typeof ShellAdminDataQualityRoute
+  '/admin/design-system': typeof ShellAdminDesignSystemRoute
   '/admin/exports': typeof ShellAdminExportsRoute
   '/admin/health': typeof ShellAdminHealthRoute
   '/admin/identity': typeof ShellAdminIdentityRoute
@@ -859,6 +866,7 @@ export interface FileRoutesByTo {
   '/admin/catalog': typeof ShellAdminCatalogRoute
   '/admin/critical-transitions': typeof ShellAdminCriticalTransitionsRoute
   '/admin/data-quality': typeof ShellAdminDataQualityRoute
+  '/admin/design-system': typeof ShellAdminDesignSystemRoute
   '/admin/exports': typeof ShellAdminExportsRoute
   '/admin/health': typeof ShellAdminHealthRoute
   '/admin/identity': typeof ShellAdminIdentityRoute
@@ -974,6 +982,7 @@ export interface FileRoutesById {
   '/_shell/admin/catalog': typeof ShellAdminCatalogRoute
   '/_shell/admin/critical-transitions': typeof ShellAdminCriticalTransitionsRoute
   '/_shell/admin/data-quality': typeof ShellAdminDataQualityRoute
+  '/_shell/admin/design-system': typeof ShellAdminDesignSystemRoute
   '/_shell/admin/exports': typeof ShellAdminExportsRoute
   '/_shell/admin/health': typeof ShellAdminHealthRoute
   '/_shell/admin/identity': typeof ShellAdminIdentityRoute
@@ -1089,6 +1098,7 @@ export interface FileRouteTypes {
     | '/admin/catalog'
     | '/admin/critical-transitions'
     | '/admin/data-quality'
+    | '/admin/design-system'
     | '/admin/exports'
     | '/admin/health'
     | '/admin/identity'
@@ -1202,6 +1212,7 @@ export interface FileRouteTypes {
     | '/admin/catalog'
     | '/admin/critical-transitions'
     | '/admin/data-quality'
+    | '/admin/design-system'
     | '/admin/exports'
     | '/admin/health'
     | '/admin/identity'
@@ -1316,6 +1327,7 @@ export interface FileRouteTypes {
     | '/_shell/admin/catalog'
     | '/_shell/admin/critical-transitions'
     | '/_shell/admin/data-quality'
+    | '/_shell/admin/design-system'
     | '/_shell/admin/exports'
     | '/_shell/admin/health'
     | '/_shell/admin/identity'
@@ -1762,6 +1774,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/data-quality'
       fullPath: '/admin/data-quality'
       preLoaderRoute: typeof ShellAdminDataQualityRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/admin/design-system': {
+      id: '/_shell/admin/design-system'
+      path: '/admin/design-system'
+      fullPath: '/admin/design-system'
+      preLoaderRoute: typeof ShellAdminDesignSystemRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/admin/exports': {
@@ -2230,6 +2249,7 @@ interface ShellRouteChildren {
   ShellAdminCatalogRoute: typeof ShellAdminCatalogRoute
   ShellAdminCriticalTransitionsRoute: typeof ShellAdminCriticalTransitionsRoute
   ShellAdminDataQualityRoute: typeof ShellAdminDataQualityRoute
+  ShellAdminDesignSystemRoute: typeof ShellAdminDesignSystemRoute
   ShellAdminExportsRoute: typeof ShellAdminExportsRoute
   ShellAdminHealthRoute: typeof ShellAdminHealthRoute
   ShellAdminIdentityRoute: typeof ShellAdminIdentityRoute
@@ -2316,6 +2336,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellAdminCatalogRoute: ShellAdminCatalogRoute,
   ShellAdminCriticalTransitionsRoute: ShellAdminCriticalTransitionsRoute,
   ShellAdminDataQualityRoute: ShellAdminDataQualityRoute,
+  ShellAdminDesignSystemRoute: ShellAdminDesignSystemRoute,
   ShellAdminExportsRoute: ShellAdminExportsRoute,
   ShellAdminHealthRoute: ShellAdminHealthRoute,
   ShellAdminIdentityRoute: ShellAdminIdentityRoute,
