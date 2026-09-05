@@ -82,7 +82,8 @@ export default function AssetPickerDialog({ open, onClose, onSelect, multiSelect
     if (caseIds.length > 0) {
       const { data: patients } = await supabase.from('patients')
         .select('id, patient_name, clinic_name, doctor_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id')
-        .in('id', caseIds);
+        .in('id', caseIds)
+        .limit(1000);
       const scopedPatients = isAdmin ? (patients || []) : (patients || []).filter(p => canAccessPatient(p));
       scopedPatients.forEach(p => { patientMap[p.id] = p.patient_name; scopedCaseIds.add(p.id); });
     }
