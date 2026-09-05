@@ -145,6 +145,9 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
         .select('id, entity_name, entity_type')
         .single();
       if (error) { toast.error(error.message); return; }
+      // Same auto-Circle every record gets, so shared tools/documents work at once.
+      const { error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: (data as Entity).id });
+      if (cErr) toast.error(`Record created, but its Circle was not set up: ${cErr.message}`);
       setEntities((prev) => [...prev, data as Entity]);
       setEntityId((data as Entity).id);
       setShowCreateRecord(false);
