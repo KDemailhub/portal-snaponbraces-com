@@ -17,3 +17,13 @@ Approved order (revised by user 2026-09-04):
 7. [ ] Publish the full 74-file dropdown audit table, then one shared searchable select for every list over ~8 options / any live-data list. Add lint guard. Presentation only.
 8. [ ] Magic link for patients + external doctors only. Server-side role gate; most-restrictive-wins (any staff/admin role => password required).
 9. [ ] Visual hierarchy proposal (4 states, depth, collapsed state, message tone, clickable vs static) with 2-3 example screens before broad application. Existing tokens/components only.
+
+## Round 2 — status
+- [x] 6. Module health report + ZZ TEST vendor/expense lifecycle → docs/module-health-report.md
+- [x] 7. Full 74-file dropdown audit table (published, no conversions yet)
+- [ ] 7b. Shared SearchableSelect + lint guard + batch conversion (awaiting go-ahead)
+- [ ] 8. Magic link, server-gated, patients/external doctors only (design confirmed)
+- [ ] 9. Visual hierarchy proposal (propose before applying)
+- [ ] BUG: tg_vendor_order_autoexpense writes expenses.updated_at (column missing) — blocks clearing vendor order cost
+- [ ] BUG: expense fx_rate always 1.0 — INR spend booked as base USD 1:1
+- [ ] Cleanup: 2 leftover test invoices, 3 leftover ZZ TEST entities from 15 Aug
