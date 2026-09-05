@@ -3,6 +3,7 @@
  * v_lot_financials and call billable RPCs. RLS on the view enforces access.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { BASE_CURRENCY, getCurrencySettings, getDefaultFx, round6 } from '@/lib/money';
 
 export interface LotFinancials {
   lot_id: string;
