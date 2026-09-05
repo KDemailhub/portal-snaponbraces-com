@@ -27,6 +27,7 @@ import AssetAccessPoliciesCard from '@/components/admin/AssetAccessPoliciesCard'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import EntityAvatar from '@/components/EntityAvatar';
 import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
+import DeleteImpactDialog, { type DeleteTarget } from '@/components/organisations/DeleteImpactDialog';
 
 interface Entity {
   id: string;
