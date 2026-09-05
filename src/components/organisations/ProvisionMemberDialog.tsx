@@ -52,6 +52,11 @@ type Circle = { id: string; name: string };
 
 export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   const { isAdmin } = useRole();
+  // An organisation owner/admin may add records inside their OWN organisation.
+  // Deleting one stays a platform-admin decision (it cascades rate cards and
+  // settlement terms), and the organisation is stamped by the database.
+  const { isLeadOf } = useOrgRole();
+  const canCreateRecord = isAdmin || isLeadOf(orgId);
   const [open, setOpen] = useState(false);
   const [entities, setEntities] = useState<Entity[]>([]);
   const [circles, setCircles] = useState<Circle[]>([]);
