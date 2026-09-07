@@ -1573,7 +1573,6 @@ export default function CaseSubmission() {
                           undoToast({ message: `Removed ${removed.name}`, onUndo: () => setFiles(prev => { const next = [...prev]; next.splice(i, 0, removed); return next; }) });
                         }}><X className="w-3 h-3" /></Button>
                       </div>
-                      </div>
                     );
                   })}
                 </div>
