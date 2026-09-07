@@ -1,76 +1,169 @@
-# "Add a person" flow — proposal (item 1)
+# Plan: make Workspace Management structured and reliable
 
-One screen on the People tab that does the whole job: login, global role, organisation role,
-record assignment, Circle membership — with the "projects they will see" number live, and the
-same refusal the database already enforces when that number is zero.
+## Confirmed current problem
 
-Nothing here changes who can see what. The rules stay exactly as they are; the screen only
-makes the existing rules visible and reversible.
+From the live backend:
 
-## Who can use it
+- `Illusion Aligners` exists as an organisation.
+- It currently has **0 organisation members**.
+- It has 2 Circles, both with **0 members** and **0 resources**.
+- It has an active Lab record named `Illusion Aligners`; an earlier Clinic record with the same name is deleted.
+- `Shivani - Illusion Aligners` exists as a user with global role `user`.
+- Shivani has a Lab assignment to `Illusion Aligners`, but no organisation membership row.
+- A parked/pending invite still exists for Shivani, marked “created with no access yet” because the lab record has 0 projects.
+- There is also an older Vendor record named `Illusion Aligners` in another organisation, which can make the UI feel like there are multiple “Illusion Aligners” concepts.
 
-**Platform admin and organisation owner/admin — recommended.** Reasoning: the guard that
-matters is already in the database (`provision_invite` runs the zero-access pre-check,
-`provision_commit` re-asserts effective access and rolls back on zero), and elevated invites
-already route to `awaiting_approval` for platform-admin sign-off. So letting an owner add
-people cannot manufacture access their own org does not have. Limits for an owner:
-- only their own organisation, only records belonging to it,
-- global role offered is capped by their own (existing org-role cap rule),
-- granting `admin`, or `owner` of the org, still goes to `awaiting_approval`.
-Viewers and members: read-only, as today.
+From the message screen code:
 
-## Edit: what follows, what goes stale
+- The recipient dropdown stays open because focusing the recipient search always opens it, choosing a recipient immediately focuses the search again, and there is no click-away/blur close behavior.
+- The open dropdown is positioned over the message editor, so it can block typing the message.
 
-Verified against the live database, not migrations.
+## Goal
 
-| Change | Follows automatically | Does not follow |
-| --- | --- | --- |
-| Assignment record swapped | Project visibility (`can_access_patient` reads `assignment_entity_id` live) | The stored `assignment_value` name string on the row; inbox/notification lists cached in the open tab until refresh |
-| Global role changed | Permissions, menus, `user_visible_project_count` | Rows already written with the old role in audit/attribution (correct, by design) |
-| Org role changed | Org-scoped screens, invite rights | Nothing found |
-| Circle membership changed | Project visibility via the Circle branch | Nothing found |
-| Record **renamed** | Everything — access is by id today (0 of 7 assignments rely on a name) | The historical name copy on the assignment row, and the name fallback path if it is ever switched on. This is the failure you lived; it is fixed at the root, and the screen will keep the copy in step so it cannot come back |
-| Record **soft-deleted** | Disappears from pickers | **Assignments to it keep granting access silently** — the access check does not test the record's deleted flag |
-| Circle **soft-deleted** | Access drops immediately | Drops *silently* — 2 deleted Circles exist today; nobody was told |
+Turn Workspace Setup into one understandable flow:
 
-Two fixes in scope, both presentation/consistency only, neither touching the access rules:
-1. On rename, update the assignment's stored name copy so the two can never disagree.
-2. Warn, on the screen, when a person's only link is a deleted record or Circle.
+```text
+Organisation
+  -> owner
+  -> people
+  -> records they belong to
+  -> project access
+  -> optional Circle sharing
+  -> ready / parked with reason
+```
 
-## Delete: refuse or warn, never silent
+The user should always know:
 
-Live foreign-key behaviour, so the warnings name real consequences:
+- what they just created,
+- whether it created a login,
+- whether the person can sign in,
+- what projects they can see,
+- whether Circle membership gives project access or only shared resources,
+- what remains pending and how to finish it.
 
-- **Remove a person** — their assignments and memberships go with them (cascade). Their
-  authored history stays. Warning lists what they were the only link for; if they are the
-  last owner of the organisation, refuse and name who else could take it.
-- **Delete a record (clinic/lab/doctor/company/vendor)** — refuse when it is in use, and say
-  what by: projects, invoices, cases, appointments, vendor orders all lose their link
-  (`SET NULL`), and its **rate card and finance terms are deleted outright** (`CASCADE`,
-  1 rate card exists). Offer the alternatives: rename, merge into another record, or archive.
-- **Delete a Circle** — warn with the count of people who lose project access, and list them.
+No email-domain work will be included in this plan.
 
-Every one of these gets a preview count before the button commits, in the same style as the
-existing zero-access refusal.
+## Changes to build
 
-## Inline creation stays deliberate
+### 1. Fix the direct-message dialog
 
-Typing "Northgate" that matches nothing shows: *No clinic matches "Northgate".* with a
-**Create clinic "Northgate"** button — a second, separate click, never a side effect of
-submitting the form. And the two guards stay independent:
-- creating a record never satisfies the zero-access guard, because a brand-new clinic has no
-  projects, so the preview count stays 0 and Provision stays refused;
-- the person is only creatable once the preview is above zero, or the admin explicitly
-  chooses "create with no access yet", which is recorded as such and shows on the
-  reconciliation list rather than passing as a normal add.
+- Replace the custom recipient dropdown behavior with a controlled picker that closes when:
+  - a recipient is selected,
+  - the user clicks into Subject or Message,
+  - the dialog loses focus,
+  - the search text is empty.
+- Stop auto-refocusing the recipient field after selection.
+- Keep recipient chips removable.
+- Keep the Send button disabled until subject, recipient, and message/attachment are valid.
 
-That way a fresh clinic can be set up, but nobody can be quietly created broken.
+### 2. Make Workspace Setup the main guided place
 
-## Build shape
+- Keep the setup stepper visible while working inside an organisation.
+- Add a clear “current organisation” context panel for the selected organisation.
+- Make the primary path visible in order:
+  1. Organisation profile
+  2. Owner
+  3. People
+  4. Records
+  5. Access
+  6. Circles
+  7. Ready / needs attention
 
-- One dialog, four steps in a single scroll: Person → Role → Record → Circle, live preview
-  chip at the bottom, existing `provisionOrgMember` server path unchanged.
-- People list gains: projects-visible count per row, warning chip for stale/deleted link,
-  Edit and Remove with the previews above.
-- Parity snapshot taken before and after the turn; if any cell moves, it is reported per
-  person with the reason.
+### 3. Separate “person”, “record”, “assignment”, and “Circle” clearly
+
+On Add Person:
+
+- Rename confusing labels so each object is explicit:
+  - Login/person: the human account.
+  - Organisation membership: belongs to this organisation.
+  - Record assignment: clinic/lab/doctor/vendor/company record that grants project visibility.
+  - Circle: shared tools/docs only, not project access.
+- Show a before-save summary:
+
+```text
+This will create:
+- Login: yes/no
+- Organisation member: yes/no, role: member/viewer/admin/owner
+- Assigned record: Lab: Illusion Aligners
+- Projects visible now: 0
+- Circle membership: optional, does not grant projects
+```
+
+### 4. Fix the parked/finalise experience
+
+- Move “Needs attention” out of the Activity-only area and show it directly on People/Setup when a person is parked.
+- For a 0-project person, replace the ambiguous “finalise” loop with explicit choices:
+  - Add project/case under this record
+  - Change assignment to a record with projects
+  - Keep parked with no login
+  - Cancel parked setup
+- If the person already exists as a login and has an assignment but no org membership, show a repair action:
+  - “Link this login to this organisation”
+  - then recompute “projects visible”.
+
+### 5. Handle the Illusion Aligners/Shivani case safely
+
+- Add a reconciliation panel for duplicate/similar records such as:
+  - Organisation: Illusion Aligners
+  - Lab record: Illusion Aligners
+  - Vendor record: Illusion Aligners in another organisation
+- Do not merge or delete automatically.
+- Show what each one is and where it belongs.
+- Provide guided actions only where safe:
+  - attach Shivani to the Illusion Aligners organisation,
+  - keep her lab assignment,
+  - leave Circle sharing optional,
+  - keep the pending parked invite visible until resolved or cancelled.
+
+### 6. Clarify access outcomes everywhere
+
+- Every person row shows:
+  - global role,
+  - organisation role,
+  - linked record,
+  - Circle membership count,
+  - projects visible,
+  - whether they can currently use the app meaningfully.
+- Add a zero-access message:
+
+```text
+This person is linked, but the linked record has no projects yet. They can sign in, but cases will appear only when projects are created under that record.
+```
+
+### 7. Backend access and safety checks
+
+- Verify the database rules for:
+  - organisation creation,
+  - organisation membership,
+  - record creation,
+  - assignment creation,
+  - Circle membership,
+  - message recipients.
+- If a user can create one part but cannot read or finish the matching part, fix that parity gap.
+- Keep the rule that Circle membership alone does not grant clinical/project access.
+- Keep admin-on-admin and owner-removal protections intact.
+
+### 8. Verification
+
+Before marking complete:
+
+- Reproduce the direct-message bug and verify typing works after selecting a recipient.
+- Walk the full Illusion Aligners-style flow:
+  1. create organisation,
+  2. create or select owner,
+  3. add person,
+  4. create/select Lab/Clinic/Vendor/Company record,
+  5. assign access,
+  6. optionally add to Circle,
+  7. confirm the projects-visible count,
+  8. confirm no stuck pending state remains without a clear action.
+- Verify as platform admin and as an organisation owner/admin where applicable.
+- Take before/after access-parity snapshots and confirm no unintended access widening.
+- Run the app checks used for this project, including build and the route/query/searchable-select guards.
+
+## What this deliberately does not do
+
+- No email-domain setup in this workspace.
+- No automatic merging of duplicate Illusion Aligners records.
+- No change that makes Circle membership grant project access.
+- No broad role expansion without proof of matching read/write rules.
