@@ -11,6 +11,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { safeNum } from '@/lib/money';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -130,7 +131,10 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
       const uid = u.user?.id;
       for (const file of Array.from(files)) {
         try {
-          const up = await uploadAsset(file, {
+          // Copy the bytes now: a phone can release its reference to a photo
+          // between picking and uploading.
+          const safe = await snapshotPickedFile(file);
+          const up = await uploadAsset(safe, {
             context: 'case_request',
             caseId: null,
             folder: `case-requests/${caseRequestId}/svc-${index}`,
@@ -156,7 +160,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
         } catch (e: any) {
           failed++;
           console.error('[service attachment upload failed]', file.name, e);
-          toast.error(`Upload failed: ${file.name} — ${e?.message || e?.error || 'Unknown error'}`);
+          toast.error(friendlyUploadError(e, file.name));
         }
       }
       if (ok > 0) toast.success(`${ok} file${ok === 1 ? '' : 's'} attached to service${failed ? ` · ${failed} failed` : ''}`);
@@ -374,7 +378,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                                         </a>
                                       )}
                                       {!readOnly && (
-                                        <button type="button" onClick={() => removeAttachment(a)} className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl px-1 opacity-0 group-hover:opacity-100 transition-opacity" title="Remove">
+                                        <button type="button" onClick={() => removeAttachment(a)} className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl px-1 opacity-80 hover:opacity-100 transition-opacity" title="Remove">
                                           <X className="h-3 w-3" />
                                         </button>
                                       )}

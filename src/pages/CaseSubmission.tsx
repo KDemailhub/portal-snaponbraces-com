@@ -1,5 +1,6 @@
 import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { useState, useEffect, useRef } from 'react';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
@@ -90,6 +91,11 @@ export default function CaseSubmission() {
   });
   const [existingAttachments, setExistingAttachments] = useState<FileAttachment[]>([]);
   const [files, setFiles] = useState<File[]>([]);
+  /** Per-attempt upload failures, keyed by staged-file index. Cleared whenever
+   *  the staged list changes and at the start of every attempt, so re-adding a
+   *  file always starts clean. */
+  const [fileErrors, setFileErrors] = useState<Record<number, string>>({});
+  const [stagingFiles, setStagingFiles] = useState(false);
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string; type: string; size: number } | null>(null);
   const { policy: assetPolicy } = useAssetPolicy();
   const previewOwnerId = caseData?.user_id || user?.id || null;
@@ -581,6 +587,32 @@ export default function CaseSubmission() {
     } catch (e) { console.warn('auto-tag failed', e); }
   };
 
+  /**
+   * Stages picked files. The bytes are copied into memory straight away: a
+   * phone can release its reference to a photo between picking and submitting,
+   * and reading it later is what produced "the object can not be found here".
+   */
+  const stageFiles = async (picked: File[]) => {
+    if (!picked.length) return;
+    setStagingFiles(true);
+    const ready: File[] = [];
+    const unreadable: string[] = [];
+    for (const f of picked) {
+      try {
+        ready.push(await snapshotPickedFile(f));
+      } catch (e: any) {
+        console.error('[case-request stage failed]', f.name, e);
+        unreadable.push(e?.message || friendlyUploadError(e, f.name));
+      }
+    }
+    setStagingFiles(false);
+    if (ready.length) {
+      setFiles(prev => [...prev, ...ready]);
+      setFileErrors({});
+    }
+    unreadable.forEach(msg => toast.error(msg));
+  };
+
   const handlePageDrop = async (dropped: File[]) => {
     if (!user || isViewMode) return;
     toast.loading(`Uploading ${dropped.length} file${dropped.length > 1 ? 's' : ''}…`, { id: 'drop-upload' });
@@ -588,7 +620,8 @@ export default function CaseSubmission() {
     const failures: { name: string; reason: string }[] = [];
     for (const file of dropped) {
       try {
-        const up = await uploadAsset(file, {
+        const safe = await snapshotPickedFile(file);
+        const up = await uploadAsset(safe, {
           context: 'case_request',
           caseId: null,
           folder: `case-requests/${user.id}`,
@@ -597,15 +630,15 @@ export default function CaseSubmission() {
         newAttachments.push({ name: up.name, url: up.file_url, type: up.mime, size: up.size });
       } catch (e: any) {
         console.error('[case-request drop upload failed]', file.name, e);
-        failures.push({ name: file.name, reason: e?.message || e?.error || 'Unknown error' });
+        failures.push({ name: file.name, reason: friendlyUploadError(e, file.name) });
       }
     }
     if (newAttachments.length === 0) {
-      toast.error(failures[0]?.reason ? `Upload failed: ${failures[0].reason}` : 'Upload failed', { id: 'drop-upload' });
+      toast.error(failures[0]?.reason || friendlyUploadError(null, dropped[0]?.name), { id: 'drop-upload' });
       return;
     }
     if (failures.length > 0) {
-      toast.warning(`${failures.length} file${failures.length > 1 ? 's' : ''} failed: ${failures.map(f => `${f.name} (${f.reason})`).join(', ')}`);
+      toast.warning(`${failures.length} file${failures.length > 1 ? 's' : ''} not attached: ${failures.map(f => f.reason).join(' ')}`);
     }
     const baseIndex = existingAttachments.length;
     setExistingAttachments(prev => [...prev, ...newAttachments]);
@@ -638,8 +671,14 @@ export default function CaseSubmission() {
       return;
     }
     setIsSubmitting(true);
+    setFileErrors({});
     try {
       const attachments = [...existingAttachments];
+      // Each file is an independent attempt. Successes are kept even when a
+      // sibling fails, so nothing is ever uploaded twice, and a single bad file
+      // never strands the whole form.
+      const stillFailing: File[] = [];
+      const failureMsgs: Record<number, string> = {};
       for (const file of files) {
         try {
           const up = await uploadAsset(file, {
@@ -651,11 +690,29 @@ export default function CaseSubmission() {
           attachments.push({ name: up.name, url: up.file_url, type: up.mime, size: up.size });
         } catch (e: any) {
           console.error('[case-request submit upload failed]', file.name, e);
-          toast.error(`Upload failed: ${file.name} — ${e?.message || e?.error || 'Unknown error'}`);
-          setIsSubmitting(false);
-          return;
+          failureMsgs[stillFailing.length] = friendlyUploadError(e, file.name);
+          stillFailing.push(file);
         }
       }
+      if (stillFailing.length > 0) {
+        // Keep the successful uploads attached so the next tap re-uploads nothing.
+        setExistingAttachments(attachments);
+        setFiles(stillFailing);
+        setFileErrors(failureMsgs);
+        setIsSubmitting(false);
+        toast.error(
+          `${stillFailing.length} file${stillFailing.length > 1 ? "s couldn't" : " couldn't"} be attached. Retry or remove ${stillFailing.length > 1 ? 'them' : 'it'}, then submit again.`,
+          {
+            duration: 10000,
+            action: {
+              label: stillFailing.length > 1 ? 'Remove them' : 'Remove it',
+              onClick: () => { setFiles([]); setFileErrors({}); },
+            },
+          },
+        );
+        return;
+      }
+      setFiles([]);
 
       // Build legacy mirror from items (back-compat for older readers)
       const requestItems = items.map(it => ({
@@ -1447,9 +1504,11 @@ export default function CaseSubmission() {
                   <FileUp className="w-6 h-6 text-muted-foreground mb-1" />
                   <span className="text-xs text-muted-foreground">Drop files or click to upload</span>
                   <input type="file" className="hidden" multiple onChange={e => {
-                    if (e.target.files) setFiles(prev => [...prev, ...Array.from(e.target.files!)]);
+                    const picked = e.target.files ? Array.from(e.target.files) : [];
                     e.target.value = '';
+                    void stageFiles(picked);
                   }} />
+                  {stagingFiles && <span className="text-[10px] text-muted-foreground mt-1">Reading files…</span>}
                 </label>
                 <Button type="button" variant="outline" className="h-24 w-24 flex-col gap-1" onClick={() => setAssetPickerOpen(true)}>
                   <Library className="w-5 h-5" />
@@ -1476,7 +1535,7 @@ export default function CaseSubmission() {
                             />
                           </div>
                         </div>
-                        <Button variant="destructive" size="icon" className="h-5 w-5 absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => {
+                        <Button variant="destructive" size="icon" aria-label={`Remove ${f.name}`} className="h-6 w-6 absolute top-1 right-1 opacity-80 hover:opacity-100 transition-opacity" onClick={e => {
                           e.stopPropagation();
                           const removed = existingAttachments[i];
                           setExistingAttachments(prev => prev.filter((_, j) => j !== i));
@@ -1489,12 +1548,15 @@ export default function CaseSubmission() {
                     const isImg = (f.type || '').startsWith('image');
                     const objUrl = isImg ? URL.createObjectURL(f) : null;
                     return (
-                      <div key={`new-${i}`} className="relative group border rounded-lg overflow-hidden bg-accent/20">
+                      <div key={`new-${i}`} className={`relative group border rounded-lg overflow-hidden ${fileErrors[i] ? 'border-destructive bg-destructive/5' : 'bg-accent/20'}`}>
                         <div className="h-20 w-full bg-muted/30 flex items-center justify-center">
                           {objUrl ? <img src={objUrl} alt={f.name} className="w-full h-full object-cover" /> : getFileIcon(f.type)}
                         </div>
                         <div className="p-1.5 space-y-1">
                           <p className="text-[10px] font-medium truncate" title={f.name}>{f.name}</p>
+                          {fileErrors[i] && (
+                            <p className="text-[9px] text-destructive leading-snug">{fileErrors[i]}</p>
+                          )}
                           <div className="flex items-center justify-between gap-1">
                             <span className="text-[9px] text-muted-foreground">{formatSize(f.size)}</span>
                             <TagSelector
@@ -1504,11 +1566,13 @@ export default function CaseSubmission() {
                             />
                           </div>
                         </div>
-                        <Button variant="destructive" size="icon" className="h-5 w-5 absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                        <Button variant="destructive" size="icon" aria-label={`Remove ${f.name}`} className="h-6 w-6 absolute top-1 right-1 opacity-80 hover:opacity-100 transition-opacity" onClick={() => {
                           const removed = files[i];
                           setFiles(prev => prev.filter((_, j) => j !== i));
+                          setFileErrors({});
                           undoToast({ message: `Removed ${removed.name}`, onUndo: () => setFiles(prev => { const next = [...prev]; next.splice(i, 0, removed); return next; }) });
                         }}><X className="w-3 h-3" /></Button>
+                      </div>
                       </div>
                     );
                   })}

@@ -257,7 +257,7 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
               {(p.images ?? []).map(src => (
                 <div key={src} className="relative h-16 w-16 rounded border overflow-hidden group">
                   <img src={src} alt="" className="h-full w-full object-cover" />
-                  <button type="button" onClick={() => removeImage(src)} className="absolute top-0 right-0 bg-background/80 rounded-bl p-0.5 opacity-0 group-hover:opacity-100" aria-label="Remove">
+                  <button type="button" onClick={() => removeImage(src)} className="absolute top-0 right-0 bg-background/80 rounded-bl p-0.5 opacity-80 hover:opacity-100" aria-label="Remove">
                     <Trash2 className="h-3 w-3 text-destructive" />
                   </button>
                 </div>

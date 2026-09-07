@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
+import { friendlyUploadError } from '@/lib/upload-errors';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -256,7 +257,7 @@ export default function PatientPortal() {
       e.target.value = '';
       loadData();
     } catch (err: any) {
-      toast.error(err?.message || 'Upload failed');
+      toast.error(friendlyUploadError(err, file?.name));
     } finally { setUploading(false); }
   };
 

@@ -29,6 +29,7 @@ import { useQuickCaptures } from '@/hooks/useQuickCaptures';
 import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-naming';
 import { enqueueCapture } from '@/lib/capture-offline';
 import BurstCameraDialog from './BurstCameraDialog';
@@ -159,16 +160,26 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   const onFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const incoming = Array.from(e.target.files ?? []);
     if (!incoming.length) return;
-    addFiles(incoming);
+    void addFiles(incoming);
     e.target.value = '';
   };
 
-  const addFiles = (incoming: File[]) => {
-    const mapped: PendingFile[] = incoming.map((f) => ({
-      file: f,
-      previewUrl: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined,
-    }));
-    setFiles((prev) => [...prev, ...mapped]);
+  const addFiles = async (incoming: File[]) => {
+    // Read the bytes at pick time — a phone can release its reference to a
+    // photo before we get around to uploading it.
+    const mapped: PendingFile[] = [];
+    for (const f of incoming) {
+      try {
+        const safe = await snapshotPickedFile(f);
+        mapped.push({
+          file: safe,
+          previewUrl: safe.type.startsWith('image/') ? URL.createObjectURL(safe) : undefined,
+        });
+      } catch (e: any) {
+        toast.error(e?.message || friendlyUploadError(e, f.name));
+      }
+    }
+    if (mapped.length) setFiles((prev) => [...prev, ...mapped]);
   };
 
   const removeFile = (i: number) => {
