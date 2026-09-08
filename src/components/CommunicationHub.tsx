@@ -340,6 +340,12 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {loading ?
         <div className="text-center text-muted-foreground text-sm py-8">Loading...</div> :
+        loadError ?
+        <div className="text-center text-sm py-8 space-y-2">
+            <p className="text-destructive font-medium">Couldn't load this conversation.</p>
+            <p className="text-muted-foreground text-xs">The messages could not be read just now — this is not an empty conversation.</p>
+            <Button size="sm" variant="outline" onClick={() => { setLoading(true); fetchMessages(); }}>Try again</Button>
+          </div> :
         filteredMessages.length === 0 ?
         <div className="text-center text-muted-foreground text-sm py-8">
             {messages.length === 0 ? 'No messages yet. Start the conversation.' : 'No messages match your search.'}
