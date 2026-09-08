@@ -15,6 +15,8 @@ import { useOrgRole } from '@/hooks/useOrgRole';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import SetupStepper from '@/components/workspace/SetupStepper';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
+import ZeroAccessPeoplePanel from '@/components/workspace/ZeroAccessPeoplePanel';
+
 
 const Organisations = lazy(() => import('@/pages/Organisations'));
 const TeamManagement = lazy(() => import('@/pages/TeamManagement'));
@@ -75,7 +77,13 @@ export default function WorkspaceSetup() {
             )}
             <Organisations />
           </TabsContent>
-          {isAdmin && <TabsContent value="people" className="mt-4"><TeamManagement /></TabsContent>}
+          {isAdmin && (
+            <TabsContent value="people" className="mt-4 space-y-4">
+              <ZeroAccessPeoplePanel />
+              <TeamManagement />
+            </TabsContent>
+          )}
+
           {canSeeCircles && <TabsContent value="circles" className="mt-4"><CirclesTab /></TabsContent>}
           {isAdmin && (
             <TabsContent value="access" className="mt-4">

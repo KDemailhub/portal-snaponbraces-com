@@ -4,7 +4,7 @@ import { ContentCard } from '@/components/ui/content-card';
 import { Notice } from '@/components/ui/notice';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { EyeOff, RefreshCw, Loader2 } from 'lucide-react';
+import { RefreshCw, Loader2 } from 'lucide-react';
 
 interface ZeroAccessPerson {
   user_id: string;
@@ -53,7 +53,7 @@ export default function ZeroAccessPeoplePanel() {
 
   if (error) {
     return (
-      <Notice tone="danger" title="Could not check for people with no access">
+      <Notice tone="error" title="Could not check for people with no access">
         This is not the same as "nobody is affected" — the check itself failed.
         <Button size="sm" variant="outline" className="ml-2 h-6 text-[10px]" onClick={load}>Try again</Button>
       </Notice>
@@ -66,7 +66,6 @@ export default function ZeroAccessPeoplePanel() {
     <ContentCard
       title="People who can see nothing"
       subtitle="Linked to a record, but that record has no projects yet. They can sign in and will see an empty app until a project exists under it."
-      icon={<EyeOff className="h-4 w-4" />}
       actions={
         <Button size="sm" variant="outline" className="gap-1.5" onClick={load} disabled={loading}>
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Recheck
