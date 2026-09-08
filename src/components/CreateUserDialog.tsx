@@ -156,7 +156,7 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
 
     setLoading(true);
     try {
-      await createUser({
+      const res = await createUser({
         data: {
           email,
           password,
@@ -165,13 +165,20 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
           assignments: assignments.map(a => ({
             type: a.type,
             value: a.value,
+            entity_id: a.entity_id ?? null,
             expires_at: a.expires_at,
             is_primary: a.is_primary,
           })),
         },
-      });
+      }) as { zero_access?: boolean; warning?: string | null } | undefined;
 
-      toast.success(`User ${email} created as ${selectedRole}`);
+      if (res?.zero_access) {
+        // Direct path: created, but say plainly that this person sees nothing.
+        toast.warning(res.warning || `${email} was created but can see 0 projects.`, { duration: 10000 });
+      } else {
+        toast.success(`User ${email} created as ${selectedRole}`);
+      }
+
       setOpen(false);
       setEmail('');
       setPassword('');
