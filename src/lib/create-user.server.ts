@@ -93,6 +93,7 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
         user_id: userId,
         assignment_type: a.type,
         assignment_value: a.value,
+        assignment_entity_id: a.entity_id ?? null,
         assigned_by: callerId,
         expires_at: a.expires_at || null,
         is_primary: a.is_primary || false,
@@ -100,6 +101,7 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
       const { error: assignErr } = await supabaseAdmin.from('user_assignments').insert(rows);
       if (assignErr) throw new Error(`assignment creation failed: ${assignErr.message}`);
     }
+
   } catch (err) {
     await supabaseAdmin.auth.admin.deleteUser(userId).catch(() => { /* best effort */ });
     await supabaseAdmin.from('user_roles').delete().eq('user_id', userId);
