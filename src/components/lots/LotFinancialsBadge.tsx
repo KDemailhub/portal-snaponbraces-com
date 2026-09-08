@@ -32,14 +32,36 @@ export default function LotFinancialsBadge({ lotId, lotKind, patientId }: Props)
   const { can } = usePermissions();
   const canSeeCosts = can('finance', 'view', 'lot_costs');
   const [fin, setFin] = useState<LotFinancials | null>(null);
+  const [finError, setFinError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+
+  const loadFin = () => {
+    setFinError(null);
+    getLotFinancials(lotId).then((row) => { setFin(row); }).catch((e: unknown) => {
+      // A failed money read must never look like "no cost recorded".
+      setFinError(e instanceof Error ? e.message : 'read failed');
+    });
+  };
 
   useEffect(() => {
     if (!canSeeCosts) return;
-    getLotFinancials(lotId).then(setFin).catch(() => {});
+    loadFin();
   }, [canSeeCosts, lotId]);
 
-  if (!canSeeCosts || !fin) return null;
+  if (!canSeeCosts) return null;
+  if (finError) {
+    return (
+      <button
+        type="button"
+        onClick={loadFin}
+        className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-[10px] text-destructive"
+        title={`Costs could not be loaded: ${finError}`}
+      >
+        <Wallet className="h-3 w-3" /> Costs unavailable — retry
+      </button>
+    );
+  }
+  if (!fin) return null;
   const hasCost = fin.vendor_cost_total > 0 || fin.shipping_cost_total > 0;
   if (!hasCost && fin.invoice_revenue_total === 0) return null;
 

@@ -962,7 +962,10 @@ export default function AppointmentCalendar() {
                     <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
                     <Input className="pl-7 h-8 text-xs" placeholder="Search patients..." value={formPatientSearch} onChange={e => setFormPatientSearch(e.target.value)} autoFocus />
                   </div>
-                  {filteredPatients.length > 0 && (
+                  {/* Only open once something is typed — an always-open list
+                      covers the fields underneath it (same defect as the
+                      direct-message recipient picker). */}
+                  {formPatientSearch.trim().length > 0 && filteredPatients.length > 0 && (
                     <div className="absolute z-50 w-full mt-1 max-h-40 overflow-y-auto border rounded bg-popover shadow-md">
                       {filteredPatients.map(p => (
                         <button key={p.id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { setFormPatientId(p.id); setFormPatientSearch(''); }}>
