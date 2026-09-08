@@ -394,9 +394,9 @@ export default function Messages() {
             <div className="space-y-3">
               <div className="space-y-1">
                 <Label className="text-xs">Subject</Label>
-                <Input value={newMsgSubject} onChange={e => setNewMsgSubject(e.target.value)} placeholder="Enter subject..." className="h-8 text-xs" />
+                <Input value={newMsgSubject} onChange={e => setNewMsgSubject(e.target.value)} onFocus={() => setShowRecipientDropdown(false)} placeholder="Enter subject..." className="h-8 text-xs" />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1" ref={recipientBoxRef}>
                 <Label className="text-xs">Recipients</Label>
                 {/* Selected chips */}
                 {newMsgRecipients.length > 0 && (
@@ -418,6 +418,7 @@ export default function Messages() {
                     value={recipientSearch}
                     onChange={e => { setRecipientSearch(e.target.value); setShowRecipientDropdown(true); }}
                     onFocus={() => setShowRecipientDropdown(true)}
+                    onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setShowRecipientDropdown(false); } }}
                     placeholder="Search by name, email, company..."
                     className="h-8 text-xs"
                   />
@@ -426,6 +427,7 @@ export default function Messages() {
                       {filteredProfiles.map(p => (
                         <button
                           key={p.user_id}
+                          type="button"
                           className="w-full text-left px-3 py-2 hover:bg-accent/50 text-xs flex items-center justify-between gap-2"
                           onClick={() => addRecipient(p)}
                         >
