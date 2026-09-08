@@ -105,10 +105,22 @@ function FinancialsDrawerBody({
   const [pickedInvoice, setPickedInvoice] = useState<string>('');
   const [pickedOrder, setPickedOrder] = useState<string>('');
   const [overridePrice, setOverridePrice] = useState<string>('');
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [invoicesError, setInvoicesError] = useState<string | null>(null);
+
+  const load = () => {
+    setOrdersError(null);
+    setInvoicesError(null);
+    listForLot(lotKind, lotId).then(setOrders)
+      .catch((e: unknown) => setOrdersError(e instanceof Error ? e.message : 'read failed'));
+    if (canLinkInvoice) {
+      listPatientInvoices(patientId).then((rows) => setInvoices(rows as never))
+        .catch((e: unknown) => setInvoicesError(e instanceof Error ? e.message : 'read failed'));
+    }
+  };
 
   useEffect(() => {
-    listForLot(lotKind, lotId).then(setOrders).catch(() => {});
-    if (canLinkInvoice) listPatientInvoices(patientId).then((rows) => setInvoices(rows as never)).catch(() => {});
+    load();
   }, [lotKind, lotId, patientId, canLinkInvoice]);
 
   const handleLink = async () => {
