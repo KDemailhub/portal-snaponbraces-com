@@ -8782,6 +8782,7 @@ export type Database = {
         Args: { p_lot_id: string; p_reason?: string }
         Returns: string
       }
+      svc_visible_project_count: { Args: { _user: string }; Returns: number }
       unbilled_procedures_register: {
         Args: { _patient_id?: string }
         Returns: {
@@ -8891,6 +8892,17 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      zero_access_people: {
+        Args: never
+        Returns: {
+          attachments: string[]
+          display_name: string
+          email: string
+          global_role: string
+          user_id: string
+          visible_projects: number
+        }[]
       }
     }
     Enums: {
