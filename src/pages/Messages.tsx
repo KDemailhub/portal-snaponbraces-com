@@ -56,6 +56,7 @@ export default function Messages() {
   const { openPreview } = useRelationalNav();
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ConversationItem | null>(null);
   const [filter, setFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -73,6 +74,21 @@ export default function Messages() {
   const [sending, setSending] = useState(false);
   const sendGuard = useSubmitGuard();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const recipientBoxRef = useRef<HTMLDivElement>(null);
+
+  // Close the recipient list on any click outside it (B2).
+  useEffect(() => {
+    if (!showRecipientDropdown) return;
+    const onDocPointerDown = (e: MouseEvent | TouchEvent) => {
+      if (!recipientBoxRef.current?.contains(e.target as Node)) setShowRecipientDropdown(false);
+    };
+    document.addEventListener('mousedown', onDocPointerDown);
+    document.addEventListener('touchstart', onDocPointerDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocPointerDown);
+      document.removeEventListener('touchstart', onDocPointerDown);
+    };
+  }, [showRecipientDropdown]);
 
   useEffect(() => {
     if (!scopeLoading) {
@@ -110,14 +126,20 @@ export default function Messages() {
     // Messages = real conversations only. State-change / event-trigger rows
     // (kanban moves, stage transitions, etc.) live under Notifications, not here.
     const SYSTEM_TYPES = ['state_change', 'event', 'system', 'audit'];
-    const { data: comms } = await supabase
+    setLoadError(null);
+    const { data: comms, error: commsError } = await supabase
       .from('communications')
       .select('case_id, content, created_at, related_type, related_id, subject, recipient_ids, type')
       .not('type', 'in', `(${SYSTEM_TYPES.join(',')})`)
       .order('created_at', { ascending: false })
       .limit(500);
 
-    if (!comms) { setLoading(false); return; }
+    if (commsError || !comms) {
+      console.error(commsError);
+      setLoadError(commsError?.message || 'Conversations could not be read.');
+      setLoading(false);
+      return;
+    }
 
     const projectComms = comms.filter(c => c.case_id);
     const directComms = comms.filter(c => !c.case_id);
@@ -146,9 +168,13 @@ export default function Messages() {
       }
     });
 
+    // Direct threads are identified by their subject — the same value the
+    // thread view reads. Adding the date used to split replies into separate
+    // conversations and produced an id no stored row could ever match.
+    const directKey = (subject: string | null | undefined) => `direct-${subject || 'no-subject'}`;
     const directMap = new Map<string, ConversationItem>();
     directComms.forEach(c => {
-      const key = `direct-${c.subject || 'no-subject'}-${c.created_at.slice(0, 10)}`;
+      const key = directKey(c.subject);
       if (!directMap.has(key)) {
         directMap.set(key, {
           case_id: null, patient_name: c.subject || 'Direct Message',
@@ -183,7 +209,7 @@ export default function Messages() {
         tally(conv, scopedProjectComms.filter(c => `${c.case_id}-${c.related_id || 'case'}` === k));
       });
       directConvsList.forEach(conv => {
-        tally(conv, directComms.filter(c => `direct-${c.subject || 'no-subject'}-${c.created_at.slice(0, 10)}` === conv.related_id));
+        tally(conv, directComms.filter(c => directKey(c.subject) === conv.related_id));
       });
     }
 
@@ -234,8 +260,10 @@ export default function Messages() {
       setNewMsgRecipients(prev => [...prev, profile]);
     }
     setRecipientSearch('');
+    // Stay closed after picking. Re-focusing the search re-opened the list
+    // through its own focus handler and covered the message box.
     setShowRecipientDropdown(false);
-    searchInputRef.current?.focus();
+    searchInputRef.current?.blur();
   };
 
   const removeRecipient = (userId: string) => {
@@ -297,6 +325,12 @@ export default function Messages() {
           <div className={`space-y-2 ${selected && !isMobile ? 'md:col-span-1' : 'md:col-span-3'} ${selected && isMobile ? 'hidden' : ''}`}>
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-10">Loading...</p>
+            ) : loadError ? (
+              <Card><CardContent className="p-8 text-center space-y-2">
+                <p className="text-sm font-medium text-destructive">Couldn't load your conversations.</p>
+                <p className="text-xs text-muted-foreground">This is a read failure, not an empty inbox.</p>
+                <Button size="sm" variant="outline" onClick={() => { setLoading(true); fetchConversations(); }}>Try again</Button>
+              </CardContent></Card>
             ) : filteredConversations.length === 0 ? (
               <Card><CardContent className="p-8 text-center">
                 <MessageSquare className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
@@ -360,9 +394,9 @@ export default function Messages() {
             <div className="space-y-3">
               <div className="space-y-1">
                 <Label className="text-xs">Subject</Label>
-                <Input value={newMsgSubject} onChange={e => setNewMsgSubject(e.target.value)} placeholder="Enter subject..." className="h-8 text-xs" />
+                <Input value={newMsgSubject} onChange={e => setNewMsgSubject(e.target.value)} onFocus={() => setShowRecipientDropdown(false)} placeholder="Enter subject..." className="h-8 text-xs" />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1" ref={recipientBoxRef}>
                 <Label className="text-xs">Recipients</Label>
                 {/* Selected chips */}
                 {newMsgRecipients.length > 0 && (
@@ -384,6 +418,7 @@ export default function Messages() {
                     value={recipientSearch}
                     onChange={e => { setRecipientSearch(e.target.value); setShowRecipientDropdown(true); }}
                     onFocus={() => setShowRecipientDropdown(true)}
+                    onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setShowRecipientDropdown(false); } }}
                     placeholder="Search by name, email, company..."
                     className="h-8 text-xs"
                   />
@@ -392,6 +427,7 @@ export default function Messages() {
                       {filteredProfiles.map(p => (
                         <button
                           key={p.user_id}
+                          type="button"
                           className="w-full text-left px-3 py-2 hover:bg-accent/50 text-xs flex items-center justify-between gap-2"
                           onClick={() => addRecipient(p)}
                         >
@@ -406,7 +442,7 @@ export default function Messages() {
                   )}
                 </div>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1" onFocusCapture={() => setShowRecipientDropdown(false)} onMouseDown={() => setShowRecipientDropdown(false)}>
                 <Label className="text-xs">Message</Label>
                 <RichTextEditor value={newMsgContent} onChange={setNewMsgContent} minHeight="90px" placeholder="Type your message..." />
               </div>

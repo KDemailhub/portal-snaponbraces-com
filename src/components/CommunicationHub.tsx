@@ -58,6 +58,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const [isInternal, setIsInternal] = useState(false);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -85,23 +86,27 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     // Cap at 200 — mention list is for autocomplete only, not a directory.
     supabase.from('profiles_public').select('user_id, display_name').limit(200).then(({ data }) => setMentionProfiles(data || []));
     fetchMessages();
+    const isDirect = relatedType === 'direct';
     const channel = supabase.
-    channel(`comms-${caseId}-${relatedType || 'all'}-${relatedId || 'all'}`).
+    channel(`comms-${caseId || 'direct'}-${relatedType || 'all'}-${(isDirect ? subject : relatedId) || 'all'}`).
     on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'communications',
-      filter: `case_id=eq.${caseId}`
+      ...(isDirect ? {} : { filter: `case_id=eq.${caseId}` }),
     }, (payload) => {
-      const newMsg = payload.new as Message;
-      if (relatedType && relatedId) {
+      const newMsg = payload.new as Message & { subject?: string | null };
+      if (isDirect) {
+        if (newMsg.related_type !== 'direct') return;
+        if (subject && newMsg.subject !== subject) return;
+      } else if (relatedType && relatedId) {
         if (newMsg.related_type !== relatedType || newMsg.related_id !== relatedId) return;
       }
       newMsg.sender_name = profiles[newMsg.sender_id] || 'Unknown';
       newMsg.attachments = newMsg.attachments as any || [];
-      setMessages((prev) => [...prev, newMsg]);
+      setMessages((prev) => prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]);
     }).
     subscribe();
     return () => {supabase.removeChannel(channel);};
-  }, [caseId, relatedType, relatedId]);
+  }, [caseId, relatedType, relatedId, subject]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -121,17 +126,29 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     // P1 (Audit 1.5): bound the result set. A single thread very rarely
     // exceeds a few hundred messages; 500 keeps us well under the soft cap
     // and prevents runaway Cloud bandwidth on long-running cases.
+    setLoadError(null);
     let query = supabase.from('communications').select('*').order('created_at', { ascending: true }).limit(500);
     if (caseId) {
       query = query.eq('case_id', caseId);
     } else {
       query = query.is('case_id', null);
     }
-    if (relatedType && relatedId) {
+    if (relatedType === 'direct') {
+      // Direct messages are stored with related_id = NULL: the thread identity
+      // is the subject, not a synthetic id. Filtering on related_id here is
+      // what made real messages read as "no messages yet".
+      query = query.eq('related_type', 'direct');
+      if (subject) query = query.eq('subject', subject);
+    } else if (relatedType && relatedId) {
       query = query.eq('related_type', relatedType).eq('related_id', relatedId);
     }
     const { data, error } = await query;
-    if (error) {console.error(error);setLoading(false);return;}
+    if (error) {
+      console.error(error);
+      setLoadError(error.message || 'read failed');
+      setLoading(false);
+      return;
+    }
     const msgs = data || [];
     const userIds = [...new Set(msgs.map((m) => m.sender_id))];
     if (userIds.length > 0) {
@@ -177,7 +194,9 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       const { data: inserted, error } = await supabase.from('communications').insert({
         case_id: caseId || null, sender_id: user.id,
         content: newMessage.trim(), type: isInternal ? 'internal' : 'external',
-        related_type: relatedType || 'case', related_id: relatedId || caseId || null,
+        related_type: relatedType || 'case',
+        // Direct threads are keyed by subject; never store a synthetic id.
+        related_id: relatedType === 'direct' ? null : (relatedId || caseId || null),
         attachments: attachments as any,
         subject: subject || null,
       }).select('id').single();
@@ -321,6 +340,12 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {loading ?
         <div className="text-center text-muted-foreground text-sm py-8">Loading...</div> :
+        loadError ?
+        <div className="text-center text-sm py-8 space-y-2">
+            <p className="text-destructive font-medium">Couldn't load this conversation.</p>
+            <p className="text-muted-foreground text-xs">The messages could not be read just now — this is not an empty conversation.</p>
+            <Button size="sm" variant="outline" onClick={() => { setLoading(true); fetchMessages(); }}>Try again</Button>
+          </div> :
         filteredMessages.length === 0 ?
         <div className="text-center text-muted-foreground text-sm py-8">
             {messages.length === 0 ? 'No messages yet. Start the conversation.' : 'No messages match your search.'}
