@@ -21,9 +21,12 @@ import type { AppRole } from '@/hooks/useRole';
 interface Assignment {
   type: 'patient' | 'clinic' | 'doctor' | 'lab' | 'company';
   value: string;
+  /** The record this points at, so the attachment is a link and not just a name. */
+  entity_id?: string | null;
   expires_at: string | null;
   is_primary: boolean;
 }
+
 
 interface CreateUserDialogProps {
   patients: { id: string; patient_name: string }[];
