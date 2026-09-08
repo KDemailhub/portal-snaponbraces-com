@@ -194,7 +194,9 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       const { data: inserted, error } = await supabase.from('communications').insert({
         case_id: caseId || null, sender_id: user.id,
         content: newMessage.trim(), type: isInternal ? 'internal' : 'external',
-        related_type: relatedType || 'case', related_id: relatedId || caseId || null,
+        related_type: relatedType || 'case',
+        // Direct threads are keyed by subject; never store a synthetic id.
+        related_id: relatedType === 'direct' ? null : (relatedId || caseId || null),
         attachments: attachments as any,
         subject: subject || null,
       }).select('id').single();
