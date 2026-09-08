@@ -15,6 +15,8 @@ import { useOrgRole } from '@/hooks/useOrgRole';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import SetupStepper from '@/components/workspace/SetupStepper';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
+import ZeroAccessPeoplePanel from '@/components/workspace/ZeroAccessPeoplePanel';
+
 
 const Organisations = lazy(() => import('@/pages/Organisations'));
 const TeamManagement = lazy(() => import('@/pages/TeamManagement'));
