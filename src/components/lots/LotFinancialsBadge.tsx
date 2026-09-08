@@ -150,10 +150,22 @@ function FinancialsDrawerBody({
         />
       </div>
 
+      {invoicesError && (
+        <div className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+          Invoices for this project could not be loaded — linking is unavailable until they load.
+          <Button size="sm" variant="outline" className="ml-2 h-6 text-[10px]" onClick={load}>Try again</Button>
+        </div>
+      )}
+
       {/* Vendor orders */}
       <div>
         <div className="text-xs font-semibold text-muted-foreground mb-2">Vendor orders</div>
-        {orders.length === 0 ? (
+        {ordersError ? (
+          <div className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+            Vendor orders could not be loaded — this is not an empty list.
+            <Button size="sm" variant="outline" className="ml-2 h-6 text-[10px]" onClick={load}>Try again</Button>
+          </div>
+        ) : orders.length === 0 ? (
           <div className="text-xs text-muted-foreground">No vendor orders for this lot.</div>
         ) : (
           <div className="space-y-1">
