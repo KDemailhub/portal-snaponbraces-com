@@ -1,169 +1,145 @@
-# Plan: make Workspace Management structured and reliable
+# Part A findings, then Part B and Part C build
 
-## Confirmed current problem
+## A1 — Why message content does not load
 
-From the live backend:
+Direct messages are saved with **no thread id** (`related_id` is empty in every direct row I checked, including the "PeOT Riona" message that holds the mega.nz link).
 
-- `Illusion Aligners` exists as an organisation.
-- It currently has **0 organisation members**.
-- It has 2 Circles, both with **0 members** and **0 resources**.
-- It has an active Lab record named `Illusion Aligners`; an earlier Clinic record with the same name is deleted.
-- `Shivani - Illusion Aligners` exists as a user with global role `user`.
-- Shivani has a Lab assignment to `Illusion Aligners`, but no organisation membership row.
-- A parked/pending invite still exists for Shivani, marked “created with no access yet” because the lab record has 0 projects.
-- There is also an older Vendor record named `Illusion Aligners` in another organisation, which can make the UI feel like there are multiple “Illusion Aligners” concepts.
+The conversation list does not use the stored id. It invents one from the subject and the date, e.g. `direct-PeOT Riona-2026-09-07`, purely so the list can group rows.
 
-From the message screen code:
+When you click the conversation, the message pane asks for messages **whose stored thread id equals that invented value**. No row has it, so the pane gets zero rows and prints "No messages yet."
 
-- The recipient dropdown stays open because focusing the recipient search always opens it, choosing a recipient immediately focuses the search again, and there is no click-away/blur close behavior.
-- The open dropdown is positioned over the message editor, so it can block typing the message.
+- List preview: reads the row itself, so the text shows.
+- Detail pane: filters on `related_type = 'direct'` and `related_id = <invented key>` → always empty.
 
-## Goal
+So it is not a permission error and not a lost message: the two screens key on different things. The message row exists, unchanged.
 
-Turn Workspace Setup into one understandable flow:
+## A2 — Failures rendered as emptiness (sweep)
 
-```text
-Organisation
-  -> owner
-  -> people
-  -> records they belong to
-  -> project access
-  -> optional Circle sharing
-  -> ready / parked with reason
-```
+Confirmed instances, highest consequence first:
 
-The user should always know:
+| Where | What fails | What you see today | What you should see |
+| --- | --- | --- | --- |
+| Aligner treatments list | active treatments read | "no active treatments" | could not load, with retry |
+| Aligner schedule/changes | schedule read | empty schedule | could not load |
+| Plans list for linking | plans read | empty picker | could not load |
+| Lot financials for a project | totals/margins read | zero money | could not load |
+| Patient invoices in financial view | invoices read | "no invoices" | could not load |
+| Device/all lots tracker | lots read | empty tracker | could not load |
+| Production jobs by assignee | jobs read | "no work assigned" | could not load |
+| Visit workspace procedures | procedures read | no procedures this visit | could not load |
+| Visit workspace invoices | invoices read | no invoices | could not load |
+| User dashboard projects | projects read | empty dashboard | could not load |
+| User dashboard case requests | requests read | "no cases assigned" | could not load |
+| User dashboard phases | phases read | project looks phase-less | could not load |
+| Quick capture gallery | captures read | empty gallery | could not load |
+| Credit notes list | credit notes read | none returned | could not load |
+| Clinical finding auto-link | link write | saved, link silently lost | warning that linking failed |
 
-- what they just created,
-- whether it created a login,
-- whether the person can sign in,
-- what projects they can see,
-- whether Circle membership gives project access or only shared resources,
-- what remains pending and how to finish it.
+## A3 — List and detail disagreeing
 
-No email-domain work will be included in this plan.
+| Where | Risk | Note |
+| --- | --- | --- |
+| Direct messages | **confirmed break (A1)** | invented id vs stored empty id |
+| User dashboard case requests | high | list capped at 50; older active cases vanish from the list but open fine by link |
+| User dashboard plans | medium | list filtered through phases; a plan on a removed phase disappears from the list |
+| Estimates | medium | list capped at 300 and filters removed rows; detail has no such filter |
+| Receipts/invoices list | medium | list built from a broad search; detail reads the row directly |
+| Aligner treatments | low | list is deliberately active-only |
+| Submitted cases | low | list filters in memory; detail reads the row |
 
-## Changes to build
+## A4 — Direct messages and email
 
-### 1. Fix the direct-message dialog
+Composing a direct message **only writes the in-app row**. It does not create a notification and does not queue any email. Nobody is told.
 
-- Replace the custom recipient dropdown behavior with a controlled picker that closes when:
-  - a recipient is selected,
-  - the user clicks into Subject or Message,
-  - the dialog loses focus,
-  - the search text is empty.
-- Stop auto-refocusing the recipient field after selection.
-- Keep recipient chips removable.
-- Keep the Send button disabled until subject, recipient, and message/attachment are valid.
+By contrast, an @mention inside a conversation does raise a notification, and that path can send email when email is switched on.
 
-### 2. Make Workspace Setup the main guided place
+To make direct messages notify, either option is small work on top of the existing notification path:
 
-- Keep the setup stepper visible while working inside an organisation.
-- Add a clear “current organisation” context panel for the selected organisation.
-- Make the primary path visible in order:
-  1. Organisation profile
-  2. Owner
-  3. People
-  4. Records
-  5. Access
-  6. Circles
-  7. Ready / needs attention
+- **Every direct message emails**: notify each recipient at send time. Simple, immediate, noisy for back-and-forth threads.
+- **Only when still unread after a window**: hold the message, and email if the recipient has not opened it within the chosen delay. Quieter, needs a scheduled sweep.
 
-### 3. Separate “person”, “record”, “assignment”, and “Circle” clearly
+Your choice; nothing built, and nothing email-related will be built in this workspace.
 
-On Add Person:
+## A5 — The four Illusion Aligners objects
 
-- Rename confusing labels so each object is explicit:
-  - Login/person: the human account.
-  - Organisation membership: belongs to this organisation.
-  - Record assignment: clinic/lab/doctor/vendor/company record that grants project visibility.
-  - Circle: shared tools/docs only, not project access.
-- Show a before-save summary:
+Live counts for the organisation `Illusion Aligners`: 0 people, 0 projects, 0 rate cards, 0 settlement terms, 0 tools, 0 knowledge documents, 0 invoices, 2 records attached, 2 empty Circles, 1 parked invite.
 
-```text
-This will create:
-- Login: yes/no
-- Organisation member: yes/no, role: member/viewer/admin/owner
-- Assigned record: Lab: Illusion Aligners
-- Projects visible now: 0
-- Circle membership: optional, does not grant projects
-```
+Live counts for the records: the Lab record has 0 projects. The Vendor record has 0 vendor orders.
 
-### 4. Fix the parked/finalise experience
+Your instinct is right with one correction: the Vendor record has no history behind it either, so "leave it if it belongs to real history" resolves to "it does not" — but it is also harmless, and it is the record Shivani's contact details actually sit on. Keep it unless you want a single Illusion Aligners record.
 
-- Move “Needs attention” out of the Activity-only area and show it directly on People/Setup when a person is parked.
-- For a 0-project person, replace the ambiguous “finalise” loop with explicit choices:
-  - Add project/case under this record
-  - Change assignment to a record with projects
-  - Keep parked with no login
-  - Cancel parked setup
-- If the person already exists as a login and has an assignment but no org membership, show a repair action:
-  - “Link this login to this organisation”
-  - then recompute “projects visible”.
+Safe order:
 
-### 5. Handle the Illusion Aligners/Shivani case safely
+1. Cancel the parked invite for Shivani (it is the only thing pointing at the organisation).
+2. Keep the Lab record and her Lab assignment. That is what will show her work once cases exist.
+3. Remove (or archive) the organisation. With 0 people and 0 dependents this is safe: the removal check counts people, records, Circles, projects, invoices, money and content, and all are zero or removable-empty. Its 2 empty Circles go with it.
+4. Leave the deleted Clinic record alone — it is already removed and referenced by nothing.
+5. Decide separately whether to keep both the Lab record and the Vendor record, or fold contact details onto one.
 
-- Add a reconciliation panel for duplicate/similar records such as:
-  - Organisation: Illusion Aligners
-  - Lab record: Illusion Aligners
-  - Vendor record: Illusion Aligners in another organisation
-- Do not merge or delete automatically.
-- Show what each one is and where it belongs.
-- Provide guided actions only where safe:
-  - attach Shivani to the Illusion Aligners organisation,
-  - keep her lab assignment,
-  - leave Circle sharing optional,
-  - keep the pending parked invite visible until resolved or cancelled.
+Removing an organisation with 0 members is safe here, and the app already refuses the removal if anything real hangs off it.
 
-### 6. Clarify access outcomes everywhere
+## A6 — Why finalise failed
 
-- Every person row shows:
-  - global role,
-  - organisation role,
-  - linked record,
-  - Circle membership count,
-  - projects visible,
-  - whether they can currently use the app meaningfully.
-- Add a zero-access message:
+The exact recorded reason on Shivani's invite:
 
-```text
-This person is linked, but the linked record has no projects yet. They can sign in, but cases will appear only when projects are created under that record.
-```
+> Refusing to complete provisioning for shivani@illusionaligners.com: it would grant access to 0 projects
 
-### 7. Backend access and safety checks
+The rule is: a person is not finished unless they would actually see something. Her Lab record `Illusion Aligners` has no cases under it, so the count was 0 and the finish step refused. That is why she went to a parked "created with no access yet" state, and why the second attempt — external user attached directly to the Lab record — appeared to work: it skipped the finish check.
 
-- Verify the database rules for:
-  - organisation creation,
-  - organisation membership,
-  - record creation,
-  - assignment creation,
-  - Circle membership,
-  - message recipients.
-- If a user can create one part but cannot read or finish the matching part, fix that parity gap.
-- Keep the rule that Circle membership alone does not grant clinical/project access.
-- Keep admin-on-admin and owner-removal protections intact.
+So it never failed for a technical reason. It failed a deliberate rule that was never explained on screen.
 
-### 8. Verification
+## A7 — The two structural questions
 
-Before marking complete:
+1. **Does creating an organisation require a matching record?** No. An organisation is created on its own, with its module set and optionally an owner. No clinic/lab/doctor/vendor record is created with it. That is exactly how you ended up with an organisation and a separate Lab record of the same name.
+2. **Can a record later become an organisation without duplicating?** Not today. There is no promote path: a record and an organisation are separate rows with separate ids, and the only way to get both is to create both. A promote step would need to attach the existing record to the new organisation rather than copy it.
 
-- Reproduce the direct-message bug and verify typing works after selecting a recipient.
-- Walk the full Illusion Aligners-style flow:
-  1. create organisation,
-  2. create or select owner,
-  3. add person,
-  4. create/select Lab/Clinic/Vendor/Company record,
-  5. assign access,
-  6. optionally add to Circle,
-  7. confirm the projects-visible count,
-  8. confirm no stuck pending state remains without a clear action.
-- Verify as platform admin and as an organisation owner/admin where applicable.
-- Take before/after access-parity snapshots and confirm no unintended access widening.
-- Run the app checks used for this project, including build and the route/query/searchable-select guards.
+Both answers will be written into the docs and shown at the moment of creation.
 
-## What this deliberately does not do
+---
 
-- No email-domain setup in this workspace.
-- No automatic merging of duplicate Illusion Aligners records.
-- No change that makes Circle membership grant project access.
-- No broad role expansion without proof of matching read/write rules.
+# Part B — the blocking bugs
+
+### B1 Message thread reads
+- Key direct conversations on something real. Group by the stored subject plus participants, and have the detail pane query the same rows the list grouped, instead of an invented id.
+- Backfill nothing destructive: existing rows keep their content; the read path stops asking for an id that was never written.
+- New direct messages get a stable thread id at send time so future threads key on one value everywhere.
+- Failed reads say "Couldn't load this conversation — retry", never "No messages yet". Empty and broken become two different screens.
+
+### B2 Pickers
+- Recipient picker closes on selection, on click-away, and when focus moves to Subject or Message; no re-focusing the search after picking.
+- Message body always visible and focusable; the list never overlaps it.
+- Send stays disabled until subject, at least one recipient and body/attachment are present.
+- Then audit every other dialog with a search-and-pick control for the same shape and fix any that repeat it.
+
+### B3 Failure-vs-empty
+Fix the A2 list in order: money and clinical first (lot financials, invoices, procedures, production work, aligner schedule), then dashboards and galleries. Each place gets a real failure state with retry, and keeps its genuine empty state separate.
+
+---
+
+# Part C — workspace structure
+
+### C1 Guardrail at creation
+- First question, before any form: "What are you setting up?"
+  - a business that will sign in and manage its own people → organisation
+  - a lab, clinic, doctor or vendor you send work to → record (the common case, marked as such)
+- Name check across every object type in every organisation before creating. If the name exists, warn in plain words — "A Lab record named 'Illusion Aligners' already exists. Use that instead?" — with a button to use it. Warn, never refuse.
+- Show the A7 answers inline: creating an organisation does not create a record, and a record cannot be promoted later without help.
+
+### C2 The rest of the workspace work
+- Guided stepper that stays visible while working inside an organisation.
+- Explicit naming of each object: login, organisation membership, record assignment, Circle.
+- Before-save summary: what will be created, whether a login is made, which record is assigned, projects visible now, and that a Circle grants shared tools/documents only.
+- Parked state gets explicit choices instead of a dead end: add a case under this record, point the assignment at a record that has cases, keep parked without a login, or cancel.
+- Per-person access summary on every row, with the two-state zero-access wording already agreed.
+- Reconciliation panel listing look-alike objects across types and organisations, read-only, with safe guided actions only.
+
+### C3 Write/read parity
+Walk every role as that role and prove each can read what it may write — starting with the two known cases (Circle managers, organisation-owner record creation). Parity snapshot before and after; the check must be able to fail.
+
+---
+
+## Standing rules honoured
+- One change per turn for access or money.
+- Parity snapshot around anything access-related.
+- Verified against live data, not migration files.
+- Each check reports the mechanism that made it pass, not just the outcome.
