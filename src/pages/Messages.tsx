@@ -442,7 +442,7 @@ export default function Messages() {
                   )}
                 </div>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1" onFocusCapture={() => setShowRecipientDropdown(false)} onMouseDown={() => setShowRecipientDropdown(false)}>
                 <Label className="text-xs">Message</Label>
                 <RichTextEditor value={newMsgContent} onChange={setNewMsgContent} minHeight="90px" placeholder="Type your message..." />
               </div>
