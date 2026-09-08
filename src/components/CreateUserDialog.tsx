@@ -108,15 +108,20 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
       toast.error('Assignment already added');
       return;
     }
+    const record = assignType === 'patient'
+      ? null
+      : entities.find(e => e.entity_type === assignType && e.entity_name === assignValue);
     setAssignments(prev => [...prev, {
       type: assignType,
       value: assignValue,
+      entity_id: record?.id ?? null,
       expires_at: expiresAt || null,
       is_primary: assignIsPrimary,
     }]);
     setAssignValue('');
     setAssignIsPrimary(false);
   };
+
 
   const removeAssignment = (index: number) => {
     setAssignments(prev => prev.filter((_, i) => i !== index));
