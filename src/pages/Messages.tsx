@@ -209,7 +209,7 @@ export default function Messages() {
         tally(conv, scopedProjectComms.filter(c => `${c.case_id}-${c.related_id || 'case'}` === k));
       });
       directConvsList.forEach(conv => {
-        tally(conv, directComms.filter(c => `direct-${c.subject || 'no-subject'}-${c.created_at.slice(0, 10)}` === conv.related_id));
+        tally(conv, directComms.filter(c => directKey(c.subject) === conv.related_id));
       });
     }
 
