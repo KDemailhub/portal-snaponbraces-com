@@ -260,8 +260,10 @@ export default function Messages() {
       setNewMsgRecipients(prev => [...prev, profile]);
     }
     setRecipientSearch('');
+    // Stay closed after picking. Re-focusing the search re-opened the list
+    // through its own focus handler and covered the message box.
     setShowRecipientDropdown(false);
-    searchInputRef.current?.focus();
+    searchInputRef.current?.blur();
   };
 
   const removeRecipient = (userId: string) => {
