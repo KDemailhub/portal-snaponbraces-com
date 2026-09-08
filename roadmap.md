@@ -35,3 +35,14 @@ Approved order (revised by user 2026-09-04):
 - [ ] Notification wiring pass (absolute email URLs, submitter confirmation, assigned-staff rule, pre-project timeline join + backfill, 28 retired names split dead/renamed/should-be-emitted).
 - [ ] Visual hierarchy proposal + apply (after the person flow).
 - [ ] Magic link — LAST, in the email-configured workspace only.
+
+## Round 4 — approved 2026-09-08 (message + workspace order)
+
+- [in progress] B1 (URGENT, first): direct-message thread identity — list and detail must read the same rows; failed read says "Couldn't load this conversation", never "No messages yet". 4 direct messages in 3 threads were unreachable.
+- [ ] B2: recipient picker closes on selection / click-away / focus to Subject or Message; then audit every other picker dialog for the same shape.
+- [ ] B3: failure-vs-empty fixes, money and clinical first (lot financials worst — a wrong zero is more dangerous than a gap), then invoices, procedures, production work, aligner schedule, then dashboards and galleries.
+- [ ] C1: creation guardrail — "What are you setting up?" + cross-type name-collision warning.
+- [ ] C2: guided stepper, explicit object naming, before-save summary, parked-state choices, per-person access summary, reconciliation panel.
+- [ ] C3: write/read parity per role, PLUS the two attach-a-person paths — guarded (provision member) and unguarded (external user attached directly to a record) must apply the same zero-access rule.
+- [ ] A5 cleanup (approved): cancel Shivani's parked invite, keep Lab record + her assignment, remove the empty Illusion Aligners organisation and its 2 Circles, keep the Vendor record for now.
+- [ ] Direct-message email — SPEC ONLY here, build in the email-configured workspace: notify at send time, one email per message per recipient (not per thread), suppressed if already read before the send fires, subject + short preview only (never the body), respects suppression/unsubscribe tables.
