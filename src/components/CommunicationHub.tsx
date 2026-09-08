@@ -86,23 +86,27 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     // Cap at 200 — mention list is for autocomplete only, not a directory.
     supabase.from('profiles_public').select('user_id, display_name').limit(200).then(({ data }) => setMentionProfiles(data || []));
     fetchMessages();
+    const isDirect = relatedType === 'direct';
     const channel = supabase.
-    channel(`comms-${caseId}-${relatedType || 'all'}-${relatedId || 'all'}`).
+    channel(`comms-${caseId || 'direct'}-${relatedType || 'all'}-${(isDirect ? subject : relatedId) || 'all'}`).
     on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'communications',
-      filter: `case_id=eq.${caseId}`
+      ...(isDirect ? {} : { filter: `case_id=eq.${caseId}` }),
     }, (payload) => {
-      const newMsg = payload.new as Message;
-      if (relatedType && relatedId) {
+      const newMsg = payload.new as Message & { subject?: string | null };
+      if (isDirect) {
+        if (newMsg.related_type !== 'direct') return;
+        if (subject && newMsg.subject !== subject) return;
+      } else if (relatedType && relatedId) {
         if (newMsg.related_type !== relatedType || newMsg.related_id !== relatedId) return;
       }
       newMsg.sender_name = profiles[newMsg.sender_id] || 'Unknown';
       newMsg.attachments = newMsg.attachments as any || [];
-      setMessages((prev) => [...prev, newMsg]);
+      setMessages((prev) => prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]);
     }).
     subscribe();
     return () => {supabase.removeChannel(channel);};
-  }, [caseId, relatedType, relatedId]);
+  }, [caseId, relatedType, relatedId, subject]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
