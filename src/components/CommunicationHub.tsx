@@ -58,6 +58,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const [isInternal, setIsInternal] = useState(false);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -121,17 +122,29 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     // P1 (Audit 1.5): bound the result set. A single thread very rarely
     // exceeds a few hundred messages; 500 keeps us well under the soft cap
     // and prevents runaway Cloud bandwidth on long-running cases.
+    setLoadError(null);
     let query = supabase.from('communications').select('*').order('created_at', { ascending: true }).limit(500);
     if (caseId) {
       query = query.eq('case_id', caseId);
     } else {
       query = query.is('case_id', null);
     }
-    if (relatedType && relatedId) {
+    if (relatedType === 'direct') {
+      // Direct messages are stored with related_id = NULL: the thread identity
+      // is the subject, not a synthetic id. Filtering on related_id here is
+      // what made real messages read as "no messages yet".
+      query = query.eq('related_type', 'direct');
+      if (subject) query = query.eq('subject', subject);
+    } else if (relatedType && relatedId) {
       query = query.eq('related_type', relatedType).eq('related_id', relatedId);
     }
     const { data, error } = await query;
-    if (error) {console.error(error);setLoading(false);return;}
+    if (error) {
+      console.error(error);
+      setLoadError(error.message || 'read failed');
+      setLoading(false);
+      return;
+    }
     const msgs = data || [];
     const userIds = [...new Set(msgs.map((m) => m.sender_id))];
     if (userIds.length > 0) {
