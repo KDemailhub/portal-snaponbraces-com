@@ -21,9 +21,12 @@ import type { AppRole } from '@/hooks/useRole';
 interface Assignment {
   type: 'patient' | 'clinic' | 'doctor' | 'lab' | 'company';
   value: string;
+  /** The record this points at, so the attachment is a link and not just a name. */
+  entity_id?: string | null;
   expires_at: string | null;
   is_primary: boolean;
 }
+
 
 interface CreateUserDialogProps {
   patients: { id: string; patient_name: string }[];
@@ -105,15 +108,20 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
       toast.error('Assignment already added');
       return;
     }
+    const record = assignType === 'patient'
+      ? null
+      : entities.find(e => e.entity_type === assignType && e.entity_name === assignValue);
     setAssignments(prev => [...prev, {
       type: assignType,
       value: assignValue,
+      entity_id: record?.id ?? null,
       expires_at: expiresAt || null,
       is_primary: assignIsPrimary,
     }]);
     setAssignValue('');
     setAssignIsPrimary(false);
   };
+
 
   const removeAssignment = (index: number) => {
     setAssignments(prev => prev.filter((_, i) => i !== index));
@@ -148,7 +156,7 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
 
     setLoading(true);
     try {
-      await createUser({
+      const res = await createUser({
         data: {
           email,
           password,
@@ -157,13 +165,20 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
           assignments: assignments.map(a => ({
             type: a.type,
             value: a.value,
+            entity_id: a.entity_id ?? null,
             expires_at: a.expires_at,
             is_primary: a.is_primary,
           })),
         },
-      });
+      }) as { zero_access?: boolean; warning?: string | null } | undefined;
 
-      toast.success(`User ${email} created as ${selectedRole}`);
+      if (res?.zero_access) {
+        // Direct path: created, but say plainly that this person sees nothing.
+        toast.warning(res.warning || `${email} was created but can see 0 projects.`, { duration: 10000 });
+      } else {
+        toast.success(`User ${email} created as ${selectedRole}`);
+      }
+
       setOpen(false);
       setEmail('');
       setPassword('');

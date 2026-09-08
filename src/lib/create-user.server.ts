@@ -17,10 +17,14 @@ const BodySchema = z.object({
     z.object({
       type: z.string(),
       value: z.string(),
+      // The record this attachment points at. Name-only attachments are what
+      // let people be linked to nothing at all, so carry the id when we have it.
+      entity_id: z.string().uuid().nullable().optional(),
       expires_at: z.string().nullable().optional(),
       is_primary: z.boolean().optional(),
     })
   ).optional(),
+
 });
 
 export type CreateUserInput = z.infer<typeof BodySchema>;
@@ -89,6 +93,7 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
         user_id: userId,
         assignment_type: a.type,
         assignment_value: a.value,
+        assignment_entity_id: a.entity_id ?? null,
         assigned_by: callerId,
         expires_at: a.expires_at || null,
         is_primary: a.is_primary || false,
@@ -96,6 +101,7 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
       const { error: assignErr } = await supabaseAdmin.from('user_assignments').insert(rows);
       if (assignErr) throw new Error(`assignment creation failed: ${assignErr.message}`);
     }
+
   } catch (err) {
     await supabaseAdmin.auth.admin.deleteUser(userId).catch(() => { /* best effort */ });
     await supabaseAdmin.from('user_roles').delete().eq('user_id', userId);
@@ -130,5 +136,26 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
     }
   } catch (_e) { /* notifications are best-effort */ }
 
-  return { success: true, user_id: userId, role: effectiveRole };
+  // Same rule as the guided flow, applied here as a WARNING rather than a
+  // refusal: this is the direct/repair path, so the account is created, but the
+  // caller is told plainly that the person will not be able to see anything.
+  let zeroAccess = false;
+  let visibleProjects: number | null = null;
+  try {
+    const { data: n } = await supabaseAdmin.rpc('svc_visible_project_count' as never, { _user: userId } as never);
+    visibleProjects = typeof n === 'number' ? n : null;
+    zeroAccess = visibleProjects === 0;
+  } catch { /* the warning is best-effort; never fail a completed creation */ }
+
+  return {
+    success: true,
+    user_id: userId,
+    role: effectiveRole,
+    visible_projects: visibleProjects,
+    zero_access: zeroAccess,
+    warning: zeroAccess
+      ? `${email} was created, but this attachment grants access to 0 projects — they will sign in and see nothing until a project exists under the record they are linked to.`
+      : null,
+  };
+
 }
