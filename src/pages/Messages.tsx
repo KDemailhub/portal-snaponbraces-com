@@ -56,6 +56,7 @@ export default function Messages() {
   const { openPreview } = useRelationalNav();
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<ConversationItem | null>(null);
   const [filter, setFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -73,6 +74,21 @@ export default function Messages() {
   const [sending, setSending] = useState(false);
   const sendGuard = useSubmitGuard();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const recipientBoxRef = useRef<HTMLDivElement>(null);
+
+  // Close the recipient list on any click outside it (B2).
+  useEffect(() => {
+    if (!showRecipientDropdown) return;
+    const onDocPointerDown = (e: MouseEvent | TouchEvent) => {
+      if (!recipientBoxRef.current?.contains(e.target as Node)) setShowRecipientDropdown(false);
+    };
+    document.addEventListener('mousedown', onDocPointerDown);
+    document.addEventListener('touchstart', onDocPointerDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocPointerDown);
+      document.removeEventListener('touchstart', onDocPointerDown);
+    };
+  }, [showRecipientDropdown]);
 
   useEffect(() => {
     if (!scopeLoading) {
