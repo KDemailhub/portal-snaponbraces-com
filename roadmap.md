@@ -38,11 +38,16 @@ Approved order (revised by user 2026-09-04):
 
 ## Round 4 — approved 2026-09-08 (message + workspace order)
 
-- [in progress] B1 (URGENT, first): direct-message thread identity — list and detail must read the same rows; failed read says "Couldn't load this conversation", never "No messages yet". 4 direct messages in 3 threads were unreachable.
-- [ ] B2: recipient picker closes on selection / click-away / focus to Subject or Message; then audit every other picker dialog for the same shape.
-- [ ] B3: failure-vs-empty fixes, money and clinical first (lot financials worst — a wrong zero is more dangerous than a gap), then invoices, procedures, production work, aligner schedule, then dashboards and galleries.
+- [done] B1 (URGENT, first): direct-message thread identity — list and detail must read the same rows; failed read says "Couldn't load this conversation", never "No messages yet". 4 direct messages in 3 threads were unreachable.
+- [in progress] B2: recipient picker closes on selection / click-away / focus to Subject or Message; then audit every other picker dialog for the same shape.
+- [in progress] B3: failure-vs-empty fixes, money and clinical first (lot financials worst — a wrong zero is more dangerous than a gap), then invoices, procedures, production work, aligner schedule, then dashboards and galleries.
 - [ ] C1: creation guardrail — "What are you setting up?" + cross-type name-collision warning.
 - [ ] C2: guided stepper, explicit object naming, before-save summary, parked-state choices, per-person access summary, reconciliation panel.
 - [ ] C3: write/read parity per role, PLUS the two attach-a-person paths — guarded (provision member) and unguarded (external user attached directly to a record) must apply the same zero-access rule.
 - [ ] A5 cleanup (approved): cancel Shivani's parked invite, keep Lab record + her assignment, remove the empty Illusion Aligners organisation and its 2 Circles, keep the Vendor record for now.
 - [ ] Direct-message email — SPEC ONLY here, build in the email-configured workspace: notify at send time, one email per message per recipient (not per thread), suppressed if already read before the send fires, subject + short preview only (never the body), respects suppression/unsubscribe tables.
+
+### Round 4 additions (2026-09-08)
+- [ ] SESSION DIALOG ("Another session detected"): must not block opening a second session for testing, and must not sit over the page absorbing input. Behaviour-today report delivered 2026-09-08; no code change yet.
+- [ ] A6 GUARD GAP (folded into C3): two paths attach a person to a record — guarded provisioning (refuses at 0 visible projects) and direct external-user attachment (no such check). Report both and apply one rule.
+- Adjacent defect found while fixing B1, not user-reported: direct replies were split into separate conversations because the list keyed threads on subject + date.
