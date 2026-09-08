@@ -110,14 +110,20 @@ export default function Messages() {
     // Messages = real conversations only. State-change / event-trigger rows
     // (kanban moves, stage transitions, etc.) live under Notifications, not here.
     const SYSTEM_TYPES = ['state_change', 'event', 'system', 'audit'];
-    const { data: comms } = await supabase
+    setLoadError(null);
+    const { data: comms, error: commsError } = await supabase
       .from('communications')
       .select('case_id, content, created_at, related_type, related_id, subject, recipient_ids, type')
       .not('type', 'in', `(${SYSTEM_TYPES.join(',')})`)
       .order('created_at', { ascending: false })
       .limit(500);
 
-    if (!comms) { setLoading(false); return; }
+    if (commsError || !comms) {
+      console.error(commsError);
+      setLoadError(commsError?.message || 'Conversations could not be read.');
+      setLoading(false);
+      return;
+    }
 
     const projectComms = comms.filter(c => c.case_id);
     const directComms = comms.filter(c => !c.case_id);
