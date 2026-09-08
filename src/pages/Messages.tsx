@@ -325,6 +325,12 @@ export default function Messages() {
           <div className={`space-y-2 ${selected && !isMobile ? 'md:col-span-1' : 'md:col-span-3'} ${selected && isMobile ? 'hidden' : ''}`}>
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-10">Loading...</p>
+            ) : loadError ? (
+              <Card><CardContent className="p-8 text-center space-y-2">
+                <p className="text-sm font-medium text-destructive">Couldn't load your conversations.</p>
+                <p className="text-xs text-muted-foreground">This is a read failure, not an empty inbox.</p>
+                <Button size="sm" variant="outline" onClick={() => { setLoading(true); fetchConversations(); }}>Try again</Button>
+              </CardContent></Card>
             ) : filteredConversations.length === 0 ? (
               <Card><CardContent className="p-8 text-center">
                 <MessageSquare className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
