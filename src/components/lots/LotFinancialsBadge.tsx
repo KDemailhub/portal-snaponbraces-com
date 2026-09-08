@@ -88,7 +88,7 @@ export default function LotFinancialsBadge({ lotId, lotKind, patientId }: Props)
             <SheetTitle>Lot financials</SheetTitle>
             <SheetDescription className="capitalize">{fin.device_type} · {fin.lot_status.replace(/_/g, ' ')}</SheetDescription>
           </SheetHeader>
-          <FinancialsDrawerBody lotId={lotId} lotKind={lotKind} patientId={patientId} fin={fin} onChanged={() => getLotFinancials(lotId).then(setFin).catch(() => {})} />
+          <FinancialsDrawerBody lotId={lotId} lotKind={lotKind} patientId={patientId} fin={fin} onChanged={loadFin} />
         </SheetContent>
       </Sheet>
     </>
