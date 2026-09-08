@@ -17,10 +17,14 @@ const BodySchema = z.object({
     z.object({
       type: z.string(),
       value: z.string(),
+      // The record this attachment points at. Name-only attachments are what
+      // let people be linked to nothing at all, so carry the id when we have it.
+      entity_id: z.string().uuid().nullable().optional(),
       expires_at: z.string().nullable().optional(),
       is_primary: z.boolean().optional(),
     })
   ).optional(),
+
 });
 
 export type CreateUserInput = z.infer<typeof BodySchema>;
