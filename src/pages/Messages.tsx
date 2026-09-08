@@ -168,9 +168,13 @@ export default function Messages() {
       }
     });
 
+    // Direct threads are identified by their subject — the same value the
+    // thread view reads. Adding the date used to split replies into separate
+    // conversations and produced an id no stored row could ever match.
+    const directKey = (subject: string | null | undefined) => `direct-${subject || 'no-subject'}`;
     const directMap = new Map<string, ConversationItem>();
     directComms.forEach(c => {
-      const key = `direct-${c.subject || 'no-subject'}-${c.created_at.slice(0, 10)}`;
+      const key = directKey(c.subject);
       if (!directMap.has(key)) {
         directMap.set(key, {
           case_id: null, patient_name: c.subject || 'Direct Message',
