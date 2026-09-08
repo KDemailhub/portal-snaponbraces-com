@@ -32,14 +32,36 @@ export default function LotFinancialsBadge({ lotId, lotKind, patientId }: Props)
   const { can } = usePermissions();
   const canSeeCosts = can('finance', 'view', 'lot_costs');
   const [fin, setFin] = useState<LotFinancials | null>(null);
+  const [finError, setFinError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+
+  const loadFin = () => {
+    setFinError(null);
+    getLotFinancials(lotId).then((row) => { setFin(row); }).catch((e: unknown) => {
+      // A failed money read must never look like "no cost recorded".
+      setFinError(e instanceof Error ? e.message : 'read failed');
+    });
+  };
 
   useEffect(() => {
     if (!canSeeCosts) return;
-    getLotFinancials(lotId).then(setFin).catch(() => {});
+    loadFin();
   }, [canSeeCosts, lotId]);
 
-  if (!canSeeCosts || !fin) return null;
+  if (!canSeeCosts) return null;
+  if (finError) {
+    return (
+      <button
+        type="button"
+        onClick={loadFin}
+        className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-[10px] text-destructive"
+        title={`Costs could not be loaded: ${finError}`}
+      >
+        <Wallet className="h-3 w-3" /> Costs unavailable — retry
+      </button>
+    );
+  }
+  if (!fin) return null;
   const hasCost = fin.vendor_cost_total > 0 || fin.shipping_cost_total > 0;
   if (!hasCost && fin.invoice_revenue_total === 0) return null;
 
@@ -66,7 +88,7 @@ export default function LotFinancialsBadge({ lotId, lotKind, patientId }: Props)
             <SheetTitle>Lot financials</SheetTitle>
             <SheetDescription className="capitalize">{fin.device_type} · {fin.lot_status.replace(/_/g, ' ')}</SheetDescription>
           </SheetHeader>
-          <FinancialsDrawerBody lotId={lotId} lotKind={lotKind} patientId={patientId} fin={fin} onChanged={() => getLotFinancials(lotId).then(setFin).catch(() => {})} />
+          <FinancialsDrawerBody lotId={lotId} lotKind={lotKind} patientId={patientId} fin={fin} onChanged={loadFin} />
         </SheetContent>
       </Sheet>
     </>
@@ -83,10 +105,22 @@ function FinancialsDrawerBody({
   const [pickedInvoice, setPickedInvoice] = useState<string>('');
   const [pickedOrder, setPickedOrder] = useState<string>('');
   const [overridePrice, setOverridePrice] = useState<string>('');
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [invoicesError, setInvoicesError] = useState<string | null>(null);
+
+  const load = () => {
+    setOrdersError(null);
+    setInvoicesError(null);
+    listForLot(lotKind, lotId).then(setOrders)
+      .catch((e: unknown) => setOrdersError(e instanceof Error ? e.message : 'read failed'));
+    if (canLinkInvoice) {
+      listPatientInvoices(patientId).then((rows) => setInvoices(rows as never))
+        .catch((e: unknown) => setInvoicesError(e instanceof Error ? e.message : 'read failed'));
+    }
+  };
 
   useEffect(() => {
-    listForLot(lotKind, lotId).then(setOrders).catch(() => {});
-    if (canLinkInvoice) listPatientInvoices(patientId).then((rows) => setInvoices(rows as never)).catch(() => {});
+    load();
   }, [lotKind, lotId, patientId, canLinkInvoice]);
 
   const handleLink = async () => {
@@ -116,10 +150,22 @@ function FinancialsDrawerBody({
         />
       </div>
 
+      {invoicesError && (
+        <div className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+          Invoices for this project could not be loaded — linking is unavailable until they load.
+          <Button size="sm" variant="outline" className="ml-2 h-6 text-[10px]" onClick={load}>Try again</Button>
+        </div>
+      )}
+
       {/* Vendor orders */}
       <div>
         <div className="text-xs font-semibold text-muted-foreground mb-2">Vendor orders</div>
-        {orders.length === 0 ? (
+        {ordersError ? (
+          <div className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+            Vendor orders could not be loaded — this is not an empty list.
+            <Button size="sm" variant="outline" className="ml-2 h-6 text-[10px]" onClick={load}>Try again</Button>
+          </div>
+        ) : orders.length === 0 ? (
           <div className="text-xs text-muted-foreground">No vendor orders for this lot.</div>
         ) : (
           <div className="space-y-1">
