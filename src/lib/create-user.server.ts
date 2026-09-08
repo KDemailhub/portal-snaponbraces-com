@@ -136,5 +136,26 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
     }
   } catch (_e) { /* notifications are best-effort */ }
 
-  return { success: true, user_id: userId, role: effectiveRole };
+  // Same rule as the guided flow, applied here as a WARNING rather than a
+  // refusal: this is the direct/repair path, so the account is created, but the
+  // caller is told plainly that the person will not be able to see anything.
+  let zeroAccess = false;
+  let visibleProjects: number | null = null;
+  try {
+    const { data: n } = await supabaseAdmin.rpc('svc_visible_project_count' as never, { _user: userId } as never);
+    visibleProjects = typeof n === 'number' ? n : null;
+    zeroAccess = visibleProjects === 0;
+  } catch { /* the warning is best-effort; never fail a completed creation */ }
+
+  return {
+    success: true,
+    user_id: userId,
+    role: effectiveRole,
+    visible_projects: visibleProjects,
+    zero_access: zeroAccess,
+    warning: zeroAccess
+      ? `${email} was created, but this attachment grants access to 0 projects — they will sign in and see nothing until a project exists under the record they are linked to.`
+      : null,
+  };
+
 }
