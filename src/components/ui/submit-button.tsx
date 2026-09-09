@@ -23,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { useImpersonation } from '@/hooks/useImpersonation';
 import { useConnectionState } from '@/hooks/useConnectionStatus';
+import { beginBusy, endBusy } from '@/lib/busy-signal';
 
 const GERUND: Record<string, string> = {
   record: 'Recording', submit: 'Submitting', approve: 'Approving', reject: 'Rejecting',
