@@ -78,6 +78,8 @@ export default function Dashboard() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [groupBy, setGroupBy] = useState<string>('none');
   const [sortBy, setSortBy] = useState<string>('date-desc');
@@ -126,7 +128,7 @@ export default function Dashboard() {
     let payload;
     try {
       payload = await fetchProjectsListPayload({ isAdmin, canAccessPatient });
-    } catch {
+    } catch (e) {
       // Offline / failed read: replay the last snapshot of this user's own
       // project list rather than showing an empty screen. Read-only; the
       // AsOfStamp is the reader's only signal that this is a device copy.
@@ -138,11 +140,16 @@ export default function Dashboard() {
         setLoading(false);
         return;
       }
+      // No cache to fall back on: name the failure instead of rendering
+      // "No projects yet", which reads as "you have no work".
+      setReadError(readErrorMessage(e));
       toast.error('Failed to load cases');
       setLoading(false);
       return;
     }
     setUsingOfflineCopy(false);
+    setReadError(null);
+
 
     setPatients(payload.patients as PatientRow[]);
     setPhases(payload.phases as PhaseRow[]);
