@@ -35,8 +35,9 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   const [patients, setPatients] = useState<{id: string; patient_name: string}[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
-
+  const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+
 
   // Form
   const [formPatientId, setFormPatientId] = useState(patientId || '');
