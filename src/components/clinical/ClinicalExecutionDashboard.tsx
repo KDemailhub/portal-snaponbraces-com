@@ -14,6 +14,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { buildCareFlow, type CareFlowSnapshot } from '@/lib/careflow-stages';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage, firstReadError } from '@/lib/read-error';
+
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RTooltip,
   CartesianGrid, Cell,
@@ -59,6 +62,8 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
   const [changes, setChanges] = useState<any[]>([]);
   const [findings, setFindings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+
   const [openStage, setOpenStage] = useState<Stage | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -90,17 +95,25 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
           .eq('is_deleted', false),
       ]);
 
+
       if (cancelled) return;
+      // Clinical reads: a failure must be named, never rendered as "no
+      // aligner schedule" or "no findings" — a wrong empty hides live care.
+      const failure = firstReadError(jobRes, alignerRes, findingsRes);
+      if (failure) { setReadError(failure); setLoading(false); return; }
+      setReadError(null);
       setFlow(flowSnap);
       setJob(jobRes.data);
       const aligner = alignerRes.data;
       if (aligner) {
-        const { data: changeRows } = await supabase
+        const { data: changeRows, error: changeErr } = await supabase
           .from('aligner_changes')
           .select('aligner_number, due_date, confirmed_at')
           .eq('treatment_id', aligner.id)
-          .order('aligner_number', { ascending: true });
+          .order('aligner_number', { ascending: true })
+          .limit(200);
         if (cancelled) return;
+        if (changeErr) { setReadError(readErrorMessage(changeErr)); setLoading(false); return; }
         setAligners([aligner]);
         setChanges(changeRows || []);
       }
@@ -109,6 +122,7 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
     })();
     return () => { cancelled = true; };
   }, [patientId, refreshKey]);
+
 
   // Realtime — refresh on any change to relevant patient-scoped tables.
   useEffect(() => {
@@ -175,8 +189,19 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
     return <p className="text-center py-10 text-sm text-muted-foreground">Loading execution snapshot…</p>;
   }
 
+  if (readError) {
+    return (
+      <ReadFailure
+        what="this project's clinical work"
+        detail={readError}
+        onRetry={() => setRefreshKey((k) => k + 1)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
+
       {/* ===== Stage Timeline ===== */}
       <Card>
         <CardHeader className="pb-3">

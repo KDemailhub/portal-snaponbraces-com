@@ -22,6 +22,9 @@ import { format } from 'date-fns';
 import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw, Search, LayoutGrid, List } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
+
 import PageHeader from '@/components/layout/PageHeader';
 import PageQuickFab from '@/components/PageQuickFab';
 import InventoryImportDialog from '@/components/inventory/InventoryImportDialog';
@@ -67,6 +70,8 @@ export default function Inventory() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [txDialogOpen, setTxDialogOpen] = useState(false);
   const [editItem, setEditItem] = useState<InventoryItem | null>(null);
@@ -85,7 +90,7 @@ export default function Inventory() {
   }, [searchParams]);
 
   const fetchData = async () => {
-    const [{ data: itemsData }, { data: txData }] = await Promise.all([
+    const [itemsRes, txRes] = await Promise.all([
       capped<any>(
         supabase.from('inventory_items').select('*').eq('is_deleted', false).order('name'),
         200,
@@ -93,6 +98,11 @@ export default function Inventory() {
       ),
       supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
+    // Stock levels drive reordering — a failed read must not show zero items.
+    if (itemsRes.error) { setReadError(readErrorMessage(itemsRes.error)); setLoading(false); return; }
+    setReadError(null);
+    const itemsData = itemsRes.data;
+    const txData = txRes.data;
     setItems((itemsData as any) || []);
     const txWithNames = (txData || []).map((tx: any) => ({
       ...tx,
@@ -101,6 +111,7 @@ export default function Inventory() {
     setTransactions(txWithNames);
     setLoading(false);
   };
+
 
   const invTick = usePresetsLive('inventory_items');
   useEffect(() => { fetchData(); }, [invTick]);
@@ -333,7 +344,12 @@ export default function Inventory() {
                   </CardContent>
                 </Card>
               ))}
-              {filteredItems.length === 0 && (
+              {readError ? (
+                <div className="col-span-full">
+                  <ReadFailure what="inventory" detail={readError} onRetry={() => { setLoading(true); fetchData(); }} />
+                </div>
+              ) : filteredItems.length === 0 && (
+
                 <div className="col-span-full">
                   <EmptyState
                     icon={Package}
@@ -364,7 +380,12 @@ export default function Inventory() {
                       </div>
                     </div>
                   ))}
-                  {filteredItems.length === 0 && (
+                  {readError ? (
+                    <div className="p-4">
+                      <ReadFailure what="inventory" detail={readError} onRetry={() => { setLoading(true); fetchData(); }} />
+                    </div>
+                  ) : filteredItems.length === 0 && (
+
                     <div className="p-4">
                       <EmptyState icon={Package} title="No items found" description={search ? 'Try a different search term.' : 'Add your first inventory item.'} />
                     </div>

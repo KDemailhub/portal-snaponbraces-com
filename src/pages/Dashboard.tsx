@@ -22,6 +22,9 @@ import { Plus, Search, LogOut, Trash2, Users, ChevronRight, ChevronDown, LayoutG
 import { PulseIndicator } from '@/components/agentic/PulseIndicator';
 import NotificationBell from '@/components/NotificationBell';
 import { toast } from 'sonner';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
+
 import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -78,6 +81,8 @@ export default function Dashboard() {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [groupBy, setGroupBy] = useState<string>('none');
   const [sortBy, setSortBy] = useState<string>('date-desc');
@@ -126,7 +131,7 @@ export default function Dashboard() {
     let payload;
     try {
       payload = await fetchProjectsListPayload({ isAdmin, canAccessPatient });
-    } catch {
+    } catch (e) {
       // Offline / failed read: replay the last snapshot of this user's own
       // project list rather than showing an empty screen. Read-only; the
       // AsOfStamp is the reader's only signal that this is a device copy.
@@ -138,11 +143,16 @@ export default function Dashboard() {
         setLoading(false);
         return;
       }
+      // No cache to fall back on: name the failure instead of rendering
+      // "No projects yet", which reads as "you have no work".
+      setReadError(readErrorMessage(e));
       toast.error('Failed to load cases');
       setLoading(false);
       return;
     }
     setUsingOfflineCopy(false);
+    setReadError(null);
+
 
     setPatients(payload.patients as PatientRow[]);
     setPhases(payload.phases as PhaseRow[]);
@@ -698,7 +708,10 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {[1,2,3].map(i => <Card key={i} className="animate-pulse"><CardHeader><div className="h-5 bg-muted rounded w-2/3" /><div className="h-4 bg-muted rounded w-1/3 mt-2" /></CardHeader></Card>)}
           </div>
+        ) : readError ? (
+          <ReadFailure what="your projects" detail={readError} onRetry={() => { setLoading(true); fetchData(); }} />
         ) : filtered.length === 0 ? (
+
           <Card className="p-12 text-center">
             <Users className="w-12 h-12 mx-auto text-muted-foreground/50 mb-4" />
             <p className="text-muted-foreground">

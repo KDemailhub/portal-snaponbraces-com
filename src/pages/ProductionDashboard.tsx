@@ -15,6 +15,9 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import PipelineKanban from '@/components/production/PipelineKanban';
 import ShipmentsPanel from '@/components/production/ShipmentsPanel';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
+
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import PageQuickFab from '@/components/PageQuickFab';
@@ -67,6 +70,9 @@ export default function ProductionDashboard() {
   const isMobile = useIsMobile();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>(searchParams.get('status') || 'all');
@@ -107,17 +113,21 @@ export default function ProductionDashboard() {
 
   useEffect(() => {
     const fetchJobs = async () => {
-      const { data } = await supabase
+      setReadError(null);
+      const { data, error } = await supabase
         .from('production_jobs')
         .select('*, case_requests(patient_name), patients(patient_name)')
         .eq('is_deleted', false)
         .order('created_at', { ascending: false })
         .limit(200);
+      // A failed job read must not read as "no production jobs yet".
+      if (error) { setReadError(readErrorMessage(error)); setLoading(false); return; }
       setJobs((data as any) || []);
       setLoading(false);
     };
     fetchJobs();
-  }, []);
+  }, [reloadKey]);
+
 
   const displayJobs = useMemo(() => {
     return jobs.filter(j => {
@@ -342,7 +352,11 @@ export default function ProductionDashboard() {
                 </div>
               </div>
             ))}
-            {displayJobs.length === 0 && (
+            {readError ? (
+              <div className="p-6">
+                <ReadFailure what="production jobs" detail={readError} onRetry={() => { setLoading(true); setReloadKey((k) => k + 1); }} />
+              </div>
+            ) : displayJobs.length === 0 && (
               <div className="p-6">
                 <EmptyState
                   icon={Factory}
@@ -352,6 +366,7 @@ export default function ProductionDashboard() {
                 />
               </div>
             )}
+
           </div>
         </CardContent>
       </Card>

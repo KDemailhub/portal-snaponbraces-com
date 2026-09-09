@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDate } from '@/lib/utils';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
+
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -189,7 +192,7 @@ export default function GlobalAssets() {
   };
 
   // Cached, parallelized fetch via react-query — instant on revisit.
-  const { data: cached, isLoading } = useQuery({
+  const { data: cached, isLoading, error: assetsError, refetch: refetchAssets } = useQuery({
     queryKey: ['global-assets', user?.id || 'anon', isAdmin],
     enabled: !scopeLoading,
     staleTime: 60_000,
@@ -198,6 +201,7 @@ export default function GlobalAssets() {
     queryFn: fetchAssets,
   });
   const loading = isLoading || scopeLoading;
+
 
   useEffect(() => {
     if (cached) {
@@ -223,9 +227,12 @@ export default function GlobalAssets() {
         .order('created_at', { ascending: false })
         .limit(300),
     ]);
+    // A refused/failed read must surface, not render as an empty gallery.
+    if (assetRes.error) throw assetRes.error;
     const assetData = assetRes.data;
     const sections = sectionRes.data;
     const caseReqs = caseRes.data;
+
 
     if (assetData) {
       const caseIds = [...new Set(assetData.map(a => a.case_id).filter((c): c is string => !!c))];
@@ -589,11 +596,14 @@ export default function GlobalAssets() {
 
         {loading ? (
           <p className="text-center py-10 text-muted-foreground">Loading...</p>
+        ) : assetsError ? (
+          <ReadFailure what="files" detail={readErrorMessage(assetsError)} onRetry={() => { void refetchAssets(); }} />
         ) : filtered.length === 0 ? (
           <Card className="p-12 text-center">
             <FileText className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
             <p className="text-muted-foreground">No assets found</p>
           </Card>
+
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {visible.map(asset => (
