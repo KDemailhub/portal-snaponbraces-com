@@ -34,7 +34,8 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   const [procedures, setProcedures] = useState<any[]>([]);
   const [patients, setPatients] = useState<{id: string; patient_name: string}[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const [readError, setReadError] = useState<string | null>(null);
+
   const [filterStatus, setFilterStatus] = useState('all');
 
   // Form
@@ -51,14 +52,18 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   useEffect(() => { loadData(); }, [patientId]);
 
   const loadData = async () => {
-    let query = supabase.from('procedure_records').select('*').order('created_at', { ascending: false });
+    setReadError(null);
+    let query = supabase.from('procedure_records').select('*').order('created_at', { ascending: false }).limit(300);
     if (patientId) query = query.eq('patient_id', patientId);
-    const { data } = await query;
+    const { data, error } = await query;
+    // A refused/failed procedure read must never look like "no procedures".
+    if (error) { setReadError(readErrorMessage(error)); return; }
     setProcedures(data || []);
 
-    const { data: pts } = await supabase.from('patients').select('id, patient_name').order('patient_name');
+    const { data: pts } = await supabase.from('patients').select('id, patient_name').order('patient_name').limit(500);
     setPatients(pts || []);
   };
+
 
   const createProcedure = async () => {
     if (!user || !formName || !formPatientId) return;
