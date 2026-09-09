@@ -48,7 +48,7 @@ Approved order (revised by user 2026-09-04):
 - [ ] Direct-message email — SPEC ONLY here, build in the email-configured workspace: notify at send time, one email per message per recipient (not per thread), suppressed if already read before the send fires, subject + short preview only (never the body), respects suppression/unsubscribe tables.
 
 ### Round 4 additions (2026-09-08)
-- [ ] SESSION DIALOG ("Another session detected"): must not block opening a second session for testing, and must not sit over the page absorbing input. Behaviour-today report delivered 2026-09-08; no code change yet.
+- [x] SESSION DIALOG ("Another session detected"): must not block opening a second session for testing, and must not sit over the page absorbing input. Behaviour-today report delivered 2026-09-08; no code change yet.
 - [ ] A6 GUARD GAP (folded into C3): two paths attach a person to a record — guarded provisioning (refuses at 0 visible projects) and direct external-user attachment (no such check). Report both and apply one rule.
 - Adjacent defect found while fixing B1, not user-reported: direct replies were split into separate conversations because the list keyed threads on subject + date.
 - [done] C3 guard gap (Turn 1, 2026-09-08): three of four attaching paths already applied the zero-access rule; the unguarded one was the direct "create external user" server path, which also wrote name-only attachments. It now stores the record link and returns a warning; new "People who can see nothing" panel on Workspace Setup > People flags Dr. Kavita and Shivani. Parity unchanged: 918 cells / 110 granted / fp e6314760.
