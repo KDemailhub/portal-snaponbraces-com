@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
 import { formatMoney, formatBase, safeNum } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
+
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 
 import { supabase } from '@/integrations/supabase/client';
@@ -73,6 +76,10 @@ export default function ExpensesList() {
   const [searchParams] = useSearchParams();
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+
+
   const [search, setSearch] = useState('');
   const [filterCat, setFilterCat] = useState(searchParams.get('category') || 'all');
   const savedViews = useSavedViews<{ search: string; filterCat: string }>('expenses');
@@ -116,12 +123,16 @@ export default function ExpensesList() {
       const { data: presetData } = await supabase.from('presets').select('id, name, unit_price, unit, discount_type, description').eq('is_deleted', false).eq('category', 'expense_item');
       setExpensePresets((presetData || []) as unknown as ExpensePreset[]);
 
-      const { data } = await capped<any>(
+      const { data, error: expError } = await capped<any>(
         supabase.from('expenses').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
         200,
         'ExpensesList.expenses'
       );
+      // Money read: a failed read must not render as "No expenses found".
+      if (expError) { setReadError(readErrorMessage(expError)); setLoading(false); return; }
+      setReadError(null);
       let rows = (data || []) as unknown as ExpenseRow[];
+
 
       if (!isAdmin) {
         const scopeUserId = effectiveUserId || user.id;
@@ -155,7 +166,7 @@ export default function ExpensesList() {
       setLoading(false);
     };
     fetchData();
-  }, [user, effectiveUserId, isAdmin, expenseTick]);
+  }, [user, effectiveUserId, isAdmin, expenseTick, retryTick]);
 
   // Client search
   useEffect(() => {
@@ -441,8 +452,11 @@ export default function ExpensesList() {
         </div>
 
         {/* List */}
-        {loading ? <ListSkeleton /> : filtered.length === 0 ? (
+        {loading ? <ListSkeleton /> : readError ? (
+          <ReadFailure what="expenses" detail={readError} onRetry={() => { setLoading(true); setRetryTick((t) => t + 1); }} />
+        ) : filtered.length === 0 ? (
           <EmptyState icon={Receipt} title="No expenses found" description="Add an expense to start tracking spend." />
+
         ) : (
           <div className="space-y-2">
             {filtered.map(exp => (

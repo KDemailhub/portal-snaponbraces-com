@@ -16,6 +16,9 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import ICD10Picker from '@/components/ICD10Picker';
 import ProcedureStopwatch from '@/components/clinical/ProcedureStopwatch';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
+
 
 const PROCEDURE_STATUSES = ['planned', 'in_progress', 'completed'];
 const STATUS_COLORS: Record<string, string> = {
@@ -177,7 +180,12 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
             </CardContent>
           </Card>
         ))}
-        {filtered.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No procedures found</p></Card>}
+        {readError ? (
+          <ReadFailure what="procedures" detail={readError} onRetry={loadData} />
+        ) : filtered.length === 0 ? (
+          <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No procedures found</p></Card>
+        ) : null}
+
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

@@ -2,6 +2,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
 import { formatMoney, formatBase } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
+
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 
 import { toast } from 'sonner';
@@ -75,6 +78,8 @@ export default function BillingList() {
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
   const [searchParams] = useSearchParams();
   const [filterStatus, setFilterStatus] = useState(searchParams.get('status') ?? 'all');
@@ -150,7 +155,7 @@ export default function BillingList() {
       }
 
       // Fetch invoices (capped to 200; warn in dev if truncated)
-      const { data } = await capped<any>(
+      const { data, error: invError } = await capped<any>(
         // Estimates live in their own register (/billing/estimates) — they are
         // not money yet, so they must not skew invoice KPIs here.
         supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details, awaiting_reception')
@@ -158,6 +163,11 @@ export default function BillingList() {
         200,
         'BillingList.invoices'
       );
+      // Money read: a failure must never render as "No invoices found", because
+      // an empty register reads as "nothing is owed".
+      if (invError) { setReadError(readErrorMessage(invError)); setLoading(false); return; }
+      setReadError(null);
+
 
       // Build patient lookup for entity fields
       const patientIds = [...new Set((data || []).filter((d: any) => d.patient_id).map((d: any) => d.patient_id))];
@@ -515,8 +525,11 @@ export default function BillingList() {
         </div>
 
         {/* Invoice list */}
-        {loading ? <ListSkeleton /> : filtered.length === 0 ? (
+        {loading ? <ListSkeleton /> : readError ? (
+          <ReadFailure what="invoices" detail={readError} onRetry={() => { setLoading(true); setReloadKey((k) => k + 1); }} />
+        ) : filtered.length === 0 ? (
           <EmptyState icon={CreditCard} title="No invoices found" description="Try adjusting your filters or create a new invoice." />
+
         ) : viewMode === 'list' ? (
           <div className="space-y-2">
             {filtered.map(inv => (
