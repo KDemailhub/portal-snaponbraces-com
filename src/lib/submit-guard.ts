@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { reportRequestOutcome } from '@/hooks/useConnectionStatus';
+import { beginBusy, endBusy } from '@/lib/busy-signal';
 
 /**
  * HARD TIMEOUT ON THE IN-FLIGHT WAIT (Tier C step 3).
@@ -62,6 +63,7 @@ export function useSubmitGuard(onHardTimeout?: () => void) {
     if (inFlight.current) return undefined; // second click of a double-submit
     inFlight.current = true;
     setBusy(true);
+    beginBusy();
 
     let soft: ReturnType<typeof setTimeout> | undefined;
     let hard: ReturnType<typeof setTimeout> | undefined;
@@ -106,6 +108,7 @@ export function useSubmitGuard(onHardTimeout?: () => void) {
       // a spinner turning on work that has finished.
       setBusy(false);
       setStage(null);
+      endBusy();
     }
   }, [onHardTimeout]);
 

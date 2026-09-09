@@ -114,7 +114,8 @@ export const SubmitButton = React.forwardRef<HTMLButtonElement, SubmitButtonProp
         const r = onClick?.(e) as unknown;
         if (r && typeof (r as Promise<unknown>).then === 'function') {
           setSelfBusy(true);
-          void (r as Promise<unknown>).finally(() => setSelfBusy(false));
+          beginBusy();
+          void (r as Promise<unknown>).finally(() => { setSelfBusy(false); endBusy(); });
         }
       },
       [isBusy, notPermitted, onClick],
