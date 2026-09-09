@@ -63,6 +63,7 @@ export function useSubmitGuard(onHardTimeout?: () => void) {
     if (inFlight.current) return undefined; // second click of a double-submit
     inFlight.current = true;
     setBusy(true);
+    beginBusy();
 
     let soft: ReturnType<typeof setTimeout> | undefined;
     let hard: ReturnType<typeof setTimeout> | undefined;
