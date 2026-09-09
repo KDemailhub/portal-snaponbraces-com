@@ -5,22 +5,28 @@ import { useAuth } from '@/hooks/useAuth';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Monitor, Loader2 } from 'lucide-react';
+import { isAppBusy, onBusyChange } from '@/lib/busy-signal';
 
 /**
- * SessionGuard enforces single-session per user.
+ * SessionGuard — a NOTICE about other devices, not a lock (2026-09).
  *
- * Hardening (2026-08): presence-only enforcement was unreliable — it required
- * every device to hold a live realtime socket, so it worked "sometimes". The
- * source of truth is now the `active_sessions` row for the user:
- *   - whichever session_id is in that row owns the app
- *   - the owning session heartbeats `claimed_at` so a crashed/closed device
- *     goes stale and the next login can silently take over
- *   - any session that is not the owner shows the choice dialog
- *   - "Use this device" writes the claim; every other session sees the row
- *     change (realtime, plus a re-check on focus) and steps down
- * Public/unauthenticated routes are never guarded.
+ * What it used to do: one browser "owned" the account; every other browser got a
+ * non-dismissible dialog offering only "sign out" or "take over". It could land
+ * mid-form, it covered the page, and its container stayed mounted while hidden so
+ * it silently absorbed clicks. Nothing in the product depends on one session —
+ * there is no seat or licence logic — so the lock cost clinicians their work to
+ * protect only against a shared password.
+ *
+ * What it does now:
+ *   - two devices may work at once; nothing is ever blocked
+ *   - the notice is dismissible (button, Escape, click away)
+ *   - it never appears while a save is in flight, and waits until the app is idle
+ *   - it is unmounted unless shown, so it can never swallow a click
+ *   - it appears at most once per browser session per other device
+ *   - "Sign out the other device" is still available when it is not you
+ *
+ * Public/unauthenticated routes are never touched.
  */
-/** A claim older than this is considered abandoned (closed tab, dead device). */
 const STALE_MS = 90_000;
 const HEARTBEAT_MS = 30_000;
 const PUBLIC_ROUTE_PREFIXES = [
@@ -46,11 +52,7 @@ function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTE_PREFIXES.some((p) => pathname === p.replace(/\/$/, '') || pathname.startsWith(p));
 }
 
-/**
- * One claim per browser, not per tab: tabs of the same browser share this id
- * (persisted in localStorage) so opening a second tab never triggers the
- * "another session" dialog — only a genuinely different browser/device does.
- */
+/** One id per browser, not per tab, so extra tabs are never "another device". */
 function browserSessionId(): string {
   const KEY = 'inkd.session-id';
   try {
@@ -64,12 +66,22 @@ function browserSessionId(): string {
   }
 }
 
+/** Remember which other device we have already mentioned in this browser session. */
+function alreadyTold(otherId: string): boolean {
+  try { return sessionStorage.getItem('inkd.session-notice') === otherId; } catch { return false; }
+}
+function rememberTold(otherId: string) {
+  try { sessionStorage.setItem('inkd.session-notice', otherId); } catch { /* noop */ }
+}
+
 export default function SessionGuard({ children }: { children: React.ReactNode }) {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const location = useLocation();
-  const [showKicked, setShowKicked] = useState(false);
-  const [claiming, setClaiming] = useState(false);
+  const [otherSession, setOtherSession] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
   const sessionId = useRef(typeof window === 'undefined' ? '' : browserSessionId());
+  /** Set when a notice was due while a save was in flight; shown once idle. */
+  const deferred = useRef<string | null>(null);
 
   const publicRoute = isPublicRoute(location.pathname);
 
@@ -84,7 +96,15 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
     }, { onConflict: 'user_id' });
   }, [user?.id]);
 
-  /** Read the owning session and decide whether this one may keep working. */
+  /** Queue the notice; hold it back until nothing is being saved. */
+  const notice = useCallback((otherId: string) => {
+    if (alreadyTold(otherId)) return;
+    if (isAppBusy()) { deferred.current = otherId; return; }
+    rememberTold(otherId);
+    setOtherSession(otherId);
+  }, []);
+
+  /** Read the ownership row. Never blocks — it only decides whether to mention it. */
   const reconcile = useCallback(async () => {
     if (!user) return;
     if (!sessionId.current) sessionId.current = browserSessionId();
@@ -93,13 +113,13 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
       .select('session_id, claimed_at')
       .eq('user_id', user.id)
       .maybeSingle();
-    if (error) return; // never lock the user out because of a read failure
-    if (!data) { await claim(); setShowKicked(false); return; }
-    if (data.session_id === sessionId.current) { setShowKicked(false); return; }
+    if (error) return; // a failed read must never interrupt anyone
+    if (!data) { await claim(); return; }
+    if (data.session_id === sessionId.current) return;
     const age = Date.now() - new Date(data.claimed_at).getTime();
-    if (age > STALE_MS) { await claim(); setShowKicked(false); return; }
-    setShowKicked(true);
-  }, [user?.id, claim]);
+    if (age > STALE_MS) { await claim(); return; } // abandoned device, nothing to say
+    notice(data.session_id);
+  }, [user?.id, claim, notice]);
 
   useEffect(() => {
     if (!user || publicRoute) return;
@@ -115,28 +135,23 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
         (payload) => {
           if (cancelled) return;
           const next = (payload.new ?? {}) as { session_id?: string };
-          if (!next.session_id) return;
-          if (next.session_id === sessionId.current) { setShowKicked(false); setClaiming(false); }
-          else { setClaiming(false); setShowKicked(true); }
+          if (!next.session_id || next.session_id === sessionId.current) return;
+          notice(next.session_id);
         },
       )
       .subscribe();
 
-    // Heartbeat keeps this claim fresh; focus/visibility re-checks cover
-    // devices that were asleep or offline when the claim changed.
-    const beat = window.setInterval(() => {
-      if (cancelled) return;
-      void (async () => {
-        const { data } = await supabase
-          .from('active_sessions')
-          .select('session_id')
-          .eq('user_id', user.id)
-          .maybeSingle();
-        if (cancelled) return;
-        if (data?.session_id === sessionId.current) await claim();
-        else if (data?.session_id) setShowKicked(true);
-      })();
-    }, HEARTBEAT_MS);
+    // Keep our own claim fresh so this device is not mistaken for abandoned.
+    const beat = window.setInterval(() => { if (!cancelled) void claim(); }, HEARTBEAT_MS);
+
+    // A notice held back during a save is released the moment the app is idle.
+    const offBusy = onBusyChange(() => {
+      if (cancelled || isAppBusy()) return;
+      const pending = deferred.current;
+      if (!pending) return;
+      deferred.current = null;
+      notice(pending);
+    });
 
     const onFocus = () => { if (!cancelled) void reconcile(); };
     window.addEventListener('focus', onFocus);
@@ -145,52 +160,48 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
     return () => {
       cancelled = true;
       window.clearInterval(beat);
+      offBusy();
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
       supabase.removeChannel(channel);
     };
-  }, [user?.id, publicRoute, reconcile, claim]);
+  }, [user?.id, publicRoute, reconcile, claim, notice]);
 
-  const handleSignOut = async () => {
-    setShowKicked(false);
-    // Release the claim so the next login on this account is not made to wait
-    // for the stale window to elapse.
-    try {
-      if (user) await supabase.from('active_sessions').delete().eq('user_id', user.id).eq('session_id', sessionId.current);
-    } catch { /* noop */ }
-    await signOut();
-  };
-
-  /** Keep working here and sign every other device/tab out of the app. */
-  const handleClaim = async () => {
-    setClaiming(true);
+  /** Take the claim here and drop the other device's, so it is signed out of the app. */
+  const handleSignOutOther = async () => {
+    setWorking(true);
     try { await claim(); } catch { /* noop */ }
-    setClaiming(false);
-    setShowKicked(false);
+    setWorking(false);
+    setOtherSession(null);
   };
 
   return (
     <>
       {children}
-      <Dialog open={showKicked} onOpenChange={() => {}}>
-        <DialogContent className="sm:max-w-sm" onInteractOutside={(e) => e.preventDefault()}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-sm">
-              <Monitor className="w-4 h-4" /> Another session detected
-            </DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Your account is signed in on another device or tab. Only one session can be active at a time —
-            keep working here (the other sessions will be asked to step down), or sign out of this one.
-          </p>
-          <DialogFooter className="flex-col gap-2 sm:flex-row">
-            <Button size="sm" variant="outline" onClick={handleSignOut} disabled={claiming}>Sign out here</Button>
-            <Button size="sm" onClick={handleClaim} disabled={claiming}>
-              {claiming ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Activating…</> : 'Use this device'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Unmounted unless shown: it can never sit invisibly over the page. */}
+      {otherSession && (
+        <Dialog open onOpenChange={(v) => { if (!v) setOtherSession(null); }}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-sm">
+                <Monitor className="w-4 h-4" /> Also open on another device
+              </DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">
+              Your account is signed in somewhere else as well. You can carry on here — both stay
+              usable. If that wasn&apos;t you, sign the other one out.
+            </p>
+            <DialogFooter className="flex-col gap-2 sm:flex-row">
+              <Button size="sm" variant="outline" onClick={() => setOtherSession(null)} disabled={working}>
+                Dismiss
+              </Button>
+              <Button size="sm" onClick={handleSignOutOther} disabled={working}>
+                {working ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Working…</> : 'Sign out the other device'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }
