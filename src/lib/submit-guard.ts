@@ -108,6 +108,7 @@ export function useSubmitGuard(onHardTimeout?: () => void) {
       // a spinner turning on work that has finished.
       setBusy(false);
       setStage(null);
+      endBusy();
     }
   }, [onHardTimeout]);
 
