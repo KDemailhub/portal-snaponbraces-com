@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { reportRequestOutcome } from '@/hooks/useConnectionStatus';
+import { beginBusy, endBusy } from '@/lib/busy-signal';
 
 /**
  * HARD TIMEOUT ON THE IN-FLIGHT WAIT (Tier C step 3).
