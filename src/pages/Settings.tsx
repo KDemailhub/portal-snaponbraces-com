@@ -28,6 +28,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import EntityAvatar from '@/components/EntityAvatar';
 import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 import DeleteImpactDialog, { type DeleteTarget } from '@/components/organisations/DeleteImpactDialog';
+import { useNameCollision } from '@/lib/name-collision';
+import NameCollisionNotice from '@/components/workspace/NameCollisionNotice';
 
 interface Entity {
   id: string;
@@ -110,6 +112,8 @@ export default function Settings() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   // Turn 4 — a new record may also own a Circle. Ticked by default, never forced.
   const [autoCircle, setAutoCircle] = useState(true);
+  // Warns when an organisation or another record already carries this name.
+  const { matches: nameMatches } = useNameCollision(formData.entity_name, editingId ? [editingId] : []);
 
   useEffect(() => {
     if (!roleLoading && !isAdmin) navigate('/');
