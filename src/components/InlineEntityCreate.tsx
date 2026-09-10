@@ -17,6 +17,8 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
+import { useNameCollision } from '@/lib/name-collision';
+import NameCollisionNotice from '@/components/workspace/NameCollisionNotice';
 
 interface Props {
   entityType: 'doctor' | 'clinic' | 'lab' | 'company';
@@ -35,6 +37,7 @@ export default function InlineEntityCreate({ entityType, onCreated }: Props) {
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
   const [saving, setSaving] = useState(false);
+  const { matches } = useNameCollision(name);
 
   if (!isAdmin) return null;
 
@@ -75,6 +78,7 @@ export default function InlineEntityCreate({ entityType, onCreated }: Props) {
               <Input value={name} onChange={e => setName(e.target.value)} autoFocus
                 placeholder={`e.g. ${entityType === 'doctor' ? 'Dr. Sharma' : entityType === 'clinic' ? 'Smile Dental' : entityType === 'lab' ? 'Acme Lab' : 'Acme Pvt Ltd'}`} />
             </div>
+            <NameCollisionNotice matches={matches} />
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label className="text-xs">Email</Label>
