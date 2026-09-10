@@ -355,7 +355,7 @@ export function ProvisionMemberDialog({
             {/* Platform admins, and owners/admins of THIS organisation, may add a
                 record here. Anyone else is told what to ask for rather than shown a
                 button that would be refused. */}
-            {!canCreateRecord ? (
+            {locked ? null : !canCreateRecord ? (
               <p className="text-[11px] text-muted-foreground">
                 Can’t find the {assignmentType}? Ask an organisation owner or platform admin to add it.
               </p>
