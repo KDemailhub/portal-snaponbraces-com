@@ -12,7 +12,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { KindTag } from '@/components/ui/kind-tag';
+import { ProvisionMemberDialog } from '@/components/organisations/ProvisionMemberDialog';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard } from '@/lib/submit-guard';
@@ -137,35 +138,50 @@ export default function OrgRecordsCard({ orgId, canManage }: { orgId: string; ca
           {shown.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">No records match.</p>
           ) : shown.map((r) => (
-            <div key={r.id} className="flex items-center justify-between gap-3 p-2.5">
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5">
               <div className="flex min-w-0 items-center gap-2">
-                <Badge variant="outline" className="capitalize">{r.entity_type}</Badge>
                 {editing === r.id ? (
                   <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="h-8 w-56" />
                 ) : (
                   <span className="truncate text-sm">{r.entity_name}</span>
                 )}
+                <KindTag kind="record" subtype={r.entity_type} />
+                <span className="text-[11px] text-muted-foreground">
+                  {(people[r.id] ?? 0) === 0
+                    ? 'nobody can sign in here yet'
+                    : `${people[r.id]} ${people[r.id] === 1 ? 'person' : 'people'} with a login`}
+                </span>
               </div>
-              {canManage && (
-                editing === r.id ? (
-                  <div className="flex items-center gap-1">
-                    <SubmitButton size="sm" busy={renameGuard.busy} disabled={!editName.trim()} onClick={() => rename(r.id)}>
-                      <Check className="h-3.5 w-3.5" />
-                    </SubmitButton>
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(null)}><X className="h-3.5 w-3.5" /></Button>
-                  </div>
-                ) : (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7"
-                    title="Rename"
-                    onClick={() => { setEditing(r.id); setEditName(r.entity_name); }}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                )
-              )}
+              <div className="flex items-center gap-1">
+                {canManage && (
+                  <ProvisionMemberDialog
+                    orgId={orgId}
+                    onDone={() => void load()}
+                    presetEntity={{ id: r.id, type: r.entity_type, name: r.entity_name }}
+                    triggerLabel="Give this record a login"
+                  />
+                )}
+                {canManage && (
+                  editing === r.id ? (
+                    <div className="flex items-center gap-1">
+                      <SubmitButton size="sm" busy={renameGuard.busy} disabled={!editName.trim()} onClick={() => rename(r.id)}>
+                        <Check className="h-3.5 w-3.5" />
+                      </SubmitButton>
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(null)}><X className="h-3.5 w-3.5" /></Button>
+                    </div>
+                  ) : (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7"
+                      title="Rename"
+                      onClick={() => { setEditing(r.id); setEditName(r.entity_name); }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  )
+                )}
+              </div>
             </div>
           ))}
         </div>
