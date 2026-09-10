@@ -94,10 +94,25 @@ export default function InlineEntityCreate({ entityType, onCreated }: Props) {
               <Input value={city} onChange={e => setCity(e.target.value)} />
             </div>
           </div>
+          {/* Before you finish — says plainly what this object is and is not. */}
+          {name.trim() && (
+            <div className="rounded-md border bg-muted/40 p-3 text-xs space-y-1">
+              <p className="font-medium text-foreground">Before you finish</p>
+              <p>
+                You are creating a <span className="font-medium">{LABELS[entityType].toLowerCase()} record</span>{' '}
+                called “{name.trim()}” — a place work is filed against.
+              </p>
+              <p>
+                It is not a login and not an organisation. To let someone sign in for this record, use “Add a person”
+                in Workspace Setup and link them to it.
+              </p>
+            </div>
+          )}
+
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
             <Button size="sm" onClick={submit} disabled={saving || !name.trim()}>
-              {saving ? 'Adding…' : 'Add'}
+              {saving ? 'Adding…' : `Create this ${LABELS[entityType].toLowerCase()}`}
             </Button>
           </DialogFooter>
         </DialogContent>
