@@ -29,6 +29,7 @@ export default function OrgRecordsCard({ orgId, canManage }: { orgId: string; ca
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [people, setPeople] = useState<Record<string, number>>({});
   const createGuard = useSubmitGuard();
   const renameGuard = useSubmitGuard();
 
@@ -41,7 +42,26 @@ export default function OrgRecordsCard({ orgId, canManage }: { orgId: string; ca
       .order('entity_type')
       .order('entity_name')
       .limit(500);
-    setRows((data ?? []) as Rec[]);
+    const recs = (data ?? []) as Rec[];
+    setRows(recs);
+
+    // Who already has a login here — so nobody adds a second person by
+    // guessing. Read-only; a refused read simply shows no figure.
+    const ids = recs.map((r) => r.id);
+    if (ids.length === 0) { setPeople({}); return; }
+    const [ass, eu] = await Promise.all([
+      supabase.from('user_assignments').select('user_id, assignment_entity_id').in('assignment_entity_id', ids).limit(2000),
+      supabase.from('entity_users').select('user_id, entity_id').in('entity_id', ids).is('removed_at', null).limit(2000),
+    ]);
+    const per: Record<string, Set<string>> = {};
+    ((ass.data as { user_id: string; assignment_entity_id: string | null }[] | null) ?? []).forEach((r) => {
+      if (!r.assignment_entity_id) return;
+      (per[r.assignment_entity_id] ??= new Set()).add(r.user_id);
+    });
+    ((eu.data as { user_id: string; entity_id: string }[] | null) ?? []).forEach((r) => {
+      (per[r.entity_id] ??= new Set()).add(r.user_id);
+    });
+    setPeople(Object.fromEntries(Object.entries(per).map(([k, v]) => [k, v.size])));
   }, [orgId]);
 
   useEffect(() => { void load(); }, [load]);
