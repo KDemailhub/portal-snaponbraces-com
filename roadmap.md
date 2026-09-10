@@ -59,6 +59,6 @@ Approved order (revised by user 2026-09-04):
 - [x] Look-alike names panel on Workspace Setup > Organisations — read-only list of every name used by more than one object, so duplicates are visible work.
 - [ ] Re-parenting a record to a different organisation (the real "link the pair" action) — deliberately NOT done here: it moves `settings_entities.org_id`, which is access-bearing. Own turn, parity snapshot before/after.
 - [x] C2 (partial): "Before you finish" plain-language summary in Add a person — who gets a login, under which record, how many projects that shows today, and what a Circle does not grant; primary button now says "Create this person".
-- [ ] C2 remainder: same summary shape on the record and organisation creation dialogs.
+- [x] C2 remainder: "Before you finish" summary now also on organisation creation and inline record creation; primary buttons name the object being created.
 - [ ] Backend security-linter warnings (192, pre-existing).
 - [ ] Email work (direct-message notifications, external recipients, magic-link delivery) — email-configured workspace only.
