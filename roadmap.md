@@ -41,7 +41,7 @@ Approved order (revised by user 2026-09-04):
 - [done] B1 (URGENT, first): direct-message thread identity — list and detail must read the same rows; failed read says "Couldn't load this conversation", never "No messages yet". 4 direct messages in 3 threads were unreachable.
 - [in progress] B2: recipient picker closes on selection / click-away / focus to Subject or Message; then audit every other picker dialog for the same shape.
 - [x] B3: failure-vs-empty fixes — lot financials, invoices, expenses, inventory, procedures, production jobs, clinical/aligner snapshot, projects dashboard, asset gallery now show a named "couldn't load" panel with retry instead of an empty list.
-- [ ] C1: creation guardrail — "What are you setting up?" + cross-type name-collision warning.
+- [x] C1: creation guardrail — "What are you setting up?" chooser on Workspace Setup + cross-type name-collision warning on organisation, inline record and records-screen creation.
 - [ ] C2: guided stepper, explicit object naming, before-save summary, parked-state choices, per-person access summary, reconciliation panel.
 - [ ] C3: write/read parity per role, PLUS the two attach-a-person paths — guarded (provision member) and unguarded (external user attached directly to a record) must apply the same zero-access rule.
 - [ ] A5 cleanup (approved): cancel Shivani's parked invite, keep Lab record + her assignment, remove the empty Illusion Aligners organisation and its 2 Circles, keep the Vendor record for now.
