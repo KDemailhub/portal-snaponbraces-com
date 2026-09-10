@@ -127,9 +127,32 @@ export function NewOrganisationDialog({ onCreated }: { onCreated?: (orgId?: stri
           </div>
         </div>
 
+        {/* Before you finish — plain language, same shape as Add a person. */}
+        {name.trim() && (
+          <div className="rounded-md border bg-muted/40 p-3 text-xs space-y-1">
+            <p className="font-medium text-foreground">Before you finish</p>
+            <p>
+              You are creating an <span className="font-medium">organisation</span> called “{name.trim()}”
+              {kind === 'clinic_lab' ? ' (clinic + lab)' : kind === 'lab' ? ' (lab)' : ' (clinic)'} — a separate
+              workspace that can have its own people.
+            </p>
+            <p>
+              {ownerId
+                ? `${people.find((p) => p.user_id === ownerId)?.display_name
+                    || people.find((p) => p.user_id === ownerId)?.email
+                    || 'The selected person'} will be its owner and can invite people into it.`
+                : 'No owner yet — until you name one, only a platform admin can add people to it.'}
+            </p>
+            <p>
+              This is not a clinic, lab or doctor record, and it does not give anyone access to cases on its own.
+              Cases follow the record a person is linked to.
+            </p>
+          </div>
+        )}
+
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-          <SubmitButton busy={busy} disabled={!name.trim()} onClick={submit}>Create organisation</SubmitButton>
+          <SubmitButton busy={busy} disabled={!name.trim()} onClick={submit}>Create this organisation</SubmitButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

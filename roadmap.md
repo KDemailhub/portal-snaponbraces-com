@@ -42,7 +42,7 @@ Approved order (revised by user 2026-09-04):
 - [in progress] B2: recipient picker closes on selection / click-away / focus to Subject or Message; then audit every other picker dialog for the same shape.
 - [x] B3: failure-vs-empty fixes — lot financials, invoices, expenses, inventory, procedures, production jobs, clinical/aligner snapshot, projects dashboard, asset gallery now show a named "couldn't load" panel with retry instead of an empty list.
 - [x] C1: creation guardrail — "What are you setting up?" chooser on Workspace Setup + cross-type name-collision warning on organisation, inline record and records-screen creation.
-- [ ] C2: guided stepper, explicit object naming, before-save summary, parked-state choices, per-person access summary, reconciliation panel.
+- [x] C2: guided stepper, explicit object naming, before-save summary, parked-state choices, per-person access summary, reconciliation panel — all shipped (see items below).
 - [ ] C3: write/read parity per role, PLUS the two attach-a-person paths — guarded (provision member) and unguarded (external user attached directly to a record) must apply the same zero-access rule.
 - [ ] A5 cleanup (approved): cancel Shivani's parked invite, keep Lab record + her assignment, remove the empty Illusion Aligners organisation and its 2 Circles, keep the Vendor record for now.
 - [ ] Direct-message email — SPEC ONLY here, build in the email-configured workspace: notify at send time, one email per message per recipient (not per thread), suppressed if already read before the send fires, subject + short preview only (never the body), respects suppression/unsubscribe tables.
@@ -59,6 +59,6 @@ Approved order (revised by user 2026-09-04):
 - [x] Look-alike names panel on Workspace Setup > Organisations — read-only list of every name used by more than one object, so duplicates are visible work.
 - [ ] Re-parenting a record to a different organisation (the real "link the pair" action) — deliberately NOT done here: it moves `settings_entities.org_id`, which is access-bearing. Own turn, parity snapshot before/after.
 - [x] C2 (partial): "Before you finish" plain-language summary in Add a person — who gets a login, under which record, how many projects that shows today, and what a Circle does not grant; primary button now says "Create this person".
-- [ ] C2 remainder: same summary shape on the record and organisation creation dialogs.
+- [x] C2 remainder: "Before you finish" summary now also on organisation creation and inline record creation; primary buttons name the object being created.
 - [ ] Backend security-linter warnings (192, pre-existing).
 - [ ] Email work (direct-message notifications, external recipients, magic-link delivery) — email-configured workspace only.
