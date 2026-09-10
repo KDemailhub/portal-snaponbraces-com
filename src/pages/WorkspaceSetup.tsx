@@ -50,7 +50,8 @@ export default function WorkspaceSetup() {
         description="Organisation, its owner, its people and their access — in that order."
       />
 
-      <WhatAreYouSettingUp onGo={setTab} />
+      {/* Only a platform admin has every destination the chooser points at. */}
+      {isAdmin && <WhatAreYouSettingUp onGo={setTab} />}
 
       <SetupStepper
         visibleOrgIds={isAdmin ? [] : memberships.map((m) => m.org_id)}
