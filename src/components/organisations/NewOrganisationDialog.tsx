@@ -18,6 +18,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus } from 'lucide-react';
+import { useNameCollision } from '@/lib/name-collision';
+import NameCollisionNotice from '@/components/workspace/NameCollisionNotice';
 
 type Person = { user_id: string; email: string | null; display_name: string | null };
 
@@ -28,6 +30,8 @@ export function NewOrganisationDialog({ onCreated }: { onCreated?: (orgId?: stri
   const [ownerId, setOwnerId] = useState('');
   const [people, setPeople] = useState<Person[]>([]);
   const { busy, run } = useSubmitGuard();
+  // Warns when a record or another organisation already carries this name.
+  const { matches } = useNameCollision(name);
 
   useEffect(() => {
     if (!open) return;
@@ -89,6 +93,8 @@ export function NewOrganisationDialog({ onCreated }: { onCreated?: (orgId?: stri
             <Label htmlFor="org-name">Name</Label>
             <Input id="org-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Elite Dental Care" />
           </div>
+
+          <NameCollisionNotice matches={matches} />
 
           <div className="space-y-1.5">
             <Label>Kind</Label>
