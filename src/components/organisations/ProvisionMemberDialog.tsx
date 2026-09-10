@@ -82,8 +82,12 @@ export function ProvisionMemberDialog({
   const [displayName, setDisplayName] = useState('');
   const [globalRole, setGlobalRole] = useState('user');
   const [orgRole, setOrgRole] = useState<(typeof ORG_ROLES)[number]>('member');
-  const [assignmentType, setAssignmentType] = useState<(typeof ASSIGNMENT_TYPES)[number]>('clinic');
-  const [entityId, setEntityId] = useState<string>('');
+  const presetType = (presetEntity?.type ?? '').toLowerCase() as (typeof ASSIGNMENT_TYPES)[number];
+  const locked = !!presetEntity && ASSIGNMENT_TYPES.includes(presetType);
+  const [assignmentType, setAssignmentType] = useState<(typeof ASSIGNMENT_TYPES)[number]>(
+    locked ? presetType : 'clinic',
+  );
+  const [entityId, setEntityId] = useState<string>(locked ? presetEntity!.id : '');
   const [circleId, setCircleId] = useState<string>('');
   const [preview, setPreview] = useState<number | null>(null);
   const [showCreateRecord, setShowCreateRecord] = useState(false);
