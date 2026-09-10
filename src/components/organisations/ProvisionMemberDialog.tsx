@@ -50,7 +50,23 @@ const ORG_ROLE_RANK: Record<string, number> = { viewer: 1, member: 2, admin: 3, 
 type Entity = { id: string; entity_name: string; entity_type: string };
 type Circle = { id: string; name: string };
 
-export function ProvisionMemberDialog({ orgId, onDone, autoOpen = false }: { orgId: string; onDone: () => void; autoOpen?: boolean }) {
+export function ProvisionMemberDialog({
+  orgId,
+  onDone,
+  autoOpen = false,
+  presetEntity = null,
+  triggerLabel = 'Add person',
+}: {
+  orgId: string;
+  onDone: () => void;
+  autoOpen?: boolean;
+  /**
+   * "Give this record a login": the record is pre-filled and locked, so a
+   * second look-alike record can never be created by mistake on this path.
+   */
+  presetEntity?: { id: string; type: string; name: string } | null;
+  triggerLabel?: string;
+}) {
   const { isAdmin } = useRole();
   // An organisation owner/admin may add records inside their OWN organisation.
   // Deleting one stays a platform-admin decision (it cascades rate cards and
