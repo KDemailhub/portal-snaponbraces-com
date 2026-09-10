@@ -1,15 +1,11 @@
 /**
  * Shows, before saving, that something with this exact name already exists —
- * and whether it is an organisation or a record. Warning only: it never
- * prevents the save.
+ * and whether it is an organisation or a record, using the same kind tag the
+ * rest of the application shows. Warning only: it never prevents the save.
  */
 import { AlertTriangle } from 'lucide-react';
 import type { NameCollision } from '@/lib/name-collision';
-
-const KIND_WORD: Record<NameCollision['kind'], string> = {
-  organisation: 'organisation',
-  record: 'record',
-};
+import { KindTag } from '@/components/ui/kind-tag';
 
 export default function NameCollisionNotice({ matches }: { matches: NameCollision[] }) {
   if (matches.length === 0) return null;
@@ -20,16 +16,17 @@ export default function NameCollisionNotice({ matches }: { matches: NameCollisio
         <p className="font-medium text-amber-700 dark:text-amber-400">
           This name is already in use{matches.length > 1 ? ` ${matches.length} times` : ''}
         </p>
-        <ul className="space-y-0.5 text-muted-foreground">
+        <ul className="space-y-1 text-muted-foreground">
           {matches.map((m) => (
-            <li key={`${m.kind}-${m.id}`}>
-              {m.name} — {KIND_WORD[m.kind]}
-              {m.subtype ? ` (${m.subtype.replace(/_/g, ' ')})` : ''}
+            <li key={`${m.kind}-${m.id}`} className="flex items-center gap-1.5">
+              <span className="truncate">{m.name}</span>
+              <KindTag kind={m.kind} subtype={m.subtype} />
             </li>
           ))}
         </ul>
         <p className="text-muted-foreground">
-          You can still continue — but if you meant the existing one, link to it instead of making a second copy.
+          You can still continue — a record and an organisation may share a name. If you meant the existing one, use it
+          instead of making a second copy.
         </p>
       </div>
     </div>

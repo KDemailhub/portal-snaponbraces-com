@@ -50,7 +50,23 @@ const ORG_ROLE_RANK: Record<string, number> = { viewer: 1, member: 2, admin: 3, 
 type Entity = { id: string; entity_name: string; entity_type: string };
 type Circle = { id: string; name: string };
 
-export function ProvisionMemberDialog({ orgId, onDone, autoOpen = false }: { orgId: string; onDone: () => void; autoOpen?: boolean }) {
+export function ProvisionMemberDialog({
+  orgId,
+  onDone,
+  autoOpen = false,
+  presetEntity = null,
+  triggerLabel = 'Add person',
+}: {
+  orgId: string;
+  onDone: () => void;
+  autoOpen?: boolean;
+  /**
+   * "Give this record a login": the record is pre-filled and locked, so a
+   * second look-alike record can never be created by mistake on this path.
+   */
+  presetEntity?: { id: string; type: string; name: string } | null;
+  triggerLabel?: string;
+}) {
   const { isAdmin } = useRole();
   // An organisation owner/admin may add records inside their OWN organisation.
   // Deleting one stays a platform-admin decision (it cascades rate cards and
@@ -66,8 +82,12 @@ export function ProvisionMemberDialog({ orgId, onDone, autoOpen = false }: { org
   const [displayName, setDisplayName] = useState('');
   const [globalRole, setGlobalRole] = useState('user');
   const [orgRole, setOrgRole] = useState<(typeof ORG_ROLES)[number]>('member');
-  const [assignmentType, setAssignmentType] = useState<(typeof ASSIGNMENT_TYPES)[number]>('clinic');
-  const [entityId, setEntityId] = useState<string>('');
+  const presetType = (presetEntity?.type ?? '').toLowerCase() as (typeof ASSIGNMENT_TYPES)[number];
+  const locked = !!presetEntity && ASSIGNMENT_TYPES.includes(presetType);
+  const [assignmentType, setAssignmentType] = useState<(typeof ASSIGNMENT_TYPES)[number]>(
+    locked ? presetType : 'clinic',
+  );
+  const [entityId, setEntityId] = useState<string>(locked ? presetEntity!.id : '');
   const [circleId, setCircleId] = useState<string>('');
   const [preview, setPreview] = useState<number | null>(null);
   const [showCreateRecord, setShowCreateRecord] = useState(false);
@@ -130,7 +150,7 @@ export function ProvisionMemberDialog({ orgId, onDone, autoOpen = false }: { org
   const createGuard = useSubmitGuard();
 
   const reset = () => {
-    setEmail(''); setDisplayName(''); setEntityId(''); setCircleId('');
+    setEmail(''); setDisplayName(''); setEntityId(locked ? presetEntity!.id : ''); setCircleId('');
     setShowCreateRecord(false); setNewRecordName('');
   };
 
@@ -225,7 +245,9 @@ export function ProvisionMemberDialog({ orgId, onDone, autoOpen = false }: { org
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
-        <Button size="sm" className="gap-1"><UserPlus className="h-4 w-4" /> Add person</Button>
+        <Button size="sm" variant={locked ? 'outline' : 'default'} className="gap-1">
+          <UserPlus className="h-4 w-4" /> {triggerLabel}
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
@@ -299,31 +321,41 @@ export function ProvisionMemberDialog({ orgId, onDone, autoOpen = false }: { org
           {/* 3 — Record */}
           <div className="grid gap-3">
             <div className="text-xs font-semibold uppercase text-muted-foreground">3 · Record they work under</div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>Kind</Label>
-                <Select value={assignmentType} onValueChange={(v) => { setAssignmentType(v as (typeof ASSIGNMENT_TYPES)[number]); setEntityId(''); }}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{ASSIGNMENT_TYPES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
-                </Select>
+            {locked ? (
+              <div className="flex items-center gap-2 rounded-md border bg-muted/40 p-2.5 text-sm">
+                <span className="truncate">{presetEntity!.name}</span>
+                <KindTag kind="record" subtype={presetEntity!.type} />
+                <span className="ml-auto text-[11px] text-muted-foreground">
+                  Fixed — you started from this record
+                </span>
               </div>
-              <div className="grid gap-1.5">
-                <Label>Record</Label>
-                <SearchableSelect
-                  value={entityId}
-                  onValueChange={setEntityId}
-                  options={options.map((e) => ({ value: e.id, label: e.entity_name }))}
-                  placeholder={options.length ? 'Search records' : `No ${assignmentType} records`}
-                  emptyText={`No ${assignmentType} matches that.`}
-                  aria-label="Record"
-                />
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label>Kind</Label>
+                  <Select value={assignmentType} onValueChange={(v) => { setAssignmentType(v as (typeof ASSIGNMENT_TYPES)[number]); setEntityId(''); }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{ASSIGNMENT_TYPES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label>Record</Label>
+                  <SearchableSelect
+                    value={entityId}
+                    onValueChange={setEntityId}
+                    options={options.map((e) => ({ value: e.id, label: e.entity_name }))}
+                    placeholder={options.length ? 'Search records' : `No ${assignmentType} records`}
+                    emptyText={`No ${assignmentType} matches that.`}
+                    aria-label="Record"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Platform admins, and owners/admins of THIS organisation, may add a
                 record here. Anyone else is told what to ask for rather than shown a
                 button that would be refused. */}
-            {!canCreateRecord ? (
+            {locked ? null : !canCreateRecord ? (
               <p className="text-[11px] text-muted-foreground">
                 Can’t find the {assignmentType}? Ask an organisation owner or platform admin to add it.
               </p>
