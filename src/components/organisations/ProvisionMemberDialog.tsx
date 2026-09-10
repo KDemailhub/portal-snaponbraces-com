@@ -150,7 +150,7 @@ export function ProvisionMemberDialog({
   const createGuard = useSubmitGuard();
 
   const reset = () => {
-    setEmail(''); setDisplayName(''); setEntityId(''); setCircleId('');
+    setEmail(''); setDisplayName(''); setEntityId(locked ? presetEntity!.id : ''); setCircleId('');
     setShowCreateRecord(false); setNewRecordName('');
   };
 
@@ -245,7 +245,9 @@ export function ProvisionMemberDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
-        <Button size="sm" className="gap-1"><UserPlus className="h-4 w-4" /> Add person</Button>
+        <Button size="sm" variant={locked ? 'outline' : 'default'} className="gap-1">
+          <UserPlus className="h-4 w-4" /> {triggerLabel}
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
