@@ -17,6 +17,7 @@ import SetupStepper from '@/components/workspace/SetupStepper';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import ZeroAccessPeoplePanel from '@/components/workspace/ZeroAccessPeoplePanel';
 import WhatAreYouSettingUp from '@/components/workspace/WhatAreYouSettingUp';
+import LookAlikeNamesPanel from '@/components/workspace/LookAlikeNamesPanel';
 
 
 const Organisations = lazy(() => import('@/pages/Organisations'));
@@ -80,6 +81,7 @@ export default function WorkspaceSetup() {
               </div>
             )}
             <Organisations />
+            {isAdmin && <LookAlikeNamesPanel />}
           </TabsContent>
           {isAdmin && (
             <TabsContent value="people" className="mt-4 space-y-4">

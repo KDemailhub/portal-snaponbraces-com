@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SearchableSelect } from '@/components/ui/searchable-select';
+import { KindTag } from '@/components/ui/kind-tag';
 import { Plus, ShieldAlert, TriangleAlert, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSubmitGuard } from '@/lib/submit-guard';

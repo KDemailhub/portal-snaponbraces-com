@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import OrgRetireDialog, { type RetireTarget } from '@/components/organisations/OrgRetireDialog';
 import { NewOrganisationDialog } from '@/components/organisations/NewOrganisationDialog';
 import EntityAvatar from '@/components/EntityAvatar';
+import { KindTag } from '@/components/ui/kind-tag';
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 
@@ -111,9 +112,12 @@ export default function Organisations() {
                       <div className="flex items-center gap-2">
                         <EntityAvatar name={o.name} url={o.thumbnail_url} />
                         <div className="min-w-0">
-                          <Link to={`/organisations/${o.id}`} className="font-medium hover:underline">
-                            {o.name}
-                          </Link>
+                          <span className="flex items-center gap-1.5">
+                            <Link to={`/organisations/${o.id}`} className="font-medium hover:underline">
+                              {o.name}
+                            </Link>
+                            <KindTag kind="organisation" />
+                          </span>
                           {o.archived_at && (
                             <Badge variant="outline" className="ml-2 text-[10px]">
                               Archived
