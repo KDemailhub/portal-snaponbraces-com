@@ -16,6 +16,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import SetupStepper from '@/components/workspace/SetupStepper';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import ZeroAccessPeoplePanel from '@/components/workspace/ZeroAccessPeoplePanel';
+import WhatAreYouSettingUp from '@/components/workspace/WhatAreYouSettingUp';
 
 
 const Organisations = lazy(() => import('@/pages/Organisations'));
@@ -48,6 +49,8 @@ export default function WorkspaceSetup() {
         title="Workspace Setup"
         description="Organisation, its owner, its people and their access — in that order."
       />
+
+      <WhatAreYouSettingUp onGo={setTab} />
 
       <SetupStepper
         visibleOrgIds={isAdmin ? [] : memberships.map((m) => m.org_id)}

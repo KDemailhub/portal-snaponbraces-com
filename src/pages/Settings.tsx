@@ -258,6 +258,7 @@ export default function Settings() {
           <Textarea placeholder="Additional notes..." rows={2} value={formData.notes || ''} onChange={e => setFormData(p => ({ ...p, notes: e.target.value }))} />
         </div>
       </div>
+      <NameCollisionNotice matches={nameMatches} />
       {!editingId && (
         <div className="flex items-start gap-2 rounded border p-3">
           <Checkbox id="auto-circle" checked={autoCircle} onCheckedChange={(v) => setAutoCircle(v === true)} className="mt-0.5" />
