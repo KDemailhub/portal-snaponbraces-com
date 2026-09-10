@@ -438,12 +438,40 @@ export function ProvisionMemberDialog({
               </SubmitButton>
             </div>
           )}
+
+          {/* Before you finish — the whole outcome in plain words, so nobody
+              has to infer it from four separate controls. */}
+          <div className="rounded-md border bg-muted/40 p-3 text-xs space-y-1">
+            <div className="text-sm font-medium">Before you finish</div>
+            <p>
+              A login is created for <span className="font-medium">{email.trim() || 'the email above'}</span>
+              {displayName.trim() ? ` (${displayName.trim()})` : ''}, as{' '}
+              <span className="font-medium">{orgRole}</span> of this organisation, with the{' '}
+              <span className="font-medium">{globalRole}</span> role in the app.
+            </p>
+            <p>
+              {chosenEntity ? (
+                <>
+                  Their work is filed under <span className="font-medium">{chosenEntity.entity_name}</span> ({chosenEntity.entity_type}),
+                  which shows them <span className="font-medium">{preview ?? '—'}</span>{' '}
+                  {preview === 1 ? 'project' : 'projects'} today.
+                </>
+              ) : (
+                <>No record chosen yet — without one they will see nothing.</>
+              )}
+            </p>
+            <p className="text-muted-foreground">
+              {circleId
+                ? 'They also join the chosen Circle: shared tools and documents only, no project or clinical access.'
+                : 'No Circle chosen. You can add them to one later.'}
+            </p>
+          </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={guardBusy}>Cancel</Button>
           <SubmitButton busy={guardBusy} stage={stage} onClick={submit} disabled={!email.trim() || zero}>
-            Provision
+            Create this person
           </SubmitButton>
         </DialogFooter>
       </DialogContent>
