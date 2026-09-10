@@ -321,26 +321,36 @@ export function ProvisionMemberDialog({
           {/* 3 — Record */}
           <div className="grid gap-3">
             <div className="text-xs font-semibold uppercase text-muted-foreground">3 · Record they work under</div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>Kind</Label>
-                <Select value={assignmentType} onValueChange={(v) => { setAssignmentType(v as (typeof ASSIGNMENT_TYPES)[number]); setEntityId(''); }}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{ASSIGNMENT_TYPES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
-                </Select>
+            {locked ? (
+              <div className="flex items-center gap-2 rounded-md border bg-muted/40 p-2.5 text-sm">
+                <span className="truncate">{presetEntity!.name}</span>
+                <KindTag kind="record" subtype={presetEntity!.type} />
+                <span className="ml-auto text-[11px] text-muted-foreground">
+                  Fixed — you started from this record
+                </span>
               </div>
-              <div className="grid gap-1.5">
-                <Label>Record</Label>
-                <SearchableSelect
-                  value={entityId}
-                  onValueChange={setEntityId}
-                  options={options.map((e) => ({ value: e.id, label: e.entity_name }))}
-                  placeholder={options.length ? 'Search records' : `No ${assignmentType} records`}
-                  emptyText={`No ${assignmentType} matches that.`}
-                  aria-label="Record"
-                />
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label>Kind</Label>
+                  <Select value={assignmentType} onValueChange={(v) => { setAssignmentType(v as (typeof ASSIGNMENT_TYPES)[number]); setEntityId(''); }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{ASSIGNMENT_TYPES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label>Record</Label>
+                  <SearchableSelect
+                    value={entityId}
+                    onValueChange={setEntityId}
+                    options={options.map((e) => ({ value: e.id, label: e.entity_name }))}
+                    placeholder={options.length ? 'Search records' : `No ${assignmentType} records`}
+                    emptyText={`No ${assignmentType} matches that.`}
+                    aria-label="Record"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Platform admins, and owners/admins of THIS organisation, may add a
                 record here. Anyone else is told what to ask for rather than shown a
