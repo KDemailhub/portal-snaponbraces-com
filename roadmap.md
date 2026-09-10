@@ -52,3 +52,12 @@ Approved order (revised by user 2026-09-04):
 - [ ] A6 GUARD GAP (folded into C3): two paths attach a person to a record — guarded provisioning (refuses at 0 visible projects) and direct external-user attachment (no such check). Report both and apply one rule.
 - Adjacent defect found while fixing B1, not user-reported: direct replies were split into separate conversations because the list keyed threads on subject + date.
 - [done] C3 guard gap (Turn 1, 2026-09-08): three of four attaching paths already applied the zero-access rule; the unguarded one was the direct "create external user" server path, which also wrote name-only attachments. It now stores the record link and returns a warning; new "People who can see nothing" panel on Workspace Setup > People flags Dr. Kavita and Shivani. Parity unchanged: 918 cells / 110 granted / fp e6314760.
+
+### Round 5 (2026-09-10) — telling an organisation and a record apart
+- [x] Kind tag shared vocabulary (`src/lib/object-kind.ts`, `KindTag`, `RefChip kind` prop): Organisation / Clinic-Lab-Company-Doctor-Vendor / Person / Circle. Applied to the organisations list, an organisation's records list, the name-collision warning and the add-person dialog.
+- [x] "Give this record a login" on every record row — reuses the guarded provisioning dialog with the record fixed, plus a live "N people with a login / nobody can sign in here yet" figure per record.
+- [x] Look-alike names panel on Workspace Setup > Organisations — read-only list of every name used by more than one object, so duplicates are visible work.
+- [ ] Re-parenting a record to a different organisation (the real "link the pair" action) — deliberately NOT done here: it moves `settings_entities.org_id`, which is access-bearing. Own turn, parity snapshot before/after.
+- [ ] C2 guided flow: stepper wording, before-save summary, parked-state choice, per-person access summary.
+- [ ] Backend security-linter warnings (192, pre-existing).
+- [ ] Email work (direct-message notifications, external recipients, magic-link delivery) — email-configured workspace only.
