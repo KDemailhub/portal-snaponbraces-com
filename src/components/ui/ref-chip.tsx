@@ -12,6 +12,8 @@ import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { Link } from '@/lib/router-compat';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { KindTag } from '@/components/ui/kind-tag';
+import type { ObjectKind } from '@/lib/object-kind';
 
 export interface RefChipProps {
   label: React.ReactNode;
@@ -22,16 +24,21 @@ export interface RefChipProps {
   title?: string;
   className?: string;
   onClick?: () => void;
+  /** Says WHAT this name is, so an organisation and a same-named record differ. */
+  kind?: ObjectKind;
+  /** For records: clinic / lab / company / doctor / vendor. */
+  kindSubtype?: string | null;
 }
 
 const BASE =
   'inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-xs leading-5';
 
-export function RefChip({ label, to, icon, masked, title, className, onClick }: RefChipProps) {
+export function RefChip({ label, to, icon, masked, title, className, onClick, kind, kindSubtype }: RefChipProps) {
   const body = (
     <>
       {icon && <span className="shrink-0 [&_svg]:h-3.5 [&_svg]:w-3.5">{icon}</span>}
       <span className="min-w-0 truncate">{label}</span>
+      {kind && <KindTag kind={kind} subtype={kindSubtype} />}
     </>
   );
 
