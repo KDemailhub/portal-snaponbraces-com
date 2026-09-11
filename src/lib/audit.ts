@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { sendNotification } from '@/lib/notifications';
 import { getViewAsSession } from '@/lib/impersonation-session';
+import { deviceSessionId } from '@/lib/device-session';
 
 export async function logAction(params: {
   action: string;
@@ -40,6 +41,9 @@ export async function logAction(params: {
       details,
       impersonated_user_id: viewAs ? viewAs.targetUserId : null,
       impersonation_session_id: viewAs ? viewAs.sessionId : null,
+      // Which DEVICE acted. Concurrent devices are allowed, so "who" is no
+      // longer enough to reconstruct a sensitive action. Non-secret id only.
+      device_session_id: deviceSessionId() || null,
       old_value: params.old_value != null ? String(params.old_value) : null,
       new_value: params.new_value != null ? String(params.new_value) : null,
       severity,

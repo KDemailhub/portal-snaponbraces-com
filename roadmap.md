@@ -69,10 +69,14 @@ Approved order (revised by user 2026-09-04):
 - [x] 1. Verified `access_parity_probe()` and `receipt_duplicate_selftest()` execute from a normal platform-admin session; authenticated grant exists live and anonymous execution remains denied.
 - [x] 2. Investigated plan finalisation: inactive `notify_plan_finalized` is a deliberately retired dead-key duplicate and must remain off. Immediate finalisation uses the live direct notification path; the later all-procedures-complete event uses active `notify_plan_option_executed`. Templates exist and historical sends prove firing. Uncovered gap: a referring-doctor entity with a login is skipped by the login-less fallback but is not guaranteed to be included unless separately assigned to the project.
 - [x] 2b. Closed linked-contact email inversion: doctor, clinic and lab records now resolve through exactly one route (active login profile email when present, record email otherwise). Historical `plan-approved` failures were old orphaned queue rows, not bad addresses. Live send remains required in the email-configured workspace.
-- [ ] 3. Session concurrency: report the original protection, then propose a dismissible, submission-safe, multi-device design before changing it.
+- [x] 3. Session concurrency (built 2026-09-11): each device now keeps its own live record; two devices work at once. Notice is dismissible, unmounted when hidden, deferred while a save is in flight, and "Sign out other devices" now really revokes the other logins server-side. Sign-out drops this device's record; abandoned records expire in the database. Audit rows carry the acting device id. Parity unchanged: 2,247 cells / 435 granted.
 - [ ] 4. Apeksha upload defect: report the seven-surface behavior matrix before fixing storage lookup, removal, clean retry, isolation, and clinician-safe errors.
 - [ ] Documentation only: record draft combining and payer statements as designed-and-deferred in `docs/PRODUCTION-STATUS.md`; issued-invoice merging is forbidden.
 - [x] Overpayments closed: `INV-2026-0025` and `INV-2026-0027` have active unapplied credit lots of 50.00 and 43.34 (93.34 total); no money action.
+
+### Round 7 (2026-09-11) — email sending in this workspace
+- [x] Sender domain info.inkd.snaponbraces.com verified and configured here; auth emails enabled; app-email templates + send helper already present. Live test send accepted and logged as sent.
+- [ ] Now unblocked in this workspace: direct-message email notifications, magic-link delivery test, linked-contact recipient live send.
 
 ### Recorded after Round 6
 
