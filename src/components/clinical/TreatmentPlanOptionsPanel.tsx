@@ -132,8 +132,11 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         creator_name: d.created_by ? nameMap[d.created_by] || 'Unknown' : 'Unknown',
       })));
     } catch (err) {
+      // Treatment options drive clinical decisions — a failed read must never
+      // look like "this patient has no options".
       console.error('loadOptions failed', err);
       setOptions([]);
+      setLoadError(readErrorMessage(err));
       setLoading(false);
       initialLoadDone.current = true;
     }
