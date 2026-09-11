@@ -11,6 +11,8 @@ import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import type { StageId } from '@/lib/careflow-stages';
 import { format } from 'date-fns';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 
 interface Props {
   patientId: string;
