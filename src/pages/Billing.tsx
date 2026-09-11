@@ -3,6 +3,8 @@ import EntityRail from '@/components/EntityRail';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 import { safeNum, round2 } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
 import { useParams, useNavigate, useSearchParams } from '@/lib/router-compat';
