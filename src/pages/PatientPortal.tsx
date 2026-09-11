@@ -1,6 +1,8 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { friendlyUploadError } from '@/lib/upload-errors';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -52,6 +54,7 @@ export default function PatientPortal() {
   const [progressAssets, setProgressAssets] = useState<any[]>([]);
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [activeTab, setActiveTab] = useState('today');
   const [alignerDue, setAlignerDue] = useState<{ treatment_id: string; aligner_number: number; due_date: string } | null>(null);
@@ -70,9 +73,15 @@ export default function PatientPortal() {
   useEffect(() => { if (user) loadData(); }, [user]);
 
   const loadData = async () => {
-    const { data: assignments } = await supabase.from('user_assignments')
+    setLoadError(null);
+    const assignmentsRes = await supabase.from('user_assignments')
       .select('assignment_value').eq('user_id', user!.id).eq('assignment_type', 'patient');
-    const pIds = (assignments || []).map(a => a.assignment_value);
+    if (assignmentsRes.error) {
+      setLoadError(firstReadError(assignmentsRes));
+      setLoading(false);
+      return;
+    }
+    const pIds = (assignmentsRes.data || []).map(a => a.assignment_value);
 
     if (pIds.length === 0) {
       setLoading(false);
@@ -100,6 +109,15 @@ export default function PatientPortal() {
       supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
     ]);
     const receiptsRes: any = await supabase.from('receipts' as any).select('*').in('patient_id', pIds).order('created_at', { ascending: false });
+
+    // A patient must never be shown an empty portal because a read failed —
+    // treatment, consent and money would silently look like "nothing here".
+    const err = firstReadError(patientsRes, appts, plans, consentsRes, procs, invoicesRes, notesRes, assetsRes, receiptsRes);
+    if (err) {
+      setLoadError(err);
+      setLoading(false);
+      return;
+    }
 
     setPatients(patientsRes.data || []);
     setAppointments(appts.data || []);
@@ -273,6 +291,16 @@ export default function PatientPortal() {
   const outstandingInvoices = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status));
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><div className="animate-pulse text-muted-foreground">Loading your portal...</div></div>;
+  if (loadError) return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <ReadFailure
+        what="your portal"
+        detail={loadError}
+        onRetry={() => { setLoading(true); loadData(); }}
+        className="max-w-md"
+      />
+    </div>
+  );
 
   const primaryPatient = patients[0];
 

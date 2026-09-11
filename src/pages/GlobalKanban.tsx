@@ -35,6 +35,8 @@ import LedgerBoardToggle from '@/components/kanban/LedgerBoardToggle';
 import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
 import type { EntityKind } from '@/lib/kanban-transfer';
 import RelationalChip from '@/components/RelationalChip';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
@@ -81,6 +83,8 @@ export default function GlobalKanban() {
   const [caseRequests, setCaseRequests] = useState<CaseItem[]>([]);
   const [aligners, setAligners] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [activeView, setActiveView] = useState('plans');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
@@ -91,7 +95,8 @@ export default function GlobalKanban() {
   useEffect(() => {
     if (scopeLoading) return;
     const fetchData = async () => {
-      const [{ data: patients }, { data: phases }, { data: planData }, { data: cases }, { data: remarkCounts }, { data: alignerData }] = await Promise.all([
+      setLoadError(null);
+      const [patientsRes, phasesRes, plansRes, casesRes, remarksRes, alignersRes] = await Promise.all([
         supabase.from('patients').select('id, patient_name, doctor_name, clinic_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id').is('archived_at', null),
         supabase.from('phases').select('id, patient_id, phase_name').eq('is_deleted', false),
         supabase
@@ -104,6 +109,21 @@ export default function GlobalKanban() {
         supabase.from('plan_remarks').select('plan_id'),
         supabase.from('aligner_treatments').select('id, patient_id, arch, status, current_aligner_number, total_aligners, start_date, days_per_aligner').order('created_at', { ascending: false }),
       ]);
+
+      // A failed read must never look like an empty board — money and clinical
+      // work is planned from these lanes.
+      const err = firstReadError(patientsRes, phasesRes, plansRes, casesRes, remarksRes, alignersRes);
+      if (err) {
+        setLoadError(err);
+        setLoading(false);
+        return;
+      }
+      const patients = patientsRes.data;
+      const phases = phasesRes.data;
+      const planData = plansRes.data;
+      const cases = casesRes.data;
+      const remarkCounts = remarksRes.data;
+      const alignerData = alignersRes.data;
 
       const remarkMap: Record<string, number> = {};
       remarkCounts?.forEach((r: any) => { remarkMap[r.plan_id] = (remarkMap[r.plan_id] || 0) + 1; });
@@ -155,7 +175,7 @@ export default function GlobalKanban() {
       setLoading(false);
     };
     fetchData();
-  }, [scopeLoading, isAdmin]);
+  }, [scopeLoading, isAdmin, reloadKey]);
 
   const uniqueDoctors = useMemo(() => [...new Set(plans.map(p => p.doctor_name).filter(Boolean))] as string[], [plans]);
 
@@ -462,7 +482,14 @@ export default function GlobalKanban() {
           if (workflowLane) return <WorkflowKanban lane={workflowLane} search={search} />;
           return null;
         })()}
-        {!getLane(activeView) && (loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'aligners' ? (
+        {!getLane(activeView) && loadError && (
+          <ReadFailure
+            what="the board"
+            detail={loadError}
+            onRetry={() => { setLoading(true); setReloadKey(k => k + 1); }}
+          />
+        )}
+        {!getLane(activeView) && !loadError && (loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'aligners' ? (
           <DragDropContext onDragEnd={onAlignerDragEnd}>
             <div className="flex gap-4 overflow-x-auto pb-4 min-h-[400px] md:min-h-[600px] snap-x snap-mandatory md:snap-none">
               {ALIGNER_LANES.map(lane => (

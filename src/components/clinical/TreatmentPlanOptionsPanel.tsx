@@ -87,6 +87,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   })();
   const [options, setOptions] = useState<PlanOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const initialLoadDone = useRef(false);
   const [showForm, setShowForm] = useState(false);
   const [presets, setPresets] = useState<PresetOption[]>([]);
@@ -132,8 +133,11 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         creator_name: d.created_by ? nameMap[d.created_by] || 'Unknown' : 'Unknown',
       })));
     } catch (err) {
+      // Treatment options drive clinical decisions — a failed read must never
+      // look like "this patient has no options".
       console.error('loadOptions failed', err);
       setOptions([]);
+      setLoadError(readErrorMessage(err));
       setLoading(false);
       initialLoadDone.current = true;
     }

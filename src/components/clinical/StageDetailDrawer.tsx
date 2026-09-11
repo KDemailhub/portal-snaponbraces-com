@@ -11,6 +11,8 @@ import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import type { StageId } from '@/lib/careflow-stages';
 import { format } from 'date-fns';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 
 interface Props {
   patientId: string;
@@ -25,9 +27,10 @@ const fmt = (d?: string | null) => (d ? format(new Date(d), 'dd/MM/yyyy HH:mm') 
 async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows: Row[]; openHref?: string }> {
   switch (stage) {
     case 'inquiry': {
-      const { data } = await supabase.from('case_requests')
+      const { data, error } = await supabase.from('case_requests')
         .select('id, status, created_at, converted_at, request_type')
         .eq('patient_id', patientId).order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
       return {
         openHref: '/case-requests',
         rows: (data || []).map((r) => ({
@@ -41,7 +44,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
     case 'consult':
     case 'review':
     case 'recall': {
-      const { data } = await supabase.from('appointments')
+      const { data, error } = await supabase.from('appointments')
         .select('id, type, status, appointment_date, notes')
         .eq('patient_id', patientId).eq('is_deleted', false)
         .order('appointment_date', { ascending: false }).limit(50);
@@ -51,6 +54,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
         if (stage === 'recall') return t.includes('recall');
         return !t.includes('review') && !t.includes('recall');
       });
+      if (error) throw error;
       return {
         openHref: `/appointments?patient=${patientId}`,
         rows: filt.map((a) => ({
@@ -61,10 +65,11 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       };
     }
     case 'records': {
-      const { data } = await supabase.from('assets')
+      const { data, error } = await supabase.from('assets')
         .select('id, original_name, category, created_at, file_url')
         .eq('related_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(20);
+      if (error) throw error;
       return {
         openHref: `/patient/${patientId}?tab=records`,
         rows: (data || []).map((a) => ({
@@ -75,10 +80,11 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       };
     }
     case 'diagnosis': {
-      const { data } = await supabase.from('clinical_findings')
+      const { data, error } = await supabase.from('clinical_findings')
         .select('id, finding_description, severity, tooth_numbers, status, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
       return {
         openHref: `/patient/${patientId}?tab=clinical`,
         rows: (data || []).map((f) => ({
@@ -89,10 +95,11 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       };
     }
     case 'consent': {
-      const { data } = await supabase.from('patient_consents')
+      const { data, error } = await supabase.from('patient_consents')
         .select('id, status, signed_at, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
       return {
         openHref: `/patient/${patientId}?tab=consents`,
         rows: (data || []).map((c) => ({
@@ -104,10 +111,11 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
     }
     case 'estimate':
     case 'payment': {
-      const { data } = await supabase.from('invoices')
+      const { data, error } = await supabase.from('invoices')
         .select('id, invoice_number, status, amount_usd, balance_due, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
       return {
         openHref: `/billing?patient=${patientId}`,
         rows: (data || []).map((i) => ({
@@ -121,10 +129,11 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
     case 'rx':
     case 'design':
     case 'manufacturing': {
-      const { data } = await supabase.from('production_jobs')
+      const { data, error } = await supabase.from('production_jobs')
         .select('id, job_type, status, current_stage, expected_ship_date, actual_ship_date, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
       return {
         openHref: `/production?patient=${patientId}`,
         rows: (data || []).map((j) => ({
@@ -136,10 +145,11 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
       };
     }
     case 'approval': {
-      const { data } = await supabase.from('treatment_plans')
+      const { data, error } = await supabase.from('treatment_plans')
         .select('id, plan_name, status, is_finalized, created_at, phase_id, phases!inner(patient_id)')
         .eq('phases.patient_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
       return {
         openHref: `/patient/${patientId}?tab=plans`,
         rows: (data || []).map((p: any) => ({
@@ -153,10 +163,11 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
     case 'insertion':
     case 'refinement':
     case 'retention': {
-      const { data } = await supabase.from('procedure_records')
+      const { data, error } = await supabase.from('procedure_records')
         .select('id, procedure_name, procedure_code, status, fee, completed_at, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
       return {
         openHref: `/patient/${patientId}?tab=execution`,
         rows: (data || []).map((p) => ({
@@ -175,19 +186,30 @@ export default function StageDetailDrawer({ patientId, stage, onClose }: Props) 
   const [rows, setRows] = useState<Row[]>([]);
   const [openHref, setOpenHref] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!stage) return;
     let cancelled = false;
     setLoading(true);
-    loadStageRows(stage.id, patientId).then((r) => {
-      if (cancelled) return;
-      setRows(r.rows);
-      setOpenHref(r.openHref);
-      setLoading(false);
-    });
+    setLoadError(null);
+    loadStageRows(stage.id, patientId)
+      .then((r) => {
+        if (cancelled) return;
+        setRows(r.rows);
+        setOpenHref(r.openHref);
+        setLoading(false);
+      })
+      .catch((err) => {
+        // A refused or failed read must not read as "no records yet".
+        if (cancelled) return;
+        setRows([]);
+        setLoadError(readErrorMessage(err));
+        setLoading(false);
+      });
     return () => { cancelled = true; };
-  }, [stage, patientId]);
+  }, [stage, patientId, reloadKey]);
 
   return (
     <Sheet open={!!stage} onOpenChange={(o) => !o && onClose()}>
@@ -205,7 +227,14 @@ export default function StageDetailDrawer({ patientId, stage, onClose }: Props) 
             </SheetHeader>
             <div className="mt-4 space-y-2">
               {loading && <p className="text-xs text-muted-foreground py-4 text-center">Loading…</p>}
-              {!loading && rows.length === 0 && (
+              {!loading && loadError && (
+                <ReadFailure
+                  what="this stage"
+                  detail={loadError}
+                  onRetry={() => setReloadKey((k) => k + 1)}
+                />
+              )}
+              {!loading && !loadError && rows.length === 0 && (
                 <p className="text-xs text-muted-foreground py-4 text-center">No records yet for this stage.</p>
               )}
               {rows.map((r, i) => (
