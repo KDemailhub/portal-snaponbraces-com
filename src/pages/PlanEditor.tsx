@@ -8,6 +8,7 @@ import ShareSettingsDialog from '@/components/ShareSettingsDialog';
 import { Share2 } from 'lucide-react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
+import { readErrorMessage } from '@/lib/read-error';
 import { useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
