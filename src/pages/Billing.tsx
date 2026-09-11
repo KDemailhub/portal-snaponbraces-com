@@ -3,6 +3,8 @@ import EntityRail from '@/components/EntityRail';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 import { safeNum, round2 } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
 import { useParams, useNavigate, useSearchParams } from '@/lib/router-compat';
@@ -113,6 +115,7 @@ export default function Billing() {
   const isNew = !invoiceId;
 
   const [loading, setLoading] = useState(!isNew);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [presets, setPresets] = useState<Preset[]>([]);
@@ -349,7 +352,19 @@ export default function Billing() {
         supabase.from('invoices').select('*').eq('id', invoiceId).single(),
         supabase.from('receipts').select('*').eq('invoice_id', invoiceId).order('payment_date'),
         supabase.from('expenses').select('*').eq('invoice_id', invoiceId).eq('is_deleted', false).order('created_at'),
-      ]).then(async ([{ data: inv }, { data: recs }, { data: exps }]) => {
+      ]).then(async ([invRes, recRes, expRes]) => {
+        const { data: inv } = invRes;
+        const { data: recs } = recRes;
+        const { data: exps } = expRes;
+        // Money screen: a failed read must never present a blank editable
+        // invoice that could be saved over the real one.
+        const readErr = firstReadError(invRes, recRes, expRes);
+        if (readErr) {
+          setLoadError(readErr);
+          setLoading(false);
+          return;
+        }
+        setLoadError(null);
         if (inv) {
           setStatus(inv.status);
           setPatientName(inv.patient_name);
@@ -778,6 +793,16 @@ export default function Billing() {
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></div>;
+  if (loadError) return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <ReadFailure
+        what="this invoice"
+        detail={loadError}
+        onRetry={() => { setLoading(true); setLoadError(null); setReloadKey(k => k + 1); }}
+        className="max-w-md"
+      />
+    </div>
+  );
 
   const isEditable = !forceView && !isLocked && (isAdmin || (status === 'draft'));
 

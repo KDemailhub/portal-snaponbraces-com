@@ -41,6 +41,7 @@ Approved order (revised by user 2026-09-04):
 - [done] B1 (URGENT, first): direct-message thread identity — list and detail must read the same rows; failed read says "Couldn't load this conversation", never "No messages yet". 4 direct messages in 3 threads were unreachable.
 - [in progress] B2: recipient picker closes on selection / click-away / focus to Subject or Message; then audit every other picker dialog for the same shape.
 - [x] B3: failure-vs-empty fixes — lot financials, invoices, expenses, inventory, procedures, production jobs, clinical/aligner snapshot, projects dashboard, asset gallery now show a named "couldn't load" panel with retry instead of an empty list.
+- [x] B3 final six re-checks: workflow board, patient portal, invoice screen, treatment plan options, care-pathway stage drawer, plan editor (a failed plan read no longer says "Plan not found" and navigates away).
 - [x] C1: creation guardrail — "What are you setting up?" chooser on Workspace Setup + cross-type name-collision warning on organisation, inline record and records-screen creation.
 - [x] C2: guided stepper, explicit object naming, before-save summary, parked-state choices, per-person access summary, reconciliation panel — all shipped (see items below).
 - [ ] C3: write/read parity per role, PLUS the two attach-a-person paths — guarded (provision member) and unguarded (external user attached directly to a record) must apply the same zero-access rule.

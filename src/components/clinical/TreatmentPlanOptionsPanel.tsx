@@ -7,6 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
@@ -102,6 +104,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const loadOptions = useCallback(async () => {
     if (!patientId) return;
     if (!initialLoadDone.current) setLoading(true);
+    setLoadError(null);
     try {
       const { data, error } = await supabase.from('treatment_plan_options')
         .select('*')
@@ -420,6 +423,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
         {loading && !initialLoadDone.current ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading plan options...</p>
+        ) : loadError ? (
+          <ReadFailure
+            what="treatment plan options"
+            detail={loadError}
+            onRetry={() => { setLoadError(null); loadOptions(); }}
+          />
         ) : options.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No treatment plan options yet. Create one based on clinical findings.</p>
         ) : (

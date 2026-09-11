@@ -8,6 +8,7 @@ import ShareSettingsDialog from '@/components/ShareSettingsDialog';
 import { Share2 } from 'lucide-react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
+import { readErrorMessage } from '@/lib/read-error';
 import { useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -511,7 +512,15 @@ export default function PlanEditor() {
   };
 
   const loadPlan = async (planId: string) => {
-    const { data: plan } = await supabase.from('treatment_plans').select('*').eq('id', planId).single();
+    const { data: plan, error } = await supabase.from('treatment_plans').select('*').eq('id', planId).maybeSingle();
+    // A failed read is not a missing plan — never navigate the clinician away
+    // from a plan that may exist, and never lose unsaved context silently.
+    if (error) {
+      toast.error(`Could not load this plan: ${readErrorMessage(error)}`, {
+        action: { label: 'Retry', onClick: () => loadPlan(planId) },
+      });
+      return;
+    }
     if (!plan) { toast.error('Plan not found'); navigate('/'); return; }
 
     setPlanName(plan.plan_name);
