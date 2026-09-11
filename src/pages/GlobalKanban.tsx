@@ -482,7 +482,14 @@ export default function GlobalKanban() {
           if (workflowLane) return <WorkflowKanban lane={workflowLane} search={search} />;
           return null;
         })()}
-        {!getLane(activeView) && (loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'aligners' ? (
+        {!getLane(activeView) && loadError && (
+          <ReadFailure
+            what="the board"
+            detail={loadError}
+            onRetry={() => { setLoading(true); setReloadKey(k => k + 1); }}
+          />
+        )}
+        {!getLane(activeView) && !loadError && (loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'aligners' ? (
           <DragDropContext onDragEnd={onAlignerDragEnd}>
             <div className="flex gap-4 overflow-x-auto pb-4 min-h-[400px] md:min-h-[600px] snap-x snap-mandatory md:snap-none">
               {ALIGNER_LANES.map(lane => (
