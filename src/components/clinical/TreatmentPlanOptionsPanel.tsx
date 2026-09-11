@@ -420,6 +420,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
         {loading && !initialLoadDone.current ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading plan options...</p>
+        ) : loadError ? (
+          <ReadFailure
+            what="treatment plan options"
+            detail={loadError}
+            onRetry={() => { setLoadError(null); loadOptions(); }}
+          />
         ) : options.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No treatment plan options yet. Create one based on clinical findings.</p>
         ) : (
