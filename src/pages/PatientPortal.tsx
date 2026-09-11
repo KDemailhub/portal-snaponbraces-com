@@ -73,9 +73,15 @@ export default function PatientPortal() {
   useEffect(() => { if (user) loadData(); }, [user]);
 
   const loadData = async () => {
-    const { data: assignments } = await supabase.from('user_assignments')
+    setLoadError(null);
+    const assignmentsRes = await supabase.from('user_assignments')
       .select('assignment_value').eq('user_id', user!.id).eq('assignment_type', 'patient');
-    const pIds = (assignments || []).map(a => a.assignment_value);
+    if (assignmentsRes.error) {
+      setLoadError(firstReadError(assignmentsRes));
+      setLoading(false);
+      return;
+    }
+    const pIds = (assignmentsRes.data || []).map(a => a.assignment_value);
 
     if (pIds.length === 0) {
       setLoading(false);
