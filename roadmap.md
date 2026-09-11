@@ -66,7 +66,7 @@ Approved order (revised by user 2026-09-04):
 
 ## Round 6 — close-out order (2026-09-11)
 
-- [in progress] 1. Verify `access_parity_probe()` and `receipt_duplicate_selftest()` execute from a normal platform-admin session; authenticated grant exists live and anonymous execution remains denied.
+- [x] 1. Verified `access_parity_probe()` and `receipt_duplicate_selftest()` execute from a normal platform-admin session; authenticated grant exists live and anonymous execution remains denied.
 - [ ] 2. Investigate the inactive plan-finalisation reaction, template, and exact in-app/email recipients before deciding whether activation is safe.
 - [ ] 3. Session concurrency: report the original protection, then propose a dismissible, submission-safe, multi-device design before changing it.
 - [ ] 4. Apeksha upload defect: report the seven-surface behavior matrix before fixing storage lookup, removal, clean retry, isolation, and clinician-safe errors.
