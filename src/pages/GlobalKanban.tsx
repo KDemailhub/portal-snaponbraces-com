@@ -95,7 +95,8 @@ export default function GlobalKanban() {
   useEffect(() => {
     if (scopeLoading) return;
     const fetchData = async () => {
-      const [{ data: patients }, { data: phases }, { data: planData }, { data: cases }, { data: remarkCounts }, { data: alignerData }] = await Promise.all([
+      setLoadError(null);
+      const [patientsRes, phasesRes, plansRes, casesRes, remarksRes, alignersRes] = await Promise.all([
         supabase.from('patients').select('id, patient_name, doctor_name, clinic_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id').is('archived_at', null),
         supabase.from('phases').select('id, patient_id, phase_name').eq('is_deleted', false),
         supabase
