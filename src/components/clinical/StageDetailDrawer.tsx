@@ -225,7 +225,14 @@ export default function StageDetailDrawer({ patientId, stage, onClose }: Props) 
             </SheetHeader>
             <div className="mt-4 space-y-2">
               {loading && <p className="text-xs text-muted-foreground py-4 text-center">Loading…</p>}
-              {!loading && rows.length === 0 && (
+              {!loading && loadError && (
+                <ReadFailure
+                  what="this stage"
+                  detail={loadError}
+                  onRetry={() => setReloadKey((k) => k + 1)}
+                />
+              )}
+              {!loading && !loadError && rows.length === 0 && (
                 <p className="text-xs text-muted-foreground py-4 text-center">No records yet for this stage.</p>
               )}
               {rows.map((r, i) => (
