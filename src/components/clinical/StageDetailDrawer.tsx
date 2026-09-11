@@ -184,19 +184,30 @@ export default function StageDetailDrawer({ patientId, stage, onClose }: Props) 
   const [rows, setRows] = useState<Row[]>([]);
   const [openHref, setOpenHref] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!stage) return;
     let cancelled = false;
     setLoading(true);
-    loadStageRows(stage.id, patientId).then((r) => {
-      if (cancelled) return;
-      setRows(r.rows);
-      setOpenHref(r.openHref);
-      setLoading(false);
-    });
+    setLoadError(null);
+    loadStageRows(stage.id, patientId)
+      .then((r) => {
+        if (cancelled) return;
+        setRows(r.rows);
+        setOpenHref(r.openHref);
+        setLoading(false);
+      })
+      .catch((err) => {
+        // A refused or failed read must not read as "no records yet".
+        if (cancelled) return;
+        setRows([]);
+        setLoadError(readErrorMessage(err));
+        setLoading(false);
+      });
     return () => { cancelled = true; };
-  }, [stage, patientId]);
+  }, [stage, patientId, reloadKey]);
 
   return (
     <Sheet open={!!stage} onOpenChange={(o) => !o && onClose()}>
