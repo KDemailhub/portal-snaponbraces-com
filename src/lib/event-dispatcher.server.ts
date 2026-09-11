@@ -18,6 +18,7 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 import { notificationLink } from '@/lib/notification-links';
+import { preferredEntityEmailRoute } from '@/lib/recipient-resolution';
 
 
 const BATCH = 50;
@@ -488,34 +489,57 @@ async function fanoutEmail(
     }
   }
 
-  // email_external: referring doctor / clinic contact. These parties usually
-  // have no login, so the in-app leg never reaches them. Skip any entity that
-  // does have a login — that person is already covered by the profile leg.
+  // email_external: referring doctor / clinic / lab contact. Resolve each
+  // linked record through exactly one route: its active login profiles when
+  // available, otherwise its record address. This is independent of project
+  // assignments because a login attached to a record is not necessarily also
+  // assigned directly to every project under that record.
   if (cfg.email_external && ev.patient_id) {
-    const { data: project } = await sb
+    const { data: project, error: projectError } = await sb
       .from("patients")
-      .select("doctor_id, clinic_id")
+      .select("doctor_id, clinic_id, lab_id")
       .eq("id", ev.patient_id)
       .maybeSingle();
-    const proj = project as { doctor_id?: string | null; clinic_id?: string | null } | null;
-    const entityIds = [proj?.doctor_id, proj?.clinic_id].filter(
+    if (projectError) throw new Error(`external recipient project lookup failed: ${projectError.message}`);
+    const proj = project as {
+      doctor_id?: string | null;
+      clinic_id?: string | null;
+      lab_id?: string | null;
+    } | null;
+    const entityIds = Array.from(new Set([proj?.doctor_id, proj?.clinic_id, proj?.lab_id].filter(
       (id): id is string => Boolean(id),
-    );
+    )));
     for (const entityId of entityIds) {
-      const { data: logins } = await sb
+      const { data: logins, error: loginError } = await sb
         .from("entity_users")
         .select("user_id")
         .eq("entity_id", entityId)
         .is("removed_at", null)
-        .limit(1);
-      if (logins && logins.length > 0) continue;
-      const { data: entity } = await sb
+        .limit(200);
+      if (loginError) throw new Error(`external recipient login lookup failed: ${loginError.message}`);
+
+      const loginIds = Array.from(new Set(
+        (logins ?? []).map((row: { user_id: string }) => row.user_id).filter(Boolean),
+      ));
+      let loginEmails: Array<string | null> = [];
+      if (loginIds.length > 0) {
+        const { data: profiles, error: profileError } = await sb
+          .from("profiles")
+          .select("email")
+          .in("user_id", loginIds)
+          .limit(200);
+        if (profileError) throw new Error(`external recipient profile lookup failed: ${profileError.message}`);
+        loginEmails = (profiles ?? []).map((profile: { email: string | null }) => profile.email);
+      }
+
+      const { data: entity, error: entityError } = await sb
         .from("settings_entities")
         .select("email")
         .eq("id", entityId)
         .maybeSingle();
+      if (entityError) throw new Error(`external recipient record lookup failed: ${entityError.message}`);
       const entityEmail = (entity as { email?: string | null } | null)?.email;
-      if (entityEmail) addresses.add(entityEmail.toLowerCase());
+      preferredEntityEmailRoute(loginEmails, entityEmail).forEach((email) => addresses.add(email));
     }
   }
 
