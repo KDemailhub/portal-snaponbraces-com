@@ -110,6 +110,15 @@ export default function PatientPortal() {
     ]);
     const receiptsRes: any = await supabase.from('receipts' as any).select('*').in('patient_id', pIds).order('created_at', { ascending: false });
 
+    // A patient must never be shown an empty portal because a read failed —
+    // treatment, consent and money would silently look like "nothing here".
+    const err = firstReadError(patientsRes, appts, plans, consentsRes, procs, invoicesRes, notesRes, assetsRes, receiptsRes);
+    if (err) {
+      setLoadError(err);
+      setLoading(false);
+      return;
+    }
+
     setPatients(patientsRes.data || []);
     setAppointments(appts.data || []);
     setTreatmentPlans(plans.data || []);
