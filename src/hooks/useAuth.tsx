@@ -3,6 +3,7 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { teardownOfflineCache } from '@/lib/offline-cache';
+import { deviceSessionId } from '@/lib/device-session';
 
 interface AuthContextType {
   user: User | null;
@@ -101,8 +102,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    // Teardown FIRST: a sign-out must not leave readable PHI snapshots behind
-    // even if the network call to Supabase fails.
+    // Drop THIS device's record first, while we still have a session to do it
+    // with. Otherwise the row lingers and the next sign-in on another machine
+    // is told about a device that is no longer there.
+    try {
+      const { data } = await supabase.auth.getUser();
+      const id = deviceSessionId();
+      if (data.user && id) {
+        await supabase.from('active_sessions').delete()
+          .eq('user_id', data.user.id)
+          .eq('session_id', id);
+      }
+    } catch {
+      // Never block a sign-out on housekeeping; the row expires on its own.
+    }
+    // Teardown BEFORE the auth call: a sign-out must not leave readable PHI
+    // snapshots behind even if the network call to Supabase fails.
     await teardownOfflineCache();
     await supabase.auth.signOut();
   };
