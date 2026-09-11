@@ -110,6 +110,21 @@ export default function GlobalKanban() {
         supabase.from('aligner_treatments').select('id, patient_id, arch, status, current_aligner_number, total_aligners, start_date, days_per_aligner').order('created_at', { ascending: false }),
       ]);
 
+      // A failed read must never look like an empty board — money and clinical
+      // work is planned from these lanes.
+      const err = firstReadError(patientsRes, phasesRes, plansRes, casesRes, remarksRes, alignersRes);
+      if (err) {
+        setLoadError(err);
+        setLoading(false);
+        return;
+      }
+      const patients = patientsRes.data;
+      const phases = phasesRes.data;
+      const planData = plansRes.data;
+      const cases = casesRes.data;
+      const remarkCounts = remarksRes.data;
+      const alignerData = alignersRes.data;
+
       const remarkMap: Record<string, number> = {};
       remarkCounts?.forEach((r: any) => { remarkMap[r.plan_id] = (remarkMap[r.plan_id] || 0) + 1; });
 
