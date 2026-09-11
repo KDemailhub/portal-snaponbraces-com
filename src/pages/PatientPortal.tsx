@@ -291,6 +291,16 @@ export default function PatientPortal() {
   const outstandingInvoices = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status));
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><div className="animate-pulse text-muted-foreground">Loading your portal...</div></div>;
+  if (loadError) return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <ReadFailure
+        what="your portal"
+        detail={loadError}
+        onRetry={() => { setLoading(true); loadData(); }}
+        className="max-w-md"
+      />
+    </div>
+  );
 
   const primaryPatient = patients[0];
 
