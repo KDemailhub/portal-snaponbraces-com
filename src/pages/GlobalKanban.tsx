@@ -35,6 +35,8 @@ import LedgerBoardToggle from '@/components/kanban/LedgerBoardToggle';
 import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
 import type { EntityKind } from '@/lib/kanban-transfer';
 import RelationalChip from '@/components/RelationalChip';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
