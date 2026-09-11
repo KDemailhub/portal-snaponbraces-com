@@ -67,7 +67,7 @@ Approved order (revised by user 2026-09-04):
 ## Round 6 — close-out order (2026-09-11)
 
 - [x] 1. Verified `access_parity_probe()` and `receipt_duplicate_selftest()` execute from a normal platform-admin session; authenticated grant exists live and anonymous execution remains denied.
-- [ ] 2. Investigate the inactive plan-finalisation reaction, template, and exact in-app/email recipients before deciding whether activation is safe.
+- [x] 2. Investigated plan finalisation: inactive `notify_plan_finalized` is a deliberately retired dead-key duplicate and must remain off. Immediate finalisation uses the live direct notification path; the later all-procedures-complete event uses active `notify_plan_option_executed`. Templates exist and historical sends prove firing. Uncovered gap: a referring-doctor entity with a login is skipped by the login-less fallback but is not guaranteed to be included unless separately assigned to the project.
 - [ ] 3. Session concurrency: report the original protection, then propose a dismissible, submission-safe, multi-device design before changing it.
 - [ ] 4. Apeksha upload defect: report the seven-surface behavior matrix before fixing storage lookup, removal, clean retry, isolation, and clinician-safe errors.
 - [ ] Documentation only: record draft combining and payer statements as designed-and-deferred in `docs/PRODUCTION-STATUS.md`; issued-invoice merging is forbidden.
