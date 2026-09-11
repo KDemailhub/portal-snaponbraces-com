@@ -791,6 +791,16 @@ export default function Billing() {
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></div>;
+  if (loadError) return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <ReadFailure
+        what="this invoice"
+        detail={loadError}
+        onRetry={() => { setLoading(true); setLoadError(null); setReloadKey(k => k + 1); }}
+        className="max-w-md"
+      />
+    </div>
+  );
 
   const isEditable = !forceView && !isLocked && (isAdmin || (status === 'draft'));
 
