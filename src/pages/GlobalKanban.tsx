@@ -83,6 +83,8 @@ export default function GlobalKanban() {
   const [caseRequests, setCaseRequests] = useState<CaseItem[]>([]);
   const [aligners, setAligners] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [activeView, setActiveView] = useState('plans');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
