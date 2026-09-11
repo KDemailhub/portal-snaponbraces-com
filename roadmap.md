@@ -63,3 +63,18 @@ Approved order (revised by user 2026-09-04):
 - [x] C2 remainder: "Before you finish" summary now also on organisation creation and inline record creation; primary buttons name the object being created.
 - [ ] Backend security-linter warnings (192, pre-existing).
 - [ ] Email work (direct-message notifications, external recipients, magic-link delivery) — email-configured workspace only.
+
+## Round 6 — close-out order (2026-09-11)
+
+- [in progress] 1. Verify `access_parity_probe()` and `receipt_duplicate_selftest()` execute from a normal platform-admin session; authenticated grant exists live and anonymous execution remains denied.
+- [ ] 2. Investigate the inactive plan-finalisation reaction, template, and exact in-app/email recipients before deciding whether activation is safe.
+- [ ] 3. Session concurrency: report the original protection, then propose a dismissible, submission-safe, multi-device design before changing it.
+- [ ] 4. Apeksha upload defect: report the seven-surface behavior matrix before fixing storage lookup, removal, clean retry, isolation, and clinician-safe errors.
+- [ ] Documentation only: record draft combining and payer statements as designed-and-deferred in `docs/PRODUCTION-STATUS.md`; issued-invoice merging is forbidden.
+- [x] Overpayments closed: `INV-2026-0025` and `INV-2026-0027` have active unapplied credit lots of 50.00 and 43.34 (93.34 total); no money action.
+
+### Recorded after Round 6
+
+- Per-role signed-in walk for 11 remaining roles (requires sign-in approvals).
+- Database-level zero-access defence in depth.
+- Backend security-warning triage, first-paint delay, and email-domain work in the configured workspace.
