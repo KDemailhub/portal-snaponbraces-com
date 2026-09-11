@@ -113,6 +113,7 @@ export default function Billing() {
   const isNew = !invoiceId;
 
   const [loading, setLoading] = useState(!isNew);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [presets, setPresets] = useState<Preset[]>([]);
