@@ -54,6 +54,7 @@ export default function PatientPortal() {
   const [progressAssets, setProgressAssets] = useState<any[]>([]);
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [activeTab, setActiveTab] = useState('today');
   const [alignerDue, setAlignerDue] = useState<{ treatment_id: string; aligner_number: number; due_date: string } | null>(null);
