@@ -55,19 +55,28 @@ export type Database = {
       }
       active_sessions: {
         Row: {
-          claimed_at: string
+          created_at: string
+          expires_at: string
+          id: string
+          last_seen_at: string
           session_id: string
           user_agent: string | null
           user_id: string
         }
         Insert: {
-          claimed_at?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_seen_at?: string
           session_id: string
           user_agent?: string | null
           user_id: string
         }
         Update: {
-          claimed_at?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_seen_at?: string
           session_id?: string
           user_agent?: string | null
           user_id?: string
@@ -985,6 +994,7 @@ export type Database = {
           agent_run_id: string | null
           created_at: string
           details: string | null
+          device_session_id: string | null
           id: string
           impersonated_user_id: string | null
           impersonation_session_id: string | null
@@ -1004,6 +1014,7 @@ export type Database = {
           agent_run_id?: string | null
           created_at?: string
           details?: string | null
+          device_session_id?: string | null
           id?: string
           impersonated_user_id?: string | null
           impersonation_session_id?: string | null
@@ -1023,6 +1034,7 @@ export type Database = {
           agent_run_id?: string | null
           created_at?: string
           details?: string | null
+          device_session_id?: string | null
           id?: string
           impersonated_user_id?: string | null
           impersonation_session_id?: string | null
