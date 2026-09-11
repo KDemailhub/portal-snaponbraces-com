@@ -104,6 +104,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const loadOptions = useCallback(async () => {
     if (!patientId) return;
     if (!initialLoadDone.current) setLoading(true);
+    setLoadError(null);
     try {
       const { data, error } = await supabase.from('treatment_plan_options')
         .select('*')
