@@ -87,6 +87,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   })();
   const [options, setOptions] = useState<PlanOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const initialLoadDone = useRef(false);
   const [showForm, setShowForm] = useState(false);
   const [presets, setPresets] = useState<PresetOption[]>([]);
