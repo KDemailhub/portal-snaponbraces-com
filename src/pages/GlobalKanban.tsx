@@ -175,7 +175,7 @@ export default function GlobalKanban() {
       setLoading(false);
     };
     fetchData();
-  }, [scopeLoading, isAdmin]);
+  }, [scopeLoading, isAdmin, reloadKey]);
 
   const uniqueDoctors = useMemo(() => [...new Set(plans.map(p => p.doctor_name).filter(Boolean))] as string[], [plans]);
 
