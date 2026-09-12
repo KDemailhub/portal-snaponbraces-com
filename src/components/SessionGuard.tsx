@@ -125,13 +125,21 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
 
     const channel = supabase
       .channel(`active-session:${user.id}`)
+      // INSERT catches a brand-new device; UPDATE catches a device whose record
+      // had expired and came back to life on its own heartbeat.
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'active_sessions', filter: `user_id=eq.${user.id}` },
+        { event: '*', schema: 'public', table: 'active_sessions', filter: `user_id=eq.${user.id}` },
         (payload) => {
           if (cancelled) return;
-          const next = (payload.new ?? {}) as { session_id?: string; user_agent?: string | null };
+          if (payload.eventType !== 'INSERT' && payload.eventType !== 'UPDATE') return;
+          const next = (payload.new ?? {}) as {
+            session_id?: string;
+            user_agent?: string | null;
+            expires_at?: string;
+          };
           if (!next.session_id || next.session_id === deviceId.current) return;
+          if (next.expires_at && new Date(next.expires_at).getTime() <= Date.now()) return;
           notice({ session_id: next.session_id, user_agent: next.user_agent ?? null });
         },
       )
