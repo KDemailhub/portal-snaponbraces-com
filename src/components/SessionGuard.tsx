@@ -175,7 +175,7 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
   const handleSignOutOthers = async () => {
     setWorking(true);
     try {
-      await signOutOtherDevices();
+      await signOutOtherDevices({ data: { keepSessionId: deviceId.current } });
       await heartbeat(); // re-register this device straight away
       toast.success('Signed out everywhere else', {
         description: 'Other devices will need to sign in again. This one stays open.',
