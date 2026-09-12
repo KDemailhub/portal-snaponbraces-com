@@ -63,41 +63,39 @@ the People screen, so there is one path, one set of rules, one audit trail.
   record attached, Circle, and the number of projects they will actually see —
   from the same function the database uses.
 
-**C. One person page instead of five dialogs.** Opening a person shows the five
-layers on one panel, each with an Edit button that opens the existing dialog
-unchanged. Nothing is rewritten; they stop being scattered.
+**C. One person page instead of five dialogs.** Opening a person leads with the
+live **projects visible** number, not the role badge. At zero, it distinguishes
+"no record attached" from "linked to X, which has no projects yet" rather than
+merging two different problems. Immediately below it, every person page says:
+
+> What someone sees comes from the record attached to them, or a Circle they are
+> in. Their role decides what they can do with it, not what they see.
+
+The five layers then appear on one panel, each with an Edit button that opens the
+existing guarded dialog unchanged. Nothing is rewritten; it stops being
+scattered.
 
 **D. Workspace Setup becomes organisation-centred.** The front door shows one
 card per organisation with its real state — owner named, people added, at least
 one person who can actually see projects, modules chosen, records count — and
 every unfinished item is a button into that organisation's matching tab. The
 platform-wide screens (permissions, records catalogue, identity links, Circles)
-move to a collapsed "Advanced" row. A page shown inside another page hides its own
-title, so one screen shows one heading.
+move to a collapsed "Advanced" row. Advanced is not a hiding place: every item
+remains searchable and reachable within two clicks from Workspace Setup. A page
+shown inside another page hides its own title, so one screen shows one heading.
 
 **E. The permission grid gets an entry point from where roles are chosen**, so
 "what does accounts get?" is one click from the place you pick accounts, and the
 read-only matrix stays as the side-by-side comparison.
 
-## 4. Options — pick one
+## 4. Selected direction
 
-**Option 1 — Clarify only.** Do B, D and E. Keep both add-person screens.
-*In practice:* the clutter is reduced and you can finally see what a role grants,
-but two different add-person screens still exist, so two people can still create
-someone in two different ways.
+**Option 3 — Consolidate + one person page: A + B + C + D + E.**
 
-**Option 2 — Consolidate (recommended).** A + B + D + E.
-*In practice:* one way to add anyone, from the People screen or from an
-organisation, always with the "what they will get" summary and the refusal when
-the result is an empty app. Anyone used to the old Create User button lands on the
-new flow instead — same job, more fields visible. Nothing existing breaks; the old
-dialog is removed only once nothing points at it.
-
-**Option 3 — Consolidate + one person page.** Option 2 plus C.
-*In practice:* the fullest answer to "who's getting what": open a person, see all
-five layers and the projects they can see, change any of them from there. Slightly
-more work, and one new screen to learn — but it is the screen that ends the
-guessing.
+This fixes both halves of the problem: one truthful way to create someone, and
+one place afterwards to see what that person actually has. The person page is
+the main answer; creation consolidation alone would still leave admins assembling
+the result from several dialogs.
 
 **Not recommended:** deriving roles from the record kind (e.g. lab records only
 offering lab-ish roles). It reads as helpful, but a lab's accountant or
@@ -115,27 +113,72 @@ setups. Better to describe the roles well than to hide them.
   them.
 - Every current route keeps working, `?tab=` deep links included. Nothing becomes
   orphaned: anything leaving the front door is reachable from the organisation
-  page or the Advanced row.
+  page or the Advanced row, in two clicks or fewer, and is represented in search.
 - One implementation per idea: the setup-order component gains an organisation
   mode rather than a copy; the role descriptions live in one shared place used by
   every dialog; the collision warning stays the single existing component.
 - Role gating unchanged: platform admin sees every organisation, an owner/admin
   only theirs, and the database refuses the rest regardless of what the screen
   shows.
+- Every organisation-card completion state and every person-page project count
+  calls `user_visible_project_count`; no fifth interpretation of access is added.
 
-## 6. Verification
+## 6. Build order — one approved turn at a time
+
+### Turn 1 — Shared truth, no navigation change
+- Create one shared role vocabulary used by every role selector: plain name,
+  description, and live permission summary from the existing permission rows.
+- Add the explicit record-kind sentence wherever role and record are selected.
+- Add tests proving all selectors use the same vocabulary and record kind never
+  filters role choices.
+- Stop and report before changing creation or navigation.
+
+### Turn 2 — One add-person path
+- Point every Add Person entry at the guarded organisation-aware flow.
+- Preserve the old entry URLs/buttons during migration, then remove the old
+  implementation only after a repository-wide caller check proves it unreachable.
+- Exercise add-with-access, zero-access refusal, and parked behavior.
+- Stop and report.
+
+### Turn 3 — Person access page
+- Add the person page, led by `user_visible_project_count`.
+- Distinguish "no record attached" from "attached record/Circle currently has no
+  projects" using existing assignment and Circle rows; a failed read must never
+  appear as zero.
+- Show the required plain-language model sentence and the five access layers;
+  reuse the existing edit dialogs and guarded writes.
+- Link every existing people list to this page; verify it is also searchable.
+- Stop and report.
+
+### Turn 4 — Organisation-centred Workspace Setup
+- Replace stacked full pages with organisation cards and direct next-action links.
+- Calculate project-access readiness only through `user_visible_project_count`.
+- Put platform-wide destinations in Advanced while preserving search and a maximum
+  of two clicks; add a reachability test for every destination.
+- Keep all standalone routes and deep links intact.
+- Stop and report.
+
+### Turn 5 — Close the loop
+- Add permission-grid links beside role choices and retain the side-by-side matrix.
+- Run platform-admin and organisation-owner walks, route/reachability checks,
+  focused regression tests, guards, typecheck and build.
+- Compare final parity to the Turn 1 snapshot. Stop if any access cell changed.
+
+## 7. Verification across all turns
 
 - Walk `/workspace-setup`, People and an organisation as a platform admin and as
   a non-admin organisation owner; confirm only permitted organisations, tabs and
   role options appear.
 - Add a person through the single flow: with a record (saves, count > 0) and
   without one (refused or parked, as today).
-- Access-parity snapshot before and after — counts must be identical, since this
-  is presentation and consolidation only.
+- Access-parity snapshot before Turn 1 and after Turn 5 — counts and fingerprint
+  must be identical, since this is presentation and consolidation only.
+- Prove every Advanced destination is searchable and reachable within two clicks.
+- Prove every access-read failure is named and retryable, never rendered as zero.
 - Typecheck, build, existing tests, repo guard scripts, and a re-read of the live
   role/permission rows to confirm nothing was written by accident.
 
-## 7. Deferred (named, not hidden)
+## 8. Deferred (named, not hidden)
 
 - Re-parenting a record to another organisation — access-bearing, needs its own
   turn with a parity snapshot.
