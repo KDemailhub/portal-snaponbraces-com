@@ -9,19 +9,27 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
  * revokes the other sessions at the auth server, verified server-side against
  * the caller's own bearer token, so nobody can end anyone else's sessions.
  * The calling device keeps working.
+ *
+ * `keepSessionId` is the CALLING device's own id, so its record survives the
+ * cleanup. Without it we deleted our own row too and depended on the next
+ * heartbeat to put it back — a window in which this device looked absent.
  */
 export const signOutOtherDevices = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input: { keepSessionId?: string } | undefined) => ({
+    keepSessionId:
+      typeof input?.keepSessionId === 'string' && input.keepSessionId.length > 0
+        ? input.keepSessionId
+        : null,
+  }))
+  .handler(async ({ data, context }) => {
     const { error } = await context.supabase.auth.signOut({ scope: 'others' });
     if (error) throw new Error(error.message);
 
-    // Their device rows are no longer meaningful; drop everything but nothing —
-    // the caller's own row is refreshed by its heartbeat immediately after.
-    const { error: cleanupError } = await context.supabase
-      .from('active_sessions')
-      .delete()
-      .eq('user_id', context.userId);
+    // Other devices' records are meaningless now that their logins are gone.
+    let query = context.supabase.from('active_sessions').delete().eq('user_id', context.userId);
+    if (data.keepSessionId) query = query.neq('session_id', data.keepSessionId);
+    const { error: cleanupError } = await query;
     if (cleanupError) throw new Error(cleanupError.message);
 
     return { signedOutOthers: true as const };
