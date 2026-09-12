@@ -84,3 +84,13 @@ Approved order (revised by user 2026-09-04):
 - Per-role signed-in walk for 11 remaining roles (requires sign-in approvals).
 - Database-level zero-access defence in depth.
 - Backend security-warning triage, first-paint delay, and email-domain work in the configured workspace.
+
+## Round 8 — Workspace Setup consolidation (approved direction 2026-09-12)
+
+- [ ] Turn 1: shared truthful access vocabulary and live role-permission summaries; state on-screen that record kind affects attachable records, not available roles.
+- [ ] Turn 2: consolidate every add-person entry point onto the guarded organisation-aware flow; remove the old path only after all callers are migrated.
+- [ ] Turn 3: person access page led by `user_visible_project_count`, with distinct zero-access reasons, the plain-language model sentence, and all five access layers.
+- [ ] Turn 4: organisation-centred Workspace Setup cards and exact unfinished-item links; reuse `user_visible_project_count` and keep Advanced destinations searchable and within two clicks.
+- [ ] Turn 5: permission entry points, route/reachability audit, role walks, tests, and identical before/after access-parity snapshot.
+- Constraint: never derive or filter global roles from clinic/lab/company/doctor record kind.
+- Constraint: no schema change, no new access rule, and no email work in this workspace.
