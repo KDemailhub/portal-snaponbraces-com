@@ -759,10 +759,13 @@ export default function PatientDetail() {
 
   /** Staff clean-up for unsolicited remarks left through a share link. */
   const deleteGuestRemark = async (remarkId: string) => {
-    const { error } = await supabase.from('plan_remarks').delete().eq('id', remarkId);
+    const { error, chatCopiesRemoved } = await deletePlanRemark(remarkId, {
+      user_id: user?.id || '',
+      user_name: (user?.id ? profiles[user.id] : '') || user?.email || 'Unknown',
+    });
     if (error) { toast.error(error.message); return; }
     setRemarks((prev) => prev.filter((r) => r.id !== remarkId));
-    toast.success('Guest remark deleted');
+    toast.success(chatCopiesRemoved > 0 ? 'Guest remark deleted, including its chat copy' : 'Guest remark deleted');
   };
 
   const addRemark = async (planId: string) => {
