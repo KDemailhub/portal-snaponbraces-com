@@ -1,60 +1,101 @@
-# Session lock — what it protected, and what is left to do
+# Full readiness sweep — walk every role, then every module, on phone and desktop
 
-## What the single-session rule was actually protecting
+The remaining item from the last round is the eleven roles that have never been
+walked signed in. That walk is also the right frame for everything else you
+listed: almost every question ("can this person upload", "can they see the
+watermark", "does the price show") is really "what happens when THIS kind of
+person opens THAT screen". So the sweep is organised by role first, module
+second, and every finding is recorded as one of: works, wrong wiring, missing,
+or cosmetic.
 
-Nothing commercial. There is no seat count, no licence check, no billing logic
-anywhere that depends on one login being in one place. The only real thing it
-protected was **truthful attribution**: if one login is shared between several
-people, the history says "Dr A changed this price" when it was in fact whoever
-happened to be holding the shared password. In a system that moves money and
-records clinical decisions, that matters.
+Nothing here changes who can see what. Where a fix would change access, money
+or history, it stops and is reported to you first as its own decision.
 
-So the concern is real, but locking the second device out was the wrong tool for
-it. It also punished the honest case — one clinician moving between the
-operatory machine and a laptop — and it cost three concrete things: two blocked
-verification runs and one wrong conclusion that a working fix had failed.
+## How each check is done
 
-## Where the code already stands
+Signed in as the actual role, in a real browser, at phone width and desktop
+width, doing the thing — not reading the code and assuming. A screen counts as
+passing only when: it opens, it shows real data or an honest "couldn't load /
+nothing yet", the primary action completes, and the result is visible again
+after a refresh.
 
-The blocking dialog is already gone. Today each device keeps its own live
-record, two devices work at once, the message is a dismissible notice, it is
-removed from the page entirely when hidden, it waits while anything is being
-saved, it appears at most once per browser session per other device, and
-"Sign out other devices" really ends the other logins rather than rewriting a
-row. So your three requirements — dismissible, never mid-submission, second
-session possible — are met.
+## Phase 1 — the eleven roles (2 turns)
 
-## What is still missing, and what I propose
+For each of doctor, clinic, lab, production, designer, dispatch, coordinator,
+customer agent, accounts, sales and the default user: sign in, land on the home
+screen, open the role's main journey end to end, and try one thing the role
+should NOT be able to do. Output is one table row per role: landing correct,
+journey completed, wrongly hidden, wrongly offered.
 
-1. **The attribution gap is still open.** We removed the lock, which was the old
-   answer to shared logins, and have not yet put the replacement in place:
-   nothing tells an administrator that one account is being used from several
-   places at once. Proposal: on each person's page, a plain line — "signed in on
-   2 devices" with the device descriptions and last-seen times — visible to
-   admins. Sharing becomes visible instead of blocked.
+This is also where "roles/permissions wrong cross wiring" gets answered with
+evidence instead of a matrix reading.
 
-2. **Record which device acted on sensitive changes.** Money and access changes
-   already carry who; they should also carry which device. That is what keeps
-   history honest once two sessions are allowed.
+## Phase 2 — records, media and sharing (2 turns)
 
-3. **Let a person end a session themselves.** A device list on their own profile
-   with "sign out" beside each, rather than only the all-at-once button inside
-   the notice.
+- Creating an account and giving it a role; the role's defaults matching what
+  the person can actually do afterwards.
+- Case request through to a created project; attachments on the request
+  surviving conversion.
+- Uploads: who may upload, who may see, who may download, whether the
+  watermark appears when it should, and whether a download is refused when it
+  should be.
+- Project thumbnails: the default picture and the alternate rules.
+- Companion and plan/phase link settings; shared-link media settings; guest
+  remarks limits; appointment links.
+- Consent templates: placeholders filling in, saving, and printing.
 
-## Options, and what each one means in practice
+## Phase 3 — clinical and production chain (2 turns)
 
-- **A — Visibility only (recommended).** Show device counts and device on
-  sensitive history. Nobody is ever blocked; a shared password becomes
-  something an admin can see and act on. Cost: someone must look.
-- **B — Visibility plus a warning at an unusual place.** Same as A, but the
-  notice is worded more firmly when the other device looks new or far away.
-  Cost: occasional needless alarm when someone buys a new laptop.
-- **C — Cap the number of devices (e.g. three).** Beyond the cap, the oldest is
-  signed out automatically. Stops wholesale password sharing across a clinic.
-  Cost: reintroduces "why was I signed out?", which is the failure mode you just
-  paid for.
+Voice to text and its dictionary, notes, plans and phases, aligner tracking,
+send to production, stage progression, dispatch, and the automatic invoice and
+stock movement at the end. Walked as one continuous case so a break shows up
+where it happens rather than in isolation.
 
-## Notes
+## Phase 4 — money, catalogue and stock (2 turns)
 
-No build in this turn. Nothing above changes who can see or do anything;
-items 1 and 3 are display and self-service, item 2 adds a field to history.
+Billing, estimates, expenses, currency handling, receipts, storefront,
+inventory, vendors, presets of every type, catalogue wiring, and the archive
+behaviour. Read-only first; anything that would alter a figure is reported, not
+changed.
+
+## Phase 5 — the connective tissue (2 turns)
+
+- Manage actions everywhere: edit, delete, archive, restore.
+- Live search across modules.
+- Knowledge base and the answering engine.
+- Notification and email triggers, template management, internal and external
+  messages and remarks.
+- Organisations, Circles and workspace management, re-checked after all of the
+  above.
+
+Email sending stays untouched; only whether the app decides to send and to whom
+is checked.
+
+## Phase 6 — phone rendering pass and the closing report (1 turn)
+
+Every module opened at phone width: nothing cut off, nothing unreachable, no
+sideways scrolling, actions reachable with a thumb. Then one report listing
+every finding by severity, what was fixed, what is left, and why.
+
+## What gets fixed inside the sweep vs reported
+
+Fixed immediately: crashes, a screen that can't open, a broken button, a wrong
+label, anything cut off on a phone, a failure that still looks like an empty
+list.
+
+Reported first, not touched: anything that changes who can see or do something,
+anything that changes a figure or a document that must stay as it was, and any
+change to the shared record/organisation structure.
+
+## Technical notes
+
+- Role walks use real sign-ins driven through the browser, at 390px and 1280px,
+  capturing console and network errors per screen; parity fingerprint
+  (`access_parity_probe`, currently 2,247 cells / 435 grants) is taken before
+  and after every phase and must be identical unless a change was approved.
+- Guards (`scripts/lint-*.mjs`), typecheck, tests and the build run at the end
+  of each phase; baselines are never raised silently.
+- Findings are appended to `roadmap.md` per phase so the list survives between
+  turns; the closing report lands in `docs/`.
+- Total estimate: about 11 turns. Each phase ends with a short summary so you
+  can redirect before the next one starts.
