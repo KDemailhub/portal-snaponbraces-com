@@ -360,8 +360,16 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                     />
                   ) : (
                     <p className="text-sm break-words [overflow-wrap:anywhere]">
-                      {msg.content.split(/(@\w[\w\s]*?)(?=\s|$|@)/).map((part, i) =>
-                        part.startsWith('@') ? <span key={i} className="font-semibold text-info">{part}</span> : part,
+                      {/* Plain-text bodies (older writer) still carry setup/journey
+                          links as bare text — make them clickable, and keep mentions. */}
+                      {msg.content.split(/(https?:\/\/[^\s]+|@\w[\w\s]*?)(?=\s|$|@)/).map((part, i) =>
+                        /^https?:\/\//.test(part) ? (
+                          <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="underline break-all">{part}</a>
+                        ) : part.startsWith('@') ? (
+                          <span key={i} className="font-semibold text-info">{part}</span>
+                        ) : (
+                          part
+                        ),
                       )}
                     </p>
                   )
