@@ -248,7 +248,7 @@ export default function TeamManagement() {
                               <Star className={`w-2.5 h-2.5 ${a.is_primary ? 'fill-warning' : ''}`} />
                             </button>
                             <span className="text-[10px] capitalize">{a.type}:</span>
-                            <span className="text-[10px]">{a.type === 'patient' ? patients.find(p => p.id === a.value)?.patient_name || a.value : a.value}</span>
+                            <span className="text-[10px]">{a.value}</span>
                             {a.expires_at && <span className="text-[9px] text-muted-foreground">exp:{formatDate(a.expires_at)}</span>}
                             <button onClick={() => removeAssignment(a.id)} className="ml-0.5 hover:text-destructive"><Trash2 className="w-2.5 h-2.5" /></button>
                           </Badge>

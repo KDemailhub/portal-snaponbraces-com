@@ -82,9 +82,13 @@ export default function Organisations() {
           },
         };
       }));
-      const summaryError = summaries.find((s) => 'error' in s);
-      if (summaryError && 'error' in summaryError) setFailed(summaryError.error.message);
-      setReadiness(Object.fromEntries(summaries.filter((s) => 'value' in s).map((s) => [s.id, s.value])));
+      const summaryError = summaries.find((s) => 'error' in s && s.error);
+      if (summaryError?.error) setFailed(summaryError.error.message);
+      const readyRows: Record<string, { owner: boolean; people: number; zeroAccess: number }> = {};
+      summaries.forEach((summary) => {
+        if (summary.value) readyRows[summary.id] = summary.value;
+      });
+      setReadiness(readyRows);
       setLoading(false);
     })();
   }, [reloadKey, isAdmin, memberships, showArchived]);

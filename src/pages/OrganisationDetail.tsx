@@ -203,6 +203,8 @@ export default function OrganisationDetail() {
   }
 
   const deadAssignments = assignments.filter((x) => x.projects_granted === 0);
+  const ownerCount = shownPeople.filter((person) => person.org_role === 'owner').length;
+  const zeroAccessCount = shownPeople.filter((person) => person.projects_visible === 0).length;
   const needsAttention =
     (recon?.stale_invites.length ?? 0) + (recon?.roleless_accounts.length ?? 0) + (recon?.dead_assignments.length ?? 0);
 
@@ -301,6 +303,21 @@ export default function OrganisationDetail() {
         }
       />
 
+      <nav aria-label="Organisation setup progress" className="mb-4 grid gap-2 rounded-md border bg-muted/30 p-3 sm:grid-cols-4">
+        <Link to={`/organisations/${orgId}?tab=profile`} className="rounded-md p-2 hover:bg-background">
+          <div className="text-xs text-muted-foreground">1 · Organisation</div><div className="text-sm font-medium">Profile ready</div>
+        </Link>
+        <Link to={`/organisations/${orgId}?tab=people`} className="rounded-md p-2 hover:bg-background">
+          <div className="text-xs text-muted-foreground">2 · Owner and people</div><div className="text-sm font-medium">{ownerCount ? `${ownerCount} owner${ownerCount === 1 ? '' : 's'} · ${shownPeople.length} people` : 'Owner needed'}</div>
+        </Link>
+        <Link to={`/organisations/${orgId}?tab=people`} className="rounded-md p-2 hover:bg-background">
+          <div className="text-xs text-muted-foreground">3 · Project visibility</div><div className="text-sm font-medium">{zeroAccessCount ? `${zeroAccessCount} need attention` : 'Everyone has access'}</div>
+        </Link>
+        <Link to={`/organisations/${orgId}?tab=modules`} className="rounded-md p-2 hover:bg-background">
+          <div className="text-xs text-muted-foreground">4 · Modules</div><div className="text-sm font-medium">{modules.length ? `${modules.filter((module) => module.enabled).length} of ${modules.length} enabled` : 'Choose modules'}</div>
+        </Link>
+      </nav>
+
       <OrgRetireDialog
         target={retireTarget}
         onClose={() => setRetireTarget(null)}
@@ -379,7 +396,7 @@ export default function OrganisationDetail() {
                           <Link to={`/people/${x.user_id}`} className="font-medium hover:underline">{x.display_name || x.email || x.user_id.slice(0, 8)}</Link>
                           {x.email && <div className="text-xs text-muted-foreground">{x.email}</div>}
                         </TableCell>
-                        <TableCell>{x.global_role ? <Badge variant="secondary">{x.global_role}</Badge> : <Badge variant="outline">none</Badge>}</TableCell>
+                        <TableCell><Link to={`/people/${x.user_id}`} title="Open role and permissions">{x.global_role ? <Badge variant="secondary">{x.global_role}</Badge> : <Badge variant="outline">none</Badge>}</Link></TableCell>
                         <TableCell>{x.org_role || '—'}</TableCell>
                         <TableCell>{x.is_primary ? 'Yes' : 'No'}</TableCell>
                         <TableCell className="text-sm">
