@@ -291,8 +291,16 @@ const handlers: Record<
       .select("user_id")
       .eq("assignment_type", "patient")
       .eq("assignment_value", projectId);
+    // A referring doctor (or clinic / lab contact) with a login is normally
+    // attached to the RECORD, not assigned to each project under it. Reading
+    // project assignments alone left them with no in-app notification while
+    // the email leg reached their login address — reached by one channel and
+    // not the other. Both routes now resolve the same people.
     const userIds: string[] = Array.from(
-      new Set<string>((assigns ?? []).map((r: { user_id: string }) => r.user_id)),
+      new Set<string>([
+        ...(assigns ?? []).map((r: { user_id: string }) => r.user_id),
+        ...(await entityLoginUsersFor(sb, projectId)),
+      ].filter(Boolean)),
     );
     const cfg = (reaction.config || {}) as Record<string, unknown>;
     // A patient normally has no login, so an empty user list must NOT skip the
