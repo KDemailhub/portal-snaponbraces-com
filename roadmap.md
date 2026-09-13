@@ -104,3 +104,13 @@ Approved order (revised by user 2026-09-04):
 - [x] Turn 5: Workspace Setup reduced to Organisations / People / Advanced. Advanced destinations (roles & permissions, records catalogue, identity links, permissions matrix, Circles) are one click from the tab and searchable in the command palette. Embedded pages hide their duplicate headers; `/organisations`, `/team`, `/settings`, `/admin/roles`, `/admin/identity`, `/admin/permissions-matrix` all still work standalone. Removed now-dead `SetupStepper` and `WhatAreYouSettingUp` (replaced by per-organisation next-step strips).
 - Verification: typecheck clean, build OK, 70/70 tests, guards unchanged (237 uncapped vs baseline 240; 76 soft-delete vs 78; 15 unconverted selects; zero schema drift). Live parity 2,247 cells / 435 granted — identical to Turn 1.
 - Pre-existing, not introduced here: `lint-project-surfaces` reports 1 direct mutation in `src/pages/PatientDetail.tsx`.
+
+## Round 7 — session lock replacement (approved 2026-09-13, Option A)
+
+- [x] Remark siblings: UserDashboard and ActionCenterPanel now add remarks through the shared service (`addPlanRemark`), so remark + chat copy + notification happen wherever a remark is typed. Orphan count reported: 1 of 11.
+- [in progress] ITEM 2 (the substitute control, FIRST): device stamp on sensitive history. `audit_logs.device_session_id` already exists (2026-09-11) and client-side `logAction` already fills it; the gap is the 17 database functions that write audit rows themselves (org role, assignment, member removal, module toggle, organisation update/retire, money-document retire, lot status bulk change, impersonation start/end/log, state change). Awaiting confirmation of scope before changing their signatures.
+- [ ] ITEM 1: device count on the person page, using the SAME definition as the notice (one shared helper over `active_sessions`, no second query).
+- [ ] ITEM 3: a person's own device list with per-device sign-out.
+- [ ] Apeksha's upload defect + sweep.
+- [ ] 14 remaining failure-as-empty fixes.
+- [ ] 11 unwalked roles.
