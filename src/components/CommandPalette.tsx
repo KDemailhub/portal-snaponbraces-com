@@ -133,6 +133,11 @@ export default function CommandPalette() {
     if (isAdmin) {
       items.push(
         { id: 'team', label: 'Team Management', path: '/team', icon: <Users className="w-4 h-4" /> },
+        { id: 'workspace-setup', label: 'Workspace Setup', path: '/workspace-setup', icon: <Settings className="w-4 h-4" /> },
+        { id: 'workspace-records', label: 'Workspace Setup · Records catalogue', path: '/workspace-setup?tab=advanced', icon: <ClipboardList className="w-4 h-4" /> },
+        { id: 'workspace-circles', label: 'Workspace Setup · Circles', path: '/workspace-setup?tab=advanced', icon: <Users className="w-4 h-4" /> },
+        { id: 'workspace-identity', label: 'Workspace Setup · Identity links', path: '/workspace-setup?tab=advanced', icon: <UserCog className="w-4 h-4" /> },
+        { id: 'workspace-permissions', label: 'Workspace Setup · Permissions', path: '/workspace-setup?tab=advanced', icon: <Settings className="w-4 h-4" /> },
         { id: 'settings', label: 'Settings', path: '/settings', icon: <Settings className="w-4 h-4" /> },
         { id: 'presets', label: 'Preset Forms', path: '/preset-forms', icon: <ClipboardList className="w-4 h-4" /> },
         { id: 'archives', label: 'Archives', path: '/archives', icon: <Archive className="w-4 h-4" /> },
