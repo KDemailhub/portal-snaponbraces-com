@@ -57,12 +57,15 @@ export default function AuditLogs() {
         query = query.eq('is_archived', true);
       }
 
-      const { data } = await query;
+      const { data, error } = await query;
+      // History that failed to load must never look like history that is empty.
+      if (error) { setReadError(readErrorMessage(error)); setLoading(false); return; }
+      setReadError(null);
       setLogs((data || []) as unknown as AuditLog[]);
       setLoading(false);
     };
     fetch();
-  }, [activeTab]);
+  }, [activeTab, reloadKey]);
 
   const filteredLogs = useMemo(() => {
     return logs.filter(l => {
