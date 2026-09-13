@@ -28,6 +28,7 @@ import {
   deleteTreatmentPlanRow,
   updateTreatmentPlanStatus,
   insertPlanRemark,
+  addPlanRemark,
   insertCommunication,
   updateAllAssetsViewableForCase,
   updateAllAssetsDownloadableForCase,
@@ -772,41 +773,26 @@ export default function PatientDetail() {
   const addRemark = async (planId: string) => {
     const text = newRemarkText[planId]?.trim();
     if (!text || !user) return;
-    const { data, error } = await insertPlanRemark({ plan_id: planId, user_id: user.id, remark_text: text });
-    if (!error && data) {
-      const displayName = profiles[user.id] || user.email || 'You';
-      setRemarks((prev) => [{ ...data, display_name: displayName }, ...prev]);
-      setNewRemarkText((prev) => ({ ...prev, [planId]: '' }));
-
-      // Also sync to communications so it appears in the Chat hub
-      if (patient) {
-        const plan = plans.find((p) => p.id === planId);
-        const phase = plan ? phases.find((ph) => ph.id === plan.phase_id) : null;
-        const contextLabel = phase ? `[${phase.phase_name} → ${plan?.plan_name}] ` : `[Plan Remark] `;
-        await insertCommunication({
-          case_id: patient.id,
-          sender_id: user.id,
-          content: `${contextLabel}${text}`,
-          type: 'external',
-          related_type: 'plan',
-          related_id: planId
-        });
-
-        // Send notification to all linked users on this patient
-        const { sendNotification } = await import('@/lib/notifications');
-        await sendNotification({
-          eventType: 'new_remark',
-          patientId: patient.id,
-          placeholders: {
-            patient_name: patient.patient_name,
-            plan_name: plan?.plan_name || '',
-            remark_text: text.substring(0, 100),
-            user_name: displayName,
-          },
-          link: `/patient/${patient.id}`,
-        });
-      }
-    }
+    const displayName = profiles[user.id] || user.email || 'You';
+    const plan = plans.find((p) => p.id === planId);
+    const phase = plan ? phases.find((ph) => ph.id === plan.phase_id) : null;
+    const { data, error } = await addPlanRemark({
+      planId,
+      userId: user.id,
+      userName: displayName,
+      text,
+      context: patient
+        ? {
+            patientId: patient.id,
+            patientName: patient.patient_name,
+            planName: plan?.plan_name || '',
+            phaseName: phase?.phase_name ?? null,
+          }
+        : undefined,
+    });
+    if (error || !data) { toast.error(error?.message || 'Failed to add remark'); return; }
+    setRemarks((prev) => [{ ...data, display_name: displayName }, ...prev]);
+    setNewRemarkText((prev) => ({ ...prev, [planId]: '' }));
   };
 
   // Activate phase from URL hash (e.g. #phase-<id>) for cross-module deep links

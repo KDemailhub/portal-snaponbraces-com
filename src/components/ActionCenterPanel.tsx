@@ -23,6 +23,7 @@ import { CheckCircle2, XCircle, MessageSquare, ExternalLink, Loader2, Inbox as I
 import { cn } from '@/lib/utils';
 import RelationalChip from '@/components/RelationalChip';
 import type { EntityType as ChipEntityType } from '@/hooks/useRelationalNav';
+import { addPlanRemark } from '@/services/patients';
 
 const ENTITY_CHIP_MAP: Record<string, ChipEntityType> = {
   treatment_plan: 'plan',
@@ -133,11 +134,15 @@ export default function ActionCenterPanel() {
     setBusyId(commentItem.id);
     try {
       if (commentItem.entityType === 'treatment_plan') {
-        await supabase.from('plan_remarks').insert({
-          plan_id: commentItem.entityId,
-          user_id: user.id,
-          remark_text: commentText.trim(),
+        // Shared service: remark + chat copy + notification, exactly as on the
+        // project page. A direct insert here left the conversation incomplete.
+        const { error: remarkError } = await addPlanRemark({
+          planId: commentItem.entityId,
+          userId: user.id,
+          userName: user.email || '',
+          text: commentText.trim(),
         });
+        if (remarkError) throw new Error(remarkError.message);
       } else {
         await supabase.from('communications').insert({
           sender_id: user.id,

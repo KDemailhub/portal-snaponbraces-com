@@ -45,6 +45,90 @@ export const insertPlanRemark = (payload: { plan_id: string; user_id: string; re
   supabase.from('plan_remarks').insert(payload).select().single();
 
 /**
+ * The ONE way to add a plan remark.
+ *
+ * A remark is written twice on purpose: once on the plan card
+ * (`plan_remarks`) and once into the chat hub (`communications`), so both
+ * places show the same conversation. Three screens used to add remarks and
+ * only the project page wrote the chat copy, so the same text behaved
+ * differently depending on where it was typed. Every caller goes through
+ * here now: remark, chat copy, and the notification to everyone linked to
+ * the project.
+ *
+ * Context (phase/plan/project) is resolved here when the caller does not
+ * already have it, so a lean surface like the dashboard is not required to
+ * load the whole project to add a remark.
+ */
+export const addPlanRemark = async (input: {
+  planId: string;
+  userId: string;
+  userName: string;
+  text: string;
+  /** Optional pre-loaded context; resolved from the database when absent. */
+  context?: { patientId: string; patientName: string; planName: string; phaseName?: string | null };
+}): Promise<{
+  data: Tables['plan_remarks']['Row'] | null;
+  error: { message: string } | null;
+  chatCopyCreated: boolean;
+}> => {
+  const text = input.text.trim();
+  if (!text) return { data: null, error: { message: 'Write something first.' }, chatCopyCreated: false };
+
+  const { data, error } = await insertPlanRemark({
+    plan_id: input.planId,
+    user_id: input.userId,
+    remark_text: text,
+  });
+  if (error || !data) return { data: null, error: error ?? { message: 'Could not add the remark.' }, chatCopyCreated: false };
+
+  let ctx = input.context ?? null;
+  if (!ctx) {
+    const { data: plan } = await supabase
+      .from('treatment_plans')
+      .select('plan_name, phases(phase_name, patient_id, patients(patient_name))')
+      .eq('id', input.planId)
+      .maybeSingle();
+    const phase = (plan as any)?.phases;
+    if (phase?.patient_id) {
+      ctx = {
+        patientId: phase.patient_id,
+        patientName: phase.patients?.patient_name ?? '',
+        planName: (plan as any)?.plan_name ?? '',
+        phaseName: phase.phase_name ?? null,
+      };
+    }
+  }
+
+  // No resolvable project means no chat hub to mirror into; the remark still stands.
+  if (!ctx) return { data, error: null, chatCopyCreated: false };
+
+  const contextLabel = ctx.phaseName ? `[${ctx.phaseName} → ${ctx.planName}] ` : `[Plan Remark] `;
+  const { error: chatError } = await insertCommunication({
+    case_id: ctx.patientId,
+    sender_id: input.userId,
+    content: `${contextLabel}${text}`,
+    type: 'external',
+    related_type: 'plan',
+    related_id: input.planId,
+  });
+
+  const { sendNotification } = await import('@/lib/notifications');
+  await sendNotification({
+    eventType: 'new_remark',
+    patientId: ctx.patientId,
+    placeholders: {
+      patient_name: ctx.patientName,
+      plan_name: ctx.planName,
+      remark_text: text.substring(0, 100),
+      user_name: input.userName,
+    },
+    link: `/patient/${ctx.patientId}`,
+  });
+
+  return { data, error: null, chatCopyCreated: !chatError };
+};
+
+/**
  * Delete one remark AND the chat copy it was mirrored into.
  *
  * `addRemark` writes the same text twice: once into `plan_remarks` (the plan

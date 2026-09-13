@@ -20,6 +20,7 @@ import StatusMarker from '@/components/StatusMarker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { formatProjectDate } from '@/lib/format';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
+import { addPlanRemark } from '@/services/patients';
 
 interface PatientRow {
   id: string;
@@ -138,31 +139,33 @@ export default function UserDashboard() {
     setLoading(false);
   };
 
+  /**
+   * Same path as the project page: the shared service writes the remark, its
+   * chat copy and the notification, so a remark added here is not invisible in
+   * the conversation.
+   */
   const addRemark = async (planId: string) => {
     const text = newRemarkText[planId]?.trim();
     if (!text || !user) return;
-    const { error } = await supabase.from('plan_remarks').insert({ plan_id: planId, user_id: user.id, remark_text: text });
-    if (error) { toast.error('Failed to add remark'); return; }
+    const plan = plans.find(p => p.id === planId);
+    const { error } = await addPlanRemark({
+      planId,
+      userId: user.id,
+      userName: user.email || '',
+      text,
+      context: plan?.patient_id
+        ? {
+            patientId: plan.patient_id,
+            patientName: plan.patient_name || '',
+            planName: plan.plan_name || '',
+            phaseName: plan.phase_name || null,
+          }
+        : undefined,
+    });
+    if (error) { toast.error(error.message || 'Failed to add remark'); return; }
     toast.success('Remark added');
     setNewRemarkText(prev => ({ ...prev, [planId]: '' }));
     setPlans(prev => prev.map(p => p.id === planId ? { ...p, remarks_count: (p.remarks_count || 0) + 1 } : p));
-
-    // Send notification to linked users
-    const plan = plans.find(p => p.id === planId);
-    if (plan) {
-      const { sendNotification } = await import('@/lib/notifications');
-      await sendNotification({
-        eventType: 'new_remark',
-        patientId: plan.patient_id,
-        placeholders: {
-          patient_name: plan.patient_name || '',
-          plan_name: plan.plan_name || '',
-          remark_text: text.substring(0, 100),
-          user_name: user.email || '',
-        },
-        link: `/patient/${plan.patient_id}`,
-      });
-    }
   };
 
   const handleStatusChange = (planId: string, newStatus: string) => {
