@@ -46,10 +46,12 @@ export default function EstimatesList() {
   const [stage, setStage] = useState<string>('all');
   const [pendingDelete, setPendingDelete] = useState<EstimateRow | null>(null);
   const savedViews = useSavedViews<{ q: string; stage: string }>('estimates');
+  const [readError, setReadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setRows(await listEstimates()); }
-    catch (e: any) { toast.error(e.message); }
+    // Money list: a failed read must not read as "No estimates yet".
+    try { setRows(await listEstimates()); setReadError(null); }
+    catch (e: any) { setReadError(readErrorMessage(e)); }
     finally { setLoading(false); }
   }, []);
 
@@ -133,6 +135,8 @@ export default function EstimatesList() {
 
         {loading ? (
           <div className="py-16 flex justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>
+        ) : readError ? (
+          <ReadFailure what="estimates" detail={readError} onRetry={() => { setLoading(true); load(); }} />
         ) : filtered.length === 0 ? (
           <Card className="p-10 text-center text-sm text-muted-foreground">No estimates yet.</Card>
         ) : (
