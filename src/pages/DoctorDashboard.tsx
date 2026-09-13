@@ -13,6 +13,8 @@ import { formatDateTime } from '@/lib/utils';
 import { sendNotification } from '@/lib/notifications';
 import { Clock, UserCheck, PlayCircle, Calendar, Syringe, ClipboardList, AlertCircle, Search } from 'lucide-react';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 
 interface Appointment {
   id: string;
