@@ -181,8 +181,8 @@ export default function CommandPalette() {
     if (isAdmin || isProduction || isCoordinator) {
       items.push({ id: 'new-job', label: 'New Production Job', path: '/production/new', icon: <PlusCircle className="w-4 h-4" /> });
     }
-    return items;
-  }, [isAdmin, isAccounts, isProduction, isCoordinator]);
+    return items.filter((i) => canOpenRoute(role, i.path));
+  }, [role, isAdmin, isAccounts, isProduction, isCoordinator]);
 
   const filteredPatients = useMemo(() => {
     if (!query.trim()) return patients.slice(0, 8);
