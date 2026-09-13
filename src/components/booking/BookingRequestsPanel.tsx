@@ -19,6 +19,8 @@ import { Check, X, Loader2, CalendarClock, User as UserIcon } from 'lucide-react
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { bookingRequestDecide } from '@/lib/booking-request-decide.functions';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 
 interface RequestRow {
   id: string;
@@ -124,6 +126,9 @@ export default function BookingRequestsPanel({ onChange }: { onChange?: () => vo
         </CardContent>
       </Card>
     );
+  }
+  if (readError) {
+    return <ReadFailure what="pending booking requests" detail={readError} onRetry={() => load()} />;
   }
   if (rows.length === 0) return null;
 
