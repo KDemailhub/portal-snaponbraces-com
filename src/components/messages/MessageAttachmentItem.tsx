@@ -1,0 +1,68 @@
+/**
+ * One attachment inside a message thread.
+ *
+ * Rules this component exists to enforce:
+ *  - it never throws on a malformed or legacy attachment row
+ *  - a file it cannot resolve is shown as "unavailable", and the message text
+ *    around it keeps rendering
+ */
+import { FileText, ExternalLink, AlertCircle } from 'lucide-react';
+import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { NormalisedAttachment, attachmentKind } from '@/lib/message-attachment-view';
+import type { PreviewFile } from '@/components/FilePreviewModal';
+
+interface Props {
+  attachment: NormalisedAttachment;
+  onPreview: (file: PreviewFile) => void;
+}
+
+export default function MessageAttachmentItem({ attachment, onPreview }: Props) {
+  // Only sign when we have a path; a stored URL is used as-is.
+  const signed = useAssetUrl(attachment.url ? null : attachment.path);
+  const url = attachment.url ?? signed;
+  const kind = attachmentKind(attachment.type);
+
+  if (attachment.unavailable) {
+    return (
+      <div className="mt-1 flex items-center gap-1.5 px-2 py-1 rounded bg-background/50 border border-border/50 text-xs max-w-[220px]">
+        <AlertCircle className="w-3 h-3 shrink-0 text-muted-foreground" />
+        <span className="truncate" title={attachment.name}>{attachment.name}</span>
+        <span className="text-[10px] text-muted-foreground shrink-0">unavailable</span>
+      </div>
+    );
+  }
+
+  if (!url) {
+    return (
+      <div className="mt-1 text-xs opacity-70 truncate max-w-[220px]" title={attachment.name}>
+        {attachment.name} — loading…
+      </div>
+    );
+  }
+
+  const open = () => onPreview({ name: attachment.name, url, type: attachment.type, size: attachment.size });
+
+  return (
+    <div className="mt-1">
+      {kind === 'image' ? (
+        <img
+          src={url}
+          alt={attachment.name}
+          className="max-w-[200px] max-h-[150px] rounded object-cover cursor-pointer hover:opacity-80 transition-opacity"
+          onClick={open}
+        />
+      ) : kind === 'video' ? (
+        <video src={url} controls className="max-w-[250px] max-h-[150px] rounded cursor-pointer" onClick={open} />
+      ) : (
+        <button
+          onClick={open}
+          className="flex items-center gap-1.5 px-2 py-1 rounded bg-background/50 hover:bg-background text-xs border border-border/50 max-w-[220px]"
+        >
+          <FileText className="w-3 h-3 shrink-0" />
+          <span className="truncate">{attachment.name}</span>
+          <ExternalLink className="w-3 h-3 shrink-0" />
+        </button>
+      )}
+    </div>
+  );
+}
