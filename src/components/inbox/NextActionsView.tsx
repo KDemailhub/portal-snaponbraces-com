@@ -49,6 +49,7 @@ function fmtDue(due_at: string | null) {
 
 export default function NextActionsView() {
   const navigate = useNavigate();
+  const { openLink } = useOpenLink();
   const { data, isLoading, isError, refetch } = useInbox(100);
   const [filter, setFilter] = useState<'all' | InboxSource>('all');
 

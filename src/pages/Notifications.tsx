@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useNavigate } from '@/lib/router-compat';
 import { RelationalChip } from '@/components/RelationalChip';
 import type { EntityType } from '@/hooks/useRelationalNav';
+import { useOpenLink } from '@/hooks/useOpenLink';
 
 function deriveEntity(link: string | null): { type: EntityType; id: string } | null {
   if (!link) return null;
@@ -48,6 +49,7 @@ const typeIcon = (title: string) => {
 
 export default function Notifications() {
   const navigate = useNavigate();
+  const { openLink } = useOpenLink();
   const { user } = useAuth();
   const { can, loading: permissionsLoading } = usePermissions();
   const { notifications, loading, markRead, markAllRead: markAllReadCtx } = useNotifications();
