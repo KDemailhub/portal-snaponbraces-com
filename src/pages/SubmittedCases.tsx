@@ -148,7 +148,7 @@ export default function SubmittedCases() {
       )
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, isAdmin, scopeLoading, canAccessPatient]);
+  }, [user, isAdmin, scopeLoading, canAccessPatient, reloadKey]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
