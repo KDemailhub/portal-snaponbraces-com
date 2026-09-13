@@ -46,6 +46,7 @@ export default function BookingRequestsPanel({ onChange }: { onChange?: () => vo
   const [patientId, setPatientId] = useState('');
   const [patientSearch, setPatientSearch] = useState('');
   const [patients, setPatients] = useState<Patient[]>([]);
+  const [readError, setReadError] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -55,7 +56,9 @@ export default function BookingRequestsPanel({ onChange }: { onChange?: () => vo
       .eq('status', 'pending')
       .order('requested_start', { ascending: true })
       .limit(100);
-    if (!error) setRows((data as any) || []);
+    // A dropped read here reads as "no pending requests" — the opposite of the truth.
+    if (error) setReadError(readErrorMessage(error));
+    else { setReadError(null); setRows((data as any) || []); }
     setLoading(false);
   };
 
