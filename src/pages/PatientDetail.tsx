@@ -38,6 +38,7 @@ import {
   deleteTask,
   insertAppointment,
   updateAppointmentStatus,
+  deletePlanRemark,
 } from '@/services/patients';
 import { SignedImage, SignedLink } from '@/components/SignedImage';
 import { SignedVideo, SignedAudio } from '@/components/SignedVideo';
