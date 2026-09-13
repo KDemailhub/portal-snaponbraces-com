@@ -14,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useInbox, type InboxItem, type InboxSource } from '@/hooks/useInbox';
 import { formatProjectDateTime } from '@/lib/format';
 import RelationalChip from '@/components/RelationalChip';
+import { useOpenLink } from '@/hooks/useOpenLink';
 
 const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; tint: string }> = {
   journey_step:               { label: 'Journey',     icon: CheckCircle2,  tint: 'text-primary' },
@@ -48,6 +49,7 @@ function fmtDue(due_at: string | null) {
 
 export default function NextActionsView() {
   const navigate = useNavigate();
+  const { openLink } = useOpenLink();
   const { data, isLoading, isError, refetch } = useInbox(100);
   const [filter, setFilter] = useState<'all' | InboxSource>('all');
 
@@ -117,10 +119,10 @@ export default function NextActionsView() {
               <Card
                 key={`${item.source}-${item.ref_id}`}
                 className={`border-l-4 ${SEVERITY_TINT[item.severity] ?? DEFAULT_SEVERITY} hover:shadow-xs transition cursor-pointer`}
-                onClick={() => navigate(item.link)}
+                onClick={() => openLink(item.link)}
                 role="button"
                 tabIndex={0}
-                onKeyDown={(e) => { if (e.key === 'Enter') navigate(item.link); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') openLink(item.link); }}
               >
                 <CardContent className="p-3 md:p-4 flex items-start gap-3">
                   <div className={`mt-0.5 ${meta.tint}`}>

@@ -8,10 +8,13 @@ import { Button } from '@/components/ui/button';
 import { Inbox as InboxIcon, ArrowRight } from 'lucide-react';
 import { useInbox } from '@/hooks/useInbox';
 import { formatDate } from '@/lib/utils';
+import { useOpenLink } from '@/hooks/useOpenLink';
 
 export default function InboxPreview({ limit = 5 }: { limit?: number }) {
   const { data: items = [], isLoading } = useInbox(20);
   const top = items.slice(0, limit);
+  // A row this role cannot open stays visible but does not link into a refusal.
+  const { openLink, canOpen } = useOpenLink();
   return (
     <Card>
       <CardHeader className="pb-2 flex-row items-center justify-between">
@@ -32,7 +35,11 @@ export default function InboxPreview({ limit = 5 }: { limit?: number }) {
           <ul className="divide-y">
             {top.map((it) => (
               <li key={`${it.source}:${it.ref_id}`} className="py-2">
-                <Link to={it.link} className="block hover:bg-accent/50 rounded px-2 -mx-2 py-1">
+                <button
+                  type="button"
+                  onClick={() => openLink(it.link)}
+                  className={`block w-full text-left rounded px-2 -mx-2 py-1 ${canOpen(it.link) ? 'hover:bg-accent/50' : 'cursor-default'}`}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-medium truncate">{it.title}</span>
                     <Badge
@@ -47,7 +54,7 @@ export default function InboxPreview({ limit = 5 }: { limit?: number }) {
                   </div>
                   {it.detail && <p className="text-[11px] text-muted-foreground truncate">{it.detail}</p>}
                   {it.due_at && <p className="text-[10px] text-muted-foreground">Due {formatDate(it.due_at)}</p>}
-                </Link>
+                </button>
               </li>
             ))}
           </ul>

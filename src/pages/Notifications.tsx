@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useNavigate } from '@/lib/router-compat';
 import { RelationalChip } from '@/components/RelationalChip';
 import type { EntityType } from '@/hooks/useRelationalNav';
+import { useOpenLink } from '@/hooks/useOpenLink';
 
 function deriveEntity(link: string | null): { type: EntityType; id: string } | null {
   if (!link) return null;
@@ -48,6 +49,7 @@ const typeIcon = (title: string) => {
 
 export default function Notifications() {
   const navigate = useNavigate();
+  const { openLink } = useOpenLink();
   const { user } = useAuth();
   const { can, loading: permissionsLoading } = usePermissions();
   const { notifications, loading, markRead, markAllRead: markAllReadCtx } = useNotifications();
@@ -59,7 +61,7 @@ export default function Notifications() {
   const markAllRead = async () => { await markAllReadCtx(); toast.success('All marked as read'); };
   const markAsRead = async (n: Notification) => {
     if (!n.is_read) await markRead(n.id);
-    if (n.link) navigate(n.link);
+    openLink(n.link);
   };
 
   // Tab filtering by link prefix + title keywords. Link prefix is the

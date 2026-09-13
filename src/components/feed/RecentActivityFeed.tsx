@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import RelationalChip from '@/components/RelationalChip';
 import { notificationLink } from '@/lib/notification-links';
+import { canOpenRoute } from '@/lib/route-access';
+import { useRole } from '@/hooks/useRole';
 
 interface Row {
   id: string;
@@ -114,6 +116,7 @@ const MODULE_FOR_ADMIN_PASS_THROUGH: PermModule[] = ['clinical','invoicing','fin
 
 export default function RecentActivityFeed({ limit = 10 }: { limit?: number }) {
   const { can, loading: permLoading } = usePermissions();
+  const { role } = useRole();
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -165,12 +168,15 @@ export default function RecentActivityFeed({ limit = 10 }: { limit?: number }) {
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1.5">
             {visible.map(({ row, m }) => {
               const Icon = m.icon;
+              // A row still shows, but it is not clickable when the target page
+              // would refuse this role — no more "No access to this section".
+              const openable = !!m.link && canOpenRoute(role, m.link);
               return (
                 <li key={row.id}>
                   <button
                     type="button"
-                    onClick={() => m.link && navigate(m.link)}
-                    disabled={!m.link}
+                    onClick={() => openable && m.link && navigate(m.link)}
+                    disabled={!openable}
                     className="w-full flex items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted/60 transition-colors disabled:opacity-60 disabled:cursor-default"
                     title={formatDateTime(row.occurred_at)}
                   >

@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatDistanceToNow } from 'date-fns';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useNavCounts } from '@/hooks/useNavCounts';
+import { useOpenLink } from '@/hooks/useOpenLink';
 
 const typeIcon = (title: string) => {
   const t = title.toLowerCase();
@@ -25,11 +26,12 @@ export default function NotificationBell() {
   const { notifications, markRead, markAllRead } = useNotifications();
   // Single source of truth for badge counts (kept in sync with Sidebar / BottomNav).
   const { notificationsUnread: unreadCount } = useNavCounts();
+  const { openLink } = useOpenLink();
   const top = notifications.slice(0, 15);
 
   const handleClick = (id: string, link: string | null) => {
     markRead(id);
-    if (link) navigate(link);
+    openLink(link);
   };
 
   return (
