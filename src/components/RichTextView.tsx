@@ -9,10 +9,26 @@ interface Props {
 }
 
 /** Render sanitised rich-text HTML produced by RichTextEditor. */
+/**
+ * Turn bare URLs in already-escaped plain text into anchors. Messages are often
+ * stored as plain text carrying a setup/journey link; without this the link
+ * shows as text a clinician cannot click.
+ */
+function linkifyEscaped(escaped: string): string {
+  return escaped.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+    const trimmed = url.replace(/[.,;:)\]]+$/, '');
+    const tail = url.slice(trimmed.length);
+    return `<a href="${trimmed}" target="_blank" rel="noopener noreferrer">${trimmed}</a>${tail}`;
+  });
+}
+
 export default function RichTextView({ html, className, plainFallback = true }: Props) {
   if (!html) return null;
   const looksLikeHtml = /<[a-z][\s\S]*>/i.test(html);
-  const safe = sanitizeHtml(looksLikeHtml ? html : plainFallback ? `<p>${html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>')}</p>` : html);
+  const escaped = html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
+  const safe = sanitizeHtml(
+    looksLikeHtml ? html : plainFallback ? `<p>${linkifyEscaped(escaped)}</p>` : html,
+  );
   return (
     <div
       className={cn(
