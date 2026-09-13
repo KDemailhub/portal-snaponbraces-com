@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { checkUpload } from '@/lib/upload-limits';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -101,15 +102,17 @@ export default function BrandingCard() {
     try {
       const problem = checkUpload('branding', file);
       if (problem) throw new Error(problem);
+      // Read the bytes now — a picked image's reference can go stale on mobile.
+      const safe = await snapshotPickedFile(file);
       const ext = file.name.split('.').pop() || 'png';
       const path = `logo-${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('branding').upload(path, file, { upsert: true, contentType: file.type });
+      const { error: upErr } = await supabase.storage.from('branding').upload(path, safe, { upsert: true, contentType: safe.type });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from('branding').getPublicUrl(path);
       setB((prev) => ({ ...prev, logo_url: pub.publicUrl }));
       toast.success('Logo uploaded — remember to save');
     } catch (e: any) {
-      toast.error(e?.message || 'Upload failed');
+      toast.error(friendlyUploadError(e, file.name));
     }
     setUploading(false);
   };

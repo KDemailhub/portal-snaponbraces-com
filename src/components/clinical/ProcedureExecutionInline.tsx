@@ -20,6 +20,8 @@ import EditHistoryPopover from '../EditHistoryPopover';
 import RelationalChip from '@/components/RelationalChip';
 import { sendNotification } from '@/lib/notifications';
 import { logStateChange } from '@/lib/state-change';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 // ProcedureExecutionVoice was removed in favor of the unified Voice-to-Clinical
 // recorder at the top of the Clinical Workflow panel — one mic, three intents.
 
@@ -65,6 +67,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const planIdFromUrl = searchParams.get('planId') || searchParams.get('plan_id') || null;
   const [procedures, setProcedures] = useState<ProcedureRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
   const initialLoadDone = useRef(false);
   const [completionNotes, setCompletionNotes] = useState<Record<string, string>>({});
 
@@ -141,6 +144,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     if (!patientId) return;
     const reqId = ++requestIdRef.current;
     if (!initialLoadDone.current) setLoading(true);
+    setReadError(null);
     try {
       const { data, error } = await supabase.from('procedure_records')
         .select('*')
@@ -182,7 +186,10 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     } catch (err) {
       console.error('loadProcedures failed', err);
       if (reqId === requestIdRef.current) {
+        // "No procedures yet" and "we could not read them" are opposite facts on
+        // a clinical screen — never render the failure as the empty state.
         setProcedures([]);
+        setReadError(readErrorMessage(err));
         setLoading(false);
         initialLoadDone.current = true;
       }
@@ -456,6 +463,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading procedures...</p>
+        ) : readError ? (
+          <ReadFailure what="procedures" detail={readError} onRetry={() => { setLoading(true); loadProcedures(); }} />
         ) : procedures.length === 0 ? (
           <div className="text-xs text-muted-foreground text-center py-4 space-y-2">
             <p>No procedures yet.</p>

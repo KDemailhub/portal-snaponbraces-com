@@ -36,6 +36,7 @@ import { useUserScope } from '@/hooks/useUserScope';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import type { WidgetProps } from '@/lib/intent-registry';
 import AlignerOverdueBadge from '@/components/aligner/AlignerOverdueBadge';
 import PhotoLink from '@/components/aligner/PhotoLink';
@@ -707,7 +708,15 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                               <Label className="text-xs">Attach photo / scan (optional)</Label>
                               <div className="flex items-center gap-2">
                                 <Input type="file" accept="image/*,.stl,.pdf"
-                                  onChange={(ev) => { setActionFile(ev.target.files?.[0] ?? null); ev.target.value = ''; }} />
+                                  onChange={async (ev) => {
+                                    const picked = ev.target.files?.[0] ?? null;
+                                    ev.target.value = '';
+                                    if (!picked) { setActionFile(null); return; }
+                                    // The upload happens when the action is
+                                    // saved, so copy the bytes at pick time.
+                                    try { setActionFile(await snapshotPickedFile(picked)); }
+                                    catch (err) { setActionFile(null); toast.error(friendlyUploadError(err, picked.name)); }
+                                  }} />
                                 {actionFile && (
                                   <button type="button" onClick={() => setActionFile(null)}
                                     className="text-muted-foreground hover:text-foreground" aria-label="Remove file">

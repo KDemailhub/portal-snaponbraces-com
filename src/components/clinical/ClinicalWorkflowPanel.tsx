@@ -19,6 +19,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
+import { ReadFailureChip } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 
 interface ClinicalWorkflowPanelProps {
   patientId: string;
@@ -37,6 +39,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [procedures, setProcedures] = useState<any[]>([]);
   const [consentsCount, setConsentsCount] = useState<{ draft: number; signed: number }>({ draft: 0, signed: 0 });
   const [notesCount, setNotesCount] = useState(0);
+  const [countsError, setCountsError] = useState<string | null>(null);
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [findingsReloadSignal, setFindingsReloadSignal] = useState(0);
@@ -60,6 +63,9 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         .eq('patient_id', patientId).eq('is_deleted', false),
     ]);
     if (reqId !== patientReqRef.current) return;
+    const failure = firstReadError(procRes, consentRes, notesRes);
+    setCountsError(failure);
+    if (failure) return;
     const consents = consentRes.data || [];
     startTransition(() => {
       setProcedures(procRes.data ?? []);
@@ -117,6 +123,12 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const ClinicalSummary = () => (
     <Card className="bg-muted/30">
       <CardContent className="py-3 px-4">
+        {countsError && (
+          // Zeros here would read as "nothing recorded for this patient".
+          <div className="mb-2 flex justify-center">
+            <ReadFailureChip what="Clinical counts" detail={countsError} onRetry={() => loadCounts()} />
+          </div>
+        )}
         <div className="grid grid-cols-4 sm:grid-cols-7 gap-3 text-center">
           <div>
             <p className="text-lg font-bold">{findingsCount}</p>

@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { checkUpload } from '@/lib/upload-limits';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { Link } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -233,8 +234,11 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
       if (problem) { toast.error(problem); continue; }
       const ext = f.name.split('.').pop() || 'jpg';
       const key = `products/${productId ?? 'new'}/${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase.storage.from('product-images').upload(key, f, { cacheControl: '3600', upsert: false });
-      if (error) { toast.error(error.message); continue; }
+      let safe: File;
+      try { safe = await snapshotPickedFile(f); }
+      catch (e) { toast.error(friendlyUploadError(e, f.name)); continue; }
+      const { error } = await supabase.storage.from('product-images').upload(key, safe, { cacheControl: '3600', upsert: false });
+      if (error) { toast.error(friendlyUploadError(error, f.name)); continue; }
       const { data } = supabase.storage.from('product-images').getPublicUrl(key);
       urls.push(data.publicUrl);
     }

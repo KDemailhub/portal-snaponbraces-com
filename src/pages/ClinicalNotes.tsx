@@ -23,6 +23,8 @@ import { Printer, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { format, parseISO } from 'date-fns';
 import { useFocusTarget } from '@/hooks/useFocusTarget';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 
 interface Finding { id: string; created_at: string; tooth_numbers: string[] | null; severity: string | null; icd10_codes: string[] | null; finding_description: string | null; }
 interface PlanOpt  { id: string; created_at: string; option_name: string; status: string; total_estimate: number | null; procedures: any; }
@@ -41,12 +43,15 @@ export default function ClinicalNotes() {
   const [procs, setProcs] = useState<ProcRec[]>([]);
   const [legacyNotes, setLegacyNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!patientId) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setReadError(null);
       const [pt, mh, dh, fnd, pln, prc, nts] = await Promise.all([
         supabase.from('patients').select('patient_name').eq('id', patientId).maybeSingle(),
         supabase.from('medical_history').select('*').eq('patient_id', patientId).maybeSingle(),
@@ -57,6 +62,10 @@ export default function ClinicalNotes() {
         supabase.from('clinical_notes').select('id, created_at, note_type, subjective, objective, assessment, plan_text').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
       if (cancelled) return;
+      // A refused or failed read must never compose into an empty SOAP view —
+      // a clinician would read "nothing recorded" where records exist.
+      const failure = firstReadError(pt, mh, dh, fnd, pln, prc, nts);
+      if (failure) { setReadError(failure); setLoading(false); return; }
       setPatientName(pt.data?.patient_name || '');
       setHistory({ medical: mh.data, dental: dh.data });
       setFindings((fnd.data || []) as any);
@@ -66,7 +75,7 @@ export default function ClinicalNotes() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [patientId]);
+  }, [patientId, reloadKey]);
 
   // Group all four sources by yyyy-mm-dd into encounters.
   const encounters = useMemo(() => {
@@ -97,6 +106,8 @@ export default function ClinicalNotes() {
 
       {loading ? (
         <p className="text-xs text-muted-foreground animate-pulse">Composing SOAP view…</p>
+      ) : readError ? (
+        <ReadFailure what="this clinical record" detail={readError} onRetry={() => setReloadKey(k => k + 1)} />
       ) : (
         <div className="space-y-4">
           {/* Static S block (history) */}

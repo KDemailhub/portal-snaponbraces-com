@@ -3,6 +3,8 @@ import { formatDate } from '@/lib/utils';
 import { formatMoney, formatBase } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -54,20 +56,26 @@ export default function ReceiptsList() {
   const [search, setSearch] = useState('');
   const [filterMethod, setFilterMethod] = useState('all');
   const savedViews = useSavedViews<{ search: string; filterMethod: string }>('receipts');
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     const fetch = async () => {
-      const { data: recs } = await capped<any>(
+      setReadError(null);
+      const { data: recs, error: recsError } = await capped<any>(
         supabase.from('receipts').select('*').eq('is_deleted', false).order('payment_date', { ascending: false }),
         200,
         'ReceiptsList.receipts'
       );
-      if (!recs) { setLoading(false); return; }
+      // Money screen: a refused read must never render as "no receipts".
+      if (recsError) { setReadError(readErrorMessage(recsError)); setLoading(false); return; }
+      if (!recs) { setReadError('read failed'); setLoading(false); return; }
 
       // Get invoice details for each receipt
       const invoiceIds = [...new Set(recs.map(r => r.invoice_id))];
-      const { data: invoices } = await supabase.from('invoices').select('id, invoice_number, patient_name, user_id, patient_id, secondary_user_ids').eq('is_deleted', false).in('id', invoiceIds);
+      const { data: invoices, error: invError } = await supabase.from('invoices').select('id, invoice_number, patient_name, user_id, patient_id, secondary_user_ids').eq('is_deleted', false).in('id', invoiceIds);
+      if (invError) { setReadError(readErrorMessage(invError)); setLoading(false); return; }
       const invoiceMap = new Map((invoices || []).map(i => [i.id, i]));
 
       let rows: ReceiptRow[] = recs.map(r => {
@@ -105,7 +113,7 @@ export default function ReceiptsList() {
       setLoading(false);
     };
     fetch();
-  }, [user, effectiveUserId, isAdmin, canAccessPatient]);
+  }, [user, effectiveUserId, isAdmin, canAccessPatient, reloadKey]);
 
   const filtered = receipts.filter(r => {
     const q = search.trim().toLowerCase();
@@ -173,7 +181,9 @@ export default function ReceiptsList() {
           ]} />
         </div>
 
-        {loading ? <ListSkeleton /> : filtered.length === 0 ? (
+        {loading ? <ListSkeleton /> : readError ? (
+          <ReadFailure what="receipts" detail={readError} onRetry={() => { setLoading(true); setReloadKey(k => k + 1); }} />
+        ) : filtered.length === 0 ? (
           <EmptyState icon={Receipt} title="No receipts found" description="Receipts appear here once payments are recorded." />
         ) : (
           <div className="space-y-2">
