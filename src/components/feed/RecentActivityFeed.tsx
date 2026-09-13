@@ -165,12 +165,15 @@ export default function RecentActivityFeed({ limit = 10 }: { limit?: number }) {
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1.5">
             {visible.map(({ row, m }) => {
               const Icon = m.icon;
+              // A row still shows, but it is not clickable when the target page
+              // would refuse this role — no more "No access to this section".
+              const openable = !!m.link && canOpenRoute(role, m.link);
               return (
                 <li key={row.id}>
                   <button
                     type="button"
-                    onClick={() => m.link && navigate(m.link)}
-                    disabled={!m.link}
+                    onClick={() => openable && m.link && navigate(m.link)}
+                    disabled={!openable}
                     className="w-full flex items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted/60 transition-colors disabled:opacity-60 disabled:cursor-default"
                     title={formatDateTime(row.occurred_at)}
                   >
