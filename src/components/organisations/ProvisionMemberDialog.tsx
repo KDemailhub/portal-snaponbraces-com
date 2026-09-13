@@ -42,8 +42,13 @@ import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
+import RolePermissionSummary from '@/components/RolePermissionSummary';
+import {
+  PROVISIONABLE_ROLE_KEYS,
+  RECORD_KIND_ROLE_EXPLANATION,
+  roleDefinition,
+} from '@/lib/role-vocabulary';
 
-const GLOBAL_ROLES = ['user', 'clinic', 'lab', 'doctor', 'coordinator', 'production', 'dispatch', 'designer', 'accounts', 'sales', 'customer_agent', 'admin'];
 const ORG_ROLES = ['viewer', 'member', 'admin', 'owner'] as const;
 const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor', 'vendor'] as const;
 const ORG_ROLE_RANK: Record<string, number> = { viewer: 1, member: 2, admin: 3, owner: 4 };
@@ -283,14 +288,15 @@ export function ProvisionMemberDialog({
                 <SearchableSelect
                   value={globalRole}
                   onValueChange={setGlobalRole}
-                  options={GLOBAL_ROLES.map((r) => ({
+                  options={PROVISIONABLE_ROLE_KEYS.map((r) => ({
                     value: r,
-                    label: r,
-                    hint: !isAdmin && r === 'admin' ? 'needs approval' : undefined,
+                     label: roleDefinition(r)?.label ?? r,
+                     hint: !isAdmin && r === 'admin' ? 'needs approval' : roleDefinition(r)?.description,
                   }))}
                   placeholder="Pick a role"
                   aria-label="Global role"
                 />
+                <RolePermissionSummary role={globalRole} />
               </div>
               <div className="grid gap-1.5">
                 <Label>Organisation role</Label>
@@ -322,6 +328,7 @@ export function ProvisionMemberDialog({
           {/* 3 — Record */}
           <div className="grid gap-3">
             <div className="text-xs font-semibold uppercase text-muted-foreground">3 · Record they work under</div>
+            <p className="text-xs text-muted-foreground">{RECORD_KIND_ROLE_EXPLANATION}</p>
             {locked ? (
               <div className="flex items-center gap-2 rounded-md border bg-muted/40 p-2.5 text-sm">
                 <span className="truncate">{presetEntity!.name}</span>

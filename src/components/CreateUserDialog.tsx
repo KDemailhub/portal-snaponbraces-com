@@ -17,6 +17,8 @@ import { createUser } from '@/lib/create-user.functions';
 import { toast } from 'sonner';
 import { UserPlus, X, Plus, Star } from 'lucide-react';
 import type { AppRole } from '@/hooks/useRole';
+import RolePermissionSummary from '@/components/RolePermissionSummary';
+import { RECORD_KIND_ROLE_EXPLANATION, ROLE_GROUPS } from '@/lib/role-vocabulary';
 
 interface Assignment {
   type: 'patient' | 'clinic' | 'doctor' | 'lab' | 'company';
@@ -32,37 +34,6 @@ interface CreateUserDialogProps {
   patients: { id: string; patient_name: string }[];
   onCreated?: () => void;
 }
-
-const ROLE_GROUPS: { label: string; roles: { value: AppRole; label: string; desc: string }[] }[] = [
-  {
-    label: 'External',
-    roles: [
-      { value: 'user', label: 'User', desc: 'General external user' },
-      { value: 'lab', label: 'Lab', desc: 'Partner lab access' },
-      { value: 'clinic', label: 'Clinic', desc: 'Clinic staff access' },
-      { value: 'doctor', label: 'Doctor / Dentist', desc: 'Treating doctor/dentist' },
-    ],
-  },
-  {
-    label: 'Internal Staff',
-    roles: [
-      { value: 'coordinator', label: 'Coordinator', desc: 'Full operational access' },
-      { value: 'receptionist', label: 'Receptionist', desc: 'Appointments & front desk' },
-      { value: 'customer_agent', label: 'Customer Agent', desc: 'Case & client management' },
-      { value: 'accounts', label: 'Accounts', desc: 'Billing & finance' },
-      { value: 'sales', label: 'Sales', desc: 'CRM & invoices (read)' },
-      { value: 'production', label: 'Production', desc: 'Manufacturing stages' },
-      { value: 'dispatch', label: 'Dispatch', desc: 'Shipping & logistics' },
-      { value: 'designer', label: 'Designer', desc: 'Design & design approval' },
-    ],
-  },
-  {
-    label: 'Administration',
-    roles: [
-      { value: 'admin', label: 'Admin', desc: 'Full system access' },
-    ],
-  },
-];
 
 const ROLE_COLORS: Record<string, string> = {
   admin: 'bg-destructive/10 text-destructive',
@@ -80,7 +51,7 @@ const ROLE_COLORS: Record<string, string> = {
   user: 'bg-muted text-muted-foreground-foreground',
 };
 
-export { ROLE_GROUPS, ROLE_COLORS };
+export { ROLE_COLORS };
 
 export default function CreateUserDialog({ patients, onCreated }: CreateUserDialogProps) {
   const [open, setOpen] = useState(false);
@@ -244,7 +215,7 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
                       <SelectItem key={r.value} value={r.value}>
                         <div className="flex items-center gap-2">
                           <span>{r.label}</span>
-                          <span className="text-xs text-muted-foreground">— {r.desc}</span>
+                           <span className="text-xs text-muted-foreground">— {r.description}</span>
                         </div>
                       </SelectItem>
                     ))}
@@ -253,14 +224,13 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
               </SelectContent>
             </Select>
             <Badge className={`text-xs ${ROLE_COLORS[selectedRole] || ''}`}>{selectedRole}</Badge>
+            <RolePermissionSummary role={selectedRole} />
           </div>
 
           {/* Assignment section — shown for external roles + optionally for staff */}
           <div className="space-y-2">
             <Label>{isStaffRole ? 'Entity Assignments (optional)' : 'Assign Access *'}</Label>
-            {isStaffRole && (
-              <p className="text-xs text-muted-foreground">Staff get module access via role. Assignments further scope their data visibility.</p>
-            )}
+            <p className="text-xs text-muted-foreground">{RECORD_KIND_ROLE_EXPLANATION}</p>
             <div className="space-y-2">
               <div className="space-y-2">
                 <Label className="text-xs">Expiry Date (optional)</Label>
