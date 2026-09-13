@@ -26,7 +26,7 @@ export default function CommandPalette() {
   const [clinicalResults, setClinicalResults] = useState<SearchResult[]>([]);
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor } = useRole();
+  const { role, isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor } = useRole();
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
