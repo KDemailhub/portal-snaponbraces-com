@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1789313692948,
+      "tag": "0000_audit_device_stamp_from_request_header",
+      "breakpoints": true
+    }
+  ]
+}
