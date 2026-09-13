@@ -334,6 +334,8 @@ export default function SubmittedCases() {
 
         {loading ? (
           <ListSkeleton />
+        ) : readError ? (
+          <ReadFailure what="submitted cases" detail={readError} onRetry={() => { setLoading(true); setReloadKey(k => k + 1); }} />
         ) : filtered.length === 0 ? (
           <EmptyState icon={InboxIcon} title="No case requests found" description="Submitted cases will appear here." />
         ) : viewMode === 'list' ? (
