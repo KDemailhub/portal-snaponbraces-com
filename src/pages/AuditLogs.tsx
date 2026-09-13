@@ -186,6 +186,8 @@ export default function AuditLogs() {
 
             {loading ? (
               <p className="text-center py-10 text-muted-foreground">Loading...</p>
+            ) : readError ? (
+              <ReadFailure what="the history log" detail={readError} onRetry={() => { setLoading(true); setReloadKey(k => k + 1); }} />
             ) : (
               <Tabs value={activeTab} onValueChange={setActiveTab}>
                 <TabsList className="mb-4">
