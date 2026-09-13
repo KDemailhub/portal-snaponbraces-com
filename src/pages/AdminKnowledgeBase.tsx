@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { checkUpload } from '@/lib/upload-limits';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { kbIngest } from '@/lib/kb-ingest.functions';
@@ -98,10 +99,13 @@ export default function AdminKnowledgeBase() {
     try {
       const problem = checkUpload('assets', file);
       if (problem) throw new Error(problem);
+      // Copy the bytes before uploading; a stale pick otherwise surfaces as a
+      // storage-sounding "object can not be found here".
+      const safe = await snapshotPickedFile(file);
       // Upload to assets bucket under kb/ prefix
       const path = `kb/${Date.now()}-${file.name}`;
-      const { error: upErr } = await supabase.storage.from('assets').upload(path, file, {
-        contentType: file.type, upsert: false,
+      const { error: upErr } = await supabase.storage.from('assets').upload(path, safe, {
+        contentType: safe.type, upsert: false,
       });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from('assets').getPublicUrl(path);

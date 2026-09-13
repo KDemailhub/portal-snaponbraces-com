@@ -13,6 +13,8 @@ import { formatDateTime } from '@/lib/utils';
 import { sendNotification } from '@/lib/notifications';
 import { Clock, UserCheck, PlayCircle, Calendar, Syringe, ClipboardList, AlertCircle, Search } from 'lucide-react';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 
 interface Appointment {
   id: string;
@@ -54,6 +56,7 @@ export default function DoctorDashboard() {
   const [patientSearch, setPatientSearch] = useState('');
   const [searchResults, setSearchResults] = useState<{ id: string; patient_name: string }[]>([]);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
 
   const today = format(new Date(), 'yyyy-MM-dd');
@@ -104,6 +107,10 @@ export default function DoctorDashboard() {
         .eq('status', 'pending'),
     ]);
 
+    // An empty chair list and a failed read look identical to a doctor mid-clinic.
+    const failure = firstReadError(apptRes, ptsRes, procRes, consentsRes, tasksRes);
+    setReadError(failure);
+    if (failure) return;
     setAppointments(apptRes.data || []);
     const pMap: Record<string, string> = {};
     ptsRes.data?.forEach(p => { pMap[p.id] = p.patient_name; });
@@ -126,6 +133,9 @@ export default function DoctorDashboard() {
   return (
     <div className="space-y-6">
       <RoleDashboardOverview />
+      {readError && (
+        <ReadFailure what="today's schedule" detail={readError} onRetry={() => loadData()} />
+      )}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-2xl font-bold">Doctor Dashboard</h1>
         <div className="flex items-center gap-2">

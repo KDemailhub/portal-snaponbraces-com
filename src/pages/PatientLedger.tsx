@@ -27,6 +27,8 @@ import { ChevronRight, Search, ExternalLink, CheckCircle2, Minus } from 'lucide-
 import { useUserScope } from '@/hooks/useUserScope';
 import LedgerBoardToggle, { rememberKanbanView } from '@/components/kanban/LedgerBoardToggle';
 import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { firstReadError, readErrorMessage } from '@/lib/read-error';
 
 type ModuleKey =
   | 'findings' | 'plans' | 'execution' | 'aligners'
@@ -67,19 +69,25 @@ export default function PatientLedger() {
   const [counts, setCounts] = useState<CountMap>({});
   const [q, setQ] = useState('');
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (scopeLoading) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data: pts } = await supabase
+      setReadError(null);
+      const { data: pts, error: ptsError } = await supabase
         .from('patients')
         .select('id, patient_name, patient_id_label, doctor_name, clinic_name, lab_name, company_name, primary_user_id, secondary_user_id, user_id')
         .order('updated_at', { ascending: false })
         .limit(500);
-      const visible = ((pts as any[]) || []).filter((p: any) => canAccessPatient(p)) as PatientRow[];
       if (cancelled) return;
+      // A failed project read must not render as "no projects match" — this page
+      // is the money/clinical roll-up, where a wrong zero is the dangerous answer.
+      if (ptsError) { setReadError(readErrorMessage(ptsError)); setLoading(false); return; }
+      const visible = ((pts as any[]) || []).filter((p: any) => canAccessPatient(p)) as PatientRow[];
       setPatients(visible);
 
       const ids = visible.map(p => p.id);
@@ -108,6 +116,9 @@ export default function PatientLedger() {
         supabase.from('appointments').select('patient_id').in('patient_id', ids),
       ]);
 
+      const countFailure = firstReadError(findings, plans, execs, aligners, jobs, dispatches, invoices, appts);
+      if (countFailure) { if (!cancelled) { setReadError(countFailure); setLoading(false); } return; }
+
       const next: CountMap = {};
       tally(findings.data as any, 'findings', next);
       tally(plans.data as any, 'plans', next);
@@ -120,7 +131,7 @@ export default function PatientLedger() {
       if (!cancelled) { setCounts(next); setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [canAccessPatient, scopeLoading]);
+  }, [canAccessPatient, scopeLoading, reloadKey]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -172,6 +183,8 @@ export default function PatientLedger() {
 
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading projects…</p>
+        ) : readError ? (
+          <ReadFailure what="the project ledger" detail={readError} onRetry={() => setReloadKey(k => k + 1)} />
         ) : filtered.length === 0 ? (
           <Card className="p-8 text-center">
             <p className="text-sm text-muted-foreground">No projects match.</p>

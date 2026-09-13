@@ -1,5 +1,6 @@
 import PageHeader from '@/components/layout/PageHeader';
 import { bucketPolicy } from '@/lib/upload-limits';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 /**
  * Tools Library — admin upload form, list, edit, and access management.
  * Files go into private `tools` storage bucket; metadata in public.tools.
@@ -373,7 +374,16 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
       )}
       <div>
         <Label>Upload file {tool && '(leave empty to keep current)'}</Label>
-        <Input type="file" onChange={e => { setFormError(null); setFile(e.target.files?.[0] || null); e.target.value = ''; }} accept={ACCEPT_ATTR} />
+        <Input type="file" accept={ACCEPT_ATTR} onChange={async e => {
+          setFormError(null);
+          const picked = e.target.files?.[0] || null;
+          e.target.value = '';
+          if (!picked) { setFile(null); return; }
+          // Read the bytes at pick time — the upload happens on Save, and by
+          // then the browser may have released the file reference.
+          try { setFile(await snapshotPickedFile(picked)); }
+          catch (err) { setFile(null); setFormError(friendlyUploadError(err, picked.name)); }
+        }} />
         {file && (
           <p className="text-xs mt-1 flex items-center gap-1">
             <span className="font-medium truncate max-w-[60%]">{file.name}</span>

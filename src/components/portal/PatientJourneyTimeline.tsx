@@ -14,6 +14,8 @@ import { format, isToday, isThisWeek, parseISO } from 'date-fns';
 import {
   PATIENT_EVENT_TYPES, humanisePatientEvent, type PatientEventCopy,
 } from '@/lib/patient-event-allowlist';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 
 interface JourneyEvent {
   id: string;
@@ -53,13 +55,16 @@ export default function PatientJourneyTimeline({
 }) {
   const [events, setEvents] = useState<JourneyEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (patientIds.length === 0) { setLoading(false); return; }
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data } = await supabase
+      setReadError(null);
+      const { data, error } = await supabase
         .from('domain_events')
         .select('id, event_type, occurred_at, payload')
         .in('patient_id', patientIds)
@@ -67,15 +72,21 @@ export default function PatientJourneyTimeline({
         .order('occurred_at', { ascending: false })
         .limit(60);
       if (!cancelled) {
-        setEvents((data || []) as JourneyEvent[]);
+        if (error) setReadError(readErrorMessage(error));
+        else setEvents((data || []) as JourneyEvent[]);
         setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [patientIds.join(',')]);
+  }, [patientIds.join(','), reloadKey]);
 
   if (loading) {
     return <Card className="p-6"><div className="h-24 animate-pulse bg-muted rounded" /></Card>;
+  }
+
+  if (readError) {
+    // A patient must not be told "nothing has happened yet" when the read failed.
+    return <ReadFailure what="your treatment updates" detail={readError} onRetry={() => setReloadKey(k => k + 1)} />;
   }
 
   if (events.length === 0) {

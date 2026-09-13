@@ -24,6 +24,8 @@ const TARGET_TO_ENTITY: Record<string, EntityType> = {
 };
 import { ExportMenu } from '@/components/ExportMenu';
 import { AuditLog } from '@/types';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 
 const TARGET_TYPES = [
   'all', 'invoice', 'receipt', 'expense', 'patient', 'treatment_plan', 'phase',
@@ -42,6 +44,8 @@ export default function AuditLogs() {
   const [severityFilter, setSeverityFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetch = async () => {
@@ -57,12 +61,15 @@ export default function AuditLogs() {
         query = query.eq('is_archived', true);
       }
 
-      const { data } = await query;
+      const { data, error } = await query;
+      // History that failed to load must never look like history that is empty.
+      if (error) { setReadError(readErrorMessage(error)); setLoading(false); return; }
+      setReadError(null);
       setLogs((data || []) as unknown as AuditLog[]);
       setLoading(false);
     };
     fetch();
-  }, [activeTab]);
+  }, [activeTab, reloadKey]);
 
   const filteredLogs = useMemo(() => {
     return logs.filter(l => {
@@ -179,6 +186,8 @@ export default function AuditLogs() {
 
             {loading ? (
               <p className="text-center py-10 text-muted-foreground">Loading...</p>
+            ) : readError ? (
+              <ReadFailure what="the history log" detail={readError} onRetry={() => { setLoading(true); setReloadKey(k => k + 1); }} />
             ) : (
               <Tabs value={activeTab} onValueChange={setActiveTab}>
                 <TabsList className="mb-4">

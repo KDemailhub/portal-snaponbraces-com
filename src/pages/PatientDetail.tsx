@@ -117,6 +117,8 @@ import { canRecordPayment, canEditInvoice, canDeleteInvoice, canViewInvoice } fr
 import { MoreVertical, Eye, Pencil, Settings as SettingsIcon } from 'lucide-react';
 import SendToProductionDialog from '@/components/production/SendToProductionDialog';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
@@ -2297,6 +2299,7 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
   const [newApptDoctor, setNewApptDoctor] = useState('');
   const [newApptRoom, setNewApptRoom] = useState('');
   const [savingAppt, setSavingAppt] = useState(false);
+  const [apptError, setApptError] = useState<string | null>(null);
 
   const loadAppts = () => {
     supabase.from('appointments').select('*')
@@ -2304,7 +2307,12 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
       .eq('is_deleted', false)
       .order('appointment_date', { ascending: false })
       .order('start_time', { ascending: false })
-      .then(({ data }) => { setAppts(data || []); setLoading(false); });
+      .then(({ data, error }) => {
+        // "No appointments" and "we could not read appointments" must differ.
+        if (error) setApptError(readErrorMessage(error));
+        else { setApptError(null); setAppts(data || []); }
+        setLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -2358,6 +2366,7 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
   };
 
   if (loading) return <div className="text-sm text-muted-foreground animate-pulse py-8 text-center">Loading appointments...</div>;
+  if (apptError) return <ReadFailure what="appointments" detail={apptError} onRetry={() => { setLoading(true); loadAppts(); }} />;
 
   const STATUS_COLORS: Record<string, string> = {
     scheduled: 'bg-info/10 text-info',

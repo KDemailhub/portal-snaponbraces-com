@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ArrowLeft, Upload, Trash2, RotateCcw, GripVertical, Save, Loader2, Eye, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { MODULE_TAGS, GUIDE_ROLES, moduleTagLabel } from '@/lib/module-tags';
 import {
   fetchAllVisualGuides,
@@ -248,10 +249,16 @@ export default function AdminVisualGuides() {
     try {
       const baseOrder =
         Math.max(0, ...guides.filter((g) => g.module_tag === 'general').map((g) => g.sort_order)) + 1;
-      const inserts = await Promise.all(
-        arr.map(async (file, i) => {
-          const path = await uploadGuideImage(file);
-          return {
+      // Each image is an independent attempt: one unreadable pick must not
+      // discard the others, and the bytes are copied before uploading.
+      const inserts: Record<string, unknown>[] = [];
+      const failures: string[] = [];
+      for (let i = 0; i < arr.length; i++) {
+        const file = arr[i];
+        try {
+          const safe = await snapshotPickedFile(file);
+          const path = await uploadGuideImage(safe);
+          inserts.push({
             name: file.name.replace(/\.[^.]+$/, ''),
             description: null,
             image_path: path,
@@ -259,13 +266,18 @@ export default function AdminVisualGuides() {
             visible_roles: ['all'],
             sort_order: baseOrder + i,
             created_by: user.id,
-          };
-        }),
-      );
-      const { error } = await supabase.from('visual_guides').insert(inserts);
-      if (error) throw error;
-      toast.success(`Uploaded ${arr.length} guide${arr.length === 1 ? '' : 's'}.`);
-      await reload();
+          });
+        } catch (e) {
+          failures.push(friendlyUploadError(e, file.name));
+        }
+      }
+      if (inserts.length) {
+        const { error } = await supabase.from('visual_guides').insert(inserts as never);
+        if (error) throw error;
+        toast.success(`Uploaded ${inserts.length} guide${inserts.length === 1 ? '' : 's'}.`);
+        await reload();
+      }
+      failures.forEach((msg) => toast.error(msg));
     } catch (e: any) {
       toast.error(e?.message ?? 'Upload failed.');
     } finally {

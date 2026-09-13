@@ -20,6 +20,7 @@ import BurstCameraDialog from '@/components/quick-capture/BurstCameraDialog';
 import { companionCounterRespond } from '@/lib/appointment-companion-counter-respond.functions';
 import { mintCompanionBookingLink } from '@/lib/appointment-companion-mint-booking-link.functions';
 import { portalPhotoUpload, portalSignPaths } from '@/lib/portal-photo-upload.functions';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 
 interface AlignerStage {
   aligner_number: number;
@@ -771,10 +772,19 @@ export default function PatientPortalPublic() {
                   accept="image/*"
                   multiple
                   className="hidden"
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const picked = Array.from(e.target.files || []);
-                    if (picked.length) setPhotoFiles((prev) => [...prev, ...picked]);
                     e.currentTarget.value = '';
+                    // Copy the bytes now: a phone can release a just-picked
+                    // photo before the Upload button is pressed.
+                    for (const f of picked) {
+                      try {
+                        const safe = await snapshotPickedFile(f);
+                        setPhotoFiles((prev) => [...prev, safe]);
+                      } catch (err) {
+                        toast.error(friendlyUploadError(err, f.name));
+                      }
+                    }
                   }}
                 />
               </label>
@@ -785,10 +795,16 @@ export default function PatientPortalPublic() {
               type="file"
               accept="image/*"
               capture="environment"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) setPhotoFiles((prev) => [...prev, f]);
                 e.currentTarget.value = '';
+                if (!f) return;
+                try {
+                  const safe = await snapshotPickedFile(f);
+                  setPhotoFiles((prev) => [...prev, safe]);
+                } catch (err) {
+                  toast.error(friendlyUploadError(err, f.name));
+                }
               }}
               className="text-sm"
             />

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Paperclip, FolderOpen, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { uploadMessageAttachment, MessageAttachment } from '@/lib/message-attachments';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { undoToast } from '@/lib/undo-toast';
 import AssetLibraryPicker from './AssetLibraryPicker';
 
@@ -33,11 +34,15 @@ export default function MessageAttachmentsBar({ caseId, tags, value, onChange, d
       const next = [...value];
       for (const f of Array.from(files)) {
         try {
-          const att = await uploadMessageAttachment(f, { caseId, tags });
+          // Read the bytes immediately: a phone can release its reference to a
+          // just-picked photo, and reading it later is what produced the
+          // storage-sounding "the object can not be found here".
+          const safe = await snapshotPickedFile(f);
+          const att = await uploadMessageAttachment(safe, { caseId, tags });
           // Skip if user attached the same file twice in this composer session.
           if (!next.find(n => n.asset_id === att.asset_id)) next.push(att);
         } catch (e: any) {
-          toast.error(`Couldn't attach ${f.name}: ${e?.message ?? 'upload failed'}`);
+          toast.error(friendlyUploadError(e, f.name));
         }
       }
       onChange(next);

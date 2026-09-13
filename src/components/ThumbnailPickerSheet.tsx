@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Upload, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { uploadAsset } from '@/services/assets';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
@@ -139,7 +140,10 @@ export default function ThumbnailPickerSheet({
     if (!file) return;
     setBusy(true);
     try {
-      const up = await uploadAsset(file, {
+      // Copy the bytes before uploading — a picked photo's reference can go
+      // stale on mobile Safari between the pick and the upload.
+      const safe = await snapshotPickedFile(file);
+      const up = await uploadAsset(safe, {
         context: table === 'patients' ? 'patient' : 'generic',
         caseId: patientId || (table === 'patients' ? entityId : null),
         folder: `thumbnails/${table}/${entityId}`,
@@ -147,7 +151,7 @@ export default function ThumbnailPickerSheet({
       });
       await persist(up.file_url);
     } catch (err: any) {
-      toast.error(err.message || 'Upload failed');
+      toast.error(friendlyUploadError(err, file.name));
       setBusy(false);
     }
   };

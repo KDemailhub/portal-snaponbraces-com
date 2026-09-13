@@ -16,6 +16,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 import { format } from 'date-fns';
 import { sanitizeHtml } from '@/lib/sanitize';
 import ConsentSignDialog from '@/components/clinical/ConsentSignDialog';
@@ -95,6 +97,7 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
   const [signOpen, setSignOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
 
   const consentTick = usePresetsLive('consent_templates');
   useEffect(() => { loadTemplates(); loadPatients(); }, [consentTick]);
@@ -113,12 +116,16 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
   }, [focused, initialEditId, templates.length]);
 
   const loadTemplates = async () => {
-    const { data } = await supabase.from('consent_templates').select('*').order('name');
+    const { data, error } = await supabase.from('consent_templates').select('*').order('name');
+    // A refused read must not look like "no consent forms exist".
+    if (error) { setReadError(readErrorMessage(error)); return; }
+    setReadError(null);
     setTemplates(data || []);
   };
 
   const loadPatients = async () => {
-    const { data } = await supabase.from('patients').select('id, patient_name, doctor_name, patient_age').is('archived_at', null).order('created_at', { ascending: false }).limit(250);
+    const { data, error } = await supabase.from('patients').select('id, patient_name, doctor_name, patient_age').is('archived_at', null).order('created_at', { ascending: false }).limit(250);
+    if (error) { setReadError(readErrorMessage(error)); return; }
     setPatients((data || []) as PatientOption[]);
   };
 
@@ -457,6 +464,10 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
           )}
         </CardContent>
       </Card>
+
+      {readError && (
+        <ReadFailure what="consent forms" detail={readError} onRetry={() => { loadTemplates(); loadPatients(); }} />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {filtered.map(tpl => (

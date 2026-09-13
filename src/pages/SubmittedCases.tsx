@@ -30,6 +30,8 @@ import { capped } from '@/lib/query-cap';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import SavedViewsBar from '@/components/SavedViewsBar';
 import { useSavedViews } from '@/hooks/useSavedViews';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 
 type SortOption = 'date_desc' | 'date_asc' | 'name_az' | 'name_za';
 
@@ -46,6 +48,8 @@ export default function SubmittedCases() {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
   const [filterStatus, setFilterStatus] = useState('all');
   const savedViews = useSavedViews<{ search: string; filterStatus: string; sortBy: string }>('submitted-cases');
@@ -81,7 +85,9 @@ export default function SubmittedCases() {
         200,
         'SubmittedCases.case_requests'
       );
-      if (error) { console.error(error); setLoading(false); return; }
+      // Was: log and show an empty list, indistinguishable from "no cases submitted".
+      if (error) { setReadError(readErrorMessage(error)); setLoading(false); return; }
+      setReadError(null);
       let allCases = (data || []) as unknown as CaseRequest[];
 
       if (!isAdmin && user) {
@@ -142,7 +148,7 @@ export default function SubmittedCases() {
       )
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, isAdmin, scopeLoading, canAccessPatient]);
+  }, [user, isAdmin, scopeLoading, canAccessPatient, reloadKey]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -332,6 +338,8 @@ export default function SubmittedCases() {
 
         {loading ? (
           <ListSkeleton />
+        ) : readError ? (
+          <ReadFailure what="submitted cases" detail={readError} onRetry={() => { setLoading(true); setReloadKey(k => k + 1); }} />
         ) : filtered.length === 0 ? (
           <EmptyState icon={InboxIcon} title="No case requests found" description="Submitted cases will appear here." />
         ) : viewMode === 'list' ? (
