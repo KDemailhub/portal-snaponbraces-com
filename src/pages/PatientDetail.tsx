@@ -28,6 +28,7 @@ import {
   deleteTreatmentPlanRow,
   updateTreatmentPlanStatus,
   insertPlanRemark,
+  addPlanRemark,
   insertCommunication,
   updateAllAssetsViewableForCase,
   updateAllAssetsDownloadableForCase,

@@ -133,11 +133,15 @@ export default function ActionCenterPanel() {
     setBusyId(commentItem.id);
     try {
       if (commentItem.entityType === 'treatment_plan') {
-        await supabase.from('plan_remarks').insert({
-          plan_id: commentItem.entityId,
-          user_id: user.id,
-          remark_text: commentText.trim(),
+        // Shared service: remark + chat copy + notification, exactly as on the
+        // project page. A direct insert here left the conversation incomplete.
+        const { error: remarkError } = await addPlanRemark({
+          planId: commentItem.entityId,
+          userId: user.id,
+          userName: user.email || '',
+          text: commentText.trim(),
         });
+        if (remarkError) throw new Error(remarkError.message);
       } else {
         await supabase.from('communications').insert({
           sender_id: user.id,
