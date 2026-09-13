@@ -131,6 +131,9 @@ export default function DoctorDashboard() {
   return (
     <div className="space-y-6">
       <RoleDashboardOverview />
+      {readError && (
+        <ReadFailure what="today's schedule" detail={readError} onRetry={() => loadData()} />
+      )}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-2xl font-bold">Doctor Dashboard</h1>
         <div className="flex items-center gap-2">
