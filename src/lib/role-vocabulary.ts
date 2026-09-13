@@ -42,3 +42,20 @@ export const rolesForRecordKind = (_recordKind?: string | null) => ROLE_DEFINITI
 
 export const RECORD_KIND_ROLE_EXPLANATION =
   'The record kind changes which records you can attach, not which roles are available.';
+
+/** Badge tints per role — shared so every people list reads the same. */
+export const ROLE_COLORS: Record<string, string> = {
+  admin: 'bg-destructive/10 text-destructive',
+  coordinator: 'bg-primary/10 text-primary',
+  receptionist: 'bg-primary/10 text-primary',
+  production: 'bg-warning/10 text-warning',
+  designer: 'bg-destructive/10 text-destructive',
+  dispatch: 'bg-info/10 text-info',
+  accounts: 'bg-success/10 text-success',
+  sales: 'bg-info/10 text-info',
+  customer_agent: 'bg-info/10 text-info',
+  lab: 'bg-warning/10 text-warning',
+  clinic: 'bg-success/10 text-success',
+  doctor: 'bg-success/10 text-success',
+  user: 'bg-muted text-muted-foreground',
+};
