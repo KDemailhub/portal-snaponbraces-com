@@ -20,6 +20,7 @@ import StatusMarker from '@/components/StatusMarker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { formatProjectDate } from '@/lib/format';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
+import { addPlanRemark } from '@/services/patients';
 
 interface PatientRow {
   id: string;

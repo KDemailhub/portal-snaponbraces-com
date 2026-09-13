@@ -23,6 +23,7 @@ import { CheckCircle2, XCircle, MessageSquare, ExternalLink, Loader2, Inbox as I
 import { cn } from '@/lib/utils';
 import RelationalChip from '@/components/RelationalChip';
 import type { EntityType as ChipEntityType } from '@/hooks/useRelationalNav';
+import { addPlanRemark } from '@/services/patients';
 
 const ENTITY_CHIP_MAP: Record<string, ChipEntityType> = {
   treatment_plan: 'plan',
