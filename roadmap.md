@@ -111,6 +111,7 @@ Approved order (revised by user 2026-09-04):
 - [in progress] ITEM 2 (the substitute control, FIRST): device stamp on sensitive history. `audit_logs.device_session_id` already exists (2026-09-11) and client-side `logAction` already fills it; the gap is the 17 database functions that write audit rows themselves (org role, assignment, member removal, module toggle, organisation update/retire, money-document retire, lot status bulk change, impersonation start/end/log, state change). Awaiting confirmation of scope before changing their signatures.
 - [ ] ITEM 1: device count on the person page, using the SAME definition as the notice (one shared helper over `active_sessions`, no second query).
 - [ ] ITEM 3: a person's own device list with per-device sign-out.
-- [ ] Apeksha's upload defect + sweep.
-- [ ] 14 remaining failure-as-empty fixes.
-- [ ] 11 unwalked roles.
+- [x] ITEM 1 / ITEM 3 / device stamp: shipped (device travels with every request; person page device count; own-device sign-out).
+- [x] Apeksha's upload defect + sweep: nine further upload surfaces now snapshot the picked file immediately and fail per file with a clinician-readable message and retry/remove.
+- [x] 14 failure-as-empty fixes (money and clinical first): ClinicalNotes, PatientLedger, ReceiptsList, ProcedureExecutionInline, ClinicalWorkflowPanel, ConsentForms, EstimatesList, PatientJourneyTimeline, SubmittedCases, DoctorDashboard, BookingRequestsPanel, AuditLogs, CRMHub linked records, PatientDetail appointments. Each shows a named, retryable failure instead of an empty list or a zero.
+- [ ] 11 unwalked roles (signed-in walk of each role's landing page and primary journey) — next.
