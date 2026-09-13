@@ -58,6 +58,7 @@ type FlatItem =
 
 export function HubLiveSearch({ query, open, onPick, patientContext, className }: Props) {
   const navigate = useNavigate();
+  const { role } = useRole();
   const [data, setData] = useState<HubSearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
