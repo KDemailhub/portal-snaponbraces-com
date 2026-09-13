@@ -19,6 +19,8 @@ import {
   Factory, Package, Settings, History, ChevronLeft,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useRole } from '@/hooks/useRole';
+import { canOpenRoute } from '@/lib/route-access';
 import { Badge } from '@/components/ui/badge';
 import { hubSearch, totalHits, type HubSearchResult } from '@/lib/hub-search';
 import { prefetchPatient, prefetchInvoice } from '@/lib/prefetch';
@@ -93,8 +95,14 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
   /* -------- Catalogue suggestions (instant, local) -------- */
   const catalogueHits = useMemo(() => {
     if (pendingEntry) return []; // sub-picker: only patient records
-    return matchCatalogue(query, 6);
-  }, [query, pendingEntry]);
+    // Only suggest destinations this role can actually open.
+    return matchCatalogue(query, 12)
+      .filter((h) => {
+        const r = h.entry.route;
+        return typeof r === 'function' ? true : canOpenRoute(role, r);
+      })
+      .slice(0, 6);
+  }, [query, pendingEntry, role]);
 
   /* -------- Recents intentionally disabled inline: the global RecentlyViewedStrip
    *           already surfaces recents at the top of every page. Showing them

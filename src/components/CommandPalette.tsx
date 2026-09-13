@@ -3,6 +3,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { CommandDialog, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
+import { canOpenRoute } from '@/lib/route-access';
 import { supabase } from '@/integrations/supabase/client';
 import {
   Users, FileText, LayoutGrid, Receipt, Calendar, Settings, Package,
