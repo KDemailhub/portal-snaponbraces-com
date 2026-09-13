@@ -2364,6 +2364,7 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
   };
 
   if (loading) return <div className="text-sm text-muted-foreground animate-pulse py-8 text-center">Loading appointments...</div>;
+  if (apptError) return <ReadFailure what="appointments" detail={apptError} onRetry={() => { setLoading(true); loadAppts(); }} />;
 
   const STATUS_COLORS: Record<string, string> = {
     scheduled: 'bg-info/10 text-info',
