@@ -13,9 +13,9 @@
  *  - creating a missing record is a SECOND, separate click. Submitting the
  *    form never creates a record as a side effect, and a brand-new record has
  *    no projects, so it can never be used to satisfy the guard.
- *  - Circle membership is offered because it is part of setting someone up,
- *    and is labelled for what it is: shared tools and documents, not clinical
- *    access.
+ *  - Circle membership is offered because it is part of setting someone up.
+ *    Its effective project count is still decided by the shared database
+ *    access function, never by a separate UI assumption.
  *
  * Scope for an organisation owner/admin (not a platform admin): their own
  * organisation only, their own organisation's records only, and any elevated
@@ -413,7 +413,7 @@ export function ProvisionMemberDialog({
               aria-label="Circle"
             />
             <p className="text-[11px] text-muted-foreground">
-              Circles share tools and knowledge documents. They do not grant access to projects or clinical records.
+              A Circle shares its tools, documents and projects with its members. The projects figure below is the final access check.
             </p>
           </div>
 
@@ -469,7 +469,7 @@ export function ProvisionMemberDialog({
             </p>
             <p className="text-muted-foreground">
               {circleId
-                ? 'They also join the chosen Circle: shared tools and documents only, no project or clinical access.'
+                ? 'They also join the chosen Circle. Any projects shared with that Circle count toward what they can see.'
                 : 'No Circle chosen. You can add them to one later.'}
             </p>
           </div>

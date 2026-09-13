@@ -26,7 +26,7 @@ import { useOrgRole } from '@/hooks/useOrgRole';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string; thumbnail_url: string | null; archived_at: string | null };
 
-export default function Organisations() {
+export default function Organisations({ embedded = false }: { embedded?: boolean }) {
   const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { memberships, loading: orgRoleLoading } = useOrgRole();
@@ -82,16 +82,20 @@ export default function Organisations() {
           },
         };
       }));
-      const summaryError = summaries.find((s) => 'error' in s);
-      if (summaryError && 'error' in summaryError) setFailed(summaryError.error.message);
-      setReadiness(Object.fromEntries(summaries.filter((s) => 'value' in s).map((s) => [s.id, s.value])));
+      const summaryError = summaries.find((s) => 'error' in s && s.error);
+      if (summaryError?.error) setFailed(summaryError.error.message);
+      const readyRows: Record<string, { owner: boolean; people: number; zeroAccess: number }> = {};
+      summaries.forEach((summary) => {
+        if (summary.value) readyRows[summary.id] = summary.value;
+      });
+      setReadiness(readyRows);
       setLoading(false);
     })();
   }, [reloadKey, isAdmin, memberships, showArchived]);
 
   return (
-    <div className="p-4 md:p-6 max-w-6xl mx-auto">
-      <PageHeader
+    <div className={embedded ? '' : 'p-4 md:p-6 max-w-6xl mx-auto'}>
+      {!embedded && <PageHeader
         title="Organisations"
         description="Every tenant in this deployment, with the modules each one has enabled."
         breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations' }]}
@@ -107,7 +111,7 @@ export default function Organisations() {
             />
           ) : undefined
         }
-      />
+      />}
 
       {failed ? (
         <EmptyState icon={CircleAlert} title="Could not load organisation setup" description="The setup check failed. This is not the same as having no organisations." action={<Button onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>} />
