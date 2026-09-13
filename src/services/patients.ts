@@ -44,6 +44,62 @@ export const updateTreatmentPlanStatus = (planId: string, status: string) =>
 export const insertPlanRemark = (payload: { plan_id: string; user_id: string; remark_text: string }) =>
   supabase.from('plan_remarks').insert(payload).select().single();
 
+/**
+ * Delete one remark AND the chat copy it was mirrored into.
+ *
+ * `addRemark` writes the same text twice: once into `plan_remarks` (the plan
+ * card) and once into `communications` (the chat hub). Deleting only the first
+ * leaves the second visible, so two people read the same conversation
+ * differently and neither can tell. Both copies go together here, and the
+ * removal is recorded in the audit trail.
+ */
+export const deletePlanRemark = async (
+  remarkId: string,
+  actor: { user_id: string; user_name: string },
+): Promise<{ error: { message: string } | null; chatCopiesRemoved: number }> => {
+  const { data: remark, error: readError } = await supabase
+    .from('plan_remarks')
+    .select('id, plan_id, remark_text, is_guest, guest_name')
+    .eq('id', remarkId)
+    .maybeSingle();
+  if (readError) return { error: readError, chatCopiesRemoved: 0 };
+  if (!remark) return { error: { message: 'That remark no longer exists.' }, chatCopiesRemoved: 0 };
+
+  const { error } = await supabase.from('plan_remarks').delete().eq('id', remarkId);
+  if (error) return { error, chatCopiesRemoved: 0 };
+
+  // The mirror prefixes a context label, so match on the trailing text.
+  let chatCopiesRemoved = 0;
+  const text = (remark as any).remark_text as string | null;
+  if (text) {
+    const { data: copies } = await supabase
+      .from('communications')
+      .select('id, content')
+      .eq('related_type', 'plan')
+      .eq('related_id', (remark as any).plan_id)
+      .like('content', `%${text}`);
+    const ids = (copies ?? []).filter((c: any) => typeof c.content === 'string' && c.content.endsWith(text)).map((c: any) => c.id);
+    if (ids.length) {
+      const { error: delError } = await supabase.from('communications').delete().in('id', ids);
+      if (!delError) chatCopiesRemoved = ids.length;
+    }
+  }
+
+  const { logAction } = await import('@/lib/audit');
+  await logAction({
+    action: 'delete',
+    target_type: 'plan_remark',
+    target_id: remarkId,
+    target_name: (remark as any).guest_name || 'Remark',
+    user_id: actor.user_id,
+    user_name: actor.user_name,
+    details: `Deleted ${(remark as any).is_guest ? 'guest ' : ''}remark and ${chatCopiesRemoved} chat copy(ies)`,
+    old_value: text?.substring(0, 200) ?? null,
+  });
+
+  return { error: null, chatCopiesRemoved };
+};
+
 export const insertCommunication = (payload: CommunicationInsert) =>
   supabase.from('communications').insert(payload);
 
