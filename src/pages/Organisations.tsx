@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Archive, Building2, ChevronRight, UserPlus } from 'lucide-react';
+import { Archive, Building2, ChevronRight, CircleAlert, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import OrgRetireDialog, { type RetireTarget } from '@/components/organisations/OrgRetireDialog';
 import { NewOrganisationDialog } from '@/components/organisations/NewOrganisationDialog';
@@ -36,14 +36,22 @@ export default function Organisations() {
   const [showArchived, setShowArchived] = useState(false);
   const [archivedCount, setArchivedCount] = useState(0);
   const [modules, setModules] = useState<Record<string, { on: number; total: number }>>({});
+  const [readiness, setReadiness] = useState<Record<string, { owner: boolean; people: number; zeroAccess: number }>>({});
+  const [failed, setFailed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
+      setFailed(null);
       const [o, m] = await Promise.all([
         supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url, archived_at').order('name'),
         supabase.from('org_modules').select('org_id, enabled'),
       ]);
+      if (o.error || m.error) {
+        setFailed(o.error?.message ?? m.error?.message ?? 'Could not load organisations');
+        setLoading(false);
+        return;
+      }
       // A platform admin sees every tenant. Anyone else — an organisation
       // owner or admin on an ordinary global role — sees only their own.
       const all = (o.data as Org[]) ?? [];
@@ -60,6 +68,23 @@ export default function Organisations() {
         agg[r.org_id] = cur;
       });
       setModules(agg);
+      const summaries = await Promise.all(visible.map(async (org) => {
+        const { data, error } = await supabase.rpc('org_people_overview', { _org: org.id });
+        if (error) return { id: org.id, error };
+        const rows = (data as Array<{ user_id: string; org_role: string | null; projects_visible: number }> | null) ?? [];
+        const unique = new Map(rows.map((row) => [row.user_id, row]));
+        return {
+          id: org.id,
+          value: {
+            owner: [...unique.values()].some((row) => row.org_role === 'owner'),
+            people: unique.size,
+            zeroAccess: [...unique.values()].filter((row) => row.projects_visible === 0).length,
+          },
+        };
+      }));
+      const summaryError = summaries.find((s) => 'error' in s);
+      if (summaryError && 'error' in summaryError) setFailed(summaryError.error.message);
+      setReadiness(Object.fromEntries(summaries.filter((s) => 'value' in s).map((s) => [s.id, s.value])));
       setLoading(false);
     })();
   }, [reloadKey, isAdmin, memberships, showArchived]);
@@ -84,7 +109,9 @@ export default function Organisations() {
         }
       />
 
-      {loading || orgRoleLoading ? (
+      {failed ? (
+        <EmptyState icon={CircleAlert} title="Could not load organisation setup" description="The setup check failed. This is not the same as having no organisations." action={<Button onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>} />
+      ) : loading || orgRoleLoading ? (
         <div className="space-y-2">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
@@ -99,6 +126,8 @@ export default function Organisations() {
                 <TableHead>Organisation</TableHead>
                 <TableHead>Kind</TableHead>
                 <TableHead>Modules enabled</TableHead>
+                <TableHead>People</TableHead>
+                <TableHead>Next step</TableHead>
                 <TableHead className="w-56 text-right">Actions</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -106,6 +135,8 @@ export default function Organisations() {
             <TableBody>
               {orgs.map((o) => {
                 const m = modules[o.id];
+                const ready = readiness[o.id];
+                const next = !ready?.owner ? { label: 'Name owner', tab: 'people' } : ready.people < 2 ? { label: 'Add people', tab: 'people' } : ready.zeroAccess > 0 ? { label: `Fix ${ready.zeroAccess} with no access`, tab: 'people' } : !m ? { label: 'Choose modules', tab: 'modules' } : null;
                 return (
                   <TableRow key={o.id} className="cursor-pointer">
                     <TableCell>
@@ -136,6 +167,8 @@ export default function Organisations() {
                     <TableCell className="text-sm">
                       {m ? `${m.on} of ${m.total}` : 'not configured (all enabled)'}
                     </TableCell>
+                    <TableCell className="text-sm">{ready ? `${ready.people} · ${ready.zeroAccess} with 0 projects` : '—'}</TableCell>
+                    <TableCell>{next ? <Button asChild size="sm" variant="outline"><Link to={`/organisations/${o.id}?tab=${next.tab}`}>{next.label}</Link></Button> : <Badge variant="secondary">Ready</Badge>}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <Button asChild size="sm" variant="outline" className="gap-1">

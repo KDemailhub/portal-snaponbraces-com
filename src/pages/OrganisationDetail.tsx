@@ -376,7 +376,7 @@ export default function OrganisationDetail() {
                     {shownPeople.map((x) => (
                       <TableRow key={x.user_id}>
                         <TableCell>
-                          <div className="font-medium">{x.display_name || x.email || x.user_id.slice(0, 8)}</div>
+                          <Link to={`/people/${x.user_id}`} className="font-medium hover:underline">{x.display_name || x.email || x.user_id.slice(0, 8)}</Link>
                           {x.email && <div className="text-xs text-muted-foreground">{x.email}</div>}
                         </TableCell>
                         <TableCell>{x.global_role ? <Badge variant="secondary">{x.global_role}</Badge> : <Badge variant="outline">none</Badge>}</TableCell>

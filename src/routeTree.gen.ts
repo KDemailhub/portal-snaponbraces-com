@@ -102,6 +102,7 @@ import { Route as ShellNetworkBrowseRouteImport } from './routes/_shell/network.
 import { Route as ShellOrganisationsIndexRouteImport } from './routes/_shell/organisations.index'
 import { Route as ShellOrganisationsIdRouteImport } from './routes/_shell/organisations.$id'
 import { Route as ShellPatientIdRouteImport } from './routes/_shell/patient.$id'
+import { Route as ShellPeopleUserIdRouteImport } from './routes/_shell/people.$userId'
 import { Route as ShellPlanIdRouteImport } from './routes/_shell/plan.$id'
 import { Route as ShellProceduresPatientIdRouteImport } from './routes/_shell/procedures.$patientId'
 import { Route as ShellProductionIndexRouteImport } from './routes/_shell/production.index'
@@ -596,6 +597,11 @@ const ShellPatientIdRoute = ShellPatientIdRouteImport.update({
   path: '/patient/$id',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellPeopleUserIdRoute = ShellPeopleUserIdRouteImport.update({
+  id: '/people/$userId',
+  path: '/people/$userId',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellPlanIdRoute = ShellPlanIdRouteImport.update({
   id: '/plan/$id',
   path: '/plan/$id',
@@ -784,6 +790,7 @@ export interface FileRoutesByFullPath {
   '/network/browse': typeof ShellNetworkBrowseRoute
   '/organisations/$id': typeof ShellOrganisationsIdRoute
   '/patient/$id': typeof ShellPatientIdRoute
+  '/people/$userId': typeof ShellPeopleUserIdRoute
   '/plan/$id': typeof ShellPlanIdRoute
   '/procedures/$patientId': typeof ShellProceduresPatientIdRoute
   '/production/$id': typeof ShellProductionIdRoute
@@ -898,6 +905,7 @@ export interface FileRoutesByTo {
   '/network/browse': typeof ShellNetworkBrowseRoute
   '/organisations/$id': typeof ShellOrganisationsIdRoute
   '/patient/$id': typeof ShellPatientIdRoute
+  '/people/$userId': typeof ShellPeopleUserIdRoute
   '/plan/$id': typeof ShellPlanIdRoute
   '/procedures/$patientId': typeof ShellProceduresPatientIdRoute
   '/production/$id': typeof ShellProductionIdRoute
@@ -1014,6 +1022,7 @@ export interface FileRoutesById {
   '/_shell/network/browse': typeof ShellNetworkBrowseRoute
   '/_shell/organisations/$id': typeof ShellOrganisationsIdRoute
   '/_shell/patient/$id': typeof ShellPatientIdRoute
+  '/_shell/people/$userId': typeof ShellPeopleUserIdRoute
   '/_shell/plan/$id': typeof ShellPlanIdRoute
   '/_shell/procedures/$patientId': typeof ShellProceduresPatientIdRoute
   '/_shell/production/$id': typeof ShellProductionIdRoute
@@ -1130,6 +1139,7 @@ export interface FileRouteTypes {
     | '/network/browse'
     | '/organisations/$id'
     | '/patient/$id'
+    | '/people/$userId'
     | '/plan/$id'
     | '/procedures/$patientId'
     | '/production/$id'
@@ -1244,6 +1254,7 @@ export interface FileRouteTypes {
     | '/network/browse'
     | '/organisations/$id'
     | '/patient/$id'
+    | '/people/$userId'
     | '/plan/$id'
     | '/procedures/$patientId'
     | '/production/$id'
@@ -1359,6 +1370,7 @@ export interface FileRouteTypes {
     | '/_shell/network/browse'
     | '/_shell/organisations/$id'
     | '/_shell/patient/$id'
+    | '/_shell/people/$userId'
     | '/_shell/plan/$id'
     | '/_shell/procedures/$patientId'
     | '/_shell/production/$id'
@@ -2077,6 +2089,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellPatientIdRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/people/$userId': {
+      id: '/_shell/people/$userId'
+      path: '/people/$userId'
+      fullPath: '/people/$userId'
+      preLoaderRoute: typeof ShellPeopleUserIdRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/plan/$id': {
       id: '/_shell/plan/$id'
       path: '/plan/$id'
@@ -2281,6 +2300,7 @@ interface ShellRouteChildren {
   ShellNetworkBrowseRoute: typeof ShellNetworkBrowseRoute
   ShellOrganisationsIdRoute: typeof ShellOrganisationsIdRoute
   ShellPatientIdRoute: typeof ShellPatientIdRoute
+  ShellPeopleUserIdRoute: typeof ShellPeopleUserIdRoute
   ShellPlanIdRoute: typeof ShellPlanIdRoute
   ShellProceduresPatientIdRoute: typeof ShellProceduresPatientIdRoute
   ShellProductionIdRoute: typeof ShellProductionIdRoute
@@ -2368,6 +2388,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellNetworkBrowseRoute: ShellNetworkBrowseRoute,
   ShellOrganisationsIdRoute: ShellOrganisationsIdRoute,
   ShellPatientIdRoute: ShellPatientIdRoute,
+  ShellPeopleUserIdRoute: ShellPeopleUserIdRoute,
   ShellPlanIdRoute: ShellPlanIdRoute,
   ShellProceduresPatientIdRoute: ShellProceduresPatientIdRoute,
   ShellProductionIdRoute: ShellProductionIdRoute,

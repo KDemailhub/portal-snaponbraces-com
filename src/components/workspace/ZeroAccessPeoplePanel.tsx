@@ -5,6 +5,7 @@ import { Notice } from '@/components/ui/notice';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RefreshCw, Loader2 } from 'lucide-react';
+import { Link } from '@/lib/router-compat';
 
 interface ZeroAccessPerson {
   user_id: string;
@@ -76,7 +77,7 @@ export default function ZeroAccessPeoplePanel() {
         {rows.map((r) => (
           <li key={r.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <div className="min-w-0">
-              <div className="truncate font-medium">{r.display_name || r.email || 'Unnamed person'}</div>
+              <Link to={`/people/${r.user_id}`} className="truncate font-medium hover:underline">{r.display_name || r.email || 'Unnamed person'}</Link>
               <div className="truncate text-xs text-muted-foreground">
                 {r.email}
                 {r.attachments && r.attachments.length > 0

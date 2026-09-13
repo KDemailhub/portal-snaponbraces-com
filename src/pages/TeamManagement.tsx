@@ -1,7 +1,7 @@
 import BackButton from '@/components/BackButton';
 import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/utils';
-import { useNavigate } from '@/lib/router-compat';
+import { Link, useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useImpersonation } from '@/hooks/useImpersonation';
 import { useRole } from '@/hooks/useRole';
@@ -22,7 +22,7 @@ import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
-import CreateUserDialog, { ROLE_COLORS } from '@/components/CreateUserDialog';
+import { ROLE_COLORS } from '@/components/CreateUserDialog';
 import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
 import RolePermissionSummary from '@/components/RolePermissionSummary';
 import UserAssetPolicyDialog from '@/components/admin/UserAssetPolicyDialog';
@@ -50,7 +50,6 @@ export default function TeamManagement() {
   const navigate = useNavigate();
   const { startImpersonation } = useImpersonation();
   const [members, setMembers] = useState<TeamMember[]>([]);
-  const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -75,12 +74,7 @@ export default function TeamManagement() {
   const [assetPolicyMember, setAssetPolicyMember] = useState<TeamMember | null>(null);
   const [deleteMember, setDeleteMember] = useState<TeamMember | null>(null);
 
-  useEffect(() => { fetchTeam(); fetchPatients(); }, []);
-
-  const fetchPatients = async () => {
-    const { data } = await supabase.from('patients').select('id, patient_name').order('patient_name');
-    setPatients(data || []);
-  };
+  useEffect(() => { fetchTeam(); }, []);
 
   const fetchTeam = async () => {
     const { data: profiles } = await supabase
@@ -212,7 +206,9 @@ export default function TeamManagement() {
             <h1 className="text-2xl font-bold">Team Members</h1>
             <p className="text-muted-foreground text-sm">Manage user access, credentials, and assignments</p>
           </div>
-          <CreateUserDialog patients={patients} onCreated={fetchTeam} />
+          <Button onClick={() => navigate('/workspace-setup')}>
+            Add a person
+          </Button>
         </div>
 
         {loading ? (
@@ -235,7 +231,7 @@ export default function TeamManagement() {
                 {members.map(member => (
                   <TableRow key={member.user_id}>
                     <TableCell>
-                      <div><div className="font-medium">{member.display_name}</div>
+                          <div><Link to={`/people/${member.user_id}`} className="font-medium hover:underline">{member.display_name}</Link>
                         {member.user_id === user?.id && <span className="text-xs text-muted-foreground">(You)</span>}
                       </div>
                     </TableCell>
