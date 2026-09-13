@@ -117,6 +117,8 @@ import { canRecordPayment, canEditInvoice, canDeleteInvoice, canViewInvoice } fr
 import { MoreVertical, Eye, Pencil, Settings as SettingsIcon } from 'lucide-react';
 import SendToProductionDialog from '@/components/production/SendToProductionDialog';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
