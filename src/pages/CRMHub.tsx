@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
+import { ReadFailureChip } from '@/components/ui/read-failure';
+import { firstReadError } from '@/lib/read-error';
 import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { manageUser } from '@/lib/manage-user.functions';
@@ -83,6 +85,7 @@ export default function CRMHub() {
   const [linkedComms, setLinkedComms] = useState<any[]>([]);
   const [linkedAssets, setLinkedAssets] = useState<any[]>([]);
   const [detailTab, setDetailTab] = useState('profile');
+  const [linkedError, setLinkedError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchEntities();
@@ -482,6 +485,12 @@ export default function CRMHub() {
                     )}
                   </div>
                 </div>
+
+                {linkedError && (
+                  <div className="px-4 pt-2">
+                    <ReadFailureChip what="Linked records" detail={linkedError} onRetry={() => selected && fetchLinkedData(selected)} />
+                  </div>
+                )}
 
                 {/* Tabs */}
                 <Tabs value={detailTab} onValueChange={setDetailTab} className="flex-1 flex flex-col overflow-hidden">
