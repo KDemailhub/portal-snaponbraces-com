@@ -167,8 +167,9 @@ export default function CommandPalette() {
       { id: 'assets', label: 'Global Assets', path: '/assets', icon: <FileText className="w-4 h-4" /> },
       { id: 'submitted', label: 'Submitted Cases', path: '/submitted-cases', icon: <ClipboardList className="w-4 h-4" /> },
     );
-    return items;
-  }, [isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor]);
+    // Never offer a destination the page itself would refuse to open.
+    return items.filter((i) => canOpenRoute(role, i.path));
+  }, [role, isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor]);
 
   const quickActions = useMemo(() => {
     const items: SearchResult[] = [
