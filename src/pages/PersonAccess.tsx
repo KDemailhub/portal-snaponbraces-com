@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Eye, Link2, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
+import { Eye, Link2, Monitor, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
+import { countUserDevices } from '@/lib/device-sessions.functions';
 import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organisations/AssignmentEditorDialog';
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
@@ -41,6 +42,7 @@ export default function PersonAccess() {
   const [assignmentOrg, setAssignmentOrg] = useState<string | null>(null);
   const [orgRoleTarget, setOrgRoleTarget] = useState<(OrgRoleTarget & { orgId: string }) | null>(null);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const [deviceCount, setDeviceCount] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -70,6 +72,17 @@ export default function PersonAccess() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Device count is a separate, non-blocking read: it is useful context, never a
+  // reason to fail the page. Same live-device rule as the notice.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void countUserDevices({ data: { userId } })
+      .then((r) => { if (!cancelled) setDeviceCount(r.devices); })
+      .catch(() => { if (!cancelled) setDeviceCount(null); });
+    return () => { cancelled = true; };
+  }, [userId]);
+
   const name = profile?.display_name || 'Unnamed person';
   const attached = assignments.length > 0 || circles.length > 0;
   const reason = !attached
@@ -98,6 +111,15 @@ export default function PersonAccess() {
           <div>
             <div className="text-4xl font-semibold tabular-nums">{visible ?? '—'}</div>
             <div className="text-sm text-muted-foreground">projects visible</div>
+            {/* Several devices at once is allowed, so it is shown rather than blocked. */}
+            {deviceCount !== null && (
+              <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Monitor className="h-3.5 w-3.5" />
+                {deviceCount === 0
+                  ? 'Not signed in on any device right now'
+                  : `Signed in on ${deviceCount} device${deviceCount === 1 ? '' : 's'} right now`}
+              </div>
+            )}
           </div>
           {visible === 0 ? (
             <Alert variant="destructive" className="max-w-xl">

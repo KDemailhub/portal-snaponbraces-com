@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
 import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
+import DeviceSessionsCard from '@/components/DeviceSessionsCard';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { COUNTRIES, tzForCountry } from '@/lib/countries';
 
@@ -259,9 +260,13 @@ export default function Profile() {
           </CardContent>
         </Card>
 
+        {/* Devices this account is signed in on, with self-service sign-out */}
+        <DeviceSessionsCard />
+
         {/* Booking preferences */}
         <MyBookingPreferences />
         <BlackoutsManager />
+
 
         {/* Password Management - All Users */}
         <Card>

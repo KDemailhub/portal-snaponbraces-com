@@ -4,6 +4,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { teardownOfflineCache } from '@/lib/offline-cache';
 import { deviceSessionId } from '@/lib/device-session';
+import { attachDeviceHeader } from '@/lib/device-header';
+
+// Before any data call is made, so database-side actions can record which
+// device acted. No-op on the server and harmless if storage is unavailable.
+attachDeviceHeader();
 
 interface AuthContextType {
   user: User | null;
