@@ -87,7 +87,7 @@ Approved order (revised by user 2026-09-04):
 
 ## Round 8 — Workspace Setup consolidation (approved direction 2026-09-12)
 
-- [ ] Turn 1: shared truthful access vocabulary and live role-permission summaries; state on-screen that record kind affects attachable records, not available roles.
+- [x] Turn 1: shared truthful access vocabulary and live role-permission summaries; state on-screen that record kind affects attachable records, not available roles. Baseline: 2,247 cells / 435 granted / fingerprint d5cbc3fd29f476b0ad016cb28cb20b31. Four focused tests and typecheck pass; build OK.
 - [ ] Turn 2: consolidate every add-person entry point onto the guarded organisation-aware flow; remove the old path only after all callers are migrated.
 - [ ] Turn 3: person access page led by `user_visible_project_count`, with distinct zero-access reasons, the plain-language model sentence, and all five access layers.
 - [ ] Turn 4: organisation-centred Workspace Setup cards and exact unfinished-item links; reuse `user_visible_project_count` and keep Advanced destinations searchable and within two clicks.

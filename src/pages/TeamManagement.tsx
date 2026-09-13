@@ -22,11 +22,13 @@ import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
-import CreateUserDialog, { ROLE_GROUPS, ROLE_COLORS } from '@/components/CreateUserDialog';
+import CreateUserDialog, { ROLE_COLORS } from '@/components/CreateUserDialog';
 import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
+import RolePermissionSummary from '@/components/RolePermissionSummary';
 import UserAssetPolicyDialog from '@/components/admin/UserAssetPolicyDialog';
 import { Lock } from 'lucide-react';
 import type { AppRole } from '@/hooks/useRole';
+import { ROLE_GROUPS } from '@/lib/role-vocabulary';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { COUNTRIES, tzForCountry } from '@/lib/countries';
 import ViewAsButton from '@/components/ViewAsButton';
@@ -361,13 +363,14 @@ export default function TeamManagement() {
                       {group.roles.map(r => (
                         <SelectItem key={r.value} value={r.value}>
                           <span>{r.label}</span>
-                          <span className="text-xs text-muted-foreground ml-2">— {r.desc}</span>
+                           <span className="text-xs text-muted-foreground ml-2">— {r.description}</span>
                         </SelectItem>
                       ))}
                     </div>
                   ))}
                 </SelectContent>
               </Select>
+              <RolePermissionSummary role={newRole} />
             </div>
           </div>
           <DialogFooter>
