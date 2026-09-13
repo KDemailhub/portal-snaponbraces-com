@@ -19,6 +19,9 @@ import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 import { resolveAssetAccess } from '@/lib/asset-access';
 import { notify } from '@/lib/notify';
 import { commKey, markRead } from '@/lib/comm-read-state';
+import RichTextView from '@/components/RichTextView';
+import MessageAttachmentItem from '@/components/messages/MessageAttachmentItem';
+import { normaliseAttachments, NormalisedAttachment } from '@/lib/message-attachment-view';
 
 interface Attachment {
   name: string;
@@ -37,7 +40,7 @@ interface Message {
   sender_name?: string;
   related_type?: string;
   related_id?: string;
-  attachments?: Attachment[];
+  attachments?: NormalisedAttachment[];
 }
 
 interface CommunicationHubProps {
@@ -101,7 +104,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         if (newMsg.related_type !== relatedType || newMsg.related_id !== relatedId) return;
       }
       newMsg.sender_name = profiles[newMsg.sender_id] || 'Unknown';
-      newMsg.attachments = newMsg.attachments as any || [];
+      newMsg.attachments = normaliseAttachments((payload.new as any)?.attachments);
       setMessages((prev) => prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]);
     }).
     subscribe();
@@ -159,7 +162,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       setMessages(msgs.map((m) => ({
         ...m, type: m.type as 'internal' | 'external',
         sender_name: profileMap[m.sender_id] || 'Unknown',
-        attachments: m.attachments as any as Attachment[] || []
+        attachments: normaliseAttachments(m.attachments)
       } as Message)));
     } else {setMessages([]);}
     setLoading(false);
@@ -290,43 +293,17 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
 
   const canPreviewInApp = (type: string) => type.startsWith('image/') || type.startsWith('video/') || type === 'application/pdf';
 
-  const renderAttachment = (att: Attachment, senderId?: string) => {
-    const isImage = att.type.startsWith('image/');
-    const isVideo = att.type.startsWith('video/');
-    const isPdf = att.type === 'application/pdf';
-
-    const openPreview = () => {
-      setChatPreviewOwner(senderId || null);
-      setChatPreviewFile({ name: att.name, url: att.url, type: att.type, size: att.size });
-    };
-
-    return (
-      <div key={att.url} className="mt-1">
-        {isImage &&
-        <img src={att.url} alt={att.name} className="max-w-[200px] max-h-[150px] rounded object-cover cursor-pointer hover:opacity-80 transition-opacity" onClick={openPreview} />
-        }
-        {isVideo &&
-        <video src={att.url} controls className="max-w-[250px] max-h-[150px] rounded cursor-pointer" onClick={openPreview} />
-        }
-        {isPdf &&
-        <button onClick={openPreview}
-        className="flex items-center gap-1.5 px-2 py-1 rounded bg-background/50 hover:bg-background text-xs border border-border/50 max-w-[200px]">
-            <FileText className="w-3 h-3 shrink-0" />
-            <span className="truncate">{att.name}</span>
-            <ExternalLink className="w-3 h-3 shrink-0" />
-          </button>
-        }
-        {!isImage && !isVideo && !isPdf &&
-        <button onClick={openPreview}
-        className="flex items-center gap-1.5 px-2 py-1 rounded bg-background/50 hover:bg-background text-xs border border-border/50 max-w-[200px]">
-            <FileText className="w-3 h-3 shrink-0" />
-            <span className="truncate">{att.name}</span>
-            <ExternalLink className="w-3 h-3 shrink-0" />
-          </button>
-        }
-      </div>);
-
-  };
+  /**
+   * Attachments arrive in two historical shapes; `normaliseAttachments` has
+   * already flattened them, so this only decides who owns the preview.
+   */
+  const renderAttachment = (att: NormalisedAttachment, senderId?: string) => (
+    <MessageAttachmentItem
+      key={att.key}
+      attachment={att}
+      onPreview={(file) => { setChatPreviewOwner(senderId || null); setChatPreviewFile(file); }}
+    />
+  );
 
   return (
     <div className="flex flex-col h-[500px]">
@@ -368,13 +345,27 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                       </Badge>
                   }
                   </div>
-                  {msg.content &&
-                <p className="text-sm">
+                  {msg.content && (
+                  /*
+                   * Bodies are STORED as HTML (the direct-message composer is a
+                   * rich-text editor and inserts its markup verbatim). They used
+                   * to be printed as plain text, so tags were visible and links
+                   * were dead. RichTextView sanitises with DOMPurify — this is
+                   * the XSS boundary for user-authored message text.
+                   */
+                  /<[a-z][\s\S]*>/i.test(msg.content) ? (
+                    <RichTextView
+                      html={msg.content}
+                      className="text-sm break-words [overflow-wrap:anywhere] max-w-full [&_a]:underline"
+                    />
+                  ) : (
+                    <p className="text-sm break-words [overflow-wrap:anywhere]">
                       {msg.content.split(/(@\w[\w\s]*?)(?=\s|$|@)/).map((part, i) =>
-                  part.startsWith('@') ? <span key={i} className="font-semibold text-info">{part}</span> : part
-                  )}
+                        part.startsWith('@') ? <span key={i} className="font-semibold text-info">{part}</span> : part,
+                      )}
                     </p>
-                }
+                  )
+                )}
                   {msg.attachments && msg.attachments.length > 0 &&
                 <div className="space-y-1">{msg.attachments.map((a) => renderAttachment(a, msg.sender_id))}</div>
                 }
