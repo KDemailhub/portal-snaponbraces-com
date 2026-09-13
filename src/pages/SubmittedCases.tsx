@@ -81,7 +81,9 @@ export default function SubmittedCases() {
         200,
         'SubmittedCases.case_requests'
       );
-      if (error) { console.error(error); setLoading(false); return; }
+      // Was: log and show an empty list, indistinguishable from "no cases submitted".
+      if (error) { setReadError(readErrorMessage(error)); setLoading(false); return; }
+      setReadError(null);
       let allCases = (data || []) as unknown as CaseRequest[];
 
       if (!isAdmin && user) {
