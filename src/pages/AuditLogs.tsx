@@ -24,6 +24,8 @@ const TARGET_TO_ENTITY: Record<string, EntityType> = {
 };
 import { ExportMenu } from '@/components/ExportMenu';
 import { AuditLog } from '@/types';
+import { ReadFailure } from '@/components/ui/read-failure';
+import { readErrorMessage } from '@/lib/read-error';
 
 const TARGET_TYPES = [
   'all', 'invoice', 'receipt', 'expense', 'patient', 'treatment_plan', 'phase',
@@ -42,6 +44,8 @@ export default function AuditLogs() {
   const [severityFilter, setSeverityFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [readError, setReadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetch = async () => {
