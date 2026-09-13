@@ -94,3 +94,13 @@ Approved order (revised by user 2026-09-04):
 - [ ] Turn 5: permission entry points, route/reachability audit, role walks, tests, and identical before/after access-parity snapshot.
 - Constraint: never derive or filter global roles from clinic/lab/company/doctor record kind.
 - Constraint: no schema change, no new access rule, and no email work in this workspace.
+
+## Round 7 — workspace setup usability (2026-09-13)
+
+- [x] Turn 1: one shared role vocabulary + live "this role can…" summary in every role selector; record-kind sentence shown everywhere. Roles are never derived from record kind.
+- [x] Turn 2: single add-person path. The old unguarded `CreateUserDialog` is deleted; `ProvisionMemberDialog` (guarded, zero-access aware) is the only creation flow. `/team` now sends the admin to pick the organisation first. `ROLE_COLORS` moved into `src/lib/role-vocabulary.ts`.
+- [x] Turn 3: person page `/people/$userId` — leads with `user_visible_project_count`, distinguishes "no record or Circle attached" from "attached record/Circle has no projects yet", carries the required plain-language model sentence, and links roles, org roles, records, Circles and permission exceptions. Every people list (organisation People tab, all-people list, zero-access panel) links to it.
+- [x] Turn 4: organisation cards show owner state, people count, how many see 0 projects and a single "next step" button, all from `org_people_overview` / `user_visible_project_count` — no new definition. A failed read says so instead of showing "no organisations".
+- [x] Turn 5: Workspace Setup reduced to Organisations / People / Advanced. Advanced destinations (roles & permissions, records catalogue, identity links, permissions matrix, Circles) are one click from the tab and searchable in the command palette. Embedded pages hide their duplicate headers; `/organisations`, `/team`, `/settings`, `/admin/roles`, `/admin/identity`, `/admin/permissions-matrix` all still work standalone. Removed now-dead `SetupStepper` and `WhatAreYouSettingUp` (replaced by per-organisation next-step strips).
+- Verification: typecheck clean, build OK, 70/70 tests, guards unchanged (237 uncapped vs baseline 240; 76 soft-delete vs 78; 15 unconverted selects; zero schema drift). Live parity 2,247 cells / 435 granted — identical to Turn 1.
+- Pre-existing, not introduced here: `lint-project-surfaces` reports 1 direct mutation in `src/pages/PatientDetail.tsx`.
