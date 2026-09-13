@@ -25,6 +25,8 @@ export interface NormalisedAttachment {
   url: string | null;
   /** Storage path (needs signing) when stored, else null. */
   path: string | null;
+  /** Asset row id, when known — last-resort way to find the file. */
+  assetId: string | null;
   /** True when neither a URL nor a path is available — nothing to open. */
   unavailable: boolean;
 }
@@ -41,8 +43,12 @@ export function normaliseAttachment(raw: unknown, index: number): NormalisedAtta
   const type = str(a['type']) ?? str(a['mime']) ?? str(a['mime_type']) ?? str(a['file_type']) ?? '';
   const sizeRaw = a['size'] ?? a['file_size'];
   const size = typeof sizeRaw === 'number' && Number.isFinite(sizeRaw) ? sizeRaw : 0;
-  const key = str(a['asset_id']) ?? url ?? path ?? `att-${index}`;
-  return { key, name, type, size, url, path, unavailable: !url && !path };
+  const assetId = str(a['asset_id']);
+  const key = assetId ?? url ?? path ?? `att-${index}`;
+  // Some historical rows recorded an empty storage_path (the dedup-reuse branch
+  // could not extract a path from the signed URL) but did record asset_id, so
+  // the file is still findable — only a row with none of the three is lost.
+  return { key, name, type, size, url, path, assetId, unavailable: !url && !path && !assetId };
 }
 
 export function normaliseAttachments(raw: unknown): NormalisedAttachment[] {

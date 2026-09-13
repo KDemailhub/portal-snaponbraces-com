@@ -6,7 +6,9 @@
  *  - a file it cannot resolve is shown as "unavailable", and the message text
  *    around it keeps rendering
  */
+import { useEffect, useState } from 'react';
 import { FileText, ExternalLink, AlertCircle } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { NormalisedAttachment, attachmentKind } from '@/lib/message-attachment-view';
 import type { PreviewFile } from '@/components/FilePreviewModal';
@@ -17,12 +19,29 @@ interface Props {
 }
 
 export default function MessageAttachmentItem({ attachment, onPreview }: Props) {
+  // Rows that recorded only an asset id still point at a real file: look the
+  // stored location up, then sign it like any other path.
+  const [fromAsset, setFromAsset] = useState<string | null>(null);
+  const [assetMissing, setAssetMissing] = useState(false);
+  const needsLookup = !attachment.url && !attachment.path && !!attachment.assetId;
+  useEffect(() => {
+    if (!needsLookup) return;
+    let alive = true;
+    supabase.from('assets').select('file_url').eq('id', attachment.assetId!).maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error || !data?.file_url) setAssetMissing(true);
+        else setFromAsset(data.file_url);
+      });
+    return () => { alive = false; };
+  }, [needsLookup, attachment.assetId]);
+
   // Only sign when we have a path; a stored URL is used as-is.
-  const signed = useAssetUrl(attachment.url ? null : attachment.path);
+  const signed = useAssetUrl(attachment.url ? null : (attachment.path || fromAsset));
   const url = attachment.url ?? signed;
   const kind = attachmentKind(attachment.type);
 
-  if (attachment.unavailable) {
+  if (attachment.unavailable || assetMissing) {
     return (
       <div className="mt-1 flex items-center gap-1.5 px-2 py-1 rounded bg-background/50 border border-border/50 text-xs max-w-[220px]">
         <AlertCircle className="w-3 h-3 shrink-0 text-muted-foreground" />
