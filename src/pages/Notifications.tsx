@@ -59,7 +59,7 @@ export default function Notifications() {
   const markAllRead = async () => { await markAllReadCtx(); toast.success('All marked as read'); };
   const markAsRead = async (n: Notification) => {
     if (!n.is_read) await markRead(n.id);
-    if (n.link) navigate(n.link);
+    openLink(n.link);
   };
 
   // Tab filtering by link prefix + title keywords. Link prefix is the
