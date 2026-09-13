@@ -9,25 +9,23 @@ import { lazy, Suspense } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Building2, Users, ShieldCheck, BookUser, Link2, CircleDot } from 'lucide-react';
+import { Building2, Users, ShieldCheck, BookUser, Link2, CircleDot, ChevronRight } from 'lucide-react';
 import { useRole } from '@/hooks/useRole';
 import { useOrgRole } from '@/hooks/useOrgRole';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import SetupStepper from '@/components/workspace/SetupStepper';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import ZeroAccessPeoplePanel from '@/components/workspace/ZeroAccessPeoplePanel';
-import WhatAreYouSettingUp from '@/components/workspace/WhatAreYouSettingUp';
 import LookAlikeNamesPanel from '@/components/workspace/LookAlikeNamesPanel';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { CollapsibleSection } from '@/components/ui/collapsible-section';
 
 
 const Organisations = lazy(() => import('@/pages/Organisations'));
 const TeamManagement = lazy(() => import('@/pages/TeamManagement'));
-const AdminRolePermissions = lazy(() => import('@/pages/AdminRolePermissions'));
-const Settings = lazy(() => import('@/pages/Settings'));
-const AdminIdentity = lazy(() => import('@/pages/AdminIdentity'));
 const CirclesTab = lazy(() => import('@/components/circles/CirclesTab'));
 
-type TabKey = 'organisations' | 'people' | 'circles' | 'access' | 'records' | 'identity';
+type TabKey = 'organisations' | 'people' | 'advanced';
 
 export default function WorkspaceSetup() {
   useDocumentTitle('Workspace Setup');
@@ -36,7 +34,7 @@ export default function WorkspaceSetup() {
   // Circles are managed by platform admins and by owner/admin/manager of an
   // organisation. Everyone else never sees the tab; the database refuses them
   // regardless.
-  const canSeeCircles =
+  const canSeeAdvanced =
     isAdmin || memberships.some((m) => ['owner', 'admin', 'manager'].includes(m.role));
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -51,22 +49,11 @@ export default function WorkspaceSetup() {
         description="Organisation, its owner, its people and their access — in that order."
       />
 
-      {/* Only a platform admin has every destination the chooser points at. */}
-      {isAdmin && <WhatAreYouSettingUp onGo={setTab} />}
-
-      <SetupStepper
-        visibleOrgIds={isAdmin ? [] : memberships.map((m) => m.org_id)}
-        onGo={setTab}
-      />
-
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="organisations" className="gap-1"><Building2 className="h-3.5 w-3.5" /> Organisations</TabsTrigger>
           {isAdmin && <TabsTrigger value="people" className="gap-1"><Users className="h-3.5 w-3.5" /> People</TabsTrigger>}
-          {canSeeCircles && <TabsTrigger value="circles" className="gap-1"><CircleDot className="h-3.5 w-3.5" /> Circles</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="access" className="gap-1"><ShieldCheck className="h-3.5 w-3.5" /> Access &amp; Roles</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="records" className="gap-1"><BookUser className="h-3.5 w-3.5" /> Records</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="identity" className="gap-1"><Link2 className="h-3.5 w-3.5" /> Identity Links</TabsTrigger>}
+          {canSeeAdvanced && <TabsTrigger value="advanced" className="gap-1"><ShieldCheck className="h-3.5 w-3.5" /> Advanced</TabsTrigger>}
         </TabsList>
 
         <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
@@ -80,34 +67,44 @@ export default function WorkspaceSetup() {
                 </p>
               </div>
             )}
-            <Organisations />
+            <Organisations embedded />
             {isAdmin && <LookAlikeNamesPanel />}
           </TabsContent>
           {isAdmin && (
             <TabsContent value="people" className="mt-4 space-y-4">
               <ZeroAccessPeoplePanel />
-              <TeamManagement />
+              <TeamManagement embedded />
             </TabsContent>
           )}
 
-          {canSeeCircles && <TabsContent value="circles" className="mt-4"><CirclesTab /></TabsContent>}
-          {isAdmin && (
-            <TabsContent value="access" className="mt-4">
-              <AdminRolePermissions />
-              <p className="mt-4 text-xs text-muted-foreground">
-                Compare every role side by side on{' '}
-                <Link to="/admin/permissions-matrix" className="underline">the permissions matrix</Link>.
-              </p>
+          {canSeeAdvanced && (
+            <TabsContent value="advanced" className="mt-4 space-y-5">
+              <p className="text-sm text-muted-foreground">Specialist controls stay here without interrupting the everyday organisation → person → access path.</p>
+              <div className="grid gap-3 md:grid-cols-2">
+                {isAdmin && <AdvancedLink icon={ShieldCheck} title="Roles and permissions" description="Set role defaults, compare the matrix, or adjust one person's exceptions." to="/admin/roles" />}
+                {isAdmin && <AdvancedLink icon={BookUser} title="Records catalogue" description="Manage clinic, lab, company, doctor and vendor records across the platform." to="/settings" />}
+                {isAdmin && <AdvancedLink icon={Link2} title="Identity links" description="Review and repair links between organisations, records and historical work." to="/admin/identity" />}
+                {isAdmin && <AdvancedLink icon={ShieldCheck} title="Permissions matrix" description="Compare every role and permission side by side." to="/admin/permissions-matrix" />}
+              </div>
+              <CollapsibleSection label="Circles" count={null} summary="Membership, shared resources and projects" defaultOpen={false} storageKey="workspace-advanced-circles">
+                <div className="pt-2"><CirclesTab /></div>
+              </CollapsibleSection>
             </TabsContent>
           )}
-          {isAdmin && (
-            <TabsContent value="records" className="mt-4">
-              <Settings />
-            </TabsContent>
-          )}
-          {isAdmin && <TabsContent value="identity" className="mt-4"><AdminIdentity /></TabsContent>}
         </Suspense>
       </Tabs>
     </div>
+  );
+}
+
+function AdvancedLink({ icon: Icon, title, description, to }: { icon: typeof CircleDot; title: string; description: string; to: string }) {
+  return (
+    <Card>
+      <CardContent className="flex items-start gap-3 p-4">
+        <Icon className="mt-0.5 h-5 w-5 text-muted-foreground" />
+        <div className="min-w-0 flex-1"><div className="font-medium">{title}</div><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+        <Button asChild variant="ghost" size="icon" aria-label={`Open ${title}`}><Link to={to}><ChevronRight className="h-4 w-4" /></Link></Button>
+      </CardContent>
+    </Card>
   );
 }

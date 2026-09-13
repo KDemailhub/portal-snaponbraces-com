@@ -44,7 +44,7 @@ interface TeamMember {
   timezone?: string | null;
 }
 
-export default function TeamManagement() {
+export default function TeamManagement({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const navigate = useNavigate();
@@ -187,8 +187,8 @@ export default function TeamManagement() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
+    <div className={embedded ? '' : 'min-h-screen bg-background'}>
+      {!embedded && <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
             <BackButton fallback="/" />
@@ -197,17 +197,17 @@ export default function TeamManagement() {
           </div>
           <ThemeToggle />
         </div>
-      </header>
+      </header>}
 
-      <main className="container mx-auto px-4 py-8 max-w-4xl space-y-6">
-        <WorkspaceSetupBanner tab="people" label="People" />
+      <main className={embedded ? 'space-y-6' : 'container mx-auto px-4 py-8 max-w-4xl space-y-6'}>
+        {!embedded && <WorkspaceSetupBanner tab="people" label="People" />}
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">Team Members</h1>
             <p className="text-muted-foreground text-sm">Manage user access, credentials, and assignments</p>
           </div>
-          <Button onClick={() => navigate('/workspace-setup')}>
-            Add a person
+          <Button onClick={() => navigate('/workspace-setup?tab=organisations')}>
+            Choose organisation to add person
           </Button>
         </div>
 
