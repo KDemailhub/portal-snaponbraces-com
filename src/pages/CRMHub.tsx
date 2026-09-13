@@ -183,6 +183,10 @@ export default function CRMHub() {
         supabase.from('communications').select('*').eq('sender_id', entity.id).order('created_at', { ascending: false }).limit(30),
         supabase.from('assets').select('id, original_name, file_url, file_type, created_at, case_id').eq('is_deleted', false).limit(100),
       ]);
+      // Linked money/projects: a failed read here would show "nothing linked".
+      const failure = firstReadError(projects, invoices, assignments, activity, expenses, comms, assets);
+      setLinkedError(failure);
+      if (failure) return;
       setLinkedProjects(projects.data || []);
       setLinkedInvoices(invoices.data || []);
       setLinkedAssignments(assignments.data || []);
