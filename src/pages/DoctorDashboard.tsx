@@ -54,6 +54,7 @@ export default function DoctorDashboard() {
   const [patientSearch, setPatientSearch] = useState('');
   const [searchResults, setSearchResults] = useState<{ id: string; patient_name: string }[]>([]);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
 
   const today = format(new Date(), 'yyyy-MM-dd');
@@ -104,6 +105,10 @@ export default function DoctorDashboard() {
         .eq('status', 'pending'),
     ]);
 
+    // An empty chair list and a failed read look identical to a doctor mid-clinic.
+    const failure = firstReadError(apptRes, ptsRes, procRes, consentsRes, tasksRes);
+    setReadError(failure);
+    if (failure) return;
     setAppointments(apptRes.data || []);
     const pMap: Record<string, string> = {};
     ptsRes.data?.forEach(p => { pMap[p.id] = p.patient_name; });
