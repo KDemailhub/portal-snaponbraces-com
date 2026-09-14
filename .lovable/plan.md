@@ -152,19 +152,31 @@ left them in the "remain" column: `Sample` (Sample Case), `John Does`,
 ## Order of work
 
 1. Build the spreadsheet export, run it, verify counts. **No deletions.**
-2. You download the ZIP + run the storage backup.
-3. I re-print the removal list from live SQL (it may shift by a row or two).
-4. You approve; I remove the test world and junk in one guarded pass, children
+2. Build the loader for the round-trippable sheets, tested by exporting presets and
+   catalogue and loading them straight back with zero changes and zero surprises.
+3. You download the ZIP + run the storage backup.
+4. I re-print the removal list from live SQL (it may shift by a row or two).
+5. You approve; I remove the test world and junk in one guarded pass, children
    before parents, with a history entry, then re-print the counts.
-5. Access review of the 7 real people.
+6. Access review of the 7 real people.
+
+Roughly 4 turns: export, loader, verification pass, then the clean-up.
 
 ## Technical notes
 
-- Export runs in the browser off admin-only reads; CSV is hand-rolled, Excel uses
-  the already-bundled `xlsx`, ZIP uses the same path as the existing backup card.
-  No new tables, no new permissions, no schema change.
+- Export runs in the browser off admin-only reads; CSV via the existing
+  `src/lib/csv.ts` helpers, Excel via the already-bundled `xlsx`, ZIP via the same
+  path as the storage backup card. No new tables, no schema change.
+- Import reuses `parseCsvRecords` and goes through existing services and server
+  functions (catalogue, entities, patients, provisioning) — no direct table writes,
+  so RLS and permissions apply unchanged. Existing `BulkImportDialog` for projects
+  writes to `patients` directly and will be routed through the same path so one
+  import behaves identically everywhere.
 - Removal uses the existing `test-world` remove function for anything it owns and
   plain scoped deletes for the rest, children first, inside one transaction so a
   failure removes nothing.
 - Access parity is snapshotted before and after the removal; test-world rows are
   expected to disappear, and **no other cell may move**.
+- Roadmap gets two entries: "Spreadsheet export + bulk loader" and "Selective
+  test-world clean-up".
+
