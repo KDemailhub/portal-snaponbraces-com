@@ -1,19 +1,25 @@
 /**
- * ShareSettingsDialog — manage the patient companion share token.
- * - Revoke / re-enable the public link
- * - Set / clear an expiry (days from now)
- * - Set / clear an optional 4–12 char PIN that the public portal asks for
+ * ShareSettingsDialog — one panel for every public link on a project.
  *
- * Used from PatientDetail's Share menu.
+ * Journey, Phase and Plan links are the same idea at different levels of the
+ * hierarchy, so they are managed in one place instead of three dialogs:
+ *  - Companion + Journey  → /p/<token> and /journey/<token> (one token on the project)
+ *  - Phase                → /phase/<token>   (one token per phase)
+ *  - Plan report          → /report/<token>  (one token per plan)
+ *
+ * Pick one row to see everything about it; tick several rows to apply the same
+ * PIN, expiry, revoke, re-enable or regenerate to all of them in one action.
+ * Each link keeps its own token, PIN and expiry — nothing is merged.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink } from '@/lib/router-compat';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon, RefreshCcw, Eye, Copy } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon, RefreshCcw, Eye, Copy, Link2, AlertTriangle } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { revokeShareToken, setShareTokenExpiry, regenerateShareToken, fetchShareLinkViews, setSharePin, type ShareViewRow, type ShareTarget } from '@/lib/share-tokens';
@@ -27,14 +33,26 @@ import { toast } from 'sonner';
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  /** Backwards-compatible: when target is 'patient' (default), pass patientId. */
+  /** The project the links belong to. Resolved from targetId when omitted. */
   patientId?: string;
-  /** For phase / plan share links, pass the entity id here and set target accordingly. */
+  /** Which row should be selected when the panel opens. */
   targetId?: string;
   target?: ShareTarget;
   patientName?: string;
-  /** Label for the entity being shared, used in dialog copy (e.g. "Phase 2", "Plan A"). */
+  /** Label of the entity the caller opened from, used only in the header copy. */
   entityLabel?: string;
+}
+
+interface LinkRow {
+  key: string;
+  kind: ShareTarget;
+  id: string;
+  label: string;
+  sublabel: string;
+  token: string | null;
+  revoked_at: string | null;
+  expires_at: string | null;
+  pin_set_at: string | null;
 }
 
 interface State {
@@ -62,6 +80,15 @@ const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
   { key: 'balance', label: 'Balance summary', desc: 'Invoiced / paid / outstanding totals, read-only (off by default)' },
 ];
 
+const tableFor = (kind: ShareTarget): 'patients' | 'phases' | 'treatment_plans' =>
+  kind === 'patient' ? 'patients' : kind === 'phase' ? 'phases' : 'treatment_plans';
+
+/** The real public address for a link — one place, so no button can build a dead one. */
+export function publicPathForShare(kind: ShareTarget, token: string) {
+  return kind === 'patient' ? `/p/${token}` : kind === 'phase' ? `/phase/${token}` : `/report/${token}`;
+}
+
+const ROW_COLS = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at';
 
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, targetId, target = 'patient', patientName, entityLabel }: Props) {
   const { isAdmin } = useRole();
@@ -73,10 +100,20 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
    * owners/admins, and anyone holding clinical edit rights.
    */
   const canManageRemarks = isAdmin || isAnyOrgLead || can('clinical', 'edit');
-  const rowId = (target === 'patient' ? patientId : targetId) || patientId || targetId || '';
-  const tableName: 'patients' | 'phases' | 'treatment_plans' =
-    target === 'patient' ? 'patients' : target === 'phase' ? 'phases' : 'treatment_plans';
-  const isPatient = target === 'patient';
+
+  const [projectId, setProjectId] = useState<string | null>(patientId ?? null);
+  const [rows, setRows] = useState<LinkRow[]>([]);
+  const [rowsError, setRowsError] = useState<string | null>(null);
+  const [rowsLoading, setRowsLoading] = useState(true);
+  const [activeKey, setActiveKey] = useState<string>('');
+  const [ticked, setTicked] = useState<string[]>([]);
+
+  const active = rows.find((r) => r.key === activeKey) || null;
+  const activeKind: ShareTarget = active?.kind ?? target;
+  const rowId = active?.id ?? (target === 'patient' ? patientId : targetId) ?? '';
+  const isPatient = activeKind === 'patient';
+  const tableName = tableFor(activeKind);
+
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false, companion_sections: DEFAULT_SECTIONS });
@@ -91,52 +128,105 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
   const [guestEnabled, setGuestEnabled] = useState(false);
   const [guestCap, setGuestCap] = useState<string>('3');
 
+  /** Resolve the project when the panel was opened from a plan or a phase. */
   useEffect(() => {
-    if (!open || !rowId) return;
-    setLoading(true);
-    const patientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections';
-    const nonPatientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at';
-    supabase.from(tableName as any)
-      .select(isPatient ? patientCols : nonPatientCols)
-      .eq('id', rowId)
-      .maybeSingle()
-      .then(({ data }) => {
-        setState({
-          revoked_at: (data as any)?.share_token_revoked_at ?? null,
-          expires_at: (data as any)?.share_token_expires_at ?? null,
-          pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
-          allow_self_booking: isPatient ? !!(data as any)?.share_token_allow_self_booking : false,
-          companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
-        });
-        setCurrentToken((data as any)?.share_token ?? null);
-        setLoading(false);
-      });
-    if (!isPatient) {
-      supabase.from(tableName as any)
-        .select('guest_remarks_enabled, guest_remark_cap')
-        .eq('id', rowId)
-        .maybeSingle()
-        .then(({ data }) => {
-          setGuestEnabled((data as any)?.guest_remarks_enabled === true);
-          const cap = (data as any)?.guest_remark_cap;
-          setGuestCap(cap === null || cap === undefined ? '' : String(cap));
-        });
-    }
-    if (isPatient) {
-      supabase.from('branding_settings')
-        .select('watermark_text, watermark_position, watermark_opacity, allow_companion_download, logo_url')
-        .eq('scope', 'global')
-        .maybeSingle()
-        .then(({ data }) => setBranding(data as any));
-    }
-  }, [open, rowId, tableName, isPatient]);
+    if (!open) return;
+    if (patientId) { setProjectId(patientId); return; }
+    if (!targetId) { setProjectId(null); return; }
+    (async () => {
+      if (target === 'phase') {
+        const { data } = await supabase.from('phases').select('patient_id').eq('id', targetId).maybeSingle();
+        setProjectId((data as any)?.patient_id ?? null);
+      } else if (target === 'plan') {
+        const { data } = await supabase.from('treatment_plans').select('phase_id').eq('id', targetId).maybeSingle();
+        const phaseId = (data as any)?.phase_id;
+        if (!phaseId) { setProjectId(null); return; }
+        const { data: ph } = await supabase.from('phases').select('patient_id').eq('id', phaseId).maybeSingle();
+        setProjectId((ph as any)?.patient_id ?? null);
+      }
+    })();
+  }, [open, patientId, targetId, target]);
 
-  const refresh = async () => {
-    const patientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections';
-    const nonPatientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at';
+  /** Build the list of every link that exists on this project. */
+  const loadRows = useCallback(async () => {
+    if (!projectId) return;
+    setRowsLoading(true);
+    setRowsError(null);
+    try {
+      const [pat, phases] = await Promise.all([
+        supabase.from('patients').select(`id, patient_name, ${ROW_COLS}`).eq('id', projectId).maybeSingle(),
+        supabase.from('phases').select(`id, phase_name, created_at, ${ROW_COLS}`).eq('patient_id', projectId).order('created_at', { ascending: true }).limit(200),
+      ]);
+      if (pat.error) throw pat.error;
+      if (phases.error) throw phases.error;
+      const phaseRows = (phases.data as any[]) || [];
+      let planRows: any[] = [];
+      if (phaseRows.length) {
+        const res0 = null;
+        void res0;
+
+        const res = await supabase
+          .from('treatment_plans')
+          .select(`id, plan_name, phase_id, created_at, ${ROW_COLS}`)
+          .in('phase_id', phaseRows.map((p) => p.id))
+          .order('created_at', { ascending: true })
+          .limit(400);
+        if (res.error) throw res.error;
+        planRows = (res.data as any[]) || [];
+      }
+
+      const built: LinkRow[] = [];
+      const p = pat.data as any;
+      if (p) {
+        built.push({
+          key: `patient:${p.id}`, kind: 'patient', id: p.id,
+          label: 'Companion + Journey',
+          sublabel: 'One link, two views — /p/… and /journey/… share the same token',
+          token: p.share_token ?? null, revoked_at: p.share_token_revoked_at ?? null,
+          expires_at: p.share_token_expires_at ?? null, pin_set_at: p.share_token_pin_set_at ?? null,
+        });
+      }
+      for (const ph of phaseRows) {
+        built.push({
+          key: `phase:${ph.id}`, kind: 'phase', id: ph.id,
+          label: `Phase — ${ph.phase_name || 'Untitled phase'}`,
+          sublabel: '/phase/… — this phase only',
+          token: ph.share_token ?? null, revoked_at: ph.share_token_revoked_at ?? null,
+          expires_at: ph.share_token_expires_at ?? null, pin_set_at: ph.share_token_pin_set_at ?? null,
+        });
+        for (const pl of planRows.filter((x) => x.phase_id === ph.id)) {
+          built.push({
+            key: `plan:${pl.id}`, kind: 'plan', id: pl.id,
+            label: `Plan — ${pl.plan_name || 'Untitled plan'}`,
+            sublabel: '/report/… — the plan report',
+            token: pl.share_token ?? null, revoked_at: pl.share_token_revoked_at ?? null,
+            expires_at: pl.share_token_expires_at ?? null, pin_set_at: pl.share_token_pin_set_at ?? null,
+          });
+        }
+      }
+      setRows(built);
+      setActiveKey((prev) => {
+        if (prev && built.some((r) => r.key === prev)) return prev;
+        const wanted = target === 'patient' ? `patient:${projectId}` : `${target}:${targetId}`;
+        return built.some((r) => r.key === wanted) ? wanted : (built[0]?.key ?? '');
+      });
+    } catch (e: any) {
+      setRowsError(e?.message || 'Could not load the links for this project.');
+    }
+    setRowsLoading(false);
+  }, [projectId, target, targetId]);
+
+  useEffect(() => { if (open) loadRows(); }, [open, loadRows]);
+  useEffect(() => { if (!open) { setTicked([]); setPin(''); setDays(''); setShowLog(false); } }, [open]);
+
+  const loadActive = useCallback(async () => {
+    if (!rowId) return;
+    setLoading(true);
+    const patientCols = `${ROW_COLS}, share_token_allow_self_booking, companion_sections`;
     const { data } = await supabase.from(tableName as any)
-      .select(isPatient ? patientCols : nonPatientCols)
-      .eq('id', rowId).maybeSingle();
+      .select(isPatient ? patientCols : ROW_COLS)
+      .eq('id', rowId)
+      .maybeSingle();
     setState({
       revoked_at: (data as any)?.share_token_revoked_at ?? null,
       expires_at: (data as any)?.share_token_expires_at ?? null,
@@ -145,6 +235,55 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
       companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
     });
     setCurrentToken((data as any)?.share_token ?? null);
+    setLoading(false);
+    if (!isPatient) {
+      const { data: g } = await supabase.from(tableName as any)
+        .select('guest_remarks_enabled, guest_remark_cap').eq('id', rowId).maybeSingle();
+      setGuestEnabled((g as any)?.guest_remarks_enabled === true);
+      const cap = (g as any)?.guest_remark_cap;
+      setGuestCap(cap === null || cap === undefined ? '' : String(cap));
+    }
+  }, [rowId, tableName, isPatient]);
+
+  useEffect(() => { if (open && rowId) { setShowLog(false); setViews([]); loadActive(); } }, [open, rowId, loadActive]);
+
+  useEffect(() => {
+    if (!open || !isPatient) return;
+    supabase.from('branding_settings')
+      .select('watermark_text, watermark_position, watermark_opacity, allow_companion_download, logo_url')
+      .eq('scope', 'global')
+      .maybeSingle()
+      .then(({ data }) => setBranding(data as any));
+  }, [open, isPatient]);
+
+  const refresh = async () => { await loadActive(); await loadRows(); };
+
+  /** Rows an action applies to: every ticked row, or just the selected one. */
+  const applyTargets = (): LinkRow[] => {
+    const picked = rows.filter((r) => ticked.includes(r.key));
+    if (picked.length) return picked;
+    return active ? [active] : [];
+  };
+
+  /** Run one writer across every affected row and report per-row outcomes. */
+  const runAcross = async (label: string, fn: (row: LinkRow) => Promise<void>) => {
+    const targets = applyTargets();
+    if (!targets.length) return;
+    setBusy(true);
+    const failed: string[] = [];
+    for (const row of targets) {
+      try { await fn(row); } catch (e: any) { failed.push(`${row.label}: ${e?.message || 'failed'}`); }
+    }
+    const ok = targets.length - failed.length;
+    if (failed.length === 0) {
+      toast.success(targets.length === 1 ? label : `${label} — ${ok} link${ok === 1 ? '' : 's'}`);
+    } else if (ok === 0) {
+      toast.error(`${label} failed. ${failed[0]}`);
+    } else {
+      toast.warning(`${label} on ${ok} of ${targets.length}. Not changed — ${failed.join('; ')}`);
+    }
+    await refresh();
+    setBusy(false);
   };
 
   const toggleSection = async (key: string, next: boolean) => {
@@ -188,55 +327,31 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
     setBusy(false);
   };
 
-  const handleRevoke = async () => {
-    setBusy(true);
-    try {
-      await revokeShareToken(target, rowId);
-      toast.success('Link revoked');
-      await refresh();
-    } catch (e: any) { toast.error(e?.message || 'Failed'); }
-    setBusy(false);
+  const setPinOn = async (row: LinkRow, clear: boolean) => {
+    if (row.kind === 'patient') {
+      const { error } = await supabase.rpc('set_patient_portal_pin', {
+        _patient_id: row.id,
+        _pin: clear ? '' : pin.trim(),
+      });
+      if (error) throw error;
+    } else {
+      await setSharePin(row.kind as 'plan' | 'phase', row.id, clear ? null : pin.trim());
+    }
   };
 
-  const handleReenable = async () => {
-    setBusy(true);
-    try {
-      await setShareTokenExpiry(target, rowId, days ? parseInt(days, 10) : null);
-      toast.success('Link re-enabled');
-      await refresh();
-    } catch (e: any) { toast.error(e?.message || 'Failed'); }
-    setBusy(false);
+  const handleRevoke = () => runAcross('Link revoked', (r) => revokeShareToken(r.kind, r.id).then(() => undefined));
+  const handleReenable = () => runAcross('Link re-enabled', (r) => setShareTokenExpiry(r.kind, r.id, days ? parseInt(days, 10) : null).then(() => undefined));
+  const handleSaveExpiry = () => runAcross(days ? `Expires in ${days} day(s)` : 'Expiry cleared', (r) => setShareTokenExpiry(r.kind, r.id, days ? parseInt(days, 10) : null).then(() => undefined));
+  const handleRegenerate = () => {
+    const n = applyTargets().length;
+    if (!confirm(`Regenerate ${n === 1 ? 'this share link' : `${n} share links`}? Anyone with the old link${n === 1 ? '' : 's'} will lose access immediately.`)) return;
+    return runAcross('New share link issued — old link no longer works', (r) => regenerateShareToken(r.kind, r.id).then(() => undefined));
   };
+  const handleSavePin = (clear = false) => runAcross(clear ? 'PIN cleared' : 'PIN set', async (r) => { await setPinOn(r, clear); }).then(() => setPin(''));
 
-  const handleSaveExpiry = async () => {
-    setBusy(true);
-    try {
-      await setShareTokenExpiry(target, rowId, days ? parseInt(days, 10) : null);
-      toast.success(days ? `Link expires in ${days} day(s)` : 'Expiry cleared');
-      await refresh();
-    } catch (e: any) { toast.error(e?.message || 'Failed'); }
-    setBusy(false);
-  };
-
-  const handleRegenerate = async () => {
-    if (!confirm('Regenerate this share link? Anyone with the old link will lose access immediately.')) return;
-    setBusy(true);
-    try {
-      await regenerateShareToken(target, rowId);
-      toast.success('New share link issued — old link no longer works');
-      await refresh();
-    } catch (e: any) { toast.error(e?.message || 'Failed'); }
-    setBusy(false);
-  };
-
-  const handleCopyLink = async () => {
-    if (!currentToken) return;
-    const origin = getPublicBaseUrl();
-    const path =
-      target === 'patient' ? `/p/${currentToken}` :
-      target === 'phase' ? `/journey/${currentToken}` :
-      `/report/${currentToken}`;
-    const url = `${origin}${path}`;
+  const handleCopyLink = async (row: LinkRow) => {
+    if (!row.token) { toast.error('This link has no token yet — regenerate it first.'); return; }
+    const url = `${getPublicBaseUrl()}${publicPathForShare(row.kind, row.token)}`;
     try {
       await navigator.clipboard.writeText(url);
       toast.success('Link copied');
@@ -247,54 +362,109 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
     if (!currentToken) { setViews([]); return; }
     setViewsLoading(true);
     try {
-      const rows = await fetchShareLinkViews(currentToken, 100);
-      setViews(rows);
+      const rowsOut = await fetchShareLinkViews(currentToken, 100);
+      setViews(rowsOut);
     } catch (e: any) { toast.error(e?.message || 'Failed to load log'); }
     setViewsLoading(false);
   };
 
-  const handleSavePin = async (clear = false) => {
-    setBusy(true);
-    try {
-      if (isPatient) {
-        const { error } = await supabase.rpc('set_patient_portal_pin', {
-          _patient_id: rowId,
-          _pin: clear ? '' : pin.trim(),
-        });
-        if (error) throw error;
-      } else {
-        await setSharePin(target as 'plan' | 'phase', rowId, clear ? null : pin.trim());
-      }
-      toast.success(clear ? 'PIN cleared' : 'PIN set');
-      setPin('');
-      await refresh();
-    } catch (e: any) { toast.error(e?.message || 'Failed'); }
-    setBusy(false);
-  };
-
   const isRevoked = !!state.revoked_at;
   const isExpired = state.expires_at && new Date(state.expires_at) < new Date();
+  const affected = applyTargets();
+  const bulk = ticked.length > 0;
+
+  const rowStatus = (r: LinkRow) => {
+    if (r.revoked_at) return 'Revoked';
+    if (r.expires_at && new Date(r.expires_at) < new Date()) return 'Expired';
+    return 'Active';
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] flex flex-col p-0 overflow-hidden">
+      <DialogContent className="max-w-lg max-h-[90vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="px-6 pt-6 pb-3 border-b shrink-0">
           <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4" /> {isPatient ? 'Companion link settings' : `${target === 'phase' ? 'Phase' : 'Plan'} share link settings`}
+            <ShieldCheck className="w-4 h-4" /> Sharing &amp; links
           </DialogTitle>
           <DialogDescription className="text-xs">
-            {isPatient
-              ? `Control public access for ${patientName || 'this project'}'s companion mini-app.`
-              : `Control public access for ${entityLabel || patientName || 'this shared view'}.`}
+            Every public link for {patientName || entityLabel || 'this project'} in one place. Journey, phase and plan links are the same thing at different levels — pick one, or tick several to change them together.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-6 py-4">
-        {loading ? (
+          {/* The links on this project */}
+          <div className="space-y-2 border rounded-md p-3 mb-4">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs flex items-center gap-1"><Link2 className="w-3 h-3" /> Links on this project</Label>
+              {ticked.length > 0 && (
+                <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setTicked([])}>
+                  Clear {ticked.length} ticked
+                </Button>
+              )}
+            </div>
+            {rowsLoading ? (
+              <div className="py-4 flex justify-center"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
+            ) : rowsError ? (
+              <div className="space-y-2 py-2">
+                <p className="text-[11px] text-destructive flex items-start gap-1">
+                  <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {rowsError}
+                </p>
+                <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={loadRows}>Try again</Button>
+              </div>
+            ) : rows.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground italic py-2">No links on this project yet.</p>
+            ) : (
+              <div className="space-y-1">
+                {rows.map((r) => {
+                  const isActive = r.key === activeKey;
+                  const status = rowStatus(r);
+                  return (
+                    <div key={r.key} className={`flex items-start gap-2 rounded-md border p-2 ${isActive ? 'border-primary bg-primary/5' : 'border-transparent hover:bg-muted/50'}`}>
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={ticked.includes(r.key)}
+                        onCheckedChange={(v) => setTicked((t) => (v ? [...t, r.key] : t.filter((k) => k !== r.key)))}
+                        aria-label={`Include ${r.label}`}
+                      />
+                      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setActiveKey(r.key)}>
+                        <div className="text-xs font-medium truncate">{r.label}</div>
+                        <div className="text-[10px] text-muted-foreground truncate">{r.sublabel}</div>
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          <Badge variant={status === 'Active' ? 'default' : 'destructive'} className="text-[9px]">{status}</Badge>
+                          {r.pin_set_at && <Badge variant="outline" className="text-[9px] gap-1"><KeyRound className="w-2.5 h-2.5" /> PIN</Badge>}
+                          <Badge variant="outline" className="text-[9px]">
+                            {r.expires_at ? `Expires ${formatProjectDate(r.expires_at)}` : 'Never expires'}
+                          </Badge>
+                        </div>
+                      </button>
+                      <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] gap-1" onClick={() => handleCopyLink(r)}>
+                        <Copy className="w-3 h-3" /> Copy
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <p className="text-[10px] text-muted-foreground leading-snug">
+              Each link keeps its own token, PIN and expiry — revoking a phase link never touches the plan or companion link. Companion and Journey are one row because they genuinely share one token.
+            </p>
+          </div>
+
+          {bulk && (
+            <div className="mb-4 rounded-md border border-primary/40 bg-primary/5 p-3 text-[11px]">
+              Changes below apply to the <strong>{affected.length}</strong> ticked link{affected.length === 1 ? '' : 's'}. Untick to go back to just the selected one.
+            </div>
+          )}
+
+        {loading || !active ? (
           <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
         ) : (
           <div className="space-y-5">
-            {/* Status */}
+            {!bulk && (
+              <div className="text-xs font-medium">{active.label}</div>
+            )}
+            {/* Status of the selected link */}
+            {!bulk && (
             <div className="flex flex-wrap gap-2 text-xs">
               {isRevoked ? (
                 <Badge variant="destructive" className="gap-1"><ShieldAlert className="w-3 h-3" /> Revoked</Badge>
@@ -307,8 +477,8 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                 <Badge variant="outline" title={formatProjectDateTime(state.expires_at)}>
                   Expires {formatProjectDate(state.expires_at)}
                   {(() => {
-                    const days = Math.ceil((new Date(state.expires_at).getTime() - Date.now()) / 86400000);
-                    return days >= 0 ? ` (in ${days}d)` : ` (${Math.abs(days)}d ago)`;
+                    const d = Math.ceil((new Date(state.expires_at).getTime() - Date.now()) / 86400000);
+                    return d >= 0 ? ` (in ${d}d)` : ` (${Math.abs(d)}d ago)`;
                   })()}
                 </Badge>
               )}
@@ -316,12 +486,13 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                 <Badge variant="outline" className="gap-1"><KeyRound className="w-3 h-3" /> PIN required</Badge>
               )}
             </div>
+            )}
 
             {/* Revoke / re-enable */}
             <div className="space-y-2 border rounded-md p-3">
               <p className="text-xs font-medium">Access</p>
               <div className="grid grid-cols-2 gap-2">
-                {isRevoked ? (
+                {!bulk && isRevoked ? (
                   <Button size="sm" onClick={handleReenable} disabled={busy} className="col-span-2">
                     Re-enable link
                   </Button>
@@ -333,9 +504,14 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                 <Button size="sm" variant="outline" onClick={handleRegenerate} disabled={busy} className="gap-1">
                   <RefreshCcw className="w-3 h-3" /> Regenerate
                 </Button>
+                {bulk && (
+                  <Button size="sm" variant="outline" onClick={handleReenable} disabled={busy} className="col-span-2">
+                    Re-enable
+                  </Button>
+                )}
               </div>
-              {currentToken && (
-                <Button size="sm" variant="ghost" onClick={handleCopyLink} className="w-full h-7 text-[11px] gap-1">
+              {!bulk && active.token && (
+                <Button size="sm" variant="ghost" onClick={() => handleCopyLink(active)} className="w-full h-7 text-[11px] gap-1">
                   <Copy className="w-3 h-3" /> Copy current link
                 </Button>
               )}
@@ -359,7 +535,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                   <Button key={d} variant="outline" size="sm" className="h-6 text-[10px] px-2"
                     onClick={() => setDays(String(d))}>{d}d</Button>
                 ))}
-                {state.expires_at && (
+                {(bulk || state.expires_at) && (
                   <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2 text-muted-foreground"
                     onClick={async () => { setDays(''); await handleSaveExpiry(); }}>
                     Clear expiry
@@ -368,15 +544,36 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
               </div>
             </div>
 
+            {/* PIN — available for companion, plan and phase links alike */}
+            <div className="space-y-2 border rounded-md p-3">
+              <Label className="text-xs flex items-center gap-1"><KeyRound className="w-3 h-3" /> PIN protection (4–12 chars)</Label>
+              <div className="flex gap-2">
+                <Input type="text" maxLength={12} placeholder={state.pin_set_at ? '•••• (replace)' : 'Set new PIN'}
+                  value={pin} onChange={e => setPin(e.target.value)} className="h-8 text-xs font-mono" />
+                <Button size="sm" onClick={() => handleSavePin(false)} disabled={busy || pin.trim().length < 4}>
+                  Set
+                </Button>
+              </div>
+              {(bulk || state.pin_set_at) && (
+                <Button size="sm" variant="ghost" onClick={() => handleSavePin(true)} disabled={busy}
+                  className="h-7 text-[11px] text-destructive hover:text-destructive">
+                  Clear PIN
+                </Button>
+              )}
+              <p className="text-[10px] text-muted-foreground">
+                When set, the link prompts for this PIN before showing any data. Share it separately (SMS, in person). Each link holds its own PIN, even when you set the same one on several at once.
+              </p>
+            </div>
+
             {/* Remarks from link holders — the link that was opened governs:
                 a plan link reads the plan's setting, a phase link its own. */}
-            {!isPatient && (
+            {!bulk && !isPatient && (
               <div className="space-y-2 border rounded-md p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <Label className="text-xs">Remarks from link holders</Label>
                     <p className="text-[11px] text-muted-foreground">
-                      Off by default. When on, anyone with this {target === 'phase' ? 'phase' : 'plan'} link (and the PIN, if set) can leave a remark with their name and contact details.
+                      Off by default. When on, anyone with this {activeKind === 'phase' ? 'phase' : 'plan'} link (and the PIN, if set) can leave a remark with their name and contact details.
                     </p>
                   </div>
                   <Switch checked={guestEnabled} disabled={busy || !canManageRemarks} onCheckedChange={(v) => saveGuestRemarks({ enabled: v })} />
@@ -400,16 +597,17 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
               </div>
             )}
 
-            {isPatient && (
+            {!bulk && isPatient && (
               <div className="space-y-1 border rounded-md p-3">
                 <Label className="text-xs">Remarks from link holders</Label>
                 <p className="text-[11px] text-muted-foreground">
-                  The companion mini-app does not collect guest remarks — the patient replies through <strong>Messaging</strong> above. Remarks are set per plan or phase share link.
+                  The companion mini-app does not collect guest remarks — the patient replies through <strong>Messaging</strong> inside it. Remarks are set per plan or phase link, so pick one of those rows above.
                 </p>
               </div>
             )}
 
             {/* Access log */}
+            {!bulk && (
             <div className="space-y-2 border rounded-md p-3">
               <div className="flex items-center justify-between">
                 <Label className="text-xs flex items-center gap-1"><Eye className="w-3 h-3" /> Access log</Label>
@@ -439,32 +637,10 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                 Latest 100 recorded views. IP addresses are stored hashed for privacy.
               </p>
             </div>
+            )}
 
-            {/* PIN — available for companion, plan and phase links alike */}
-            <div className="space-y-2 border rounded-md p-3">
-              <Label className="text-xs flex items-center gap-1"><KeyRound className="w-3 h-3" /> PIN protection (4–12 chars)</Label>
-              <div className="flex gap-2">
-                <Input type="text" maxLength={12} placeholder={state.pin_set_at ? '•••• (replace)' : 'Set new PIN'}
-                  value={pin} onChange={e => setPin(e.target.value)} className="h-8 text-xs font-mono" />
-                <Button size="sm" onClick={() => handleSavePin(false)} disabled={busy || pin.trim().length < 4}>
-                  Set
-                </Button>
-              </div>
-              {state.pin_set_at && (
-                <Button size="sm" variant="ghost" onClick={() => handleSavePin(true)} disabled={busy}
-                  className="h-7 text-[11px] text-destructive hover:text-destructive">
-                  Clear PIN
-                </Button>
-              )}
-              <p className="text-[10px] text-muted-foreground">
-                {isPatient
-                  ? 'When set, the companion mini-app prompts for this PIN before showing any data. Share it with the patient through a separate channel (SMS, in person).'
-                  : 'When set, this shared view prompts for the PIN before showing any plan data or media. Share it separately (SMS, in person).'}
-              </p>
-            </div>
-
-            {/* Patient-only controls below */}
-            {isPatient && (
+            {/* Companion-only controls below */}
+            {!bulk && isPatient && (
             <>
             {/* Self-booking toggle */}
             <div className="space-y-2 border rounded-md p-3">
