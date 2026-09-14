@@ -116,6 +116,7 @@ export function validateShopLinkToken(data: unknown): ShopLinkTokenInput {
 
 interface LinkRow {
   id: string;
+  created_by: string;
   pin_hash: string | null;
   recipient_name: string;
   recipient_email: string | null;
@@ -135,7 +136,7 @@ async function loadLink(input: ShopLinkTokenInput): Promise<
   await guardPublicToken(supabaseAdmin, 'shop-link', input.token, { ipLimit: 60, tokenLimit: 300 });
   const { data, error } = await supabaseAdmin
     .from('shop_links')
-    .select('id, pin_hash, recipient_name, recipient_email, note, expires_at, max_uses, uses, revoked_at')
+    .select('id, created_by, pin_hash, recipient_name, recipient_email, note, expires_at, max_uses, uses, revoked_at')
     .eq('token_hash', await sha256(input.token))
     .maybeSingle();
   if (error || !data) return { state: 'not_found' };
@@ -237,7 +238,7 @@ export async function handleShopLinkOrder(input: ShopLinkOrderInput) {
   const { data: estimate, error: ie } = await admin
     .from('invoices')
     .insert({
-      user_id: link.created_by_fallback ?? undefined,
+      user_id: link.created_by,
       patient_name: link.recipient_name,
       type: 'estimate',
       status: 'sent',
