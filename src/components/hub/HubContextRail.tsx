@@ -9,6 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useNavigate } from '@/lib/router-compat';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+
 
 export interface PinnedEntity {
   type: 'patient';
@@ -26,7 +29,29 @@ interface Props {
 
 export function HubContextRail({ entity, onUnpin, onAction, className }: Props) {
   const navigate = useNavigate();
+
+  /**
+   * The journey is a public share link, keyed by the project's share token —
+   * not by its internal id. Look the token up, and say so plainly when the
+   * project has no live link rather than sending anyone to a dead page.
+   */
+  const openJourney = async () => {
+    if (!entity) return;
+    const { data, error } = await supabase
+      .from('patients')
+      .select('share_token, share_token_revoked_at')
+      .eq('id', entity.id)
+      .maybeSingle();
+    if (error) { toast.error('Could not check the journey link. Try again.'); return; }
+    if (!data?.share_token || data.share_token_revoked_at) {
+      toast.error('This project has no active journey link. Open the project and use Sharing & links.');
+      return;
+    }
+    navigate(`/journey/${data.share_token}`);
+  };
+
   if (!entity) return null;
+
 
   return (
     <Card className={`p-4 space-y-3 bg-card/80 backdrop-blur-xl border-primary/20 ${className ?? ''}`}>
@@ -48,7 +73,7 @@ export function HubContextRail({ entity, onUnpin, onAction, className }: Props) 
         <RailButton icon={Activity} label="Aligner manage" onClick={() => onAction('aligner_manage')} />
         <RailButton icon={Stethoscope} label="Log finding" onClick={() => onAction('log_finding')} />
         <RailButton icon={Receipt} label="New invoice" onClick={() => onAction('create_invoice')} />
-        <RailButton icon={FileText} label="Open journey" onClick={() => navigate(`/journey/${entity.id}`)} />
+        <RailButton icon={FileText} label="Open journey" onClick={openJourney} />
         <RailButton icon={MessageSquare} label="Messages" onClick={() => navigate(`/messages?patient=${entity.id}`)} />
         <RailButton icon={ImageIcon} label="Assets" onClick={() => navigate(`/assets?patient=${entity.id}`)} />
         <RailButton icon={Map} label="Workbench" onClick={() => navigate(`/patient/${entity.id}`)} />
