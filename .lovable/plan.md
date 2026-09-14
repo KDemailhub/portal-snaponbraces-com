@@ -58,6 +58,49 @@ folder next to the ZIP, as the docs prescribe — the two are only useful as a p
 I will run the export myself once and check the row counts against live SQL before
 handing it to you.
 
+## Part 1b — making the export re-importable (and where that is honest)
+
+You asked that the export be good enough to put data back in bulk. Here is the
+straight answer, because a promise of "import anything" is where new errors come
+from.
+
+**Already the true restore path:** the existing backup ZIP. It restores every
+dataset in dependency order, in one transaction, with checksums and a dry run.
+Spreadsheets cannot beat that, because a spreadsheet loses the internal ids that
+hold plans to projects and receipts to invoices.
+
+**So the spreadsheets get two jobs, and I will label them in the README:**
+
+1. *Round-trippable sheets* — you may edit these and load them back:
+   - presets and catalogue (products, categories, variants, price fields)
+   - inventory items
+   - fee schedules and their lines, settlement terms
+   - clinic / doctor / lab / company / vendor records
+   - projects (new ones, matched by their label)
+   - people: name, email, role, organisation role, attached record, Circles
+
+   Every one of these sheets carries its `id` column. On load, a row with a known
+   `id` updates that row; a row with a blank `id` creates a new one. Nothing is
+   ever deleted by an import.
+
+2. *Read-only sheets* — money and clinical history: invoices, receipts, credit
+   notes, credit lots, expenses, procedures, findings, notes, consents, appointments,
+   assets manifest. These export but do not import, because paid documents are
+   locked by design and re-inserting them would break numbering and history. If you
+   ever need them back, that is what the backup ZIP restore is for.
+
+**One thing no export can carry: passwords.** People's logins live in the sign-in
+system, not in these tables. So the people sheet re-creates the *person, role,
+permissions, organisation and attachments* — and each person gets an invite to set
+their own password. That is safer than any file could be.
+
+**How the loader works** (one screen, same page as the export): pick the ZIP or a
+single CSV → it tells you, per sheet, how many rows will be created, how many
+updated, and every row it cannot place and why → you approve → it writes through
+the same guarded paths the app already uses, so roles, permissions and access rules
+apply exactly as if you had typed each row. Nothing bypasses them.
+
+
 ## Part 2 — the selective clean-up (proposed, nothing runs without your yes)
 
 Instead of a reset, remove only what is deliberately labelled or provably junk.
