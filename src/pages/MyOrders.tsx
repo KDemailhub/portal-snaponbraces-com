@@ -17,7 +17,7 @@ import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { formatMoney } from '@/lib/money';
-import { formatDateTime } from '@/lib/date-format';
+import { formatDateTime } from '@/lib/utils';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
 import { estimateStage } from '@/services/estimates';
