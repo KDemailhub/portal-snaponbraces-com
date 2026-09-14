@@ -132,3 +132,10 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - Public /shop/$token page: browse, basket, send -> SENT estimate (EST-2026-0013 verified anonymously end to end).
 - One price authority: shop-pricing.server.ts now used by both the signed-in Shop and the link.
 - Verified: withdrawn link refuses; uses counted on basket, not browse.
+
+## Reset request → export first, then selective cleanup (2026-09-14, approved)
+- [x] Verified live: Apeksha DOES have a login (apeksha9@hotmail.com, clinic) attached to her doctor record via entity_users + a doctor assignment; evaluating can_access_patient row by row she reaches all four of her projects (Rhea + Kritisha also reachable by Inkd Admin). The earlier "reachable by nobody" claim was wrong.
+- [x] Spreadsheet export: CSV per dataset + combined workbook.xlsx + README (file, row count, date, loadable flag) — src/lib/spreadsheet-export.ts, src/components/admin/SpreadsheetExportCard.tsx, wired into /admin/exports above the storage backup card.
+- [ ] Bulk loader for the round-trippable sheets (catalogue, presets, inventory, fee schedules, records, projects, people+roles+attachments). Money/clinical stays export-only.
+- [ ] Selective cleanup: print exact go/stay counts, soft-delete where supported, keep real invoices. NOTHING deleted until the owner confirms counts.
+- [ ] Then: make the four Apeksha projects reachable by more than one person (options: attach her record to a second login, assignment, or Circle).
