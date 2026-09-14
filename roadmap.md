@@ -151,4 +151,8 @@ Estimates + Expenses — looks intentional, confirm before any change.
   - Test Patient Four ownership moved to Inkd Admin (23254bc5) so the test doctor login could go.
   - Live after: 28 projects (1 test), 9 logins (2 inert test), 3 organisations, 16 records, 16 circles, 106 invoices, 86 receipts, 3 expenses, 940 presets, 8 inventory items.
   - Parity: pre_test_cleanup_2026_09_15 vs post2_test_cleanup_2026_09_15 — the ONLY moved cells are the two inert test logins losing rights (46) and Inkd Admin gaining the reassigned test project (1). No real person's cell moved.
-- [ ] Four unlabelled leftovers still awaiting owner's call: Sample, John Does, Liam Hayes (DEMO-P04), Anisa Omary.
+- [x] Leftovers resolved (Turn 4, 2026-09-15):
+  - Removed Liam Hayes (DEMO-P04) and its 3 unlocked invoices; 27 projects / 103 invoices remain.
+  - Archived John Does as a billing-history shell: all clinical/plan content deleted, identity FKs cleared, patient renamed to "Archived billing shell — John Does (do not use)". The 4 locked invoices (CN-2026-0001, CN-2026-0002, INV-2026-0025, INV-2026-0027) and 14 receipts stay untouched; the credit-note immutability guard prevents unlinking them, so the phase/plan/appointment shells remain.
+  - Sample and Anisa Omary kept as requested.
+  - Parity pre/post strip: permission snapshot identical (675 rows / 145 grants / 91a5aaa3c02b6a9e9c903b78ae8f8232); project snapshot identical (243 rows / 44 grants / ff4949c2776ab5fbda501091b6f6533e) because no real user's access changed.
