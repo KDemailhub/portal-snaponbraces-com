@@ -58,6 +58,49 @@ folder next to the ZIP, as the docs prescribe — the two are only useful as a p
 I will run the export myself once and check the row counts against live SQL before
 handing it to you.
 
+## Part 1b — making the export re-importable (and where that is honest)
+
+You asked that the export be good enough to put data back in bulk. Here is the
+straight answer, because a promise of "import anything" is where new errors come
+from.
+
+**Already the true restore path:** the existing backup ZIP. It restores every
+dataset in dependency order, in one transaction, with checksums and a dry run.
+Spreadsheets cannot beat that, because a spreadsheet loses the internal ids that
+hold plans to projects and receipts to invoices.
+
+**So the spreadsheets get two jobs, and I will label them in the README:**
+
+1. *Round-trippable sheets* — you may edit these and load them back:
+   - presets and catalogue (products, categories, variants, price fields)
+   - inventory items
+   - fee schedules and their lines, settlement terms
+   - clinic / doctor / lab / company / vendor records
+   - projects (new ones, matched by their label)
+   - people: name, email, role, organisation role, attached record, Circles
+
+   Every one of these sheets carries its `id` column. On load, a row with a known
+   `id` updates that row; a row with a blank `id` creates a new one. Nothing is
+   ever deleted by an import.
+
+2. *Read-only sheets* — money and clinical history: invoices, receipts, credit
+   notes, credit lots, expenses, procedures, findings, notes, consents, appointments,
+   assets manifest. These export but do not import, because paid documents are
+   locked by design and re-inserting them would break numbering and history. If you
+   ever need them back, that is what the backup ZIP restore is for.
+
+**One thing no export can carry: passwords.** People's logins live in the sign-in
+system, not in these tables. So the people sheet re-creates the *person, role,
+permissions, organisation and attachments* — and each person gets an invite to set
+their own password. That is safer than any file could be.
+
+**How the loader works** (one screen, same page as the export): pick the ZIP or a
+single CSV → it tells you, per sheet, how many rows will be created, how many
+updated, and every row it cannot place and why → you approve → it writes through
+the same guarded paths the app already uses, so roles, permissions and access rules
+apply exactly as if you had typed each row. Nothing bypasses them.
+
+
 ## Part 2 — the selective clean-up (proposed, nothing runs without your yes)
 
 Instead of a reset, remove only what is deliberately labelled or provably junk.
@@ -109,19 +152,31 @@ left them in the "remain" column: `Sample` (Sample Case), `John Does`,
 ## Order of work
 
 1. Build the spreadsheet export, run it, verify counts. **No deletions.**
-2. You download the ZIP + run the storage backup.
-3. I re-print the removal list from live SQL (it may shift by a row or two).
-4. You approve; I remove the test world and junk in one guarded pass, children
+2. Build the loader for the round-trippable sheets, tested by exporting presets and
+   catalogue and loading them straight back with zero changes and zero surprises.
+3. You download the ZIP + run the storage backup.
+4. I re-print the removal list from live SQL (it may shift by a row or two).
+5. You approve; I remove the test world and junk in one guarded pass, children
    before parents, with a history entry, then re-print the counts.
-5. Access review of the 7 real people.
+6. Access review of the 7 real people.
+
+Roughly 4 turns: export, loader, verification pass, then the clean-up.
 
 ## Technical notes
 
-- Export runs in the browser off admin-only reads; CSV is hand-rolled, Excel uses
-  the already-bundled `xlsx`, ZIP uses the same path as the existing backup card.
-  No new tables, no new permissions, no schema change.
+- Export runs in the browser off admin-only reads; CSV via the existing
+  `src/lib/csv.ts` helpers, Excel via the already-bundled `xlsx`, ZIP via the same
+  path as the storage backup card. No new tables, no schema change.
+- Import reuses `parseCsvRecords` and goes through existing services and server
+  functions (catalogue, entities, patients, provisioning) — no direct table writes,
+  so RLS and permissions apply unchanged. Existing `BulkImportDialog` for projects
+  writes to `patients` directly and will be routed through the same path so one
+  import behaves identically everywhere.
 - Removal uses the existing `test-world` remove function for anything it owns and
   plain scoped deletes for the rest, children first, inside one transaction so a
   failure removes nothing.
 - Access parity is snapshotted before and after the removal; test-world rows are
   expected to disappear, and **no other cell may move**.
+- Roadmap gets two entries: "Spreadsheet export + bulk loader" and "Selective
+  test-world clean-up".
+
