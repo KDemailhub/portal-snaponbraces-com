@@ -123,12 +123,21 @@ export default function Shop() {
 
   return (
     <div className="container mx-auto px-3 sm:px-4 py-4 space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Shop</h1>
-        <p className="text-xs text-muted-foreground">
-          Choose items and quantities. Sending the basket creates an estimate you can approve or reject.
-        </p>
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <div>
+          <h1 className="text-xl font-semibold">Shop</h1>
+          <p className="text-xs text-muted-foreground">
+            Choose items and quantities. Sending the basket creates an estimate you can approve or reject.
+          </p>
+        </div>
+        {can('storefront', 'manage') && (
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)}>
+            <Share2 className="h-3.5 w-3.5" /> Share price list
+          </Button>
+        )}
       </div>
+      <ShareShopLinkDialog open={shareOpen} onOpenChange={setShareOpen} />
+
 
       <div className="flex items-center gap-2 flex-wrap">
         <div className="relative flex-1 min-w-[220px]">
