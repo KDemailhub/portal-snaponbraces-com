@@ -51,6 +51,7 @@ import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PhaseTokenRouteImport } from './routes/phase.$token'
 import { Route as PvTokenRouteImport } from './routes/pv.$token'
 import { Route as ReportTokenRouteImport } from './routes/report.$token'
+import { Route as ShopTokenRouteImport } from './routes/shop.$token'
 import { Route as SnapTokenRouteImport } from './routes/snap.$token'
 import { Route as VIdRouteImport } from './routes/v.$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
@@ -336,6 +337,11 @@ const PvTokenRoute = PvTokenRouteImport.update({
 const ReportTokenRoute = ReportTokenRouteImport.update({
   id: '/report/$token',
   path: '/report/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShopTokenRoute = ShopTokenRouteImport.update({
+  id: '/shop/$token',
+  path: '/shop/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SnapTokenRoute = SnapTokenRouteImport.update({
@@ -762,6 +768,7 @@ export interface FileRoutesByFullPath {
   '/phase/$token': typeof PhaseTokenRoute
   '/pv/$token': typeof PvTokenRoute
   '/report/$token': typeof ReportTokenRoute
+  '/shop/$token': typeof ShopTokenRoute
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -878,6 +885,7 @@ export interface FileRoutesByTo {
   '/phase/$token': typeof PhaseTokenRoute
   '/pv/$token': typeof PvTokenRoute
   '/report/$token': typeof ReportTokenRoute
+  '/shop/$token': typeof ShopTokenRoute
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
   '/': typeof ShellIndexRoute
@@ -997,6 +1005,7 @@ export interface FileRoutesById {
   '/phase/$token': typeof PhaseTokenRoute
   '/pv/$token': typeof PvTokenRoute
   '/report/$token': typeof ReportTokenRoute
+  '/shop/$token': typeof ShopTokenRoute
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
   '/_shell/': typeof ShellIndexRoute
@@ -1117,6 +1126,7 @@ export interface FileRouteTypes {
     | '/phase/$token'
     | '/pv/$token'
     | '/report/$token'
+    | '/shop/$token'
     | '/snap/$token'
     | '/v/$id'
     | '/.lovable/oauth/consent'
@@ -1233,6 +1243,7 @@ export interface FileRouteTypes {
     | '/phase/$token'
     | '/pv/$token'
     | '/report/$token'
+    | '/shop/$token'
     | '/snap/$token'
     | '/v/$id'
     | '/'
@@ -1351,6 +1362,7 @@ export interface FileRouteTypes {
     | '/phase/$token'
     | '/pv/$token'
     | '/report/$token'
+    | '/shop/$token'
     | '/snap/$token'
     | '/v/$id'
     | '/_shell/'
@@ -1447,6 +1459,7 @@ export interface RootRouteChildren {
   PhaseTokenRoute: typeof PhaseTokenRoute
   PvTokenRoute: typeof PvTokenRoute
   ReportTokenRoute: typeof ReportTokenRoute
+  ShopTokenRoute: typeof ShopTokenRoute
   SnapTokenRoute: typeof SnapTokenRoute
   VIdRoute: typeof VIdRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -1754,6 +1767,13 @@ declare module '@tanstack/react-router' {
       path: '/report/$token'
       fullPath: '/report/$token'
       preLoaderRoute: typeof ReportTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shop/$token': {
+      id: '/shop/$token'
+      path: '/shop/$token'
+      fullPath: '/shop/$token'
+      preLoaderRoute: typeof ShopTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/snap/$token': {
@@ -2479,6 +2499,7 @@ const rootRouteChildren: RootRouteChildren = {
   PhaseTokenRoute: PhaseTokenRoute,
   PvTokenRoute: PvTokenRoute,
   ReportTokenRoute: ReportTokenRoute,
+  ShopTokenRoute: ShopTokenRoute,
   SnapTokenRoute: SnapTokenRoute,
   VIdRoute: VIdRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,

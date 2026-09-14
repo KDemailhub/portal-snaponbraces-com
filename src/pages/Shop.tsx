@@ -14,12 +14,14 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Loader2, Minus, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react';
+import { Loader2, Minus, Plus, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
 import { formatMoney } from '@/lib/money';
 import { placeShopOrder } from '@/lib/shop-order.functions';
+import { usePermissions } from '@/hooks/usePermissions';
+import ShareShopLinkDialog from '@/components/shop/ShareShopLinkDialog';
 import {
   listCategories, listProducts, listVariants, effectivePrice,
   type Product, type ProductCategory, type ProductVariant,
@@ -34,6 +36,8 @@ interface BasketLine {
 
 export default function Shop() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const [shareOpen, setShareOpen] = useState(false);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [variantsByProduct, setVariantsByProduct] = useState<Record<string, ProductVariant[]>>({});
@@ -123,12 +127,21 @@ export default function Shop() {
 
   return (
     <div className="container mx-auto px-3 sm:px-4 py-4 space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Shop</h1>
-        <p className="text-xs text-muted-foreground">
-          Choose items and quantities. Sending the basket creates an estimate you can approve or reject.
-        </p>
+      <div className="flex items-start justify-between gap-2 flex-wrap">
+        <div>
+          <h1 className="text-xl font-semibold">Shop</h1>
+          <p className="text-xs text-muted-foreground">
+            Choose items and quantities. Sending the basket creates an estimate you can approve or reject.
+          </p>
+        </div>
+        {can('storefront', 'manage') && (
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)}>
+            <Share2 className="h-3.5 w-3.5" /> Share price list
+          </Button>
+        )}
       </div>
+      <ShareShopLinkDialog open={shareOpen} onOpenChange={setShareOpen} />
+
 
       <div className="flex items-center gap-2 flex-wrap">
         <div className="relative flex-1 min-w-[220px]">
