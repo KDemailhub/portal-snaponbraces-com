@@ -139,3 +139,9 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - [ ] Bulk loader for the round-trippable sheets (catalogue, presets, inventory, fee schedules, records, projects, people+roles+attachments). Money/clinical stays export-only.
 - [ ] Selective cleanup: print exact go/stay counts, soft-delete where supported, keep real invoices. NOTHING deleted until the owner confirms counts.
 - [ ] Then: make the four Apeksha projects reachable by more than one person (options: attach her record to a second login, assignment, or Circle).
+
+## Unified link settings (2026-09-14, Turn 1 done)
+- One "Sharing & links" panel lists Companion+Journey (one shared token), Phase and Plan rows; tick several to apply one PIN/expiry/revoke across them; each keeps its own token.
+- Admin branch added to set_patient_portal_pin, issue_capture_token, unbilled_procedures_register, unquoted_plan_options_register (migration 0002) — fixes the "forbidden" PIN toast.
+- Rail "Open journey" now uses the project's share token; phase/plan rows copy /phase/<token> and /report/<token>.
+- Verified signed in: companion PIN set as admin (both /p/ and /journey/ then prompt), expiry applied to 2 ticked rows only (then reverted), copies correct. Parity unchanged: 5008556f03a305ca311f4b526e8317e3 / 7d2e6c082cbe364a9905c1cf86763c64.
