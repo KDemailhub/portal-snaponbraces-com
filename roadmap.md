@@ -122,3 +122,7 @@ No crashes, 404s, blank screens, phone overflow or reproducible console errors.
 Full table: docs/role-walk-phase1.md.
 Open question for the owner: doctor/clinic may open Billing + Receipts but not
 Estimates + Expenses — looks intentional, confirm before any change.
+
+## Shop follow-up (2026-09-14)
+- [x] "My orders" register at `/my-orders`: read-only list of estimates raised for the signed-in shopper, each opening its own approve/decline page. No new access rule — the existing invoice read policy already recognises the named person. Verified signed in as the clinic user (EST-2026-0012 listed, no console errors).
+- [ ] External browse-by-link shop (named recipient, PIN, expiry).
