@@ -26,6 +26,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
 import StorageBackupCard from '@/components/admin/StorageBackupCard';
 import SpreadsheetExportCard from '@/components/admin/SpreadsheetExportCard';
+import BulkLoadCard from '@/components/admin/BulkLoadCard';
 
 
 type TableName =
@@ -529,6 +530,8 @@ export default function AdminExports() {
       )}
 
       <SpreadsheetExportCard />
+
+      <BulkLoadCard />
 
       <StorageBackupCard />
 
