@@ -115,3 +115,10 @@ Approved order (revised by user 2026-09-04):
 - [x] Apeksha's upload defect + sweep: nine further upload surfaces now snapshot the picked file immediately and fail per file with a clinician-readable message and retry/remove.
 - [x] 14 failure-as-empty fixes (money and clinical first): ClinicalNotes, PatientLedger, ReceiptsList, ProcedureExecutionInline, ClinicalWorkflowPanel, ConsentForms, EstimatesList, PatientJourneyTimeline, SubmittedCases, DoctorDashboard, BookingRequestsPanel, AuditLogs, CRMHub linked records, PatientDetail appointments. Each shows a named, retryable failure instead of an empty list or a zero.
 - [ ] 11 unwalked roles (signed-in walk of each role's landing page and primary journey) — next.
+
+## Phase 1 — role walk (complete)
+All 11 non-admin roles walked signed in across 25 screens at 1280px and 390px.
+No crashes, 404s, blank screens, phone overflow or reproducible console errors.
+Full table: docs/role-walk-phase1.md.
+Open question for the owner: doctor/clinic may open Billing + Receipts but not
+Estimates + Expenses — looks intentional, confirm before any change.
