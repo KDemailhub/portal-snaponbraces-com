@@ -164,12 +164,13 @@ export async function handleShopLinkResolve(input: ShopLinkTokenInput) {
 
   const admin = supabaseAdmin;
   const [{ data: cats, error: ce }, { data: prods, error: pe }] = await Promise.all([
-    admin.from('product_categories').select('id, parent_id, name, sort_order').eq('is_active', true).order('sort_order'),
+    admin.from('product_categories').select('id, parent_id, name, sort_order').eq('is_active', true).order('sort_order').limit(500),
     admin
       .from('products')
       .select('id, category_id, name, description, base_price, freight_per_unit, images, sort_order')
       .eq('is_active', true)
-      .order('sort_order'),
+      .order('sort_order')
+      .limit(1000),
   ]);
   if (ce) throw new Error(`catalogue_read_failed: ${ce.message}`);
   if (pe) throw new Error(`catalogue_read_failed: ${pe.message}`);
@@ -178,7 +179,8 @@ export async function handleShopLinkResolve(input: ShopLinkTokenInput) {
     .from('product_variants')
     .select('id, product_id, name, attributes, price_override, freight_override, sort_order')
     .eq('is_active', true)
-    .order('sort_order');
+    .order('sort_order')
+    .limit(2000);
   if (ve) throw new Error(`catalogue_read_failed: ${ve.message}`);
 
   return {
