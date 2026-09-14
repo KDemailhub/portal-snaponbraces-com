@@ -6842,6 +6842,54 @@ export type Database = {
           },
         ]
       }
+      shop_links: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          max_uses: number
+          note: string | null
+          pin_hash: string | null
+          recipient_email: string | null
+          recipient_name: string
+          revoked_at: string | null
+          token_hash: string
+          token_prefix: string
+          uses: number
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at: string
+          id?: string
+          max_uses?: number
+          note?: string | null
+          pin_hash?: string | null
+          recipient_email?: string | null
+          recipient_name: string
+          revoked_at?: string | null
+          token_hash: string
+          token_prefix: string
+          uses?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          max_uses?: number
+          note?: string | null
+          pin_hash?: string | null
+          recipient_email?: string | null
+          recipient_name?: string
+          revoked_at?: string | null
+          token_hash?: string
+          token_prefix?: string
+          uses?: number
+        }
+        Relationships: []
+      }
       signed_consents: {
         Row: {
           asp_provider: string | null
