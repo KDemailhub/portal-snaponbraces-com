@@ -156,7 +156,24 @@ export function columnsOf(rows: Record<string, unknown>[]): string[] {
   return seen.sort((a, b) => (a === 'id' ? -1 : b === 'id' ? 1 : 0));
 }
 
+/**
+ * Excel refuses any cell longer than 32,767 characters. A few stored payloads
+ * (message attachments, event bodies) exceed that, so the workbook copy is cut
+ * with a visible marker. The CSV of the same dataset keeps the full value.
+ */
+export const EXCEL_CELL_LIMIT = 32767;
+
+export function excelCell(v: unknown): string | number | boolean | null {
+  const flat = flattenCell(v);
+  if (typeof flat === 'string' && flat.length > EXCEL_CELL_LIMIT) {
+    const marker = `… [truncated for Excel — full value in the CSV]`;
+    return flat.slice(0, EXCEL_CELL_LIMIT - marker.length) + marker;
+  }
+  return flat;
+}
+
 export function csvFor(rows: Record<string, unknown>[]): { csv: string; columns: string[] } {
+
   const columns = columnsOf(rows);
   const flat = rows.map((r) => {
     const o: Record<string, unknown> = {};
@@ -210,7 +227,7 @@ export async function buildSpreadsheetExport(
       const { csv, columns } = csvFor(rows);
       zip.file(`csv/${spec.table}.csv`, `\uFEFF${csv}`);
       const aoa: (string | number | boolean | null)[][] = [columns];
-      for (const r of rows) aoa.push(columns.map((c) => flattenCell(r[c])));
+      for (const r of rows) aoa.push(columns.map((c) => excelCell(r[c])));
       const ws = XLSX.utils.aoa_to_sheet(aoa.length > 1 ? aoa : [columns.length ? columns : ['(no rows)']]);
       ws['!freeze'] = { xSplit: 0, ySplit: 1 };
       XLSX.utils.book_append_sheet(wb, ws, sheetName(spec.label, taken));
