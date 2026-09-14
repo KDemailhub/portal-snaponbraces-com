@@ -37,6 +37,7 @@ import { Route as ShellPresetFormsRouteImport } from './routes/_shell/preset-for
 import { Route as ShellProfileRouteImport } from './routes/_shell/profile'
 import { Route as ShellSearchRouteImport } from './routes/_shell/search'
 import { Route as ShellSettingsRouteImport } from './routes/_shell/settings'
+import { Route as ShellShopRouteImport } from './routes/_shell/shop'
 import { Route as ShellStorefrontRouteImport } from './routes/_shell/storefront'
 import { Route as ShellSubmittedCasesRouteImport } from './routes/_shell/submitted-cases'
 import { Route as ShellTeamRouteImport } from './routes/_shell/team'
@@ -264,6 +265,11 @@ const ShellSearchRoute = ShellSearchRouteImport.update({
 const ShellSettingsRoute = ShellSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellShopRoute = ShellShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellStorefrontRoute = ShellStorefrontRouteImport.update({
@@ -736,6 +742,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ShellProfileRoute
   '/search': typeof ShellSearchRoute
   '/settings': typeof ShellSettingsRoute
+  '/shop': typeof ShellShopRoute
   '/storefront': typeof ShellStorefrontRoute
   '/submitted-cases': typeof ShellSubmittedCasesRoute
   '/team': typeof ShellTeamRoute
@@ -850,6 +857,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ShellProfileRoute
   '/search': typeof ShellSearchRoute
   '/settings': typeof ShellSettingsRoute
+  '/shop': typeof ShellShopRoute
   '/storefront': typeof ShellStorefrontRoute
   '/submitted-cases': typeof ShellSubmittedCasesRoute
   '/team': typeof ShellTeamRoute
@@ -967,6 +975,7 @@ export interface FileRoutesById {
   '/_shell/profile': typeof ShellProfileRoute
   '/_shell/search': typeof ShellSearchRoute
   '/_shell/settings': typeof ShellSettingsRoute
+  '/_shell/shop': typeof ShellShopRoute
   '/_shell/storefront': typeof ShellStorefrontRoute
   '/_shell/submitted-cases': typeof ShellSubmittedCasesRoute
   '/_shell/team': typeof ShellTeamRoute
@@ -1085,6 +1094,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/search'
     | '/settings'
+    | '/shop'
     | '/storefront'
     | '/submitted-cases'
     | '/team'
@@ -1199,6 +1209,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/search'
     | '/settings'
+    | '/shop'
     | '/storefront'
     | '/submitted-cases'
     | '/team'
@@ -1315,6 +1326,7 @@ export interface FileRouteTypes {
     | '/_shell/profile'
     | '/_shell/search'
     | '/_shell/settings'
+    | '/_shell/shop'
     | '/_shell/storefront'
     | '/_shell/submitted-cases'
     | '/_shell/team'
@@ -1632,6 +1644,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof ShellSettingsRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/shop': {
+      id: '/_shell/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof ShellShopRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/storefront': {
@@ -2257,6 +2276,7 @@ interface ShellRouteChildren {
   ShellProfileRoute: typeof ShellProfileRoute
   ShellSearchRoute: typeof ShellSearchRoute
   ShellSettingsRoute: typeof ShellSettingsRoute
+  ShellShopRoute: typeof ShellShopRoute
   ShellStorefrontRoute: typeof ShellStorefrontRoute
   ShellSubmittedCasesRoute: typeof ShellSubmittedCasesRoute
   ShellTeamRoute: typeof ShellTeamRoute
@@ -2345,6 +2365,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellProfileRoute: ShellProfileRoute,
   ShellSearchRoute: ShellSearchRoute,
   ShellSettingsRoute: ShellSettingsRoute,
+  ShellShopRoute: ShellShopRoute,
   ShellStorefrontRoute: ShellStorefrontRoute,
   ShellSubmittedCasesRoute: ShellSubmittedCasesRoute,
   ShellTeamRoute: ShellTeamRoute,

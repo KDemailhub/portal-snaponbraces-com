@@ -14,7 +14,7 @@ export type ModuleKey =
   | 'cases' | 'submitted-cases' | 'messages' | 'inbox' | 'notifications'
   | 'assets' | 'crm' | 'audit' | 'tools'
   | 'production' | 'production-pipeline' | 'dispatch' | 'inventory'
-  | 'billing' | 'estimates' | 'storefront' | 'finance' | 'analytics' | 'vendor-performance'
+  | 'billing' | 'estimates' | 'storefront' | 'shop' | 'finance' | 'analytics' | 'vendor-performance'
   | 'team' | 'settings' | 'archives' | 'presets' | 'visual-guides'
   | 'permissions-matrix' | 'health' | 'automation' | 'export'
   | 'knowledge-base' | 'critical-transitions' | 'kiosk';
@@ -38,30 +38,30 @@ const MATRIX: Record<AppRole, ModuleKey[]> = {
     'dashboard','patients','kanban','appointments','consents','cases','submitted-cases',
     'messages','inbox','notifications','assets','crm','audit','tools',
     'production','production-pipeline','dispatch','inventory',
-    'billing','estimates','storefront','finance','analytics','vendor-performance',
+    'billing','estimates','storefront','shop','finance','analytics','vendor-performance',
     'team','settings','archives','presets','visual-guides','permissions-matrix',
     'health','automation','export','knowledge-base','critical-transitions','kiosk',
   ],
   doctor: [
     'dashboard','patients','appointments','consents','cases','submitted-cases',
-    'messages','inbox','notifications','assets','crm','billing','tools','knowledge-base',
+    'messages','inbox','notifications','assets','crm','billing','shop','tools','knowledge-base',
   ],
   coordinator: [
     'dashboard','patients','kanban','appointments','consents','cases','submitted-cases',
     'messages','inbox','notifications','assets','crm','audit','tools',
-    'production','production-pipeline','dispatch','inventory','billing','estimates','storefront','finance','analytics',
+    'production','production-pipeline','dispatch','inventory','billing','estimates','storefront','shop','finance','analytics',
     'knowledge-base',
   ],
   receptionist: [
     'dashboard','patients','appointments','consents','submitted-cases',
-    'messages','inbox','notifications','tools','kiosk','billing','estimates','storefront',
+    'messages','inbox','notifications','tools','kiosk','billing','estimates','storefront','shop',
   ],
   customer_agent: [
     'dashboard','patients','kanban','submitted-cases','messages','inbox','notifications',
     'assets','crm','audit','tools','knowledge-base',
   ],
   sales: [
-    'dashboard','patients','submitted-cases','messages','inbox','notifications','crm','tools','estimates','storefront',
+    'dashboard','patients','submitted-cases','messages','inbox','notifications','crm','tools','estimates','storefront','shop',
   ],
   production: [
     'dashboard','production','production-pipeline','dispatch','inventory','assets',
@@ -74,12 +74,12 @@ const MATRIX: Record<AppRole, ModuleKey[]> = {
     'dashboard','dispatch','production','inventory','messages','inbox','notifications','tools',
   ],
   accounts: [
-    'dashboard','billing','estimates','storefront','finance','analytics','vendor-performance','crm','audit',
+    'dashboard','billing','estimates','storefront','shop','finance','analytics','vendor-performance','crm','audit',
     'messages','inbox','notifications','tools',
   ],
-  lab: ['dashboard','submitted-cases','messages','notifications','assets'],
-  clinic: ['dashboard','patients','submitted-cases','messages','notifications','billing','assets'],
-  user: ['dashboard','patients','submitted-cases','messages','notifications','billing','assets'],
+  lab: ['dashboard','submitted-cases','messages','notifications','assets','shop'],
+  clinic: ['dashboard','patients','submitted-cases','messages','notifications','billing','assets','shop'],
+  user: ['dashboard','patients','submitted-cases','messages','notifications','billing','assets','shop'],
   patient: ['dashboard','messages','notifications'],
 };
 
