@@ -13,6 +13,7 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { priceBasket } from '@/lib/shop-pricing.server';
 
 export interface ShopOrderItem {
   product_id: string;
@@ -47,14 +48,6 @@ export function validateShopOrder(data: unknown): ShopOrderInput {
   return { items: clean, note: typeof d.note === 'string' ? d.note.slice(0, 2000) : null };
 }
 
-/** Sum of the product's declared tax percentages (exclusive rates). */
-function taxPercentFor(taxRule: unknown): number {
-  const rule = (taxRule ?? {}) as { mode?: string; rates?: Array<{ percent?: number }> };
-  if (!Array.isArray(rule.rates)) return 0;
-  if (rule.mode === 'inclusive') return 0;
-  return rule.rates.reduce((sum, r) => sum + (Number(r?.percent) || 0), 0);
-}
-
 export async function handleShopOrder(
   input: ShopOrderInput,
   ctx: { userId: string; supabase: SupabaseClient },
@@ -71,56 +64,8 @@ export async function handleShopOrder(
 
   const admin = supabaseAdmin;
 
-  const productIds = [...new Set(input.items.map((i) => i.product_id))];
-  const variantIds = [...new Set(input.items.map((i) => i.variant_id).filter((v): v is string => !!v))];
-
-  const [{ data: products, error: pe }, { data: variants, error: ve }] = await Promise.all([
-    admin.from('products').select('*').in('id', productIds).eq('is_active', true),
-    variantIds.length
-      ? admin.from('product_variants').select('*').in('id', variantIds).eq('is_active', true)
-      : Promise.resolve({ data: [], error: null } as never),
-  ]);
-  if (pe) throw new Error(`catalogue_read_failed: ${pe.message}`);
-  if (ve) throw new Error(`catalogue_read_failed: ${ve.message}`);
-
-  const productById = new Map((products ?? []).map((p) => [p.id as string, p]));
-  const variantById = new Map((variants ?? []).map((v) => [v.id as string, v]));
-
-  const lines = input.items.map((item) => {
-    const product = productById.get(item.product_id);
-    if (!product) throw new Error('item_unavailable');
-    const variant = item.variant_id ? variantById.get(item.variant_id) : null;
-    if (item.variant_id && !variant) throw new Error('item_unavailable');
-    const unitPrice = Number(variant?.price_override ?? product.base_price ?? 0) || 0;
-    const freight = Number(variant?.freight_override ?? product.freight_per_unit ?? 0) || 0;
-    return {
-      id: crypto.randomUUID(),
-      product_id: product.id,
-      variant_id: variant?.id ?? null,
-      name: variant ? `${product.name} — ${variant.name}` : String(product.name),
-      description: product.description ?? null,
-      qty: item.qty,
-      unit_price: unitPrice,
-      freight_per_unit: freight,
-      tax_rate: taxPercentFor(product.tax_rule),
-      images: Array.isArray(product.images) ? (product.images as string[]).slice(0, 4) : [],
-      optional: true,
-      selected: true,
-    };
-  });
-
-  const totals = lines.reduce(
-    (acc, l) => {
-      const base = l.qty * l.unit_price;
-      const freight = l.qty * l.freight_per_unit;
-      acc.net += base + freight;
-      acc.tax += (base + freight) * (l.tax_rate / 100);
-      return acc;
-    },
-    { net: 0, tax: 0 },
-  );
-  const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-  const grandTotal = r2(r2(totals.net) + r2(totals.tax));
+  // One price authority for both shop doors (see shop-pricing.server.ts).
+  const { lines, grandTotal } = await priceBasket(input.items);
 
   const { data: profile } = await admin
     .from('profiles')
