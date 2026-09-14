@@ -73,6 +73,20 @@ export async function handleSendTransactionalEmail(input: SendTransactionalEmail
       error_message: message.slice(0, 500),
     });
     console.error('Transactional email send failed', { templateName, error: message });
+
+    // Sender-configuration states are not application faults: the workspace has
+    // no verified sending domain (or it is disabled/unverified). The user's
+    // action must still succeed — the attempt is recorded above, and the caller
+    // gets a plain reason instead of an exception that blanks the screen.
+    const code = (error as { code?: string } | null)?.code;
+    if (
+      code === 'no_matching_sender' ||
+      code === 'domain_not_verified' ||
+      code === 'emails_disabled' ||
+      /no_matching_sender|domain_not_verified|emails_disabled/.test(message)
+    ) {
+      return { success: false, reason: 'email_not_configured' as const, detail: message };
+    }
     throw error;
   }
 }
