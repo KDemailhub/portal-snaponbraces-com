@@ -31,6 +31,7 @@ import { Route as ShellDispatchRouteImport } from './routes/_shell/dispatch'
 import { Route as ShellHomeRouteImport } from './routes/_shell/home'
 import { Route as ShellInventoryRouteImport } from './routes/_shell/inventory'
 import { Route as ShellMessagesRouteImport } from './routes/_shell/messages'
+import { Route as ShellMyOrdersRouteImport } from './routes/_shell/my-orders'
 import { Route as ShellNotificationSettingsRouteImport } from './routes/_shell/notification-settings'
 import { Route as ShellNotificationsRouteImport } from './routes/_shell/notifications'
 import { Route as ShellPresetFormsRouteImport } from './routes/_shell/preset-forms'
@@ -234,6 +235,11 @@ const ShellInventoryRoute = ShellInventoryRouteImport.update({
 const ShellMessagesRoute = ShellMessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellMyOrdersRoute = ShellMyOrdersRouteImport.update({
+  id: '/my-orders',
+  path: '/my-orders',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellNotificationSettingsRoute =
@@ -736,6 +742,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof ShellHomeRoute
   '/inventory': typeof ShellInventoryRoute
   '/messages': typeof ShellMessagesRoute
+  '/my-orders': typeof ShellMyOrdersRoute
   '/notification-settings': typeof ShellNotificationSettingsRoute
   '/notifications': typeof ShellNotificationsRoute
   '/preset-forms': typeof ShellPresetFormsRoute
@@ -851,6 +858,7 @@ export interface FileRoutesByTo {
   '/home': typeof ShellHomeRoute
   '/inventory': typeof ShellInventoryRoute
   '/messages': typeof ShellMessagesRoute
+  '/my-orders': typeof ShellMyOrdersRoute
   '/notification-settings': typeof ShellNotificationSettingsRoute
   '/notifications': typeof ShellNotificationsRoute
   '/preset-forms': typeof ShellPresetFormsRoute
@@ -969,6 +977,7 @@ export interface FileRoutesById {
   '/_shell/home': typeof ShellHomeRoute
   '/_shell/inventory': typeof ShellInventoryRoute
   '/_shell/messages': typeof ShellMessagesRoute
+  '/_shell/my-orders': typeof ShellMyOrdersRoute
   '/_shell/notification-settings': typeof ShellNotificationSettingsRoute
   '/_shell/notifications': typeof ShellNotificationsRoute
   '/_shell/preset-forms': typeof ShellPresetFormsRoute
@@ -1088,6 +1097,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/inventory'
     | '/messages'
+    | '/my-orders'
     | '/notification-settings'
     | '/notifications'
     | '/preset-forms'
@@ -1203,6 +1213,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/inventory'
     | '/messages'
+    | '/my-orders'
     | '/notification-settings'
     | '/notifications'
     | '/preset-forms'
@@ -1320,6 +1331,7 @@ export interface FileRouteTypes {
     | '/_shell/home'
     | '/_shell/inventory'
     | '/_shell/messages'
+    | '/_shell/my-orders'
     | '/_shell/notification-settings'
     | '/_shell/notifications'
     | '/_shell/preset-forms'
@@ -1602,6 +1614,13 @@ declare module '@tanstack/react-router' {
       path: '/messages'
       fullPath: '/messages'
       preLoaderRoute: typeof ShellMessagesRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/my-orders': {
+      id: '/_shell/my-orders'
+      path: '/my-orders'
+      fullPath: '/my-orders'
+      preLoaderRoute: typeof ShellMyOrdersRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/notification-settings': {
@@ -2270,6 +2289,7 @@ interface ShellRouteChildren {
   ShellHomeRoute: typeof ShellHomeRoute
   ShellInventoryRoute: typeof ShellInventoryRoute
   ShellMessagesRoute: typeof ShellMessagesRoute
+  ShellMyOrdersRoute: typeof ShellMyOrdersRoute
   ShellNotificationSettingsRoute: typeof ShellNotificationSettingsRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
   ShellPresetFormsRoute: typeof ShellPresetFormsRoute
@@ -2359,6 +2379,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellHomeRoute: ShellHomeRoute,
   ShellInventoryRoute: ShellInventoryRoute,
   ShellMessagesRoute: ShellMessagesRoute,
+  ShellMyOrdersRoute: ShellMyOrdersRoute,
   ShellNotificationSettingsRoute: ShellNotificationSettingsRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,
   ShellPresetFormsRoute: ShellPresetFormsRoute,
