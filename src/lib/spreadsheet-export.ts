@@ -210,7 +210,7 @@ export async function buildSpreadsheetExport(
       const { csv, columns } = csvFor(rows);
       zip.file(`csv/${spec.table}.csv`, `\uFEFF${csv}`);
       const aoa: (string | number | boolean | null)[][] = [columns];
-      for (const r of rows) aoa.push(columns.map((c) => flattenCell(r[c])));
+      for (const r of rows) aoa.push(columns.map((c) => excelCell(r[c])));
       const ws = XLSX.utils.aoa_to_sheet(aoa.length > 1 ? aoa : [columns.length ? columns : ['(no rows)']]);
       ws['!freeze'] = { xSplit: 0, ySplit: 1 };
       XLSX.utils.book_append_sheet(wb, ws, sheetName(spec.label, taken));
