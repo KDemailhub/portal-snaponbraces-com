@@ -124,10 +124,10 @@ export async function handleShopOrder(
 
   const { data: profile } = await admin
     .from('profiles')
-    .select('full_name, email')
-    .eq('id', ctx.userId)
+    .select('display_name, email')
+    .eq('user_id', ctx.userId)
     .maybeSingle();
-  const shopperName = (profile?.full_name || profile?.email || 'Shop order') as string;
+  const shopperName = (profile?.display_name || profile?.email || 'Shop order') as string;
 
   const { data: number, error: ne } = await admin.rpc('next_document_number', { _prefix: 'EST' });
   if (ne || !number) throw new Error(`numbering_failed: ${ne?.message ?? 'no number'}`);
