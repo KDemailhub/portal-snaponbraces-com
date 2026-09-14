@@ -26,7 +26,7 @@ export type PermModule =
   | 'invoicing' | 'finance' | 'crm' | 'communications'
   | 'assets' | 'kanban' | 'audit' | 'settings' | 'presets' | 'kiosk'
   | 'inventory' | 'knowledge' | 'vendor' | 'analytics'
-  | 'appointments' | 'tools' | 'critical_transitions';
+  | 'appointments' | 'tools' | 'critical_transitions' | 'storefront';
 
 export type PermAction =
   | 'view' | 'create' | 'edit' | 'approve' | 'delete' | 'export' | 'administer'

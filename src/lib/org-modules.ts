@@ -56,6 +56,7 @@ export const NAV_TO_PERM_MODULE: Record<ModuleKey, PermModule | null> = {
   billing: 'invoicing',
   estimates: 'invoicing',
   storefront: 'invoicing',
+  shop: 'storefront',
   finance: 'finance',
   analytics: 'analytics',
   'vendor-performance': 'vendor',

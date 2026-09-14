@@ -57,6 +57,7 @@ export const ROUTE_ROLES: Record<string, AppRole[]> = {
   '/production/$id': ['admin', 'production', 'coordinator', 'designer', 'dispatch', 'accounts', 'customer_agent'],
   '/production/job/$id': ['admin', 'production', 'coordinator', 'designer', 'dispatch', 'accounts', 'customer_agent'],
   '/production/new': ['admin', 'production', 'coordinator'],
+  '/shop': ['admin', 'accounts', 'receptionist', 'sales', 'coordinator', 'doctor', 'clinic', 'lab', 'user'],
   '/storefront': ['admin', 'accounts', 'receptionist', 'sales'],
   '/submitted-cases': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
   '/visit/$appointmentId': ['admin', 'coordinator', 'receptionist', 'doctor'],
