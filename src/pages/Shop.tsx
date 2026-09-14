@@ -14,12 +14,14 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Loader2, Minus, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react';
+import { Loader2, Minus, Plus, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
 import { formatMoney } from '@/lib/money';
 import { placeShopOrder } from '@/lib/shop-order.functions';
+import { usePermissions } from '@/hooks/usePermissions';
+import ShareShopLinkDialog from '@/components/shop/ShareShopLinkDialog';
 import {
   listCategories, listProducts, listVariants, effectivePrice,
   type Product, type ProductCategory, type ProductVariant,
@@ -34,6 +36,8 @@ interface BasketLine {
 
 export default function Shop() {
   const navigate = useNavigate();
+  const { can } = usePermissions();
+  const [shareOpen, setShareOpen] = useState(false);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [variantsByProduct, setVariantsByProduct] = useState<Record<string, ProductVariant[]>>({});
