@@ -126,3 +126,9 @@ Estimates + Expenses — looks intentional, confirm before any change.
 ## Shop follow-up (2026-09-14)
 - [x] "My orders" register at `/my-orders`: read-only list of estimates raised for the signed-in shopper, each opening its own approve/decline page. No new access rule — the existing invoice read policy already recognises the named person. Verified signed in as the clinic user (EST-2026-0012 listed, no console errors).
 - [ ] External browse-by-link shop (named recipient, PIN, expiry).
+
+## External shop link (2026-09-14)
+- shop_links table (hashed token, optional PIN, mandatory expiry, capped baskets, revocable) + storefront.manage permission (accounts, sales, receptionist, coordinator).
+- Public /shop/$token page: browse, basket, send -> SENT estimate (EST-2026-0013 verified anonymously end to end).
+- One price authority: shop-pricing.server.ts now used by both the signed-in Shop and the link.
+- Verified: withdrawn link refuses; uses counted on basket, not browse.
