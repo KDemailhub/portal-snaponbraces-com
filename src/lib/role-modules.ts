@@ -14,7 +14,7 @@ export type ModuleKey =
   | 'cases' | 'submitted-cases' | 'messages' | 'inbox' | 'notifications'
   | 'assets' | 'crm' | 'audit' | 'tools'
   | 'production' | 'production-pipeline' | 'dispatch' | 'inventory'
-  | 'billing' | 'estimates' | 'storefront' | 'finance' | 'analytics' | 'vendor-performance'
+  | 'billing' | 'estimates' | 'storefront' | 'shop' | 'finance' | 'analytics' | 'vendor-performance'
   | 'team' | 'settings' | 'archives' | 'presets' | 'visual-guides'
   | 'permissions-matrix' | 'health' | 'automation' | 'export'
   | 'knowledge-base' | 'critical-transitions' | 'kiosk';
