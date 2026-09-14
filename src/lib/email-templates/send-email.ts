@@ -5,28 +5,14 @@ import { TEMPLATES } from './registry'
 
 // Server-only: reads LOVABLE_API_KEY. Never import from client components.
 
-// Brand + sender configuration lives in one place (env-overridable): ./brand
-import { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS, SUPPORT_EMAIL, SITE_URL } from './brand'
-import { absoluteLink } from '../notification-links'
-export { SITE_NAME, SENDER_DOMAIN, FROM_DOMAIN, FROM_ADDRESS, SUPPORT_EMAIL, SITE_URL }
-
-/**
- * Email clients cannot resolve a relative path such as `/patient/123`, so every
- * link-shaped field is rewritten to an absolute URL on the configured site
- * before the template renders. Already-absolute and mailto: values pass through.
- */
-const LINK_FIELDS = /(^|_)(link|url)$/i
-
-export function absolutiseLinks(data: Record<string, any>): Record<string, any> {
-  const out: Record<string, any> = { ...data }
-  for (const [key, value] of Object.entries(out)) {
-    if (typeof value !== 'string' || !value) continue
-    if (!LINK_FIELDS.test(key)) continue
-    if (/^(https?:|mailto:|tel:)/i.test(value)) continue
-    out[key] = absoluteLink(value, SITE_URL)
-  }
-  return out
-}
+// Configuration baked in at scaffold time
+const SITE_NAME = "snaponbraces"
+// SENDER_DOMAIN is the verified sender subdomain FQDN (e.g., "notify.example.com").
+// It MUST match the subdomain delegated to Lovable's nameservers. NEVER use the root domain.
+const SENDER_DOMAIN = "info.inkd.snaponbraces.com"
+// FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
+// Can be the root domain when display_from_root is enabled — this is cosmetic only.
+const FROM_DOMAIN = "info.inkd.snaponbraces.com"
 
 export type SendTemplateEmailResult =
   | { sent: true }
@@ -70,7 +56,7 @@ export async function sendTemplateEmail(
     throw new Error('Recipient is required (the template defines no fixed recipient)')
   }
 
-  const templateData = absolutiseLinks(options.templateData ?? {})
+  const templateData = options.templateData ?? {}
   const element = React.createElement(template.component, templateData)
   const html = await render(element)
   const text = await render(element, { plainText: true })
@@ -83,7 +69,7 @@ export async function sendTemplateEmail(
     await sendLovableEmail(
       {
         to: recipient,
-        from: FROM_ADDRESS,
+        from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
         sender_domain: SENDER_DOMAIN,
         subject,
         html,
