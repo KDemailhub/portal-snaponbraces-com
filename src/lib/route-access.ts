@@ -33,6 +33,7 @@ export const ROUTE_ROLES: Record<string, AppRole[]> = {
   '/billing/expenses': ['admin', 'accounts', 'coordinator'],
   '/billing/new': ['admin', 'accounts', 'receptionist'],
   '/billing/receipts': ['admin', 'accounts', 'coordinator', 'lab', 'clinic', 'doctor', 'user'],
+  '/my-orders': ['admin', 'accounts', 'receptionist', 'sales', 'coordinator', 'doctor', 'clinic', 'lab', 'user'],
   '/case-submission': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
   '/case-submission/$id': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
   '/case/$patientId': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],

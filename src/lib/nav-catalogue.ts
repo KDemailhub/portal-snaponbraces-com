@@ -54,6 +54,8 @@ const MODULES: NavEntry[] = [
     route: '/billing/estimates', group: 'module', icon: 'invoice' },
   { id: 'm.storefront', label: 'Storefront', keywords: ['storefront', 'products', 'catalog', 'variants', 'shop', 'sellable'],
     route: '/storefront', group: 'module', icon: 'module' },
+  { id: 'm.my-orders', label: 'My orders', keywords: ['my orders', 'orders', 'basket', 'estimate', 'shop', 'purchases'],
+    route: '/my-orders', group: 'module', icon: 'invoice' },
   { id: 'm.expenses', label: 'Expenses', keywords: ['expense', 'expenses', 'spend', 'spending', 'costs'],
     route: '/billing/expenses', group: 'module', icon: 'invoice' },
   { id: 'm.receipts', label: 'Receipts', keywords: ['receipt', 'receipts', 'paid', 'payments'],
