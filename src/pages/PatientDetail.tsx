@@ -1011,7 +1011,7 @@ export default function PatientDetail() {
                     <Calendar className="w-3 h-3 mr-2" /> Share booking link (appointments)
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { setShareSettingsTarget({ target: 'patient', id: id! }); setShareSettingsOpen(true); }}>
-                    <ShieldCheck className="w-3 h-3 mr-2" /> Companion link settings (PIN, expiry, revoke)
+                    <ShieldCheck className="w-3 h-3 mr-2" /> Sharing &amp; links (journey, phase, plan)
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
