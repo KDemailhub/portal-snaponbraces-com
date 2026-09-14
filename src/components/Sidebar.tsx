@@ -377,8 +377,9 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
             {/* Shop — buying side of the storefront; open to partner roles too */}
             {see('shop') && (
-              <div className="pt-1">
+              <div className="pt-1 space-y-0.5">
                 {renderNavLink({ to: '/shop', icon: ShoppingCart, label: 'Shop' })}
+                {renderNavLink({ to: '/my-orders', icon: Receipt, label: 'My orders' })}
               </div>
             )}
 
