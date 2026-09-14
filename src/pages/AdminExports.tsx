@@ -25,6 +25,8 @@ import { computeFileChecksums, verifyBackupIntegrity, type IntegrityResult } fro
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
 import StorageBackupCard from '@/components/admin/StorageBackupCard';
+import SpreadsheetExportCard from '@/components/admin/SpreadsheetExportCard';
+
 
 type TableName =
   | 'patients' | 'case_requests' | 'case_request_items' | 'phases'
@@ -526,7 +528,10 @@ export default function AdminExports() {
         </Card>
       )}
 
+      <SpreadsheetExportCard />
+
       <StorageBackupCard />
+
 
       <Card>
         <CardHeader>
