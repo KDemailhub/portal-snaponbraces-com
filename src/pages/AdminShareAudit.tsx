@@ -11,12 +11,15 @@ import Header from '@/components/Header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { supabase } from '@/integrations/supabase/client';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
 import { ExternalLink, Search } from 'lucide-react';
+
 
 interface ViewRow {
   id: string;
@@ -39,11 +42,29 @@ const TYPE_TABS = [
   { value: 'capture', label: 'Captures' },
 ];
 
+/** A price-list link issued to one named recipient (shop_links). */
+interface ShopLinkRow {
+  id: string;
+  recipient_name: string;
+  recipient_email: string | null;
+  note: string | null;
+  token_prefix: string;
+  uses: number;
+  max_uses: number;
+  expires_at: string;
+  revoked_at: string | null;
+  created_at: string;
+  pin_hash: string | null;
+}
+
 export default function AdminShareAudit() {
   const [rows, setRows] = useState<ViewRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
+  const [shopLinks, setShopLinks] = useState<ShopLinkRow[]>([]);
+  const [shopLoading, setShopLoading] = useState(true);
+  const [shopError, setShopError] = useState<string | null>(null);
   const { openPreview } = useRelationalNav();
 
   useEffect(() => {
@@ -61,6 +82,38 @@ export default function AdminShareAudit() {
       });
     return () => { cancelled = true; };
   }, []);
+
+  const loadShopLinks = async () => {
+    setShopLoading(true);
+    // A failed read must never look like "no links issued".
+    const { data, error } = await supabase
+      .from('shop_links')
+      .select('id, recipient_name, recipient_email, note, token_prefix, uses, max_uses, expires_at, revoked_at, created_at, pin_hash')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) { setShopError(error.message || 'read failed'); setShopLinks([]); }
+    else { setShopError(null); setShopLinks((data || []) as ShopLinkRow[]); }
+    setShopLoading(false);
+  };
+
+  useEffect(() => { void loadShopLinks(); }, []);
+
+  const revokeShopLink = async (id: string) => {
+    const { error } = await supabase
+      .from('shop_links')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) toast.error('This link could not be withdrawn.');
+    else { toast.success('Link withdrawn'); void loadShopLinks(); }
+  };
+
+  const shopStatus = (l: ShopLinkRow) => {
+    if (l.revoked_at) return { label: 'Withdrawn', tone: 'destructive' as const };
+    if (new Date(l.expires_at).getTime() < Date.now()) return { label: 'Expired', tone: 'outline' as const };
+    if (l.uses >= l.max_uses) return { label: 'Used up', tone: 'outline' as const };
+    return { label: 'Active', tone: 'secondary' as const };
+  };
+
 
   const filtered = rows.filter(r => {
     if (tab !== 'all' && r.token_type !== tab) return false;
@@ -173,11 +226,81 @@ export default function AdminShareAudit() {
           </CardContent>
         </Card>
 
+        {/* Shop price-list links — issued per recipient, so they belong in the
+            same place as every other link that leaves the app. */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Shop price-list links</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {shopLoading ? (
+              <div className="space-y-2">
+                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+              </div>
+            ) : shopError ? (
+              <p className="text-sm text-destructive py-6 text-center">
+                Couldn't load shop links. Please try again.
+              </p>
+            ) : shopLinks.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-6 text-center">
+                No shop price-list links have been issued yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="text-muted-foreground border-b">
+                    <tr>
+                      <th className="text-left py-2 pr-3 font-medium">Issued</th>
+                      <th className="text-left py-2 pr-3 font-medium">Recipient</th>
+                      <th className="text-left py-2 pr-3 font-medium">Note</th>
+                      <th className="text-left py-2 pr-3 font-medium">Opens</th>
+                      <th className="text-left py-2 pr-3 font-medium">Valid until</th>
+                      <th className="text-left py-2 pr-3 font-medium">PIN</th>
+                      <th className="text-left py-2 pr-3 font-medium">Status</th>
+                      <th className="text-right py-2 font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {shopLinks.map(l => {
+                      const st = shopStatus(l);
+                      return (
+                        <tr key={l.id} className="hover:bg-muted/30">
+                          <td className="py-1.5 pr-3 whitespace-nowrap">{format(new Date(l.created_at), 'dd/MM/yyyy HH:mm')}</td>
+                          <td className="py-1.5 pr-3">
+                            <div className="font-medium">{l.recipient_name}</div>
+                            {l.recipient_email && <div className="text-[10px] text-muted-foreground">{l.recipient_email}</div>}
+                          </td>
+                          <td className="py-1.5 pr-3 text-muted-foreground truncate max-w-[200px]">{l.note || '—'}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap">{l.uses} / {l.max_uses}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap">{format(new Date(l.expires_at), 'dd/MM/yyyy HH:mm')}</td>
+                          <td className="py-1.5 pr-3">{l.pin_hash ? 'Yes' : 'No'}</td>
+                          <td className="py-1.5 pr-3">
+                            <Badge variant={st.tone} className="text-[10px]">{st.label}</Badge>
+                          </td>
+                          <td className="py-1.5 text-right">
+                            {st.label === 'Active' ? (
+                              <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => void revokeShopLink(l.id)}>
+                                Withdraw
+                              </Button>
+                            ) : <span className="text-muted-foreground">—</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         <p className="text-[11px] text-muted-foreground">
           IPs are SHA-256 hashed before storage. No personally-identifiable network data is retained.
           Public surfaces audited: <code>/report</code>, <code>/journey</code>, <code>/phase</code>,
-          <code> /p</code>, <code>/book</code>, <code>/snap</code>, <code>/aligner-confirm</code>, <code>/v</code>.
+          <code> /p</code>, <code>/book</code>, <code>/snap</code>, <code>/aligner-confirm</code>, <code>/v</code>,
+          <code> /shop-link</code>.
         </p>
+
       </main>
     </div>
   );

@@ -19,7 +19,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon, RefreshCcw, Eye, Copy, Link2, AlertTriangle } from 'lucide-react';
+import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon, RefreshCcw, Eye, Copy, Link2, AlertTriangle, ShoppingCart } from 'lucide-react';
+import ShareShopLinkDialog from '@/components/shop/ShareShopLinkDialog';
+
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { revokeShareToken, setShareTokenExpiry, regenerateShareToken, fetchShareLinkViews, setSharePin, type ShareViewRow, type ShareTarget } from '@/lib/share-tokens';
@@ -100,6 +102,11 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
    * owners/admins, and anyone holding clinical edit rights.
    */
   const canManageRemarks = isAdmin || isAnyOrgLead || can('clinical', 'edit');
+  /** Price lists are commercial, so only storefront managers may share one. */
+  const canShareShop = isAdmin || can('storefront', 'manage');
+  const [shopLinkOpen, setShopLinkOpen] = useState(false);
+
+
 
   const [projectId, setProjectId] = useState<string | null>(patientId ?? null);
   const [rows, setRows] = useState<LinkRow[]>([]);
@@ -722,11 +729,30 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                 Applies to all share links (companion, journey, phase, plan, report). Not per-link.
               </p>
             </div>
+
+            {/* Shop price-list link — a link that leaves the app like the rest,
+                so it is reachable from the same panel. It is not tied to this
+                project: it opens the price list for one named recipient. */}
+            {canShareShop && (
+              <div className="rounded-md border border-border p-2.5 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                  <ShoppingCart className="w-3.5 h-3.5" /> Shop price list
+                </div>
+                <p className="text-[10px] text-muted-foreground leading-snug">
+                  Sends one named person a price list they can browse and order from. Always time-limited, capped, and PIN-protected if you set one. Not specific to this project.
+                </p>
+                <Button size="sm" variant="outline" className="w-full h-7 text-[11px] gap-1" onClick={() => setShopLinkOpen(true)}>
+                  <Link2 className="w-3 h-3" /> Create a shop price-list link
+                </Button>
+              </div>
+            )}
             </>
             )}
           </div>
         )}
         </div>
+        <ShareShopLinkDialog open={shopLinkOpen} onOpenChange={setShopLinkOpen} />
+
       </DialogContent>
     </Dialog>
   );
