@@ -3,7 +3,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { CommandDialog, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
-import { canOpenRoute } from '@/lib/route-access';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 import { supabase } from '@/integrations/supabase/client';
 import {
   Users, FileText, LayoutGrid, Receipt, Calendar, Settings, Package,
@@ -175,7 +175,7 @@ export default function CommandPalette() {
     );
 
     // Never offer a destination the page itself would refuse to open.
-    return items.filter((i) => canOpenRoute(role, i.path));
+    return items.filter((i) => canOpen(i.path));
   }, [role, isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor]);
 
   const quickActions = useMemo(() => {
@@ -188,7 +188,7 @@ export default function CommandPalette() {
     if (isAdmin || isProduction || isCoordinator) {
       items.push({ id: 'new-job', label: 'New Production Job', path: '/production/new', icon: <PlusCircle className="w-4 h-4" /> });
     }
-    return items.filter((i) => canOpenRoute(role, i.path));
+    return items.filter((i) => canOpen(i.path));
   }, [role, isAdmin, isAccounts, isProduction, isCoordinator]);
 
   const filteredPatients = useMemo(() => {

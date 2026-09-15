@@ -6,6 +6,7 @@ import { ModuleAccessContext, ModuleAccess } from '@/hooks/useModuleAccess';
 import { usePermissions, PermModule, PermAction } from '@/hooks/usePermissions';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { canSee, ModuleKey } from '@/lib/role-modules';
+import { routeKeyFor } from '@/lib/route-access';
 import { permModuleForNav } from '@/lib/org-modules';
 import { useOrgModules } from '@/hooks/useOrgModules';
 import { useOrgRole } from '@/hooks/useOrgRole';

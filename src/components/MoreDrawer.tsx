@@ -22,7 +22,7 @@ import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
-import { canOpenRoute } from '@/lib/route-access';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 import ThemeToggle from './ThemeToggle';
 
 interface MoreDrawerProps {
@@ -60,7 +60,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const showClinical = gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical');
 
   /** Role gate AND the page actually opening for this role. */
-  const visible = (items: Item[]) => items.filter((i) => i.show && canOpenRoute(role, i.route));
+  const visible = (items: Item[]) => items.filter((i) => i.show && canOpen(i.route));
 
   const groups: Array<{ label: string; items: Item[] }> = [
     {

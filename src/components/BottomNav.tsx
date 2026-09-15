@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { canOpenRoute } from '@/lib/route-access';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 import MoreDrawer from './MoreDrawer';
 
 interface TabDef {
@@ -66,11 +66,11 @@ function BottomNavMobile() {
 
   const tabs = useMemo(() => {
     const source = isPatient ? patientTabs : isReceptionist ? receptionistTabs : isProduction ? productionTabs : defaultTabs;
-    return source.filter((tab) => !tab.route || canOpenRoute(role, tab.route));
+    return source.filter((tab) => !tab.route || canOpen(tab.route));
   }, [isPatient, isReceptionist, isProduction, role]);
 
-  const mayCreateCase = canOpenRoute(role, '/case-submission');
-  const mayCreateInvoice = canOpenRoute(role, '/billing/new');
+  const mayCreateCase = canOpen('/case-submission');
+  const mayCreateInvoice = canOpen('/billing/new');
 
   const activeTab = tabs.find(t => t.route && location.pathname === t.route)?.id ||
     (location.pathname.startsWith('/patient') || location.pathname.startsWith('/plan') ? 'home' : '');
