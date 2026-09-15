@@ -21,6 +21,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useOrgModules } from '@/hooks/useOrgModules';
 import { permModuleForNav } from '@/lib/org-modules';
 import { canSee } from '@/lib/role-modules';
+import { canOpenRoute } from '@/lib/route-access';
 
 interface SidebarProps {
   onClose?: () => void;
@@ -42,6 +43,12 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // route guards read the same resolver (useOrgModules), never a second config.
   const see = (m: Parameters<typeof permModuleForNav>[0]) =>
     canSee(role, m) && isModuleEnabled(permModuleForNav(m));
+  // A link is only offered when the page will actually open for this role.
+  // Without this, group members (e.g. Billing → Expenses) were printed from the
+  // group's gate alone and dead-ended on "No access to this section".
+  const openable = (to: string) => canOpenRoute(role, to);
+  const shown = <T extends { to: string; show?: boolean }>(links: T[]) =>
+    links.filter((l) => l.show !== false && openable(l.to));
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
   const [requestsPaneOpen, setRequestsPaneOpen] = useState(false);
