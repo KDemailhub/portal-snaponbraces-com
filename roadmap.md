@@ -156,3 +156,7 @@ Estimates + Expenses — looks intentional, confirm before any change.
   - Archived John Does as a billing-history shell: all clinical/plan content deleted, identity FKs cleared, patient renamed to "Archived billing shell — John Does (do not use)". The 4 locked invoices (CN-2026-0001, CN-2026-0002, INV-2026-0025, INV-2026-0027) and 14 receipts stay untouched; the credit-note immutability guard prevents unlinking them, so the phase/plan/appointment shells remain.
   - Sample and Anisa Omary kept as requested.
   - Parity pre/post strip: permission snapshot identical (675 rows / 145 grants / 91a5aaa3c02b6a9e9c903b78ae8f8232); project snapshot identical (243 rows / 44 grants / ff4949c2776ab5fbda501091b6f6533e) because no real user's access changed.
+
+## Published app update reliability (approved 2026-09-15)
+- [x] Check for a waiting version at launch, foreground/resume, reconnect and every five minutes; keep user-controlled reload and all existing offline safeguards.
+- [x] Verification: typecheck clean, 10 offline-cache tests pass, automatic build OK. Both the Lovable URL and custom domain currently return the same deployment with `no-cache` on the page and worker; preview-only changes still require Update in the Publish dialog.
