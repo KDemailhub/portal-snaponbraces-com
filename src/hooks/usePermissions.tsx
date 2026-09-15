@@ -81,9 +81,18 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     }
 
     setLoading(true);
+    // A person may hold one custom role on top of their base role. When they do,
+    // the custom role's grid grants REPLACE the base role's grants (mirrors SQL
+    // has_permission). Row-level security still caps data at the base role.
+    const customRes = await supabase
+      .from('user_custom_roles')
+      .select('role_key')
+      .eq('user_id', effectiveUserId)
+      .maybeSingle();
+    const gridRole = customRes.data?.role_key || role;
     const [permsRes, roleRes, overrideRes] = await Promise.all([
       supabase.from('permissions').select('id, module, action, resource'),
-      supabase.from('role_permissions').select('permission_id').eq('role', role).eq('scope', 'global'),
+      supabase.from('role_permissions').select('permission_id').eq('role', gridRole).eq('scope', 'global'),
       supabase
         .from('user_permission_overrides')
         .select('permission_id, granted')
