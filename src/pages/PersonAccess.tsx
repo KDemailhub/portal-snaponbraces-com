@@ -146,9 +146,22 @@ export default function PersonAccess() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
-          <CardHeader className="flex-row items-start justify-between"><CardTitle className="text-base">Role and permissions</CardTitle><Badge>{role}</Badge></CardHeader>
+          <CardHeader className="flex-row items-start justify-between">
+            <CardTitle className="text-base">Role and permissions</CardTitle>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge>{role}</Badge>
+              {customRoleLabel && <Badge variant="secondary">{customRoleLabel}</Badge>}
+            </div>
+          </CardHeader>
           <CardContent className="space-y-3">
-            <RolePermissionSummary role={role} />
+            {/* What they do (job role) is shown separately from where they belong. */}
+            <RolePermissionSummary role={customRoleKey ?? role} />
+            {customRoleKey && (
+              <p className="text-xs text-muted-foreground">
+                Their job role decides what they may do. The data they can reach stays capped at their base role ({role}).
+              </p>
+            )}
+            {isAdmin && <Button variant="outline" size="sm" onClick={() => setCustomRoleOpen(true)}>Change job role</Button>}
             {isAdmin && <Button variant="outline" size="sm" onClick={() => setPermissionsOpen(true)}>View or adjust exceptions</Button>}
             <Button asChild variant="ghost" size="sm"><Link to="/admin/permissions-matrix">Compare all roles</Link></Button>
           </CardContent>
@@ -190,6 +203,19 @@ export default function PersonAccess() {
       {assignmentOrg && <AssignmentEditorDialog orgId={assignmentOrg} draft={assignmentDraft} onClose={() => { setAssignmentDraft(null); setAssignmentOrg(null); }} onSaved={() => void load()} />}
       {orgRoleTarget && <OrgRoleDialog orgId={orgRoleTarget.orgId} target={orgRoleTarget} isPlatformAdmin={isAdmin} onClose={() => setOrgRoleTarget(null)} onSaved={() => void load()} />}
       {user && <PermissionMatrixDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} userId={userId} userName={name} userRole={role} currentAdminId={user.id} currentAdminName={user.email || 'Admin'} />}
+      {user && isAdmin && userId && (
+        <CustomRoleDialog
+          open={customRoleOpen}
+          onOpenChange={setCustomRoleOpen}
+          userId={userId}
+          userName={name}
+          baseRole={role}
+          currentKey={customRoleKey}
+          adminId={user.id}
+          adminName={user.email || 'Admin'}
+          onSaved={() => void load()}
+        />
+      )}
     </div>
   );
 }
