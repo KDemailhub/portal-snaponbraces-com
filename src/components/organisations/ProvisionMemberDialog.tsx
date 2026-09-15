@@ -343,12 +343,16 @@ export function ProvisionMemberDialog({
 
           <Separator />
 
-          {/* 2 — Roles */}
+          {/* 2 — What they do */}
           <div className="grid gap-3">
-            <div className="text-xs font-semibold uppercase text-muted-foreground">2 · Role</div>
+            <div className="text-xs font-semibold uppercase text-muted-foreground">2 · What they do</div>
+            <p className="text-xs text-muted-foreground">
+              This decides what this person may do in the app. It is separate from step 3, which says which
+              clinic, lab, company, doctor or vendor they belong to.
+            </p>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label>Global role</Label>
+                <Label>Base role</Label>
                 <SearchableSelect
                   value={globalRole}
                   onValueChange={setGlobalRole}
