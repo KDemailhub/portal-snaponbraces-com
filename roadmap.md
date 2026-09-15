@@ -175,7 +175,7 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - Verified signed-in in the browser: audit card lists a real link, quick-nav shows Shop, panel row opens the share dialog. No console errors.
 
 ## Access, roles and permissions — grid as the authority (approved 2026-09-15)
-- [in progress] Layer 1: make every desktop/mobile menu destination use the same page-access resolver; hide inaccessible sub-sections rather than showing dead ends.
+- [x] Layer 1: every desktop/mobile menu destination now uses the same page-access resolver; inaccessible sub-sections are hidden instead of showing dead ends. Clinic proof: Billing shows Invoices + Receipts, not Expenses; route tests 6/6, gate lint 43/43, build OK, no browser console errors.
 - [ ] Layer 2: copy current page access into the permissions grid, prove parity, then retire fixed page-role lists.
 - [ ] Layer 3: add role/person switches for share-link management, file downloads/watermarks and tool categories.
 - [ ] Layer 4: make custom roles assignable and effective end to end.
