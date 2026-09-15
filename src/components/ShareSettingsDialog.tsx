@@ -19,7 +19,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon, RefreshCcw, Eye, Copy, Link2, AlertTriangle } from 'lucide-react';
+import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon, RefreshCcw, Eye, Copy, Link2, AlertTriangle, ShoppingCart } from 'lucide-react';
+import ShareShopLinkDialog from '@/components/shop/ShareShopLinkDialog';
+
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { revokeShareToken, setShareTokenExpiry, regenerateShareToken, fetchShareLinkViews, setSharePin, type ShareViewRow, type ShareTarget } from '@/lib/share-tokens';
