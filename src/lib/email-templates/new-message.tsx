@@ -15,11 +15,14 @@ interface Props {
   message_preview?: string
   attachments?: AttachmentLink[]
   link?: string
+  /** Private one-thread reply page — no sign-in needed. */
+  reply_link?: string
 }
 
 const NewMessageEmail = ({
-  sender_name, recipient_name, subject, message_paragraphs, message_preview, attachments, link,
+  sender_name, recipient_name, subject, message_paragraphs, message_preview, attachments, link, reply_link,
 }: Props) => {
+
   const lines = (message_paragraphs && message_paragraphs.length > 0)
     ? message_paragraphs
     : (message_preview ? [message_preview] : [])
