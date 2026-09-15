@@ -173,3 +173,11 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - Admin Share-Link Audit: new "Shop price-list links" card (recipient, note, opens, expiry, PIN, status, Withdraw); failed reads never look empty.
 - Project sharing panel (ShareSettingsDialog): "Shop price list" row opening ShareShopLinkDialog; visible to admins / storefront managers only.
 - Verified signed-in in the browser: audit card lists a real link, quick-nav shows Shop, panel row opens the share dialog. No console errors.
+
+## Access, roles and permissions — grid as the authority (approved 2026-09-15)
+- [in progress] Layer 1: make every desktop/mobile menu destination use the same page-access resolver; hide inaccessible sub-sections rather than showing dead ends.
+- [ ] Layer 2: copy current page access into the permissions grid, prove parity, then retire fixed page-role lists.
+- [ ] Layer 3: add role/person switches for share-link management, file downloads/watermarks and tool categories.
+- [ ] Layer 4: make custom roles assignable and effective end to end.
+- [ ] Layer 5: clarify role vs organisation/record identity in the add-person flow, with a before-save access preview.
+- [ ] Layer 6: signed-in desktop/phone rendering and journey walk for every role.

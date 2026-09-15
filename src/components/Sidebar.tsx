@@ -330,68 +330,71 @@ export default function Sidebar({ onClose }: SidebarProps) {
             ) : (
               <>
             {/* HOME group — always rendered, no section label */}
-            {homeLinks.filter(l => l.show).map(renderNavLink)}
+            {shown(homeLinks).map(renderNavLink)}
 
             {/* PROJECTS */}
-            {projectsLinks.filter(l => l.show).length > 0 && (
+            {shown(projectsLinks).length > 0 && (
               <div className="pt-2 mt-2 border-t">
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">Projects</span>
                 <div className="mt-1 space-y-0.5">
-                  {projectsLinks.filter(l => l.show).map(renderNavLink)}
+                  {shown(projectsLinks).map(renderNavLink)}
                 </div>
               </div>
             )}
 
             {/* SCHEDULE */}
-            {scheduleLinks.filter(l => l.show).length > 0 && (
+            {shown(scheduleLinks).length > 0 && (
               <div className="pt-2 mt-2 border-t">
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">Schedule</span>
                 <div className="mt-1 space-y-0.5">
-                  {scheduleLinks.filter(l => l.show).map(renderNavLink)}
+                  {shown(scheduleLinks).map(renderNavLink)}
                 </div>
               </div>
             )}
 
             {/* CLINICAL */}
-            {clinicalLinks.filter(l => l.show).length > 0 && (
+            {shown(clinicalLinks).length > 0 && (
               <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-clinical) / 0.25)' }}>
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-clinical))' }}>Clinical</span>
                 <div className="mt-1 space-y-0.5">
-                  {clinicalLinks.filter(l => l.show).map(renderNavLink)}
+                  {shown(clinicalLinks).map(renderNavLink)}
                 </div>
               </div>
             )}
 
             {/* OPERATIONS */}
-            {operationsLinks.filter(l => l.show).length > 0 && (
+            {shown(operationsLinks).length > 0 && (
               <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-production) / 0.25)' }}>
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-production))' }}>Operations</span>
                 <div className="mt-1 space-y-0.5">
-                  {operationsLinks.filter(l => l.show).map(renderNavLink)}
+                  {shown(operationsLinks).map(renderNavLink)}
                 </div>
               </div>
             )}
 
             {/* PEOPLE */}
-            {peopleLinks.filter(l => l.show).length > 0 && (
+            {shown(peopleLinks).length > 0 && (
               <div className="pt-2 mt-2 border-t">
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">People</span>
                 <div className="mt-1 space-y-0.5">
-                  {peopleLinks.filter(l => l.show).map(renderNavLink)}
+                  {shown(peopleLinks).map(renderNavLink)}
                 </div>
               </div>
             )}
 
             {/* Shop — buying side of the storefront; open to partner roles too */}
-            {see('shop') && (
+            {see('shop') && (openable('/shop') || openable('/my-orders')) && (
               <div className="pt-1 space-y-0.5">
-                {renderNavLink({ to: '/shop', icon: ShoppingCart, label: 'Shop' })}
-                {renderNavLink({ to: '/my-orders', icon: Receipt, label: 'My orders' })}
+                {openable('/shop') && renderNavLink({ to: '/shop', icon: ShoppingCart, label: 'Shop' })}
+                {openable('/my-orders') && renderNavLink({ to: '/my-orders', icon: Receipt, label: 'My orders' })}
               </div>
             )}
 
             {/* Billing expandable section — only for roles that can see invoicing */}
-            {see('billing') && (
+            {see('billing') && [
+              '/billing', '/billing/expenses', '/billing/receipts', '/billing/estimates',
+              '/storefront', '/finance', '/finance/ledger', '/finance/rate-cards',
+            ].some(openable) && (
             <div className="pt-1">
               <button
                 onClick={() => setIsBillingExpanded(!isBillingExpanded)}
@@ -412,22 +415,22 @@ export default function Sidebar({ onClose }: SidebarProps) {
               </button>
               {isBillingExpanded && (
                 <div className="ml-2 mt-1 space-y-0.5 border-l pl-3" style={{ borderColor: 'hsl(var(--mod-billing) / 0.3)' }}>
-                  {renderNavLink({ to: '/billing', icon: FileText, label: 'Invoices' })}
-                  {awaitingReceptionCount > 0 && renderNavLink({ to: '/billing?awaiting=1', icon: FileText, label: `Awaiting reception (${awaitingReceptionCount})` })}
-                  {renderNavLink({ to: '/billing/expenses', icon: DollarSign, label: 'Expenses' })}
-                  {renderNavLink({ to: '/billing/receipts', icon: Receipt, label: 'Receipts' })}
-                  {see('estimates') && renderNavLink({ to: '/billing/estimates', icon: FilePlus, label: 'Estimates' })}
-                  {see('storefront') && renderNavLink({ to: '/storefront', icon: Package, label: 'Storefront' })}
-                  {(isAdmin || isAccounts || isCoordinator) && renderNavLink({ to: '/finance', icon: BarChart3, label: 'Financial Ledger' })}
-                  {(isAdmin || isAccounts) && renderNavLink({ to: '/finance/ledger', icon: BarChart3, label: 'Contribution Ledger' })}
-                  {(isAdmin || isAccounts) && renderNavLink({ to: '/finance/rate-cards', icon: BarChart3, label: 'Rate Cards' })}
+                  {openable('/billing') && renderNavLink({ to: '/billing', icon: FileText, label: 'Invoices' })}
+                  {openable('/billing') && awaitingReceptionCount > 0 && renderNavLink({ to: '/billing?awaiting=1', icon: FileText, label: `Awaiting reception (${awaitingReceptionCount})` })}
+                  {openable('/billing/expenses') && renderNavLink({ to: '/billing/expenses', icon: DollarSign, label: 'Expenses' })}
+                  {openable('/billing/receipts') && renderNavLink({ to: '/billing/receipts', icon: Receipt, label: 'Receipts' })}
+                  {see('estimates') && openable('/billing/estimates') && renderNavLink({ to: '/billing/estimates', icon: FilePlus, label: 'Estimates' })}
+                  {see('storefront') && openable('/storefront') && renderNavLink({ to: '/storefront', icon: Package, label: 'Storefront' })}
+                  {(isAdmin || isAccounts || isCoordinator) && openable('/finance') && renderNavLink({ to: '/finance', icon: BarChart3, label: 'Financial Ledger' })}
+                  {(isAdmin || isAccounts) && openable('/finance/ledger') && renderNavLink({ to: '/finance/ledger', icon: BarChart3, label: 'Contribution Ledger' })}
+                  {(isAdmin || isAccounts) && openable('/finance/rate-cards') && renderNavLink({ to: '/finance/rate-cards', icon: BarChart3, label: 'Rate Cards' })}
                 </div>
               )}
             </div>
             )}
 
             {/* Cases & Projects Mega-Button */}
-            <div className="pt-2">
+            {(openable('/case-submission') || openable('/submitted-cases') || openable('/dashboard')) && <div className="pt-2">
               <button
                 onClick={() => setIsCasesExpanded(!isCasesExpanded)}
                 className={`flex items-center justify-between w-full p-2 rounded-md text-sm font-semibold transition-colors hover:bg-muted ${isCasesExpanded ? 'bg-accent/50 text-accent-foreground' : ''}`}
@@ -447,23 +450,23 @@ export default function Sidebar({ onClose }: SidebarProps) {
               {isCasesExpanded && (
                 <div className="ml-2 mt-1 space-y-0.5 border-l border-border/50 pl-3">
                   {/* New Case Request */}
-                  <Link to="/case-submission" onClick={onClose}
+                  {openable('/case-submission') && <Link to="/case-submission" onClick={onClose}
                     className="flex items-center gap-2 p-2 rounded-md text-sm hover:bg-muted text-primary font-medium">
                     <FilePlus className="h-4 w-4" /> New Case Request
-                  </Link>
+                  </Link>}
 
                   {/* Case Requests - label navigates, icon opens pane */}
-                  <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
+                  {openable('/submitted-cases') && <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
                     <Link to="/submitted-cases" onClick={onClose} className="flex items-center gap-2 flex-1 min-w-0">
                       <Inbox className="h-4 w-4 text-muted-foreground" /> Case Requests
                     </Link>
                     <button onClick={(e) => { e.stopPropagation(); setRequestsPaneOpen(true); }}>
                       <Badge variant="outline" className="text-[10px] h-5 cursor-pointer hover:bg-muted">{caseRequests.length}</Badge>
                     </button>
-                  </div>
+                  </div>}
 
                   {/* Projects - label navigates to dashboard (grid/list view); side icon opens quick-jump pane */}
-                  <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
+                  {openable('/dashboard') && <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
                     <Link
                       to="/dashboard"
                       onClick={() => onClose?.()}
@@ -486,10 +489,10 @@ export default function Sidebar({ onClose }: SidebarProps) {
                     >
                       <Badge variant="outline" className="text-[10px] h-5 cursor-pointer hover:bg-muted">{patients.length}</Badge>
                     </Link>
-                  </div>
+                  </div>}
                 </div>
               )}
-            </div>
+            </div>}
 
             {/* Admin Links — grouped */}
             {hasAnyAdmin && (
@@ -497,7 +500,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-admin))' }}>Admin</span>
                 <div className="mt-1 space-y-2">
                   {adminGroups.map(group => {
-                    const visible = group.links.filter(l => l.show);
+                    const visible = shown(group.links);
                     if (visible.length === 0) return null;
                     return (
                       <div key={group.label} className="space-y-0.5">
