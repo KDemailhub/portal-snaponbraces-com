@@ -273,7 +273,12 @@ export function ProvisionMemberDialog({
     } else if (res?.idempotent) {
       toast.info(`${email} already exists in this organisation — nothing was duplicated.`);
     } else {
-      if (res?.user_id) { setStage('Joining Circle…'); await joinCircle(res.user_id as string); }
+      if (res?.user_id) {
+        setStage('Saving job role…');
+        await assignJobRole(res.user_id as string);
+        setStage('Joining Circle…');
+        await joinCircle(res.user_id as string);
+      }
       toast.success(`${email} provisioned with ${res?.projects_visible ?? 0} projects visible.`);
     }
     setOpen(false);
