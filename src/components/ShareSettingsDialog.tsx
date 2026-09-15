@@ -765,6 +765,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
           </div>
         )}
         </div>
+        )}
 
         <ShareShopLinkDialog open={shopLinkOpen} onOpenChange={setShopLinkOpen} />
 
