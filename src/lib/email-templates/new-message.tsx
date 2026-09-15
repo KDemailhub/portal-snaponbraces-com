@@ -100,6 +100,8 @@ export const template = {
     ],
     attachments: [{ name: 'dispatch-note.pdf', url: 'https://example.com/file.pdf', size_label: '0.42 MB' }],
     link: 'https://inkd.snaponbraces.com/messages',
+    reply_link: 'https://inkd.snaponbraces.com/mr/example-code',
+
   },
 } satisfies TemplateEntry
 
