@@ -223,11 +223,81 @@ export default function AdminShareAudit() {
           </CardContent>
         </Card>
 
+        {/* Shop price-list links — issued per recipient, so they belong in the
+            same place as every other link that leaves the app. */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Shop price-list links</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {shopLoading ? (
+              <div className="space-y-2">
+                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+              </div>
+            ) : shopError ? (
+              <p className="text-sm text-destructive py-6 text-center">
+                Couldn't load shop links. Please try again.
+              </p>
+            ) : shopLinks.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-6 text-center">
+                No shop price-list links have been issued yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="text-muted-foreground border-b">
+                    <tr>
+                      <th className="text-left py-2 pr-3 font-medium">Issued</th>
+                      <th className="text-left py-2 pr-3 font-medium">Recipient</th>
+                      <th className="text-left py-2 pr-3 font-medium">Note</th>
+                      <th className="text-left py-2 pr-3 font-medium">Opens</th>
+                      <th className="text-left py-2 pr-3 font-medium">Valid until</th>
+                      <th className="text-left py-2 pr-3 font-medium">PIN</th>
+                      <th className="text-left py-2 pr-3 font-medium">Status</th>
+                      <th className="text-right py-2 font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {shopLinks.map(l => {
+                      const st = shopStatus(l);
+                      return (
+                        <tr key={l.id} className="hover:bg-muted/30">
+                          <td className="py-1.5 pr-3 whitespace-nowrap">{format(new Date(l.created_at), 'dd/MM/yyyy HH:mm')}</td>
+                          <td className="py-1.5 pr-3">
+                            <div className="font-medium">{l.recipient_name}</div>
+                            {l.recipient_email && <div className="text-[10px] text-muted-foreground">{l.recipient_email}</div>}
+                          </td>
+                          <td className="py-1.5 pr-3 text-muted-foreground truncate max-w-[200px]">{l.note || '—'}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap">{l.uses} / {l.max_uses}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap">{format(new Date(l.expires_at), 'dd/MM/yyyy HH:mm')}</td>
+                          <td className="py-1.5 pr-3">{l.pin_hash ? 'Yes' : 'No'}</td>
+                          <td className="py-1.5 pr-3">
+                            <Badge variant={st.tone} className="text-[10px]">{st.label}</Badge>
+                          </td>
+                          <td className="py-1.5 text-right">
+                            {st.label === 'Active' ? (
+                              <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => void revokeShopLink(l.id)}>
+                                Withdraw
+                              </Button>
+                            ) : <span className="text-muted-foreground">—</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         <p className="text-[11px] text-muted-foreground">
           IPs are SHA-256 hashed before storage. No personally-identifiable network data is retained.
           Public surfaces audited: <code>/report</code>, <code>/journey</code>, <code>/phase</code>,
-          <code> /p</code>, <code>/book</code>, <code>/snap</code>, <code>/aligner-confirm</code>, <code>/v</code>.
+          <code> /p</code>, <code>/book</code>, <code>/snap</code>, <code>/aligner-confirm</code>, <code>/v</code>,
+          <code> /shop-link</code>.
         </p>
+
       </main>
     </div>
   );
