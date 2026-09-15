@@ -158,5 +158,5 @@ Estimates + Expenses — looks intentional, confirm before any change.
   - Parity pre/post strip: permission snapshot identical (675 rows / 145 grants / 91a5aaa3c02b6a9e9c903b78ae8f8232); project snapshot identical (243 rows / 44 grants / ff4949c2776ab5fbda501091b6f6533e) because no real user's access changed.
 
 ## Published app update reliability (approved 2026-09-15)
-- [in progress] Check for a waiting version at launch, foreground/resume, reconnect and a short bounded interval; keep user-controlled reload and all existing offline safeguards.
-- [ ] Verify the emitted worker guard and the published custom-domain behavior.
+- [x] Check for a waiting version at launch, foreground/resume, reconnect and every five minutes; keep user-controlled reload and all existing offline safeguards.
+- [x] Verification: typecheck clean, 10 offline-cache tests pass, automatic build OK. Both the Lovable URL and custom domain currently return the same deployment with `no-cache` on the page and worker; preview-only changes still require Update in the Publish dialog.
