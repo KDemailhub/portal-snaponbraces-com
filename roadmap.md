@@ -183,5 +183,6 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - [ ] Layer 6: signed-in desktop/phone rendering and journey walk for every role.
 
 ## Direct-message contact and email defect (2026-09-15)
-- [in progress] Fix typed-address contact creation crash and verify direct-message delivery for Apeksha.
-- [ ] Resume Access Layer 2 only after this messaging fix is verified; do not combine an access change with this repair.
+- [x] Fixed typed-address contact creation: the privileged insert erased the signed-in administrator identity, so the organisation safety rule rejected it. Creation now stays on the signed-in administrator connection; no policy or access rule was widened. Browser proof created a reusable Contact with the correct organisation and no crash; test contact removed.
+- [x] Apeksha delivery diagnosis: the two direct-message attempts on 15/09 reached `new-message` sending but were refused with `no_matching_sender` before the sender domain was configured. Apeksha is not suppressed; three earlier app emails were accepted. `info.inkd.snaponbraces.com` is now verified and enabled.
+- [ ] Resume Access Layer 2 after one post-configuration direct-message delivery proof.
