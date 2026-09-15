@@ -436,7 +436,7 @@ export function ProvisionMemberDialog({
 
           {/* 3 — Record */}
           <div className="grid gap-3">
-            <div className="text-xs font-semibold uppercase text-muted-foreground">3 · Record they work under</div>
+            <div className="text-xs font-semibold uppercase text-muted-foreground">3 · Where they belong</div>
             <p className="text-xs text-muted-foreground">{RECORD_KIND_ROLE_EXPLANATION}</p>
             {locked ? (
               <div className="flex items-center gap-2 rounded-md border bg-muted/40 p-2.5 text-sm">
@@ -563,7 +563,10 @@ export function ProvisionMemberDialog({
               A login is created for <span className="font-medium">{email.trim() || 'the email above'}</span>
               {displayName.trim() ? ` (${displayName.trim()})` : ''}, as{' '}
               <span className="font-medium">{orgRole}</span> of this organisation, with the{' '}
-              <span className="font-medium">{globalRole}</span> role in the app.
+              <span className="font-medium">{globalRole}</span> base role in the app
+              {jobRole !== NO_JOB_ROLE
+                ? <> and the job role <span className="font-medium">{customRoles.find((r) => r.key === jobRole)?.label ?? jobRole}</span></>
+                : null}.
             </p>
             <p>
               {chosenEntity ? (
