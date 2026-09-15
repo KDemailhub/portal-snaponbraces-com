@@ -167,3 +167,9 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - [done] Emailed replies land in the same thread, keep the outside person's name (external_sender_email), and fan out by email to the rest of the thread.
 - [done] Admins may type a new email address in the recipient picker; the address is saved as a reusable Contact record. Non-admins still pick existing people/records only.
 - [verified] Browser: reply page loaded the correct single thread, submitted a reply with no console errors, reply appeared on reload; test rows removed. Typecheck, 80 tests, build all pass.
+
+## Shop link visibility (done)
+- Shop + My orders added to the command palette quick-nav (route-access filtered).
+- Admin Share-Link Audit: new "Shop price-list links" card (recipient, note, opens, expiry, PIN, status, Withdraw); failed reads never look empty.
+- Project sharing panel (ShareSettingsDialog): "Shop price list" row opening ShareShopLinkDialog; visible to admins / storefront managers only.
+- Verified signed-in in the browser: audit card lists a real link, quick-nav shows Shop, panel row opens the share dialog. No console errors.
