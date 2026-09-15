@@ -161,9 +161,14 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       setProfiles(profileMap);
       setMessages(msgs.map((m) => ({
         ...m, type: m.type as 'internal' | 'external',
-        sender_name: profileMap[m.sender_id] || 'Unknown',
+        // A reply that arrived by email belongs to no login, so it keeps the
+        // outside person's own name rather than the thread owner's.
+        sender_name: (m as { external_sender_email?: string | null }).external_sender_email
+          ? `${m.sender_name || (m as { external_sender_email?: string | null }).external_sender_email} (by email)`
+          : (profileMap[m.sender_id] || 'Unknown'),
         attachments: normaliseAttachments(m.attachments)
       } as Message)));
+
     } else {setMessages([]);}
     setLoading(false);
   };
@@ -362,7 +367,9 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           </div> :
 
         filteredMessages.map((msg) => {
-          const isOwn = msg.sender_id === user?.id;
+          const isOwn = msg.sender_id === user?.id
+            && !(msg as { external_sender_email?: string | null }).external_sender_email;
+
           const hasContext = msg.related_type && msg.related_type !== 'case';
           return (
             <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>

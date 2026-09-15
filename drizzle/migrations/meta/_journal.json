@@ -29,6 +29,13 @@
       "when": 1789478507388,
       "tag": "0003_create_message_reply_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1789479035779,
+      "tag": "0004_add_external_sender_email_to_communications",
+      "breakpoints": true
     }
   ]
 }

@@ -2010,6 +2010,7 @@ export type Database = {
           case_id: string | null
           content: string | null
           created_at: string
+          external_sender_email: string | null
           id: string
           is_deleted: boolean | null
           message: string | null
@@ -2026,6 +2027,7 @@ export type Database = {
           case_id?: string | null
           content?: string | null
           created_at?: string
+          external_sender_email?: string | null
           id?: string
           is_deleted?: boolean | null
           message?: string | null
@@ -2042,6 +2044,7 @@ export type Database = {
           case_id?: string | null
           content?: string | null
           created_at?: string
+          external_sender_email?: string | null
           id?: string
           is_deleted?: boolean | null
           message?: string | null
