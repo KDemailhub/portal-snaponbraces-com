@@ -36,7 +36,7 @@ export function validateDirectMessageEmail(data: unknown): DirectMessageEmailInp
   return { communicationId };
 }
 
-const LINK_TTL_SECONDS = 60 * 60 * 24 * 7; // seven days
+const LINK_TTL_SECONDS = 60 * 60 * 24 * 30; // thirty days
 
 /** Turn stored rich text into plain paragraphs an email client can render. */
 export function htmlToParagraphs(html: string | null | undefined): string[] {
