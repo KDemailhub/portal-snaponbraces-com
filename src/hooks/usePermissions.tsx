@@ -33,7 +33,7 @@ export type PermModule =
 
 export type PermAction =
   | 'view' | 'create' | 'edit' | 'approve' | 'delete' | 'export' | 'administer'
-  | 'manage';
+  | 'manage' | 'open';
 
 interface PermissionsState {
   loading: boolean;

@@ -22,8 +22,12 @@
 import type { PermModule } from '@/hooks/usePermissions';
 import type { ModuleKey } from '@/lib/role-modules';
 
-/** Modules that can never be disabled (escape hatch for re-enablement). */
-export const NON_GATEABLE_MODULES: readonly PermModule[] = ['settings'];
+/**
+ * Modules that can never be disabled (escape hatch for re-enablement).
+ * 'route' holds the per-page "can open" switches, so switching it off wholesale
+ * would lock everyone out of every page — it is decided switch by switch.
+ */
+export const NON_GATEABLE_MODULES: readonly PermModule[] = ['settings', 'route'];
 
 export function isGateableModule(module: string): boolean {
   return !NON_GATEABLE_MODULES.includes(module as PermModule);
