@@ -194,6 +194,26 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     setUploading(true);
     try {
       const attachments = pendingFiles.length > 0 ? await uploadFiles() : [];
+      // A reply keeps the thread's recipients so everyone on it — logins and
+      // records with only an email address — receives it again.
+      let threadRecipients: any = null;
+      if (relatedType === 'direct' && subject) {
+        const { data: first } = await supabase
+          .from('communications')
+          .select('recipient_ids, sender_id')
+          .eq('related_type', 'direct')
+          .eq('subject', subject)
+          .order('created_at', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        if (first) {
+          const existing = Array.isArray(first.recipient_ids) ? first.recipient_ids : [];
+          const withSender = first.sender_id && first.sender_id !== user.id
+            ? [...existing, first.sender_id]
+            : existing;
+          threadRecipients = withSender.filter((r: any) => r !== user.id);
+        }
+      }
       const { data: inserted, error } = await supabase.from('communications').insert({
         case_id: caseId || null, sender_id: user.id,
         content: newMessage.trim(), type: isInternal ? 'internal' : 'external',
@@ -202,6 +222,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         related_id: relatedType === 'direct' ? null : (relatedId || caseId || null),
         attachments: attachments as any,
         subject: subject || null,
+        ...(threadRecipients ? { recipient_ids: threadRecipients as any } : {}),
       }).select('id').single();
       if (error) {toast.error('Failed to send message');return;}
 
@@ -214,6 +235,18 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           .filter(Boolean)
           .map((aid: string) => linkAssetToMessage(aid, inserted.id)));
       }
+
+      // Email the reply to the thread's recipients (never internal notes).
+      if (inserted?.id && threadRecipients && threadRecipients.length > 0 && !isInternal) {
+        try {
+          const { sendDirectMessageEmails } = await import('@/lib/direct-message-email.functions');
+          const res = await sendDirectMessageEmails({ data: { communicationId: inserted.id } });
+          if (res?.not_configured) toast.info('Reply posted. Email delivery is not set up yet.');
+        } catch {
+          toast.info('Reply posted, but the email copy could not be sent.');
+        }
+      }
+
 
       // Check for @mentions and send notifications
       const mentionRegex = /@(\w[\w\s]*?)(?=\s|$|@)/g;
