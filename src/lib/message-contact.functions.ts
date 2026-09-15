@@ -9,7 +9,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 export const findOrCreateMessageContact = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => {
+  .validator((data: unknown) => {
     const d = (data ?? {}) as Record<string, unknown>;
     const email = typeof d.email === 'string' ? d.email.trim().toLowerCase() : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('A valid email address is required');
@@ -23,18 +23,19 @@ export const findOrCreateMessageContact = createServerFn({ method: 'POST' })
     });
     if (!isAdmin) throw new Error('Only administrators can message a new address');
 
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-
     // An address already on file always wins, so nothing is duplicated.
-    const { data: existing } = await supabaseAdmin
+    const { data: existing, error: existingError } = await context.supabase
       .from('settings_entities')
       .select('id, entity_name, entity_type, contact_person, email')
       .eq('is_deleted', false)
       .ilike('email', data.email)
       .maybeSingle();
+    if (existingError) throw existingError;
     if (existing) return { ...(existing as Record<string, unknown>), created: false };
 
-    const { data: created, error } = await supabaseAdmin
+    // Keep the signed-in identity on the insert. The database's organisation
+    // guard uses it to confirm platform-admin status and stamp the right org.
+    const { data: created, error } = await context.supabase
       .from('settings_entities')
       .insert({
         entity_name: data.name || data.email,

@@ -181,3 +181,9 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - [ ] Layer 4: make custom roles assignable and effective end to end.
 - [ ] Layer 5: clarify role vs organisation/record identity in the add-person flow, with a before-save access preview.
 - [ ] Layer 6: signed-in desktop/phone rendering and journey walk for every role.
+
+## Direct-message contact and email defect (2026-09-15)
+- [x] Fixed typed-address contact creation: the privileged insert erased the signed-in administrator identity, so the organisation safety rule rejected it. Creation now stays on the signed-in administrator connection; no policy or access rule was widened. Browser proof created a reusable Contact with the correct organisation and no crash; test contact removed.
+- [x] Apeksha delivery diagnosis: the two direct-message attempts on 15/09 reached `new-message` sending but were refused with `no_matching_sender` before the sender domain was configured. Apeksha is not suppressed; three earlier app emails were accepted. `info.inkd.snaponbraces.com` is now verified and enabled.
+- [x] Post-configuration proof: sent one clearly labelled direct message to Apeksha at 14:39 UTC; the app logged `new-message` as sent and the delivery service accepted it from `info.inkd.snaponbraces.com`. Browser showed “Message sent”; no console/runtime/build errors.
+- [ ] Resume Access Layer 2 in the next turn; keep it separate from this repair.
