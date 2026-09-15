@@ -16,6 +16,7 @@ import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organ
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
 import RolePermissionSummary from '@/components/RolePermissionSummary';
+import CustomRoleDialog from '@/components/access/CustomRoleDialog';
 
 type Profile = { user_id: string; display_name: string | null; created_at: string };
 type Membership = { org_id: string; role: string; organisations: { name: string } | null };
