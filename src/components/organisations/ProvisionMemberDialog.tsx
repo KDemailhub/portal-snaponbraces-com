@@ -162,6 +162,44 @@ export function ProvisionMemberDialog({
 
   useEffect(() => { if (open) void refreshPreview(); }, [open, refreshPreview]);
 
+  // Job roles, only for a platform admin.
+  useEffect(() => {
+    if (!open || !isAdmin) return;
+    let live = true;
+    void (async () => {
+      const { data, error } = await supabase.from('custom_roles').select('key, label, base_role').order('label');
+      if (!live) return;
+      if (error) { setCustomRolesFailed(true); return; }
+      setCustomRolesFailed(false);
+      setCustomRoles((data ?? []) as CustomRole[]);
+    })();
+    return () => { live = false; };
+  }, [open, isAdmin]);
+
+  // The role whose grid switches will actually apply: the job role when one is
+  // chosen, otherwise the base role. Same rule the database uses.
+  const gridRole = jobRole === NO_JOB_ROLE ? globalRole : jobRole;
+
+  // Pages the person could open, read from the same grid rows the app reads.
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setPageCount(null);
+    void (async () => {
+      if (gridRole === 'admin') { if (live) setPageCount(null); return; }
+      const [permsRes, grantsRes] = await Promise.all([
+        supabase.from('permissions').select('id').eq('module', 'route').eq('action', 'open'),
+        supabase.from('role_permissions').select('permission_id').eq('role', gridRole).eq('scope', 'global'),
+      ]);
+      if (!live) return;
+      if (permsRes.error || grantsRes.error) { setPageCount(null); return; }
+      const routeIds = new Set((permsRes.data ?? []).map((r) => r.id));
+      setPageCount((grantsRes.data ?? []).filter((g) => routeIds.has(g.permission_id)).length);
+    })();
+    return () => { live = false; };
+  }, [open, gridRole]);
+
+
   const { busy: guardBusy, stage, run } = useSubmitGuard();
   const parkGuard = useSubmitGuard();
   const createGuard = useSubmitGuard();
