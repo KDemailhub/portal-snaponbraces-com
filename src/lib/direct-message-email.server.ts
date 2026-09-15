@@ -16,6 +16,8 @@ import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 import { preferredEntityEmailRoute } from '@/lib/recipient-resolution';
 import { SITE_URL } from '@/lib/email-templates/brand';
+import { mintReplyToken, replyLinkFor } from '@/lib/message-reply.server';
+
 
 export interface DirectMessageEmailInput {
   communicationId: string;
