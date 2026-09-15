@@ -343,8 +343,9 @@ function NewCustomRoleDialog({
             </Select>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Custom roles share the auth enum of their base. Users still get assigned the <em>base</em> role in <code>user_roles</code>;
-            the custom key is used purely for permission grouping and audit clarity.
+            A custom role is real: assign it to a person on their People page ("Change job role") and its switches below
+            replace their base role's switches everywhere in the app. The person keeps their base role, so the data they
+            can reach stays capped at that base role.
           </p>
         </div>
         <DialogFooter>

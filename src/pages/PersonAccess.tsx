@@ -16,6 +16,7 @@ import AssignmentEditorDialog, { type AssignmentDraft } from '@/components/organ
 import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/OrgRoleDialog';
 import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
 import RolePermissionSummary from '@/components/RolePermissionSummary';
+import CustomRoleDialog from '@/components/access/CustomRoleDialog';
 
 type Profile = { user_id: string; display_name: string | null; created_at: string };
 type Membership = { org_id: string; role: string; organisations: { name: string } | null };
@@ -43,25 +44,32 @@ export default function PersonAccess() {
   const [orgRoleTarget, setOrgRoleTarget] = useState<(OrgRoleTarget & { orgId: string }) | null>(null);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [deviceCount, setDeviceCount] = useState<number | null>(null);
+  const [customRoleKey, setCustomRoleKey] = useState<string | null>(null);
+  const [customRoleLabel, setCustomRoleLabel] = useState<string | null>(null);
+  const [customRoleOpen, setCustomRoleOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
     setError(null);
-    const [p, r, m, a, c, count] = await Promise.all([
+    const [p, r, m, a, c, count, cr] = await Promise.all([
       supabase.from('profiles').select('user_id, display_name, created_at').eq('user_id', userId).maybeSingle(),
       supabase.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
       supabase.from('entity_users').select('org_id, role, organisations(name)').eq('user_id', userId).not('org_id', 'is', null),
       supabase.from('user_assignments').select('id, assignment_type, assignment_entity_id, assignment_value, expires_at, is_primary, settings_entities(entity_name, org_id)').eq('user_id', userId),
       supabase.from('circle_members').select('circle_id, circles(name, org_id)').eq('member_type', 'user').eq('member_id', userId),
       supabase.rpc('user_visible_project_count', { _user: userId }),
+      supabase.from('user_custom_roles').select('role_key, custom_roles(label)').eq('user_id', userId).maybeSingle(),
     ]);
-    const failed = [p.error, r.error, m.error, a.error, c.error, count.error].find(Boolean);
+    const failed = [p.error, r.error, m.error, a.error, c.error, count.error, cr.error].find(Boolean);
     if (failed) {
       setError(failed?.message ?? 'Could not read this person');
     } else {
       setProfile((p.data as Profile) ?? null);
       setRole(((r.data as { role?: AppRole } | null)?.role ?? 'user'));
+      const crRow = cr.data as { role_key?: string; custom_roles?: { label?: string } | null } | null;
+      setCustomRoleKey(crRow?.role_key ?? null);
+      setCustomRoleLabel(crRow?.custom_roles?.label ?? crRow?.role_key ?? null);
       setMemberships((m.data as unknown as Membership[]) ?? []);
       setAssignments((a.data as unknown as Assignment[]) ?? []);
       setCircles((c.data as unknown as CircleMembership[]) ?? []);
@@ -138,9 +146,22 @@ export default function PersonAccess() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
-          <CardHeader className="flex-row items-start justify-between"><CardTitle className="text-base">Role and permissions</CardTitle><Badge>{role}</Badge></CardHeader>
+          <CardHeader className="flex-row items-start justify-between">
+            <CardTitle className="text-base">Role and permissions</CardTitle>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge>{role}</Badge>
+              {customRoleLabel && <Badge variant="secondary">{customRoleLabel}</Badge>}
+            </div>
+          </CardHeader>
           <CardContent className="space-y-3">
-            <RolePermissionSummary role={role} />
+            {/* What they do (job role) is shown separately from where they belong. */}
+            <RolePermissionSummary role={customRoleKey ?? role} />
+            {customRoleKey && (
+              <p className="text-xs text-muted-foreground">
+                Their job role decides what they may do. The data they can reach stays capped at their base role ({role}).
+              </p>
+            )}
+            {isAdmin && <Button variant="outline" size="sm" onClick={() => setCustomRoleOpen(true)}>Change job role</Button>}
             {isAdmin && <Button variant="outline" size="sm" onClick={() => setPermissionsOpen(true)}>View or adjust exceptions</Button>}
             <Button asChild variant="ghost" size="sm"><Link to="/admin/permissions-matrix">Compare all roles</Link></Button>
           </CardContent>
@@ -182,6 +203,19 @@ export default function PersonAccess() {
       {assignmentOrg && <AssignmentEditorDialog orgId={assignmentOrg} draft={assignmentDraft} onClose={() => { setAssignmentDraft(null); setAssignmentOrg(null); }} onSaved={() => void load()} />}
       {orgRoleTarget && <OrgRoleDialog orgId={orgRoleTarget.orgId} target={orgRoleTarget} isPlatformAdmin={isAdmin} onClose={() => setOrgRoleTarget(null)} onSaved={() => void load()} />}
       {user && <PermissionMatrixDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} userId={userId} userName={name} userRole={role} currentAdminId={user.id} currentAdminName={user.email || 'Admin'} />}
+      {user && isAdmin && userId && (
+        <CustomRoleDialog
+          open={customRoleOpen}
+          onOpenChange={setCustomRoleOpen}
+          userId={userId}
+          userName={name}
+          baseRole={role}
+          currentKey={customRoleKey}
+          adminId={user.id}
+          adminName={user.email || 'Admin'}
+          onSaved={() => void load()}
+        />
+      )}
     </div>
   );
 }
