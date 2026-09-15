@@ -146,6 +146,11 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_custom_roles', filter: `user_id=eq.${effectiveUserId}` },
+        () => load()
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'role_permissions' },
         () => {
           const now = Date.now();
