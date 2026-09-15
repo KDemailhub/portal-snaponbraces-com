@@ -26,6 +26,8 @@ import RelationalChip from '@/components/RelationalChip';
 import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Search, Plus, X } from 'lucide-react';
 import { commKey, getAllReadMap, markRead } from '@/lib/comm-read-state';
+import { sendDirectMessageEmails } from '@/lib/direct-message-email.functions';
+
 
 interface ConversationItem {
   case_id: string | null;
@@ -45,7 +47,10 @@ interface ProfileItem {
   display_name: string | null;
   email: string | null;
   badge?: string;
+  /** 'entity' = a record with no login (vendor, clinic, doctor, lab, company). */
+  kind?: 'login' | 'entity';
 }
+
 
 export default function Messages() {
   const { user } = useAuth();
@@ -98,11 +103,17 @@ export default function Messages() {
   }, [scopeLoading]);
 
   const loadProfiles = async () => {
-    const [{ data: profiles }, { data: assignments }] = await Promise.all([
+    const [{ data: profiles }, { data: assignments }, { data: entities }] = await Promise.all([
       // Recipient picker reads the scoped directory plus reachable platform
       // admins, so a stranded user can always reach someone.
       supabase.rpc('list_message_recipients'),
       supabase.from('user_assignments').select('user_id, assignment_type, assignment_value'),
+      // Records with a contact address but no login of their own (vendors,
+      // clinics, doctors, labs, companies) are reachable by email too.
+      supabase.from('settings_entities')
+        .select('id, entity_name, entity_type, contact_person, email, is_vendor')
+        .eq('is_deleted', false)
+        .not('email', 'is', null),
     ]);
     const assignMap = new Map<string, string>();
     (assignments || []).forEach(a => {
@@ -110,17 +121,27 @@ export default function Messages() {
       const badge = `${a.assignment_type}: ${a.assignment_value}`;
       assignMap.set(a.user_id, existing ? `${existing}, ${badge}` : badge);
     });
-    setAllProfiles(
-      (profiles || [])
-        .filter(p => !!p.user_id && p.user_id !== (effectiveUserId || user?.id))
-        .map(p => ({
-          user_id: p.user_id,
-          display_name: p.display_name,
-          email: null,
-          badge: p.is_admin ? 'Platform administrator' : (assignMap.get(p.user_id) || ''),
-        }))
-    );
+    const logins: ProfileItem[] = (profiles || [])
+      .filter(p => !!p.user_id && p.user_id !== (effectiveUserId || user?.id))
+      .map(p => ({
+        user_id: p.user_id,
+        display_name: p.display_name,
+        email: null,
+        badge: p.is_admin ? 'Platform administrator' : (assignMap.get(p.user_id) || ''),
+        kind: 'login' as const,
+      }));
+    const records: ProfileItem[] = (entities || [])
+      .filter(e => !!e.email?.trim())
+      .map(e => ({
+        user_id: e.id,
+        display_name: e.entity_name || e.contact_person,
+        email: e.email,
+        badge: e.is_vendor ? 'Vendor' : (e.entity_type || 'Record'),
+        kind: 'entity' as const,
+      }));
+    setAllProfiles([...logins, ...records]);
   };
+
 
   const fetchConversations = async () => {
     // Messages = real conversations only. State-change / event-trigger rows
@@ -240,18 +261,30 @@ export default function Messages() {
       const { data: inserted } = await supabase.from('communications').insert({
         case_id: null, sender_id: user.id, content: newMsgContent.trim(),
         type: 'external', subject: newMsgSubject.trim(),
-        recipient_ids: newMsgRecipients.map(r => r.user_id) as any,
+        // Logins are stored as plain ids; records without a login are stored
+        // as an object so their contact address can be resolved at send time.
+        recipient_ids: newMsgRecipients.map(r =>
+          r.kind === 'entity' ? { kind: 'entity', id: r.user_id, name: r.display_name, email: r.email } : r.user_id
+        ) as any,
         related_type: 'direct', related_id: null,
         attachments: newMsgAttachments as any,
       }).select('id').single();
       if (inserted?.id) {
         await Promise.all(newMsgAttachments.map(a => linkAssetToMessage(a.asset_id, inserted.id)));
+        try {
+          const res = await sendDirectMessageEmails({ data: { communicationId: inserted.id } });
+          if (res?.not_configured) toast.info('Message sent in the app. Email delivery is not set up yet.');
+          else if (res && res.skipped_no_email > 0) toast.info(`${res.skipped_no_email} recipient(s) have no email address on file.`);
+        } catch {
+          toast.info('Message sent in the app, but the email copy could not be sent.');
+        }
       }
       toast.success('Message sent');
       setNewMsgOpen(false); setNewMsgSubject(''); setNewMsgContent('');
       setNewMsgRecipients([]); setRecipientSearch(''); setNewMsgAttachments([]);
       fetchConversations();
     } catch { toast.error('Failed to send'); }
+
     finally { setSending(false); }
   };
 
