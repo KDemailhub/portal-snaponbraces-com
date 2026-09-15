@@ -27,13 +27,16 @@ export type PermModule =
   | 'assets' | 'kanban' | 'audit' | 'settings' | 'presets' | 'kiosk'
   | 'inventory' | 'knowledge' | 'vendor' | 'analytics'
   | 'appointments' | 'tools' | 'critical_transitions' | 'storefront'
+  // 'sharing' holds the share-link control: sharing.manage decides who may
+  // create, copy and change public links and their PIN/expiry.
+  | 'sharing'
   // 'route' holds one row per page: `route.open.<page>` decides whether that
   // page opens for a role. Seeded from the page gates, editable in the grid.
   | 'route';
 
 export type PermAction =
   | 'view' | 'create' | 'edit' | 'approve' | 'delete' | 'export' | 'administer'
-  | 'manage' | 'open';
+  | 'manage' | 'open' | 'download';
 
 interface PermissionsState {
   loading: boolean;
