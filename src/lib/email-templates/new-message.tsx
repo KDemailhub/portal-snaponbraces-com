@@ -58,15 +58,25 @@ const NewMessageEmail = ({
                   {f.size_label ? ` — ${f.size_label}` : ''}
                 </Text>
               ))}
-              <Text style={note}>Attachment links stay open for seven days.</Text>
+              <Text style={note}>Attachment links stay open for thirty days.</Text>
+            </Section>
+          )}
+
+          {reply_link && (
+            <Section style={{ margin: '20px 0 0' }}>
+              <Button href={reply_link} style={button}>Reply to this message</Button>
+              <Text style={note}>Opens a private page for this conversation only — no password needed. Valid for thirty days.</Text>
             </Section>
           )}
 
           {link && (
-            <Section style={{ margin: '20px 0 0' }}>
-              <Button href={link} style={button}>Open the conversation</Button>
+            <Section style={{ margin: reply_link ? '10px 0 0' : '20px 0 0' }}>
+              {reply_link
+                ? <Link href={link} style={fileLink}>Or open the conversation in the app</Link>
+                : <Button href={link} style={button}>Open the conversation</Button>}
             </Section>
           )}
+
 
           <Hr style={hr} />
           <Text style={footer}>— {SITE_NAME}</Text>
