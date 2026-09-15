@@ -102,6 +102,14 @@ export function ProvisionMemberDialog({
   const [showCreateRecord, setShowCreateRecord] = useState(false);
   const [newRecordName, setNewRecordName] = useState('');
   const [orgRoleCap, setOrgRoleCap] = useState<string>('owner');
+  // "What they do" (job role) is separate from "where they belong" (record /
+  // organisation). Only a platform admin may assign one: the database rule on
+  // user_custom_roles is admin-managed, so offering it to anyone else would be
+  // a button that gets refused.
+  const [customRoles, setCustomRoles] = useState<CustomRole[]>([]);
+  const [customRolesFailed, setCustomRolesFailed] = useState(false);
+  const [jobRole, setJobRole] = useState<string>(NO_JOB_ROLE);
+  const [pageCount, setPageCount] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const [e, c] = await Promise.all([
