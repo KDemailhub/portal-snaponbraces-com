@@ -9,8 +9,9 @@ import {
   Users, FileText, LayoutGrid, Receipt, Calendar, Settings, Package,
   Truck, ClipboardList, MessageSquare, Search, Activity, Archive,
   PlusCircle, BarChart3, Warehouse, UserCog, Bell, Stethoscope,
-  Clipboard, Syringe, QrCode
+  Clipboard, Syringe, QrCode, ShoppingCart
 } from 'lucide-react';
+
 
 interface SearchResult {
   id: string;
