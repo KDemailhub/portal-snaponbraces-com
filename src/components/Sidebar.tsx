@@ -39,6 +39,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount, lowStockCount, pendingSignupRequests } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
   const { isModuleEnabled } = useOrgModules();
+  const { canOpen } = useRouteAccess();
   // Nav visibility = role matrix AND tenant module enablement. Both nav and
   // route guards read the same resolver (useOrgModules), never a second config.
   const see = (m: Parameters<typeof permModuleForNav>[0]) =>

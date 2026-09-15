@@ -59,6 +59,7 @@ type FlatItem =
 export function HubLiveSearch({ query, open, onPick, patientContext, className }: Props) {
   const navigate = useNavigate();
   const { role } = useRole();
+  const { canOpen } = useRouteAccess();
   const [data, setData] = useState<HubSearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
@@ -103,7 +104,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
         return typeof r === 'function' ? true : canOpen(r);
       })
       .slice(0, 6);
-  }, [query, pendingEntry, role]);
+  }, [query, pendingEntry, role, canOpen]);
 
   /* -------- Recents intentionally disabled inline: the global RecentlyViewedStrip
    *           already surfaces recents at the top of every page. Showing them

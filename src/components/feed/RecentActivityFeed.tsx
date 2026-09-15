@@ -117,6 +117,7 @@ const MODULE_FOR_ADMIN_PASS_THROUGH: PermModule[] = ['clinical','invoicing','fin
 export default function RecentActivityFeed({ limit = 10 }: { limit?: number }) {
   const { can, loading: permLoading } = usePermissions();
   const { role } = useRole();
+  const { canOpen } = useRouteAccess();
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);

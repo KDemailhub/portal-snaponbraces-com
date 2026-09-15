@@ -36,6 +36,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isAdmin, isStaff, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isDentist, role } = useRole();
+  const { canOpen } = useRouteAccess();
   const { data: captureCount = 0 } = usePendingCaptureCount();
   const { can, loading: permsLoading } = usePermissions();
 

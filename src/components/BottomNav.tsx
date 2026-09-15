@@ -60,6 +60,7 @@ function BottomNavMobile() {
   const location = useLocation();
   const { user } = useAuth();
   const { isPatient, isReceptionist, isProduction, role } = useRole();
+  const { canOpen } = useRouteAccess();
   const { casesPending, notificationsUnread, messagesUnread, apptInboxCount } = useNavCounts();
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -67,7 +68,7 @@ function BottomNavMobile() {
   const tabs = useMemo(() => {
     const source = isPatient ? patientTabs : isReceptionist ? receptionistTabs : isProduction ? productionTabs : defaultTabs;
     return source.filter((tab) => !tab.route || canOpen(tab.route));
-  }, [isPatient, isReceptionist, isProduction, role]);
+  }, [isPatient, isReceptionist, isProduction, canOpen]);
 
   const mayCreateCase = canOpen('/case-submission');
   const mayCreateInvoice = canOpen('/billing/new');
