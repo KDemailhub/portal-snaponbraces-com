@@ -167,7 +167,7 @@ export async function resolveReplyThread(rawToken: string): Promise<ReplyThreadR
 
   let query = supabaseAdmin
     .from('communications')
-    .select('id, sender_id, sender_name, content, message, created_at, attachments, subject, related_type')
+    .select('id, sender_id, sender_name, external_sender_email, content, message, created_at, attachments, subject, related_type, is_deleted')
     .eq('related_type', 'direct')
     .order('created_at', { ascending: true })
     .limit(200);
@@ -178,11 +178,12 @@ export async function resolveReplyThread(rawToken: string): Promise<ReplyThreadR
 
   const { data, error } = await query;
   if (error) throw error;
-  const rows = (data ?? []) as Array<{
+  const rows = ((data ?? []) as Array<{
     id: string; sender_id: string | null; sender_name: string | null;
+    external_sender_email: string | null;
     content: string | null; message: string | null; created_at: string;
-    attachments: unknown;
-  }>;
+    attachments: unknown; is_deleted: boolean | null;
+  }>).filter((r) => r.is_deleted !== true);
 
   const senderIds = [...new Set(rows.map((r) => r.sender_id).filter(Boolean))] as string[];
   const nameById = new Map<string, string>();
@@ -199,15 +200,23 @@ export async function resolveReplyThread(rawToken: string): Promise<ReplyThreadR
 
   const messages: ReplyThreadMessage[] = [];
   for (const r of rows) {
+    // A message that arrived by email keeps the outside person's own name even
+    // though the row is owned by a login for record-keeping.
+    const byEmail = !!r.external_sender_email;
     messages.push({
       id: r.id,
-      from: r.sender_id ? (nameById.get(r.sender_id) || 'Team') : (r.sender_name || token.recipient_name || 'You'),
+      from: byEmail
+        ? (r.sender_name || r.external_sender_email || 'You')
+        : (r.sender_id ? (nameById.get(r.sender_id) || 'Team') : (r.sender_name || 'Team')),
       body: stripHtml(r.content || r.message),
       created_at: r.created_at,
       attachments: await signAttachments(r.attachments),
-      mine: !r.sender_id,
+      mine: byEmail
+        ? (r.external_sender_email || '').toLowerCase() === token.recipient_email
+        : !r.sender_id,
     });
   }
+
 
   return {
     ok: true,
