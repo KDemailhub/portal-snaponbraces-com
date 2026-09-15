@@ -108,10 +108,19 @@ export default function ProtectedRoute({
         requirement="requires being an owner or admin of an organisation"
       />
     );
-  if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin)
-    return <NoAccessScreen area="this section" />;
-  if (module && !canSee(role, module))
-    return <NoAccessScreen area={module.replace(/-/g, ' ')} />;
+  // Page access comes from the saved permissions grid. Every page the grid
+  // describes is decided by its `route.open.<page>` switch, so what an
+  // administrator saves in Roles & Permissions is what actually opens — the
+  // role lists below stay only for pages the grid does not describe yet.
+  const routeKey = isAdmin ? null : routeKeyFor(location.pathname);
+  if (routeKey) {
+    if (!can('route', 'open', routeKey)) return <NoAccessScreen area="this section" />;
+  } else {
+    if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin)
+      return <NoAccessScreen area="this section" />;
+    if (module && !canSee(role, module))
+      return <NoAccessScreen area={module.replace(/-/g, ' ')} />;
+  }
 
   // Permission-driven gate (additive — admin auto-passes via can())
   if (requirePermission && !can(requirePermission.module, requirePermission.action)) {
