@@ -24,7 +24,7 @@ export const SITE_NAME = env('EMAIL_SITE_NAME', 'Snaponbraces')
 export const SENDER_DOMAIN = env('EMAIL_SENDER_DOMAIN', 'info.inkd.snaponbraces.com')
 
 /** Domain shown in the From: header. */
-export const FROM_DOMAIN = env('EMAIL_FROM_DOMAIN', 'inkd.snaponbraces.com')
+export const FROM_DOMAIN = env('EMAIL_FROM_DOMAIN', SENDER_DOMAIN)
 
 /** Public site the emails link back to. */
 export const SITE_URL = env('EMAIL_SITE_URL', 'https://inkd.snaponbraces.com')
