@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import RelationalChip from '@/components/RelationalChip';
 import { notificationLink } from '@/lib/notification-links';
-import { canOpenRoute } from '@/lib/route-access';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 import { useRole } from '@/hooks/useRole';
 
 interface Row {
@@ -117,6 +117,7 @@ const MODULE_FOR_ADMIN_PASS_THROUGH: PermModule[] = ['clinical','invoicing','fin
 export default function RecentActivityFeed({ limit = 10 }: { limit?: number }) {
   const { can, loading: permLoading } = usePermissions();
   const { role } = useRole();
+  const { canOpen } = useRouteAccess();
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -170,7 +171,7 @@ export default function RecentActivityFeed({ limit = 10 }: { limit?: number }) {
               const Icon = m.icon;
               // A row still shows, but it is not clickable when the target page
               // would refuse this role — no more "No access to this section".
-              const openable = !!m.link && canOpenRoute(role, m.link);
+              const openable = !!m.link && canOpen(m.link);
               return (
                 <li key={row.id}>
                   <button

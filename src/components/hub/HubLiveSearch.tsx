@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useRole } from '@/hooks/useRole';
-import { canOpenRoute } from '@/lib/route-access';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 import { Badge } from '@/components/ui/badge';
 import { hubSearch, totalHits, type HubSearchResult } from '@/lib/hub-search';
 import { prefetchPatient, prefetchInvoice } from '@/lib/prefetch';
@@ -59,6 +59,7 @@ type FlatItem =
 export function HubLiveSearch({ query, open, onPick, patientContext, className }: Props) {
   const navigate = useNavigate();
   const { role } = useRole();
+  const { canOpen } = useRouteAccess();
   const [data, setData] = useState<HubSearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
@@ -100,10 +101,10 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
     return matchCatalogue(query, 12)
       .filter((h) => {
         const r = h.entry.route;
-        return typeof r === 'function' ? true : canOpenRoute(role, r);
+        return typeof r === 'function' ? true : canOpen(r);
       })
       .slice(0, 6);
-  }, [query, pendingEntry, role]);
+  }, [query, pendingEntry, role, canOpen]);
 
   /* -------- Recents intentionally disabled inline: the global RecentlyViewedStrip
    *           already surfaces recents at the top of every page. Showing them

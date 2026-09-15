@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { canOpenRoute } from '@/lib/route-access';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 import MoreDrawer from './MoreDrawer';
 
 interface TabDef {
@@ -60,17 +60,18 @@ function BottomNavMobile() {
   const location = useLocation();
   const { user } = useAuth();
   const { isPatient, isReceptionist, isProduction, role } = useRole();
+  const { canOpen } = useRouteAccess();
   const { casesPending, notificationsUnread, messagesUnread, apptInboxCount } = useNavCounts();
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const tabs = useMemo(() => {
     const source = isPatient ? patientTabs : isReceptionist ? receptionistTabs : isProduction ? productionTabs : defaultTabs;
-    return source.filter((tab) => !tab.route || canOpenRoute(role, tab.route));
-  }, [isPatient, isReceptionist, isProduction, role]);
+    return source.filter((tab) => !tab.route || canOpen(tab.route));
+  }, [isPatient, isReceptionist, isProduction, canOpen]);
 
-  const mayCreateCase = canOpenRoute(role, '/case-submission');
-  const mayCreateInvoice = canOpenRoute(role, '/billing/new');
+  const mayCreateCase = canOpen('/case-submission');
+  const mayCreateInvoice = canOpen('/billing/new');
 
   const activeTab = tabs.find(t => t.route && location.pathname === t.route)?.id ||
     (location.pathname.startsWith('/patient') || location.pathname.startsWith('/plan') ? 'home' : '');

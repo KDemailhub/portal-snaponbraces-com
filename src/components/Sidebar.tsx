@@ -21,7 +21,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useOrgModules } from '@/hooks/useOrgModules';
 import { permModuleForNav } from '@/lib/org-modules';
 import { canSee } from '@/lib/role-modules';
-import { canOpenRoute } from '@/lib/route-access';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 
 interface SidebarProps {
   onClose?: () => void;
@@ -39,6 +39,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount, lowStockCount, pendingSignupRequests } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
   const { isModuleEnabled } = useOrgModules();
+  const { canOpen } = useRouteAccess();
   // Nav visibility = role matrix AND tenant module enablement. Both nav and
   // route guards read the same resolver (useOrgModules), never a second config.
   const see = (m: Parameters<typeof permModuleForNav>[0]) =>
@@ -46,7 +47,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // A link is only offered when the page will actually open for this role.
   // Without this, group members (e.g. Billing → Expenses) were printed from the
   // group's gate alone and dead-ended on "No access to this section".
-  const openable = (to: string) => canOpenRoute(role, to);
+  const openable = (to: string) => canOpen(to);
   const shown = <T extends { to: string; show?: boolean }>(links: T[]) =>
     links.filter((l) => l.show !== false && openable(l.to));
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
