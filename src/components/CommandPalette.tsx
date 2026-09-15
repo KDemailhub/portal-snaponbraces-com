@@ -167,7 +167,12 @@ export default function CommandPalette() {
       { id: 'kanban', label: 'Kanban Board', path: '/kanban', icon: <LayoutGrid className="w-4 h-4" /> },
       { id: 'assets', label: 'Global Assets', path: '/assets', icon: <FileText className="w-4 h-4" /> },
       { id: 'submitted', label: 'Submitted Cases', path: '/submitted-cases', icon: <ClipboardList className="w-4 h-4" /> },
+      // The storefront is in the sidebar for the same roles, so quick-nav
+      // offers it too; route-access filtering below keeps it honest.
+      { id: 'shop', label: 'Shop', path: '/shop', icon: <ShoppingCart className="w-4 h-4" /> },
+      { id: 'my-orders', label: 'My orders', path: '/my-orders', icon: <Receipt className="w-4 h-4" /> },
     );
+
     // Never offer a destination the page itself would refuse to open.
     return items.filter((i) => canOpenRoute(role, i.path));
   }, [role, isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor]);
