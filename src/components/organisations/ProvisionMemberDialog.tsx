@@ -381,6 +381,47 @@ export function ProvisionMemberDialog({
                 <p className="text-[11px] text-muted-foreground">Capped at <strong>{orgRoleCap}</strong> for a {globalRole}.</p>
               </div>
             </div>
+
+            {isAdmin && (
+              <div className="grid gap-1.5">
+                <Label>Job role (optional)</Label>
+                <Select value={jobRole} onValueChange={setJobRole}>
+                  <SelectTrigger aria-label="Job role"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_JOB_ROLE}>Base role only ({globalRole})</SelectItem>
+                    {customRoles.map((r) => (
+                      <SelectItem key={r.key} value={r.key}>{r.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {customRolesFailed ? (
+                  <p className="text-[11px] text-destructive">
+                    Job roles could not be loaded, so only the base role can be chosen right now.
+                  </p>
+                ) : customRoles.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    No job roles exist yet. You can create one under Roles &amp; Permissions.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">
+                    A job role replaces the base role’s switches. It never widens the records they can reach —
+                    that stays at the base role.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="rounded-md border bg-muted/40 p-3 space-y-1">
+              <p className="text-xs font-medium">With these choices, this person could:</p>
+              <p className="text-xs">
+                {gridRole === 'admin'
+                  ? 'open every page (platform administrator)'
+                  : pageCount === null
+                    ? 'Counting pages…'
+                    : `open ${pageCount} page${pageCount === 1 ? '' : 's'}`}
+              </p>
+              <RolePermissionSummary role={gridRole} />
+            </div>
             {needsApproval && (
               <Alert>
                 <AlertDescription className="flex items-start gap-2 text-xs">
