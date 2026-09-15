@@ -102,6 +102,12 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
    * owners/admins, and anyone holding clinical edit rights.
    */
   const canManageRemarks = isAdmin || isAnyOrgLead || can('clinical', 'edit');
+  /**
+   * Layer 3: creating or changing share links is its own switch in the grid
+   * (sharing.manage). Entry points are hidden when it is off; this is the
+   * defence-in-depth check for anyone who reaches the dialog anyway.
+   */
+  const canManageShareLinks = isAdmin || can('sharing', 'manage');
   /** Price lists are commercial, so only storefront managers may share one. */
   const canShareShop = isAdmin || can('storefront', 'manage');
   const [shopLinkOpen, setShopLinkOpen] = useState(false);
@@ -398,6 +404,12 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
           </DialogDescription>
         </DialogHeader>
 
+        {!canManageShareLinks ? (
+          <div className="px-6 py-8 text-sm text-muted-foreground">
+            Sharing links isn’t part of your role. Ask an administrator to turn on
+            “Create and manage share links” for your role if you need it.
+          </div>
+        ) : (
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {/* The links on this project */}
           <div className="space-y-2 border rounded-md p-3 mb-4">
@@ -753,6 +765,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
           </div>
         )}
         </div>
+        )}
 
         <ShareShopLinkDialog open={shopLinkOpen} onOpenChange={setShopLinkOpen} />
 

@@ -11,6 +11,9 @@ import { ArrowLeft, ExternalLink, Loader2, Maximize2, Minimize2, X } from 'lucid
 import { logAction } from '@/lib/audit';
 import { getToolAsset } from '@/lib/get-tool-asset.functions';
 import { toast } from 'sonner';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useRole } from '@/hooks/useRole';
+import NoAccessScreen from '@/components/NoAccessScreen';
 
 interface ToolMeta {
   id: string; slug: string; title: string; kind: 'document'|'image'|'app'; entry_file: string | null;
@@ -52,6 +55,10 @@ export default function ToolViewer() {
   const [nativeFs, setNativeFs] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
+  // Layer 3: same "Tools access" switch as the Tools list page.
+  const { can, loading: permsLoading } = usePermissions();
+  const { isAdmin } = useRole();
+  const mayUseTools = isAdmin || can('tools', 'view');
 
   const enterImmersive = useCallback(async () => {
     setImmersive(true);
@@ -171,6 +178,10 @@ export default function ToolViewer() {
   ) : null;
 
   const content = meta?.kind === 'app' ? appFrame : docFrame;
+
+  if (!permsLoading && !mayUseTools) {
+    return <NoAccessScreen area="Tools" requirement="needs the Tools access switch turned on for your role" />;
+  }
 
   if (immersive && content) {
     return (

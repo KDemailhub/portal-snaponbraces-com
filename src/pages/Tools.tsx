@@ -9,6 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Wrench, FileText, Image as ImageIcon, AppWindow, ArrowRight } from 'lucide-react';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useRole } from '@/hooks/useRole';
+import NoAccessScreen from '@/components/NoAccessScreen';
 
 interface Tool {
   id: string; slug: string; title: string; description: string | null;
@@ -19,7 +22,13 @@ const kindIcon = (k: Tool['kind']) =>
   k === 'document' ? FileText : k === 'image' ? ImageIcon : AppWindow;
 
 export default function Tools() {
+  // Layer 3: "Tools access" is a switch in the Roles & Permissions grid
+  // (tools.view). RLS still limits which tools are assigned to the user.
+  const { can, loading: permsLoading } = usePermissions();
+  const { isAdmin } = useRole();
+  const mayUseTools = isAdmin || can('tools', 'view');
   const { data: tools = [], isLoading } = useQuery({
+    enabled: mayUseTools,
     queryKey: ['tools', 'mine'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -37,6 +46,10 @@ export default function Tools() {
     (acc[k] = acc[k] || []).push(t);
     return acc;
   }, {});
+
+  if (!permsLoading && !mayUseTools) {
+    return <NoAccessScreen area="Tools" requirement="needs the Tools access switch turned on for your role" />;
+  }
 
   return (
     <div className="container mx-auto p-4 md:p-6 max-w-5xl space-y-6">

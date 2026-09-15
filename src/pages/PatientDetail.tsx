@@ -99,6 +99,7 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 import { resolveAssetAccess } from '@/lib/asset-access';
+import { usePermissions } from '@/hooks/usePermissions';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
@@ -272,6 +273,11 @@ export default function PatientDetail() {
   const isNew = id === 'new';
   const { user } = useAuth();
   const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, isProduction, isDispatch, isUser, isClinic, isLab, role, loading: roleLoading } = useRole();
+  // Layer 3: "Create and manage share links" is a switch in the Roles &
+  // Permissions grid (sharing.manage). Viewing a shared page in-app is not
+  // gated here — only copying links and opening link settings.
+  const { can: canPerm } = usePermissions();
+  const canManageShareLinks = isAdmin || canPerm('sharing', 'manage');
   // Treat external client roles (user / clinic / lab) as read-only stakeholders that still
   // need visibility into the case workbench, clinical content, assets and billing.
   const isExternalClient = isUser || isClinic || isLab;
@@ -985,7 +991,7 @@ export default function PatientDetail() {
             <Button variant="outline" size="sm" onClick={() => navigate(`/network/${id}`)} title="Open relationship network">
               <NetworkIcon className="w-3 h-3 mr-1" /> Network
             </Button>
-            {patient?.share_token && (
+            {patient?.share_token && canManageShareLinks && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm">
@@ -1029,7 +1035,7 @@ export default function PatientDetail() {
               <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/network/${id}`)}>
                 <NetworkIcon className="w-3 h-3 mr-1" /> Network
               </Button>
-              {patient?.share_token && <>
+              {patient?.share_token && canManageShareLinks && <>
                 <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
                   <Share2 className="w-3 h-3 mr-1" /> Journey
                 </Button>
@@ -1240,12 +1246,12 @@ export default function PatientDetail() {
               <div className="space-y-4">
                     {/* Phase actions */}
                     {/* Phase share link - visible to all users */}
-                    {activePhase.share_token &&
+                    {activePhase.share_token && canManageShareLinks &&
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => copyShareLink(activePhase.share_token!, 'phase')}>
                           <Share2 className="w-3 h-3 mr-1" /> Phase Link
                         </Button>
                 }
-                    {activePhase.share_token &&
+                    {activePhase.share_token && canManageShareLinks &&
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setShareSettingsTarget({ target: 'phase', id: activePhase.id, label: activePhase.phase_name }); setShareSettingsOpen(true); }}>
                           <SettingsIcon className="w-3 h-3 mr-1" /> Link settings
                         </Button>
@@ -1400,10 +1406,10 @@ export default function PatientDetail() {
                                      />
                                    )}
                                    {isAdmin && patient && <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${plan.id}?from=patient:${patient.id}&edit=1`)}><Edit className="w-3 h-3 mr-1" /> Edit</Button>}
-                                  {plan.share_token && plan.status === 'published' &&
+                                  {plan.share_token && plan.status === 'published' && canManageShareLinks &&
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyShareLink(plan.share_token!, 'plan')}><Copy className="w-3 h-3" /></Button>
                             }
-                                  {plan.share_token && plan.status === 'published' &&
+                                  {plan.share_token && plan.status === 'published' && canManageShareLinks &&
                             <Button variant="ghost" size="icon" className="h-8 w-8" title="Share link settings" onClick={() => { setShareSettingsTarget({ target: 'plan', id: plan.id, label: plan.plan_name }); setShareSettingsOpen(true); }}><SettingsIcon className="w-3 h-3" /></Button>
                             }
                                   {isAdmin && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={(e) => confirmDeletePlan(plan.id, plan.plan_name, e)}><Trash2 className="w-3 h-3" /></Button>}
