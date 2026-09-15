@@ -27,6 +27,8 @@ import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Search, Plus, X } from 'lucide-react';
 import { commKey, getAllReadMap, markRead } from '@/lib/comm-read-state';
 import { sendDirectMessageEmails } from '@/lib/direct-message-email.functions';
+import { findOrCreateMessageContact } from '@/lib/message-contact.functions';
+
 
 
 interface ConversationItem {
@@ -77,6 +79,8 @@ export default function Messages() {
   const [recipientSearch, setRecipientSearch] = useState('');
   const [showRecipientDropdown, setShowRecipientDropdown] = useState(false);
   const [sending, setSending] = useState(false);
+  const [addingTypedEmail, setAddingTypedEmail] = useState(false);
+
   const sendGuard = useSubmitGuard();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const recipientBoxRef = useRef<HTMLDivElement>(null);
@@ -489,8 +493,21 @@ export default function Messages() {
                     placeholder="Search by name, email, company..."
                     className="h-8 text-xs"
                   />
-                  {showRecipientDropdown && filteredProfiles.length > 0 && (
+                  {showRecipientDropdown && (filteredProfiles.length > 0 || canOfferTypedEmail) && (
                     <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                      {canOfferTypedEmail && (
+                        <button
+                          type="button"
+                          className="w-full text-left px-3 py-2 hover:bg-accent/50 text-xs border-b border-border"
+                          disabled={addingTypedEmail}
+                          onClick={() => { void addTypedEmailRecipient(); }}
+                        >
+                          <div className="font-medium truncate">Send to {typedEmail}</div>
+                          <div className="text-muted-foreground text-[10px]">
+                            {addingTypedEmail ? 'Adding…' : 'Not on file yet — will be saved as a contact'}
+                          </div>
+                        </button>
+                      )}
                       {filteredProfiles.map(p => (
                         <button
                           key={p.user_id}
@@ -507,6 +524,7 @@ export default function Messages() {
                       ))}
                     </div>
                   )}
+
                 </div>
               </div>
               <div className="space-y-1" onFocusCapture={() => setShowRecipientDropdown(false)} onMouseDown={() => setShowRecipientDropdown(false)}>

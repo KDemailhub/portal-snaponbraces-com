@@ -43,6 +43,27 @@ export async function mintReplyToken(args: MintReplyTokenArgs): Promise<string |
   const email = args.recipientEmail.trim().toLowerCase();
   if (!email) return null;
 
+  // A live code for the same thread and address is reused, so someone who gets
+  // several messages in one thread keeps a single working link. The raw code is
+  // not recoverable, so reuse means "do not issue a second one" — the recipient
+  // still has the first email.
+  const { data: live } = await supabaseAdmin
+    .from('message_reply_tokens')
+    .select('id')
+    .eq('subject', args.subject ?? '')
+    .eq('recipient_email', email)
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .limit(1);
+  if (live && live.length > 0) return null;
+
+  // When the address belongs to a login, the reply is recorded against it.
+  const { data: prof } = await supabaseAdmin
+    .from('profiles')
+    .select('user_id')
+    .ilike('email', email)
+    .maybeSingle();
+
   const raw = randomBytes(24).toString('base64url');
   const expires = new Date(Date.now() + REPLY_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
   const { error } = await supabaseAdmin.from('message_reply_tokens').insert({
@@ -51,6 +72,7 @@ export async function mintReplyToken(args: MintReplyTokenArgs): Promise<string |
     case_id: args.caseId,
     recipient_email: email,
     recipient_name: args.recipientName ?? null,
+    user_id: (prof as { user_id?: string } | null)?.user_id ?? null,
     token_hash: hashReplyToken(raw),
     expires_at: expires.toISOString(),
   });
@@ -60,6 +82,7 @@ export async function mintReplyToken(args: MintReplyTokenArgs): Promise<string |
   }
   return raw;
 }
+
 
 export const replyLinkFor = (raw: string) => `${SITE_URL}/mr/${raw}`;
 
@@ -73,13 +96,16 @@ interface TokenRow {
   expires_at: string;
   revoked_at: string | null;
   use_count: number;
+  /** Set when the address belongs to a login. */
+  user_id: string | null;
+
 }
 
 async function loadToken(raw: string): Promise<TokenRow | null> {
   if (!raw || raw.length < 16) return null;
   const { data } = await supabaseAdmin
     .from('message_reply_tokens')
-    .select('id, communication_id, subject, case_id, recipient_email, recipient_name, expires_at, revoked_at, use_count')
+    .select('id, communication_id, subject, case_id, recipient_email, recipient_name, expires_at, revoked_at, use_count, user_id')
     .eq('token_hash', hashReplyToken(raw))
     .maybeSingle();
   const row = data as TokenRow | null;
@@ -141,7 +167,7 @@ export async function resolveReplyThread(rawToken: string): Promise<ReplyThreadR
 
   let query = supabaseAdmin
     .from('communications')
-    .select('id, sender_id, sender_name, content, message, created_at, attachments, subject, related_type')
+    .select('id, sender_id, sender_name, external_sender_email, content, message, created_at, attachments, subject, related_type, is_deleted')
     .eq('related_type', 'direct')
     .order('created_at', { ascending: true })
     .limit(200);
@@ -152,11 +178,12 @@ export async function resolveReplyThread(rawToken: string): Promise<ReplyThreadR
 
   const { data, error } = await query;
   if (error) throw error;
-  const rows = (data ?? []) as Array<{
+  const rows = ((data ?? []) as Array<{
     id: string; sender_id: string | null; sender_name: string | null;
+    external_sender_email: string | null;
     content: string | null; message: string | null; created_at: string;
-    attachments: unknown;
-  }>;
+    attachments: unknown; is_deleted: boolean | null;
+  }>).filter((r) => r.is_deleted !== true);
 
   const senderIds = [...new Set(rows.map((r) => r.sender_id).filter(Boolean))] as string[];
   const nameById = new Map<string, string>();
@@ -173,15 +200,23 @@ export async function resolveReplyThread(rawToken: string): Promise<ReplyThreadR
 
   const messages: ReplyThreadMessage[] = [];
   for (const r of rows) {
+    // A message that arrived by email keeps the outside person's own name even
+    // though the row is owned by a login for record-keeping.
+    const byEmail = !!r.external_sender_email;
     messages.push({
       id: r.id,
-      from: r.sender_id ? (nameById.get(r.sender_id) || 'Team') : (r.sender_name || token.recipient_name || 'You'),
+      from: byEmail
+        ? (r.sender_name || r.external_sender_email || 'You')
+        : (r.sender_id ? (nameById.get(r.sender_id) || 'Team') : (r.sender_name || 'Team')),
       body: stripHtml(r.content || r.message),
       created_at: r.created_at,
       attachments: await signAttachments(r.attachments),
-      mine: !r.sender_id,
+      mine: byEmail
+        ? (r.external_sender_email || '').toLowerCase() === token.recipient_email
+        : !r.sender_id,
     });
   }
+
 
   return {
     ok: true,
@@ -265,12 +300,18 @@ export async function handleSubmitReply(input: SubmitReplyInput): Promise<Submit
   if (first?.sender_id) recipients.push(first.sender_id);
 
   const senderLabel = token.recipient_name || token.recipient_email;
+  // Every message must belong to a login. The replier has none, so the row is
+  // owned by the thread's starter while the outside address and name carry the
+  // real authorship for display.
+  const ownerId = token.user_id || first?.sender_id;
+  if (!ownerId) return { ok: false as const, reason: 'invalid' as const };
   const { data: inserted, error } = await supabaseAdmin
     .from('communications')
     .insert({
       case_id: first?.case_id ?? token.case_id ?? null,
-      sender_id: null,
+      sender_id: ownerId,
       sender_name: senderLabel,
+      external_sender_email: token.recipient_email,
       content: body,
       type: 'external',
       related_type: 'direct',
@@ -279,6 +320,7 @@ export async function handleSubmitReply(input: SubmitReplyInput): Promise<Submit
       attachments: attachments as never,
       recipient_ids: recipients as never,
     })
+
     .select('id')
     .single();
   if (error) throw error;
