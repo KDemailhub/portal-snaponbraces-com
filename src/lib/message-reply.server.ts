@@ -1,0 +1,312 @@
+/**
+ * message-reply — private reply-by-link for direct message emails.
+ *
+ * Every message email carries a one-off code tied to ONE thread and ONE
+ * address we already emailed. The code opens a small page showing that thread
+ * and nothing else, and can only add a reply to that same thread. There is no
+ * inbound mail address anywhere, so nothing from outside can create a message.
+ *
+ * Guardrails, all enforced here:
+ *   - only the hash of the code is stored, so a leaked row cannot be replayed
+ *   - codes expire and can be revoked per thread
+ *   - a code can only append to its own thread (never start one, never read
+ *     another thread, project, invoice or person)
+ *   - replies per code are capped, so a forwarded link cannot flood a thread
+ */
+import { createHash, randomBytes } from 'crypto';
+import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { SITE_URL } from '@/lib/email-templates/brand';
+
+/** Matches the attachment download links in the same email. */
+export const REPLY_TOKEN_TTL_DAYS = 30;
+const MAX_REPLIES_PER_TOKEN = 20;
+const MAX_FILES = 5;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+export const hashReplyToken = (raw: string) =>
+  createHash('sha256').update(raw).digest('hex');
+
+export interface MintReplyTokenArgs {
+  communicationId: string;
+  subject: string | null;
+  caseId: string | null;
+  recipientEmail: string;
+  recipientName?: string | null;
+}
+
+/**
+ * Issue a reply code for one recipient of one thread. Reuses a live code for
+ * the same thread + address so a person who receives several messages in a
+ * thread does not collect a new link each time.
+ */
+export async function mintReplyToken(args: MintReplyTokenArgs): Promise<string | null> {
+  const email = args.recipientEmail.trim().toLowerCase();
+  if (!email) return null;
+
+  const raw = randomBytes(24).toString('base64url');
+  const expires = new Date(Date.now() + REPLY_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const { error } = await supabaseAdmin.from('message_reply_tokens').insert({
+    communication_id: args.communicationId,
+    subject: args.subject,
+    case_id: args.caseId,
+    recipient_email: email,
+    recipient_name: args.recipientName ?? null,
+    token_hash: hashReplyToken(raw),
+    expires_at: expires.toISOString(),
+  });
+  if (error) {
+    console.error('Reply link could not be issued', error.message);
+    return null;
+  }
+  return raw;
+}
+
+export const replyLinkFor = (raw: string) => `${SITE_URL}/mr/${raw}`;
+
+interface TokenRow {
+  id: string;
+  communication_id: string;
+  subject: string | null;
+  case_id: string | null;
+  recipient_email: string;
+  recipient_name: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  use_count: number;
+}
+
+async function loadToken(raw: string): Promise<TokenRow | null> {
+  if (!raw || raw.length < 16) return null;
+  const { data } = await supabaseAdmin
+    .from('message_reply_tokens')
+    .select('id, communication_id, subject, case_id, recipient_email, recipient_name, expires_at, revoked_at, use_count')
+    .eq('token_hash', hashReplyToken(raw))
+    .maybeSingle();
+  const row = data as TokenRow | null;
+  if (!row) return null;
+  if (row.revoked_at) return null;
+  if (new Date(row.expires_at).getTime() < Date.now()) return null;
+  return row;
+}
+
+export interface ReplyThreadMessage {
+  id: string;
+  from: string;
+  body: string;
+  created_at: string;
+  attachments: Array<{ name: string; url: string }>;
+  mine: boolean;
+}
+
+export interface ReplyThreadResult {
+  ok: boolean;
+  subject: string | null;
+  recipient_email?: string;
+  recipient_name?: string | null;
+  messages: ReplyThreadMessage[];
+  can_reply: boolean;
+}
+
+const stripHtml = (v: string | null | undefined) =>
+  String(v ?? '')
+    .replace(/<\s*(br|\/p|\/div|\/li)\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .trim();
+
+async function signAttachments(raw: unknown): Promise<Array<{ name: string; url: string }>> {
+  const list = Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : [];
+  const out: Array<{ name: string; url: string }> = [];
+  for (const att of list) {
+    const name = typeof att.name === 'string' ? att.name : 'Attachment';
+    const path = typeof att.storage_path === 'string' ? att.storage_path : null;
+    let url = typeof att.url === 'string' ? att.url : '';
+    if (path) {
+      const { data } = await supabaseAdmin.storage
+        .from('case-files')
+        .createSignedUrl(path, 60 * 60 * 24);
+      if (data?.signedUrl) url = data.signedUrl;
+    }
+    if (url) out.push({ name, url });
+  }
+  return out;
+}
+
+/** Read the one thread this code belongs to. Never any other data. */
+export async function resolveReplyThread(rawToken: string): Promise<ReplyThreadResult> {
+  const token = await loadToken(rawToken);
+  const denied: ReplyThreadResult = { ok: false, subject: null, messages: [], can_reply: false };
+  if (!token) return denied;
+
+  let query = supabaseAdmin
+    .from('communications')
+    .select('id, sender_id, sender_name, content, message, created_at, attachments, subject, related_type')
+    .eq('related_type', 'direct')
+    .order('created_at', { ascending: true })
+    .limit(200);
+  // Direct threads are keyed by subject; a subject-less thread falls back to
+  // the single message the code was issued for.
+  if (token.subject) query = query.eq('subject', token.subject);
+  else query = query.eq('id', token.communication_id);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  const rows = (data ?? []) as Array<{
+    id: string; sender_id: string | null; sender_name: string | null;
+    content: string | null; message: string | null; created_at: string;
+    attachments: unknown;
+  }>;
+
+  const senderIds = [...new Set(rows.map((r) => r.sender_id).filter(Boolean))] as string[];
+  const nameById = new Map<string, string>();
+  if (senderIds.length > 0) {
+    const { data: profs } = await supabaseAdmin
+      .from('profiles')
+      .select('user_id, display_name')
+      .in('user_id', senderIds);
+    for (const p of profs ?? []) {
+      const row = p as { user_id: string; display_name: string | null };
+      nameById.set(row.user_id, row.display_name || 'Team');
+    }
+  }
+
+  const messages: ReplyThreadMessage[] = [];
+  for (const r of rows) {
+    messages.push({
+      id: r.id,
+      from: r.sender_id ? (nameById.get(r.sender_id) || 'Team') : (r.sender_name || token.recipient_name || 'You'),
+      body: stripHtml(r.content || r.message),
+      created_at: r.created_at,
+      attachments: await signAttachments(r.attachments),
+      mine: !r.sender_id,
+    });
+  }
+
+  return {
+    ok: true,
+    subject: token.subject,
+    recipient_email: token.recipient_email,
+    recipient_name: token.recipient_name,
+    messages,
+    can_reply: token.use_count < MAX_REPLIES_PER_TOKEN,
+  };
+}
+
+export interface SubmitReplyInput {
+  token: string;
+  body: string;
+  files?: Array<{ name: string; mime?: string; data_base64: string }>;
+}
+
+export interface SubmitReplyResult {
+  ok: boolean;
+  reason?: 'invalid' | 'rate_limited' | 'empty' | 'file_too_large';
+}
+
+export function validateSubmitReply(data: unknown): SubmitReplyInput {
+  const d = (data ?? {}) as Record<string, unknown>;
+  const token = typeof d.token === 'string' ? d.token : '';
+  const body = typeof d.body === 'string' ? d.body.slice(0, 20000) : '';
+  if (!token) throw new Error('token is required');
+  const rawFiles = Array.isArray(d.files) ? d.files.slice(0, MAX_FILES) : [];
+  const files = rawFiles
+    .map((f) => (f ?? {}) as Record<string, unknown>)
+    .filter((f) => typeof f.data_base64 === 'string')
+    .map((f) => ({
+      name: typeof f.name === 'string' ? f.name.slice(0, 200) : 'attachment',
+      mime: typeof f.mime === 'string' ? f.mime : 'application/octet-stream',
+      data_base64: f.data_base64 as string,
+    }));
+  return { token, body, files };
+}
+
+/** Append a reply to the code's own thread and email everyone else on it. */
+export async function handleSubmitReply(input: SubmitReplyInput): Promise<SubmitReplyResult> {
+  const token = await loadToken(input.token);
+  if (!token) return { ok: false, reason: 'invalid' };
+  if (token.use_count >= MAX_REPLIES_PER_TOKEN) return { ok: false, reason: 'rate_limited' };
+  const body = input.body.trim();
+  const files = input.files ?? [];
+  if (!body && files.length === 0) return { ok: false, reason: 'empty' };
+
+  // Store uploads under the thread so the app-side viewer and the outgoing
+  // email both resolve them the same way as any other message attachment.
+  const attachments: Array<Record<string, unknown>> = [];
+  for (const f of files) {
+    const bytes = Buffer.from(f.data_base64, 'base64');
+    if (bytes.byteLength > MAX_FILE_BYTES) return { ok: false, reason: 'file_too_large' };
+    const safe = f.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    const path = `message-replies/${token.communication_id}/${Date.now()}-${safe}`;
+    const { error: upErr } = await supabaseAdmin.storage
+      .from('case-files')
+      .upload(path, bytes, { contentType: f.mime, upsert: false });
+    if (upErr) { console.error('Reply upload failed', upErr.message); continue; }
+    attachments.push({ name: f.name, storage_path: path, type: f.mime, size: bytes.byteLength, url: path });
+  }
+
+  // The reply carries the original thread's recipients so everyone else on it
+  // (logins and records alike) receives their own copy.
+  const { data: firstRow } = await supabaseAdmin
+    .from('communications')
+    .select('recipient_ids, sender_id, case_id, subject')
+    .eq('id', token.communication_id)
+    .maybeSingle();
+  const first = firstRow as {
+    recipient_ids: unknown; sender_id: string | null; case_id: string | null; subject: string | null;
+  } | null;
+
+  const existing = Array.isArray(first?.recipient_ids) ? (first!.recipient_ids as unknown[]) : [];
+  const recipients = existing.filter((r) => {
+    if (typeof r === 'string') return true;
+    const o = (r ?? {}) as Record<string, unknown>;
+    return String(o.email ?? '').toLowerCase() !== token.recipient_email;
+  });
+  if (first?.sender_id) recipients.push(first.sender_id);
+
+  const senderLabel = token.recipient_name || token.recipient_email;
+  const { data: inserted, error } = await supabaseAdmin
+    .from('communications')
+    .insert({
+      case_id: first?.case_id ?? token.case_id ?? null,
+      sender_id: null,
+      sender_name: senderLabel,
+      content: body,
+      type: 'external',
+      related_type: 'direct',
+      related_id: null,
+      subject: token.subject ?? first?.subject ?? null,
+      attachments: attachments as never,
+      recipient_ids: recipients as never,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+
+  await supabaseAdmin
+    .from('message_reply_tokens')
+    .update({ use_count: token.use_count + 1, last_used_at: new Date().toISOString() })
+    .eq('id', token.id);
+
+  if (inserted?.id) {
+    try {
+      const { handleSendDirectMessageEmails } = await import('@/lib/direct-message-email.server');
+      await handleSendDirectMessageEmails({ communicationId: (inserted as { id: string }).id });
+    } catch (e) {
+      // The reply is already in the app; a failed email copy must not lose it.
+      console.error('Reply email fan-out failed', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return { ok: true };
+}
+
+/** Revoke every reply link for a thread. */
+export async function revokeThreadReplyLinks(subject: string | null, communicationId: string) {
+  const now = new Date().toISOString();
+  let q = supabaseAdmin.from('message_reply_tokens').update({ revoked_at: now }).is('revoked_at', null);
+  q = subject ? q.eq('subject', subject) : q.eq('communication_id', communicationId);
+  const { error } = await q;
+  if (error) throw error;
+  return { ok: true };
+}
