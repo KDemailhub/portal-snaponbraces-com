@@ -160,3 +160,10 @@ Estimates + Expenses — looks intentional, confirm before any change.
 ## Published app update reliability (approved 2026-09-15)
 - [x] Check for a waiting version at launch, foreground/resume, reconnect and every five minutes; keep user-controlled reload and all existing offline safeguards.
 - [x] Verification: typecheck clean, 10 offline-cache tests pass, automatic build OK. Both the Lovable URL and custom domain currently return the same deployment with `no-cache` on the page and worker; preview-only changes still require Update in the Publish dialog.
+
+## Direct messages — reply by link, typed addresses, longer file links (done 15/09/2026)
+- [done] File links in message emails now last 30 days (was 7); email wording updated.
+- [done] Every message email carries a private "Reply to this message" link (30 days, one thread + one address only, capped at 20 replies, revocable). Public page at /mr/$token; no inbound mail address exists, so strangers cannot start threads.
+- [done] Emailed replies land in the same thread, keep the outside person's name (external_sender_email), and fan out by email to the rest of the thread.
+- [done] Admins may type a new email address in the recipient picker; the address is saved as a reusable Contact record. Non-admins still pick existing people/records only.
+- [verified] Browser: reply page loaded the correct single thread, submitted a reply with no console errors, reply appeared on reload; test rows removed. Typecheck, 80 tests, build all pass.
