@@ -100,6 +100,11 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
    * owners/admins, and anyone holding clinical edit rights.
    */
   const canManageRemarks = isAdmin || isAnyOrgLead || can('clinical', 'edit');
+  /** Price lists are commercial, so only storefront managers may share one. */
+  const canShareShop = isAdmin || can('storefront', 'manage');
+  const [shopLinkOpen, setShopLinkOpen] = useState(false);
+
+
 
   const [projectId, setProjectId] = useState<string | null>(patientId ?? null);
   const [rows, setRows] = useState<LinkRow[]>([]);
