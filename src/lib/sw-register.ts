@@ -8,6 +8,8 @@
  * up rather than left serving stale code.
  */
 const SW_URL = "/sw.js";
+const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const UPDATE_CHECK_THROTTLE_MS = 30 * 1000;
 
 function isRefusedContext(): boolean {
   if (!import.meta.env.PROD) return true;
@@ -57,9 +59,18 @@ export async function registerAppServiceWorker(onUpdateReady?: SwUpdateListener)
   }
 
   try {
-    const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
+    const reg = await navigator.serviceWorker.register(SW_URL, {
+      scope: "/",
+      // Neither the worker nor its imported scripts may be satisfied by an
+      // intermediary cache when checking whether a deployment is newer.
+      updateViaCache: "none",
+    });
+
+    const notifiedWorkers = new WeakSet<ServiceWorker>();
 
     const notify = (waiting: ServiceWorker) => {
+      if (notifiedWorkers.has(waiting)) return;
+      notifiedWorkers.add(waiting);
       onUpdateReady?.(() => {
         // Activate on the user's command, then reload once it takes control.
         waiting.postMessage({ type: "SKIP_WAITING" });
@@ -71,7 +82,11 @@ export async function registerAppServiceWorker(onUpdateReady?: SwUpdateListener)
       });
     };
 
-    if (reg.waiting && navigator.serviceWorker.controller) notify(reg.waiting);
+    const notifyIfWaiting = () => {
+      if (reg.waiting && navigator.serviceWorker.controller) notify(reg.waiting);
+    };
+
+    notifyIfWaiting();
 
     reg.addEventListener("updatefound", () => {
       const installing = reg.installing;
@@ -83,8 +98,40 @@ export async function registerAppServiceWorker(onUpdateReady?: SwUpdateListener)
       });
     });
 
-    // Cheap periodic check; the browser only fetches the worker script.
-    setInterval(() => void reg.update().catch(() => {}), 60 * 60 * 1000);
+    let lastCheckAt = 0;
+    let checkInFlight: Promise<void> | null = null;
+    const checkForUpdate = (force = false) => {
+      notifyIfWaiting();
+      const now = Date.now();
+      if (checkInFlight || (!force && now - lastCheckAt < UPDATE_CHECK_THROTTLE_MS)) return;
+      lastCheckAt = now;
+      checkInFlight = reg
+        .update()
+        .then(notifyIfWaiting)
+        .catch(() => {})
+        .finally(() => {
+          checkInFlight = null;
+        });
+    };
+
+    // Discover a deployment promptly instead of waiting for the old hourly
+    // poll. Lifecycle checks cover installed apps that may stay open or asleep
+    // for days; throttling prevents focus/visibility events from causing a burst.
+    checkForUpdate(true);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") checkForUpdate();
+    };
+    const onPageShow = () => checkForUpdate();
+    const onFocus = () => checkForUpdate();
+    const onOnline = () => checkForUpdate(true);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onOnline);
+
+    // The browser only fetches the small worker script; five minutes bounds the
+    // delay even when no lifecycle event occurs.
+    setInterval(() => checkForUpdate(), UPDATE_CHECK_INTERVAL_MS);
   } catch (err) {
     console.warn("[sw] registration failed", err);
   }
