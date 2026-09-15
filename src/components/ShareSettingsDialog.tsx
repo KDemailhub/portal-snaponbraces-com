@@ -404,6 +404,12 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
           </DialogDescription>
         </DialogHeader>
 
+        {!canManageShareLinks ? (
+          <div className="px-6 py-8 text-sm text-muted-foreground">
+            Sharing links isn’t part of your role. Ask an administrator to turn on
+            “Create and manage share links” for your role if you need it.
+          </div>
+        ) : (
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {/* The links on this project */}
           <div className="space-y-2 border rounded-md p-3 mb-4">
