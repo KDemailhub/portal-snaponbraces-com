@@ -79,18 +79,48 @@ function segmentsMatch(pattern: string, actual: string): boolean {
 }
 
 /**
- * True when `role` can open `path`. Unknown paths return true — this helper
- * hides dead ends, it never invents new restrictions.
+ * The grid key for a path, e.g. '/billing/9f0b' → '/billing/$invoiceId'.
+ * Each key has exactly one `route.open.<key>` permission row, so opening a
+ * section for a role is a switch in Roles & Permissions rather than a code
+ * change. Returns null for paths the grid does not describe.
  */
-export function canOpenRoute(role: AppRole | null | undefined, path: string): boolean {
+export function routeKeyFor(path: string): string | null {
+  const target = normalise(path);
+  if (ROUTE_ROLES[target]) return target;
+  for (const pattern of Object.keys(ROUTE_ROLES)) {
+    if (pattern.includes('$') && segmentsMatch(pattern, target)) return pattern;
+  }
+  return null;
+}
+
+/** True when the path is an admin-only area, which the grid never describes. */
+export function isAdminOnlyPath(path: string): boolean {
+  return normalise(path).startsWith('/admin/');
+}
+
+/**
+ * Grid-backed answer to "can this person open this page?".
+ * `isGranted` is asked only for paths the grid describes; unknown paths return
+ * true, so this hides dead ends and never invents new restrictions.
+ */
+export function canOpenRouteWithGrants(
+  role: AppRole | null | undefined,
+  path: string,
+  isGranted: (routeKey: string) => boolean,
+): boolean {
   if (!role) return false;
   if (role === 'admin') return true;
-  const target = normalise(path);
-  if (target.startsWith('/admin/')) return false;
-  const exact = ROUTE_ROLES[target];
-  if (exact) return exact.includes(role);
-  for (const [pattern, roles] of Object.entries(ROUTE_ROLES)) {
-    if (pattern.includes('$') && segmentsMatch(pattern, target)) return roles.includes(role);
-  }
-  return true;
+  if (isAdminOnlyPath(path)) return false;
+  const key = routeKeyFor(path);
+  if (!key) return true;
+  return isGranted(key);
+}
+
+/**
+ * Role-table fallback, used only while the grid is still loading (and by the
+ * build-time guard). ROUTE_ROLES mirrors the page gates; the grid is seeded
+ * from exactly these sets.
+ */
+export function canOpenRoute(role: AppRole | null | undefined, path: string): boolean {
+  return canOpenRouteWithGrants(role, path, (key) => ROUTE_ROLES[key]!.includes(role!));
 }

@@ -26,7 +26,10 @@ export type PermModule =
   | 'invoicing' | 'finance' | 'crm' | 'communications'
   | 'assets' | 'kanban' | 'audit' | 'settings' | 'presets' | 'kiosk'
   | 'inventory' | 'knowledge' | 'vendor' | 'analytics'
-  | 'appointments' | 'tools' | 'critical_transitions' | 'storefront';
+  | 'appointments' | 'tools' | 'critical_transitions' | 'storefront'
+  // 'route' holds one row per page: `route.open.<page>` decides whether that
+  // page opens for a role. Seeded from the page gates, editable in the grid.
+  | 'route';
 
 export type PermAction =
   | 'view' | 'create' | 'edit' | 'approve' | 'delete' | 'export' | 'administer'
