@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { canOpenRoute } from '@/lib/route-access';
 import MoreDrawer from './MoreDrawer';
 
 interface TabDef {
@@ -58,23 +59,24 @@ function BottomNavMobile() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const { isPatient, isReceptionist, isProduction } = useRole();
+  const { isPatient, isReceptionist, isProduction, role } = useRole();
   const { casesPending, notificationsUnread, messagesUnread, apptInboxCount } = useNavCounts();
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const tabs = useMemo(() => {
-    if (isPatient) return patientTabs;
-    if (isReceptionist) return receptionistTabs;
-    if (isProduction) return productionTabs;
-    return defaultTabs;
-  }, [isPatient, isReceptionist, isProduction]);
+    const source = isPatient ? patientTabs : isReceptionist ? receptionistTabs : isProduction ? productionTabs : defaultTabs;
+    return source.filter((tab) => !tab.route || canOpenRoute(role, tab.route));
+  }, [isPatient, isReceptionist, isProduction, role]);
+
+  const mayCreateCase = canOpenRoute(role, '/case-submission');
+  const mayCreateInvoice = canOpenRoute(role, '/billing/new');
 
   const activeTab = tabs.find(t => t.route && location.pathname === t.route)?.id ||
     (location.pathname.startsWith('/patient') || location.pathname.startsWith('/plan') ? 'home' : '');
 
   const handleTab = (tab: TabDef) => {
-    if (tab.id === 'new') {
+    if (tab.id === 'new' && (mayCreateCase || mayCreateInvoice)) {
       setNewSheetOpen(true);
     } else if (tab.id === 'more') {
       setMoreOpen(true);
@@ -134,7 +136,7 @@ function BottomNavMobile() {
         <SheetContent side="bottom" className="rounded-t-2xl pb-8">
           <p className="pt-3 text-[11px] font-medium text-muted-foreground">What do you want to add?</p>
           <div className="grid grid-cols-2 gap-3 pt-2">
-            <Button
+            {mayCreateCase && <Button
               variant="default"
               className="flex flex-col items-center gap-2 h-auto py-5 col-span-2"
               onClick={() => {
@@ -145,23 +147,23 @@ function BottomNavMobile() {
               <PlusCircle className="h-6 w-6" />
               <span className="text-xs font-semibold">Quick Capture (voice / photo / note)</span>
               <span className="text-[10px] opacity-80 -mt-1">AI sorts it later — fastest entry</span>
-            </Button>
-            <Button
+            </Button>}
+            {mayCreateCase && <Button
               variant="outline"
               className="flex flex-col items-center gap-2 h-auto py-4"
               onClick={() => { setNewSheetOpen(false); navigate('/case-submission'); }}
             >
               <LayoutGrid className="h-5 w-5 text-primary" />
               <span className="text-[11px] font-medium">New Project</span>
-            </Button>
-            <Button
+            </Button>}
+            {mayCreateInvoice && <Button
               variant="outline"
               className="flex flex-col items-center gap-2 h-auto py-4"
               onClick={() => { setNewSheetOpen(false); navigate('/case-submission'); }}
             >
               <FolderOpen className="h-5 w-5 text-primary" />
               <span className="text-[11px] font-medium">New Case</span>
-            </Button>
+            </Button>}
             <Button
               variant="outline"
               className="flex flex-col items-center gap-2 h-auto py-4 col-span-2"
