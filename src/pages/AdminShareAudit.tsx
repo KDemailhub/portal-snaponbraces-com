@@ -39,11 +39,29 @@ const TYPE_TABS = [
   { value: 'capture', label: 'Captures' },
 ];
 
+/** A price-list link issued to one named recipient (shop_links). */
+interface ShopLinkRow {
+  id: string;
+  recipient_name: string;
+  recipient_email: string | null;
+  note: string | null;
+  token_prefix: string;
+  uses: number;
+  max_uses: number;
+  expires_at: string;
+  revoked_at: string | null;
+  created_at: string;
+  pin_hash: string | null;
+}
+
 export default function AdminShareAudit() {
   const [rows, setRows] = useState<ViewRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
+  const [shopLinks, setShopLinks] = useState<ShopLinkRow[]>([]);
+  const [shopLoading, setShopLoading] = useState(true);
+  const [shopError, setShopError] = useState<string | null>(null);
   const { openPreview } = useRelationalNav();
 
   useEffect(() => {
@@ -61,6 +79,38 @@ export default function AdminShareAudit() {
       });
     return () => { cancelled = true; };
   }, []);
+
+  const loadShopLinks = async () => {
+    setShopLoading(true);
+    // A failed read must never look like "no links issued".
+    const { data, error } = await supabase
+      .from('shop_links')
+      .select('id, recipient_name, recipient_email, note, token_prefix, uses, max_uses, expires_at, revoked_at, created_at, pin_hash')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) { setShopError(error.message || 'read failed'); setShopLinks([]); }
+    else { setShopError(null); setShopLinks((data || []) as ShopLinkRow[]); }
+    setShopLoading(false);
+  };
+
+  useEffect(() => { void loadShopLinks(); }, []);
+
+  const revokeShopLink = async (id: string) => {
+    const { error } = await supabase
+      .from('shop_links')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) toast.error('This link could not be withdrawn.');
+    else { toast.success('Link withdrawn'); void loadShopLinks(); }
+  };
+
+  const shopStatus = (l: ShopLinkRow) => {
+    if (l.revoked_at) return { label: 'Withdrawn', tone: 'destructive' as const };
+    if (new Date(l.expires_at).getTime() < Date.now()) return { label: 'Expired', tone: 'outline' as const };
+    if (l.uses >= l.max_uses) return { label: 'Used up', tone: 'outline' as const };
+    return { label: 'Active', tone: 'secondary' as const };
+  };
+
 
   const filtered = rows.filter(r => {
     if (tab !== 'all' && r.token_type !== tab) return false;
