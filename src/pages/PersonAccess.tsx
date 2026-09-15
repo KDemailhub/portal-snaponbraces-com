@@ -44,25 +44,32 @@ export default function PersonAccess() {
   const [orgRoleTarget, setOrgRoleTarget] = useState<(OrgRoleTarget & { orgId: string }) | null>(null);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [deviceCount, setDeviceCount] = useState<number | null>(null);
+  const [customRoleKey, setCustomRoleKey] = useState<string | null>(null);
+  const [customRoleLabel, setCustomRoleLabel] = useState<string | null>(null);
+  const [customRoleOpen, setCustomRoleOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
     setError(null);
-    const [p, r, m, a, c, count] = await Promise.all([
+    const [p, r, m, a, c, count, cr] = await Promise.all([
       supabase.from('profiles').select('user_id, display_name, created_at').eq('user_id', userId).maybeSingle(),
       supabase.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
       supabase.from('entity_users').select('org_id, role, organisations(name)').eq('user_id', userId).not('org_id', 'is', null),
       supabase.from('user_assignments').select('id, assignment_type, assignment_entity_id, assignment_value, expires_at, is_primary, settings_entities(entity_name, org_id)').eq('user_id', userId),
       supabase.from('circle_members').select('circle_id, circles(name, org_id)').eq('member_type', 'user').eq('member_id', userId),
       supabase.rpc('user_visible_project_count', { _user: userId }),
+      supabase.from('user_custom_roles').select('role_key, custom_roles(label)').eq('user_id', userId).maybeSingle(),
     ]);
-    const failed = [p.error, r.error, m.error, a.error, c.error, count.error].find(Boolean);
+    const failed = [p.error, r.error, m.error, a.error, c.error, count.error, cr.error].find(Boolean);
     if (failed) {
       setError(failed?.message ?? 'Could not read this person');
     } else {
       setProfile((p.data as Profile) ?? null);
       setRole(((r.data as { role?: AppRole } | null)?.role ?? 'user'));
+      const crRow = cr.data as { role_key?: string; custom_roles?: { label?: string } | null } | null;
+      setCustomRoleKey(crRow?.role_key ?? null);
+      setCustomRoleLabel(crRow?.custom_roles?.label ?? crRow?.role_key ?? null);
       setMemberships((m.data as unknown as Membership[]) ?? []);
       setAssignments((a.data as unknown as Assignment[]) ?? []);
       setCircles((c.data as unknown as CircleMembership[]) ?? []);
