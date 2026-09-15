@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canOpenRoute } from './route-access';
+import { canOpenRoute, routeKeyFor, canOpenRouteWithGrants } from './route-access';
 
 describe('canOpenRoute', () => {
   it('admin can open anything', () => {
@@ -33,5 +33,29 @@ describe('canOpenRoute', () => {
 
   it('no role means no link', () => {
     expect(canOpenRoute(null, '/billing')).toBe(false);
+  });
+});
+
+describe('grid-backed page access', () => {
+  it('maps a concrete path to its grid key', () => {
+    expect(routeKeyFor('/billing/9f0b-1234')).toBe('/billing/$invoiceId');
+    expect(routeKeyFor('/billing/expenses')).toBe('/billing/expenses');
+    expect(routeKeyFor('/billing/expenses/')).toBe('/billing/expenses');
+    expect(routeKeyFor('/profile')).toBeNull();
+  });
+
+  it('asks the saved grid, not the role table', () => {
+    const granted = new Set(['/billing/expenses']);
+    const isGranted = (k: string) => granted.has(k);
+    // clinic has no expenses row in ROUTE_ROLES, but a saved switch decides.
+    expect(canOpenRouteWithGrants('clinic', '/billing/expenses', isGranted)).toBe(true);
+    expect(canOpenRouteWithGrants('accounts', '/billing/receipts', isGranted)).toBe(false);
+  });
+
+  it('keeps admin areas and unknown pages behaving as before', () => {
+    const none = () => false;
+    expect(canOpenRouteWithGrants('accounts', '/admin/ai-usage', none)).toBe(false);
+    expect(canOpenRouteWithGrants('admin', '/billing/expenses', none)).toBe(true);
+    expect(canOpenRouteWithGrants('clinic', '/profile', none)).toBe(true);
   });
 });
