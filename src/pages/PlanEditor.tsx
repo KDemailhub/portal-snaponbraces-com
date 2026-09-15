@@ -116,6 +116,8 @@ export default function PlanEditor() {
   const { can } = usePermissions();
   const canApprovePlan = isAdmin || can('clinical', 'approve');
   const canPublishPlan = isAdmin || can('clinical', 'edit') || can('clinical', 'approve');
+  // Layer 3: share-link creation/management switch from the grid.
+  const canManageShareLinks = isAdmin || can('sharing', 'manage');
   const navigate = useNavigate();
 
   const [saving, setSaving] = useState(false);
@@ -1719,7 +1721,7 @@ export default function PlanEditor() {
             )}
             {/* Share settings stay reachable in read-only mode — link controls
                 (expiry, PIN, remarks) are not an editing action. */}
-            {planStatus === 'published' && planId && (
+            {planStatus === 'published' && planId && canManageShareLinks && (
               <Button variant="outline" size="sm" onClick={() => setShareSettingsOpen(true)}>
                 <Share2 className="w-3 h-3 mr-1" /> Share settings
               </Button>

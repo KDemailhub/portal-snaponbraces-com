@@ -102,6 +102,12 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
    * owners/admins, and anyone holding clinical edit rights.
    */
   const canManageRemarks = isAdmin || isAnyOrgLead || can('clinical', 'edit');
+  /**
+   * Layer 3: creating or changing share links is its own switch in the grid
+   * (sharing.manage). Entry points are hidden when it is off; this is the
+   * defence-in-depth check for anyone who reaches the dialog anyway.
+   */
+  const canManageShareLinks = isAdmin || can('sharing', 'manage');
   /** Price lists are commercial, so only storefront managers may share one. */
   const canShareShop = isAdmin || can('storefront', 'manage');
   const [shopLinkOpen, setShopLinkOpen] = useState(false);
