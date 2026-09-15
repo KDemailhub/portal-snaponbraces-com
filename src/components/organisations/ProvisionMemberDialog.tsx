@@ -55,6 +55,9 @@ const ORG_ROLE_RANK: Record<string, number> = { viewer: 1, member: 2, admin: 3, 
 
 type Entity = { id: string; entity_name: string; entity_type: string };
 type Circle = { id: string; name: string };
+type CustomRole = { key: string; label: string; base_role: string };
+
+const NO_JOB_ROLE = '__none__';
 
 export function ProvisionMemberDialog({
   orgId,
