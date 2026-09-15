@@ -310,6 +310,40 @@ export default function Messages() {
     return (p.display_name?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q) || p.badge?.toLowerCase().includes(q));
   });
 
+  // An address typed in full that matches nobody on file. Only administrators
+  // may message it; doing so files it as a reusable contact record.
+  const typedEmail = recipientSearch.trim().toLowerCase();
+  const typedEmailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typedEmail);
+  const typedEmailIsNew = typedEmailIsValid
+    && !allProfiles.some(p => p.email?.toLowerCase() === typedEmail)
+    && !newMsgRecipients.some(r => r.email?.toLowerCase() === typedEmail);
+  const canOfferTypedEmail = isAdmin && typedEmailIsNew;
+
+  const addTypedEmailRecipient = async () => {
+    setAddingTypedEmail(true);
+    try {
+      const rec = await findOrCreateMessageContact({ data: { email: typedEmail, name: '' } });
+      const id = String((rec as Record<string, unknown>)?.id || '');
+      if (!id) throw new Error('no id');
+      addRecipient({
+        user_id: id,
+        display_name: String((rec as Record<string, unknown>)?.contact_person || '') || typedEmail,
+        email: typedEmail,
+        badge: 'contact',
+        kind: 'entity',
+      });
+      if ((rec as Record<string, unknown>)?.created) {
+        toast.success('Address saved as a contact and added');
+        loadProfiles();
+      }
+    } catch {
+      toast.error('That address could not be added.');
+    } finally {
+      setAddingTypedEmail(false);
+    }
+  };
+
+
   const projectConvs = conversations.filter(c => !c.isDirect);
   const directConvs = conversations.filter(c => c.isDirect);
 

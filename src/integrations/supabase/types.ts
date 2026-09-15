@@ -4458,6 +4458,57 @@ export type Database = {
           },
         ]
       }
+      message_reply_tokens: {
+        Row: {
+          case_id: string | null
+          communication_id: string
+          created_at: string
+          entity_id: string | null
+          expires_at: string
+          id: string
+          last_used_at: string | null
+          recipient_email: string
+          recipient_name: string | null
+          revoked_at: string | null
+          subject: string | null
+          token_hash: string
+          use_count: number
+          user_id: string | null
+        }
+        Insert: {
+          case_id?: string | null
+          communication_id: string
+          created_at?: string
+          entity_id?: string | null
+          expires_at: string
+          id?: string
+          last_used_at?: string | null
+          recipient_email: string
+          recipient_name?: string | null
+          revoked_at?: string | null
+          subject?: string | null
+          token_hash: string
+          use_count?: number
+          user_id?: string | null
+        }
+        Update: {
+          case_id?: string | null
+          communication_id?: string
+          created_at?: string
+          entity_id?: string | null
+          expires_at?: string
+          id?: string
+          last_used_at?: string | null
+          recipient_email?: string
+          recipient_name?: string | null
+          revoked_at?: string | null
+          subject?: string | null
+          token_hash?: string
+          use_count?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       notification_event_aliases: {
         Row: {
           alias: string

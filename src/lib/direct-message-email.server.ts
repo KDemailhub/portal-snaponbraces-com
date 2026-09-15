@@ -16,6 +16,8 @@ import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 import { preferredEntityEmailRoute } from '@/lib/recipient-resolution';
 import { SITE_URL } from '@/lib/email-templates/brand';
+import { mintReplyToken, replyLinkFor } from '@/lib/message-reply.server';
+
 
 export interface DirectMessageEmailInput {
   communicationId: string;
@@ -36,7 +38,7 @@ export function validateDirectMessageEmail(data: unknown): DirectMessageEmailInp
   return { communicationId };
 }
 
-const LINK_TTL_SECONDS = 60 * 60 * 24 * 7; // seven days
+const LINK_TTL_SECONDS = 60 * 60 * 24 * 30; // thirty days
 
 /** Turn stored rich text into plain paragraphs an email client can render. */
 export function htmlToParagraphs(html: string | null | undefined): string[] {
@@ -272,6 +274,20 @@ export async function handleSendDirectMessageEmails(
   for (const recipient of recipients) {
     result.attempted++;
     try {
+      // A private reply code for this thread and this address only, so the
+      // recipient can answer without signing in.
+      let replyLink = '';
+      try {
+        const raw = await mintReplyToken({
+          communicationId: row.id,
+          subject: row.subject,
+          caseId: row.case_id,
+          recipientEmail: recipient.email,
+          recipientName: recipient.name,
+        });
+        if (raw) replyLink = replyLinkFor(raw);
+      } catch { /* the message email still goes out without a reply link */ }
+
       // Routed through the shared sender so every attempt lands in the app's
       // own delivery history alongside every other app email.
       const res = await handleSendTransactionalEmail({
@@ -286,8 +302,10 @@ export async function handleSendDirectMessageEmails(
           message_preview: paragraphs.join(' ').slice(0, 300),
           attachments,
           link,
+          reply_link: replyLink,
         },
       });
+
       if (res.success) result.sent++;
       else if (res.reason === 'email_not_configured') {
         // No verified sending address in this workspace — the message itself

@@ -47,6 +47,7 @@ import { Route as BTokenRouteImport } from './routes/b.$token'
 import { Route as BookTokenRouteImport } from './routes/book.$token'
 import { Route as EstimateTokenRouteImport } from './routes/estimate.$token'
 import { Route as JourneyTokenRouteImport } from './routes/journey.$token'
+import { Route as MrTokenRouteImport } from './routes/mr.$token'
 import { Route as PTokenRouteImport } from './routes/p.$token'
 import { Route as PhaseTokenRouteImport } from './routes/phase.$token'
 import { Route as PvTokenRouteImport } from './routes/pv.$token'
@@ -317,6 +318,11 @@ const EstimateTokenRoute = EstimateTokenRouteImport.update({
 const JourneyTokenRoute = JourneyTokenRouteImport.update({
   id: '/journey/$token',
   path: '/journey/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MrTokenRoute = MrTokenRouteImport.update({
+  id: '/mr/$token',
+  path: '/mr/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PTokenRoute = PTokenRouteImport.update({
@@ -764,6 +770,7 @@ export interface FileRoutesByFullPath {
   '/book/$token': typeof BookTokenRoute
   '/estimate/$token': typeof EstimateTokenRoute
   '/journey/$token': typeof JourneyTokenRoute
+  '/mr/$token': typeof MrTokenRoute
   '/p/$token': typeof PTokenRoute
   '/phase/$token': typeof PhaseTokenRoute
   '/pv/$token': typeof PvTokenRoute
@@ -881,6 +888,7 @@ export interface FileRoutesByTo {
   '/book/$token': typeof BookTokenRoute
   '/estimate/$token': typeof EstimateTokenRoute
   '/journey/$token': typeof JourneyTokenRoute
+  '/mr/$token': typeof MrTokenRoute
   '/p/$token': typeof PTokenRoute
   '/phase/$token': typeof PhaseTokenRoute
   '/pv/$token': typeof PvTokenRoute
@@ -1001,6 +1009,7 @@ export interface FileRoutesById {
   '/book/$token': typeof BookTokenRoute
   '/estimate/$token': typeof EstimateTokenRoute
   '/journey/$token': typeof JourneyTokenRoute
+  '/mr/$token': typeof MrTokenRoute
   '/p/$token': typeof PTokenRoute
   '/phase/$token': typeof PhaseTokenRoute
   '/pv/$token': typeof PvTokenRoute
@@ -1122,6 +1131,7 @@ export interface FileRouteTypes {
     | '/book/$token'
     | '/estimate/$token'
     | '/journey/$token'
+    | '/mr/$token'
     | '/p/$token'
     | '/phase/$token'
     | '/pv/$token'
@@ -1239,6 +1249,7 @@ export interface FileRouteTypes {
     | '/book/$token'
     | '/estimate/$token'
     | '/journey/$token'
+    | '/mr/$token'
     | '/p/$token'
     | '/phase/$token'
     | '/pv/$token'
@@ -1358,6 +1369,7 @@ export interface FileRouteTypes {
     | '/book/$token'
     | '/estimate/$token'
     | '/journey/$token'
+    | '/mr/$token'
     | '/p/$token'
     | '/phase/$token'
     | '/pv/$token'
@@ -1455,6 +1467,7 @@ export interface RootRouteChildren {
   BookTokenRoute: typeof BookTokenRoute
   EstimateTokenRoute: typeof EstimateTokenRoute
   JourneyTokenRoute: typeof JourneyTokenRoute
+  MrTokenRoute: typeof MrTokenRoute
   PTokenRoute: typeof PTokenRoute
   PhaseTokenRoute: typeof PhaseTokenRoute
   PvTokenRoute: typeof PvTokenRoute
@@ -1739,6 +1752,13 @@ declare module '@tanstack/react-router' {
       path: '/journey/$token'
       fullPath: '/journey/$token'
       preLoaderRoute: typeof JourneyTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mr/$token': {
+      id: '/mr/$token'
+      path: '/mr/$token'
+      fullPath: '/mr/$token'
+      preLoaderRoute: typeof MrTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/p/$token': {
@@ -2495,6 +2515,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookTokenRoute: BookTokenRoute,
   EstimateTokenRoute: EstimateTokenRoute,
   JourneyTokenRoute: JourneyTokenRoute,
+  MrTokenRoute: MrTokenRoute,
   PTokenRoute: PTokenRoute,
   PhaseTokenRoute: PhaseTokenRoute,
   PvTokenRoute: PvTokenRoute,

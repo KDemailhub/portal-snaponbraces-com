@@ -15,11 +15,14 @@ interface Props {
   message_preview?: string
   attachments?: AttachmentLink[]
   link?: string
+  /** Private one-thread reply page — no sign-in needed. */
+  reply_link?: string
 }
 
 const NewMessageEmail = ({
-  sender_name, recipient_name, subject, message_paragraphs, message_preview, attachments, link,
+  sender_name, recipient_name, subject, message_paragraphs, message_preview, attachments, link, reply_link,
 }: Props) => {
+
   const lines = (message_paragraphs && message_paragraphs.length > 0)
     ? message_paragraphs
     : (message_preview ? [message_preview] : [])
@@ -55,15 +58,25 @@ const NewMessageEmail = ({
                   {f.size_label ? ` — ${f.size_label}` : ''}
                 </Text>
               ))}
-              <Text style={note}>Attachment links stay open for seven days.</Text>
+              <Text style={note}>Attachment links stay open for thirty days.</Text>
+            </Section>
+          )}
+
+          {reply_link && (
+            <Section style={{ margin: '20px 0 0' }}>
+              <Button href={reply_link} style={button}>Reply to this message</Button>
+              <Text style={note}>Opens a private page for this conversation only — no password needed. Valid for thirty days.</Text>
             </Section>
           )}
 
           {link && (
-            <Section style={{ margin: '20px 0 0' }}>
-              <Button href={link} style={button}>Open the conversation</Button>
+            <Section style={{ margin: reply_link ? '10px 0 0' : '20px 0 0' }}>
+              {reply_link
+                ? <Link href={link} style={fileLink}>Or open the conversation in the app</Link>
+                : <Button href={link} style={button}>Open the conversation</Button>}
             </Section>
           )}
+
 
           <Hr style={hr} />
           <Text style={footer}>— {SITE_NAME}</Text>
@@ -87,6 +100,8 @@ export const template = {
     ],
     attachments: [{ name: 'dispatch-note.pdf', url: 'https://example.com/file.pdf', size_label: '0.42 MB' }],
     link: 'https://inkd.snaponbraces.com/messages',
+    reply_link: 'https://inkd.snaponbraces.com/mr/example-code',
+
   },
 } satisfies TemplateEntry
 
