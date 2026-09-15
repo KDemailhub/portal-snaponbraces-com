@@ -181,3 +181,7 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - [ ] Layer 4: make custom roles assignable and effective end to end.
 - [ ] Layer 5: clarify role vs organisation/record identity in the add-person flow, with a before-save access preview.
 - [ ] Layer 6: signed-in desktop/phone rendering and journey walk for every role.
+
+## Direct-message contact and email defect (2026-09-15)
+- [in progress] Fix typed-address contact creation crash and verify direct-message delivery for Apeksha.
+- [ ] Resume Access Layer 2 only after this messaging fix is verified; do not combine an access change with this repair.
