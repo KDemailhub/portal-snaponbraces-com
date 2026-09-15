@@ -333,7 +333,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           const hasContext = msg.related_type && msg.related_type !== 'case';
           return (
             <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] rounded-lg p-3 space-y-1 ${isOwn ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                <div className={`max-w-[80%] rounded-lg border p-3 space-y-1 ${isOwn ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-muted text-foreground'}`}>
                   <div className="flex items-center gap-2 text-xs opacity-80 flex-wrap">
                     <span className="font-semibold">{isOwn ? 'You' : msg.sender_name}</span>
                     {msg.type === 'internal' &&
@@ -356,7 +356,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                   /<[a-z][\s\S]*>/i.test(msg.content) ? (
                     <RichTextView
                       html={msg.content}
-                      className="text-sm break-words [overflow-wrap:anywhere] max-w-full [&_a]:underline"
+                      className={`text-sm break-words [overflow-wrap:anywhere] max-w-full [&_*]:text-inherit [&_a]:underline ${isOwn ? 'text-primary-foreground [&_a]:text-primary-foreground' : 'text-foreground [&_a]:text-primary'}`}
                     />
                   ) : (
                     <p className="text-sm break-words [overflow-wrap:anywhere]">
