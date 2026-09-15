@@ -176,7 +176,7 @@ Estimates + Expenses — looks intentional, confirm before any change.
 
 ## Access, roles and permissions — grid as the authority (approved 2026-09-15)
 - [x] Layer 1: every desktop/mobile menu destination now uses the same page-access resolver; inaccessible sub-sections are hidden instead of showing dead ends. Clinic proof: Billing shows Invoices + Receipts, not Expenses; route tests 6/6, gate lint 43/43, build OK, no browser console errors.
-- [ ] Layer 2: copy current page access into the permissions grid, prove parity, then retire fixed page-role lists.
+- [x] Layer 2: today's page access copied into the permissions grid as one "open this page" switch per page (43 pages, 234 role switches, fingerprint 25c4a2829dba52efec15e39b76130e81 — identical to the old fixed lists, cell for cell). Pages, menus, quick-find, activity rows and notification links now all read those switches (`useRouteAccess`); the old role lists remain only as the loading fallback and build-time guard. Proof: clinic user walked signed in — Invoices/Receipts/Shop/Dashboard open, Expenses/Finance/CRM/Production refused, Expenses hidden in the menu; switching Expenses on made the page open AND the menu link appear, switching it off restored the exact fingerprint. Access snapshot unchanged apart from a project created by a user mid-turn. Tests 83/83, gate lint 43/43, build OK, no console errors.
 - [ ] Layer 3: add role/person switches for share-link management, file downloads/watermarks and tool categories.
 - [ ] Layer 4: make custom roles assignable and effective end to end.
 - [ ] Layer 5: clarify role vs organisation/record identity in the add-person flow, with a before-save access preview.
