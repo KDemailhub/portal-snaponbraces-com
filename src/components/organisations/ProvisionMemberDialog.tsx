@@ -206,7 +206,7 @@ export function ProvisionMemberDialog({
 
   const reset = () => {
     setEmail(''); setDisplayName(''); setEntityId(locked ? presetEntity!.id : ''); setCircleId('');
-    setShowCreateRecord(false); setNewRecordName('');
+    setShowCreateRecord(false); setNewRecordName(''); setJobRole(NO_JOB_ROLE);
   };
 
   const needsApproval = !isAdmin && (orgRole === 'owner' || orgRole === 'admin' || globalRole === 'admin');
