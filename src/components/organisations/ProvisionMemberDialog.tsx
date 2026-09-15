@@ -235,6 +235,16 @@ export function ProvisionMemberDialog({
       toast.success(`${assignmentType} "${name}" created. It has no projects yet, so it grants nothing on its own.`);
     }).catch(() => { /* surfaced */ });
 
+  // The job role is recorded after the login exists. It never widens the data
+  // the person can reach — that stays capped at their base role.
+  const assignJobRole = async (userId: string) => {
+    if (!isAdmin || jobRole === NO_JOB_ROLE) return;
+    const { error } = await supabase
+      .from('user_custom_roles')
+      .upsert({ user_id: userId, role_key: jobRole }, { onConflict: 'user_id' });
+    if (error) toast.error(`Person added, but the job role was not saved: ${error.message}`);
+  };
+
   const joinCircle = async (userId: string) => {
     if (!circleId) return;
     const { error } = await supabase
