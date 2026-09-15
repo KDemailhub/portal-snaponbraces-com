@@ -133,7 +133,7 @@ export default function CustomRoleDialog({
           <p className="text-xs text-muted-foreground">
             This picks the set of things {userName} may do. It does not change which organisation or
             record they belong to, and it does not widen the data they can reach — that stays at their
-            base role, <Badge variant="outline" className="ml-1">{baseRole}</Badge>
+            base role, <span className="font-medium text-foreground">{baseRole}</span>.
           </p>
 
           <div>
