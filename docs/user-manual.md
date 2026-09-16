@@ -192,7 +192,8 @@ id is the single key that ties clinical, production, dispatch and billing togeth
 ## 19. People, roles, permissions, organisations, records and Circles — the complete guide
 
 This section is the whole access model in plain language. Read it once and every
-screen in Workspace Setup will make sense.
+screen in Workspace Setup will make sense. For a click-by-click walkthrough with
+the purpose and consequence of each step, see `docs/setup-walkthrough.md`.
 
 ### 19.1 The four things a name can be
 

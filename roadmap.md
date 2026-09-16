@@ -33,4 +33,4 @@
 - [ ] Per-role walk against the grid
 
 ## 7. Guide
-- [ ] Step-by-step registration guide: add person, role, organisation, Circle, assignment — what to click, what to enter
+- [x] Step-by-step registration guide with purpose/impact — docs/setup-walkthrough.md (+ linked from user manual §19)
