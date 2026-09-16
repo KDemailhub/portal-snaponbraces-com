@@ -18,6 +18,7 @@ import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { resolveConsentContext, applyPlaceholders } from '@/lib/consent-placeholders';
+import { buildFillValues } from '@/lib/consent-fill';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import BuilderForm from '@/components/form/BuilderForm';
@@ -333,7 +334,7 @@ export default function ConsentGenerateDialog({
           ) : mode === 'edit' ? (
             <div className="h-full overflow-y-auto p-4 sm:p-6">
               <div className="max-w-[820px] mx-auto space-y-3">
-                <RichTextEditor value={html} onChange={setHtml} className="min-h-[60vh]" />
+                <RichTextEditor value={html} onChange={editHtml} className="min-h-[60vh]" />
                 {templateSections.length > 0 && (
                   <div className="pt-2">
                     <p className="text-[11px] font-medium text-muted-foreground mb-1">Structured fields</p>
@@ -351,7 +352,7 @@ export default function ConsentGenerateDialog({
             <Textarea
               ref={taRef}
               value={html}
-              onChange={(e) => setHtml(e.target.value)}
+              onChange={(e) => editHtml(e.target.value)}
               className="h-full w-full rounded-none border-0 font-mono text-xs resize-none"
             />
           )}
