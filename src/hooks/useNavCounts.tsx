@@ -152,16 +152,18 @@ export function useNavCounts(): NavCounts {
     },
   });
 
+  // Inbox — All Users: captures awaiting triage across EVERY user, which is
+  // exactly what /inbox?view=all renders. It deliberately does NOT count
+  // case_requests — those are already counted once on Submitted Cases.
   const { data: inboxAllUnread = 0 } = useQuery({
     queryKey: ['nav-counts', 'inbox-all'],
     enabled: !!user && isAdmin,
     staleTime: 60_000,
     queryFn: async () => {
       const { count } = await supabase
-        .from('case_requests')
+        .from('quick_captures')
         .select('id', { count: 'exact', head: true })
-        .in('status', ['pending', 'in_review'])
-        .eq('is_deleted', false);
+        .eq('status', 'pending');
       return count || 0;
     },
   });
