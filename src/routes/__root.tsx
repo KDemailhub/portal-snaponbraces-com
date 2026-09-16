@@ -69,7 +69,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Snap-on" },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://inkd.snaponbraces.com" },
+      { property: "og:url", content: "https://secure.snaponbraces.com" },
       { property: "og:site_name", content: "Snap-on Braces" },
       { property: "og:title", content: "Snap-on Braces — Clinical Portal" },
       {
@@ -106,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Space+Grotesk:wght@300..700&display=swap",
       },
-      { rel: "canonical", href: "https://inkd.snaponbraces.com" },
+      { rel: "canonical", href: "https://secure.snaponbraces.com" },
       { rel: "manifest", href: "/manifest.json" },
       { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
