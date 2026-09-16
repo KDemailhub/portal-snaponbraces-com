@@ -565,10 +565,22 @@ export default function CirclesTab() {
                   </p>
                 </div>
 
+                {pendingAdd && (
+                  <div className="rounded border border-warning/50 bg-warning/10 p-3 text-xs space-y-2">
+                    <div>
+                      <strong>Add {pendingAdd.member.label} to this Circle?</strong> {pendingAdd.note}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => void addMember(pendingAdd.member)}>Add them</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPendingAdd(null)}>Cancel</Button>
+                    </div>
+                  </div>
+                )}
+
                 <TwoPaneMemberPicker
                   available={available}
                   selected={members}
-                  onAdd={addMember}
+                  onAdd={askAddMember}
                   onRemove={removeMember}
                   canEdit={canEditMembers}
                   notPermittedReason="Only an owner, admin or manager of this organisation can change its Circles."
