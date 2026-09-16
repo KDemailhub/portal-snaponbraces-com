@@ -243,7 +243,13 @@ export default function GlobalAssets() {
         const scopedPatients = isAdmin ? (patients || []) : (patients || []).filter(p => canAccessPatient(p));
         scopedPatients.forEach(p => { patientMap[p.id] = p.patient_name; scopedCaseIds.add(p.id); });
       }
-      const scopedAssetData = isAdmin ? assetData : assetData.filter(a => !a.case_id || scopedCaseIds.has(a.case_id));
+      // Project-less files are only listed for the person who uploaded them —
+      // otherwise the gallery lists files whose storage read is refused.
+      const scopedAssetData = isAdmin
+        ? assetData
+        : assetData.filter(a => a.case_id
+            ? scopedCaseIds.has(a.case_id)
+            : !!user?.id && (a as any).uploaded_by === user.id);
       scopedAssetData.forEach(a => {
         const assetTags = (a as any).tags || [];
         allAssets.push({
