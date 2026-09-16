@@ -376,6 +376,8 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
  * once per import/export run and cached here.
  */
 let DEFAULT_ORG_ID: string | null = null;
+/** Forget the cached organisation, e.g. after an import creates the first one. */
+export function resetDefaultOrgCache() { DEFAULT_ORG_ID = null; }
 export async function resolveDefaultOrgId(): Promise<string | null> {
   if (DEFAULT_ORG_ID) return DEFAULT_ORG_ID;
   const sb: any = supabase;
@@ -770,7 +772,11 @@ export async function applyImport(
     if (user) { actorId = user.id; actorName = user.email || user.id; }
   } catch { /* non-fatal */ }
 
-  for (const row of preview) {
+  // Organisations first: Circles created in the same run need one to belong to.
+  const KIND_ORDER: Partial<Record<CatalogKind, number>> = { organisation: -2, record: -1 };
+  const ordered = [...preview].sort((a, b) => (KIND_ORDER[a.kind] ?? 0) - (KIND_ORDER[b.kind] ?? 0));
+
+  for (const row of ordered) {
     const decisionKey = `${row.kind}:${row.code}`;
     const decision: ConflictDecision['action'] = row.status === 'new' ? 'replace'
       : row.status === 'conflict' ? (decisions[decisionKey] || 'keep')
@@ -805,6 +811,32 @@ export async function applyImport(
       continue;
     }
 
+    // Removing a workspace row (organisation, record, Circle, lexicon term)
+    // never hard-deletes — history and links must survive, so it archives.
+    const ARCHIVE_PATCH: Partial<Record<CatalogKind, Record<string, any>>> = {
+      organisation: { archived_at: new Date().toISOString() },
+      record: { is_deleted: true },
+      circle: { is_deleted: true },
+      lexicon: { active: false },
+    };
+    if (row.status === 'delete' && row.existingId && ARCHIVE_PATCH[row.kind]) {
+      const sb: any = supabase;
+      const { error } = await sb.from(def.table).update(ARCHIVE_PATCH[row.kind]).eq('id', row.existingId);
+      if (error) { result.errors.push(`${row.kind}/${row.code}: archive failed: ${error.message}`); continue; }
+      result.deleted++;
+      void supabase.from('audit_logs').insert({
+        action: `catalog.${row.kind}.archive`,
+        target_type: `${def.table}:${row.kind}`,
+        target_id: row.existingId,
+        target_name: row.code,
+        user_id: actorId,
+        user_name: actorName,
+        details: 'source: bulk_catalog_import (archived, not deleted)',
+        severity: 'warning',
+      } as any);
+      continue;
+    }
+
     // Hard delete branch.
     if (row.status === 'delete' && row.existingId) {
       const sb: any = supabase;
@@ -827,6 +859,8 @@ export async function applyImport(
       continue;
     }
 
+    // A brand-new workspace has no organisation until this run creates one.
+    if (row.kind === 'circle' && !DEFAULT_ORG_ID) { resetDefaultOrgCache(); await resolveDefaultOrgId(); }
     const payload = def.toPayload(row.incoming.data);
     // Ensure the key column is always present in the payload.
     if (payload[def.keyCol] == null || payload[def.keyCol] === '') {
