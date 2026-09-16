@@ -7106,6 +7106,90 @@ export type Database = {
         }
         Relationships: []
       }
+      stock_take_lines: {
+        Row: {
+          counted_qty: number | null
+          created_at: string
+          expected_qty: number
+          id: string
+          item_id: string
+          reason: string | null
+          stock_take_id: string
+          updated_at: string
+        }
+        Insert: {
+          counted_qty?: number | null
+          created_at?: string
+          expected_qty?: number
+          id?: string
+          item_id: string
+          reason?: string | null
+          stock_take_id: string
+          updated_at?: string
+        }
+        Update: {
+          counted_qty?: number | null
+          created_at?: string
+          expected_qty?: number
+          id?: string
+          item_id?: string
+          reason?: string | null
+          stock_take_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_take_lines_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_take_lines_stock_take_id_fkey"
+            columns: ["stock_take_id"]
+            isOneToOne: false
+            referencedRelation: "stock_takes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_takes: {
+        Row: {
+          applied_at: string | null
+          applied_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string
+          notes: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          applied_at?: string | null
+          applied_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          applied_at?: string | null
+          applied_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -8045,6 +8129,7 @@ export type Database = {
       admin_dedupe_presets: { Args: { dry_run?: boolean }; Returns: Json }
       admin_handbook_snapshot: { Args: never; Returns: Json }
       analytics_summary: { Args: { _range_days?: number }; Returns: Json }
+      apply_stock_take: { Args: { _take_id: string }; Returns: Json }
       approve_device_lot_production: {
         Args: {
           _lot_id: string
@@ -8115,6 +8200,7 @@ export type Database = {
         Args: { _org: string; _user: string }
         Returns: boolean
       }
+      can_manage_stock_takes: { Args: { _user: string }; Returns: boolean }
       can_read_entity: {
         Args: { _entity: string; _user: string }
         Returns: boolean
