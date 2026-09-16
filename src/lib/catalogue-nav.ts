@@ -101,4 +101,28 @@ export const CATALOG_NAV: Record<CatalogKind, KindNav> = {
     editorPath: '/admin/catalog?tab=procedure',
     editorLabel: 'Open Procedures tab',
   },
+  organisation: {
+    usedBy: ['Records', 'Projects', 'Circles', 'Billing (credit expiry)'],
+    blurb: 'Organisations the workspace serves — clinic, lab or company.',
+    editorPath: '/workspace-setup',
+    editorLabel: 'Open Workspace Setup',
+  },
+  record: {
+    usedBy: ['Projects', 'Case requests', 'Appointments', 'Invoices', 'Direct messages', 'Vendor orders'],
+    blurb: 'Clinics, doctors, labs, companies and vendors — with or without a login.',
+    editorPath: '/crm',
+    editorLabel: 'Open CRM Hub',
+  },
+  circle: {
+    usedBy: ['Project visibility', 'Team access', 'Workspace Network'],
+    blurb: 'Groups that let a whole team see the same projects and people.',
+    editorPath: '/workspace-setup',
+    editorLabel: 'Open Workspace Setup',
+  },
+  lexicon: {
+    usedBy: ['Dictation', 'Quick capture', 'Knowledge Engine search'],
+    blurb: 'Words the app should recognise, with how people say them.',
+    editorPath: '/knowledge-engine',
+    editorLabel: 'Open Knowledge Engine',
+  },
 };

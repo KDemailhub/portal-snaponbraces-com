@@ -42,6 +42,10 @@ const KIND_LABELS: Record<CatalogKind, string> = {
   item: 'Inventory item',
   consent: 'Consent template',
   procedure_bom: 'Procedure BOM',
+  organisation: 'Organisation',
+  record: 'Record',
+  circle: 'Circle',
+  lexicon: 'Lexicon term',
 };
 
 interface Props {
