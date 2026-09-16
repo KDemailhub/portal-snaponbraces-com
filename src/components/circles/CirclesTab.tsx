@@ -46,6 +46,7 @@ export default function CirclesTab() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const [members, setMembers] = useState<PickableMember[]>([]);
+  const [pendingAdd, setPendingAdd] = useState<{ member: PickableMember; note: string } | null>(null);
   const [available, setAvailable] = useState<PickableMember[]>([]);
   const [resources, setResources] = useState<PickableMember[]>([]);
   const [resourcePool, setResourcePool] = useState<PickableMember[]>([]);
