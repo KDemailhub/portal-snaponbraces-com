@@ -222,7 +222,7 @@ export default function GlobalAssets() {
         .order('created_at', { ascending: false })
         .limit(600),
       supabase.from('case_requests')
-        .select('id, patient_name, request_type, attachments, created_at')
+        .select('id, patient_name, request_type, attachments, created_at, patient_id, user_id')
         .eq('is_deleted', false)
         .order('created_at', { ascending: false })
         .limit(300),
