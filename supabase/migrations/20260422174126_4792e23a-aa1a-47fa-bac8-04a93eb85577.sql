@@ -1,1 +1,0 @@
-ALTER TABLE public.phases ADD COLUMN IF NOT EXISTS description text;

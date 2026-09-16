@@ -1,1 +1,0 @@
-REVOKE ALL ON FUNCTION public.settings_entities_org_guard() FROM PUBLIC, anon, authenticated;

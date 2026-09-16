@@ -1,1 +1,0 @@
-ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS awaiting_reception boolean NOT NULL DEFAULT false; CREATE INDEX IF NOT EXISTS idx_invoices_awaiting_reception ON public.invoices (awaiting_reception) WHERE awaiting_reception = true;

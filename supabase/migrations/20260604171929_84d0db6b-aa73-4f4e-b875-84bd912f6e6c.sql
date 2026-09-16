@@ -1,1 +1,0 @@
-INSERT INTO public.profiles (user_id, display_name) SELECT '23254bc5-3f0a-42b4-8d01-ee330011ced5', 'Inkd Admin' WHERE NOT EXISTS (SELECT 1 FROM public.profiles WHERE user_id='23254bc5-3f0a-42b4-8d01-ee330011ced5');

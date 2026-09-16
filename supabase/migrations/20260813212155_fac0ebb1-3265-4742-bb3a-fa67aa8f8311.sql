@@ -1,1 +1,0 @@
-DROP FUNCTION IF EXISTS public.org_module_enabled(uuid, text);

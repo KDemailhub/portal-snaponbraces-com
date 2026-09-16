@@ -1,1 +1,0 @@
--- consent_drafts retired; consolidated onto patient_consents (see later migration)

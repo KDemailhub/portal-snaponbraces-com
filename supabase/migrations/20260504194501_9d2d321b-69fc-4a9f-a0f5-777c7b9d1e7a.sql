@@ -1,1 +1,0 @@
-ALTER VIEW public.v_card_history SET (security_invoker = true);

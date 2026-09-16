@@ -1,1 +1,0 @@
-GRANT EXECUTE ON FUNCTION public.access_parity_take(text) TO supabase_read_only_user;
