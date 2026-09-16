@@ -11,6 +11,7 @@ import type { CatalogKind } from '@/lib/catalog-xlsx';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/lib/router-compat';
 import { ExternalLink } from 'lucide-react';
+import { CATALOG_NAV } from '@/lib/catalogue-nav';
 
 /** CatalogKind → PresetForms tab slug. Kinds not mapped use their own editor. */
 const KIND_TO_PRESET_TAB: Partial<Record<CatalogKind, string>> = {
@@ -94,6 +95,17 @@ export default function CatalogueEditSheet({ kind, editId, open, onOpenChange, o
               initialEditId={editId}
               onSaved={() => { onSaved?.(); onOpenChange(false); }}
             />
+          ) : CATALOG_NAV[kind]?.editorPath ? (
+            // Organisations, Records, Circles and Lexicon terms are edited on
+            // their own screens. Bulk changes still go through the workbook.
+            <div className="space-y-3 text-sm">
+              <p>{CATALOG_NAV[kind].blurb}</p>
+              <Button asChild size="sm" className="gap-1">
+                <Link to={CATALOG_NAV[kind].editorPath} onClick={() => onOpenChange(false)}>
+                  <ExternalLink className="h-3.5 w-3.5" /> {CATALOG_NAV[kind].editorLabel}
+                </Link>
+              </Button>
+            </div>
           ) : (
             <div className="text-sm text-muted-foreground">No inline editor for this kind.</div>
           )}

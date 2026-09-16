@@ -256,7 +256,12 @@ export default function CatalogueTabList({ kind }: Props) {
           onArchive={async () => {
             const sb: any = supabase;
             const table = def.table;
-            const patch = table === 'consent_templates' ? { is_active: false } : { is_deleted: true };
+            // Each table records "archived" its own way; organisations use a
+            // timestamp, the lexicon uses an active flag.
+            const patch = table === 'consent_templates' ? { is_active: false }
+              : table === 'kb_lexicon' ? { active: false }
+              : table === 'organisations' ? { archived_at: new Date().toISOString() }
+              : { is_deleted: true };
             const { error } = await sb.from(table).update(patch).eq('id', delTarget.id);
             if (error) { toast.error(error.message || 'Could not archive'); return; }
             toast.success('Archived');
