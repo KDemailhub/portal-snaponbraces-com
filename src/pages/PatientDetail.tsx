@@ -120,6 +120,7 @@ import SendToProductionDialog from '@/components/production/SendToProductionDial
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
+import WhoCanSeeThis from '@/components/access/WhoCanSeeThis';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
@@ -1857,6 +1858,9 @@ export default function PatientDetail() {
                 </Suspense>
               </TabsContent>
             </Tabs>
+
+            {/* Read-only: who can reach this case, and by what route. */}
+            {patient && <WhoCanSeeThis patientId={patient.id} />}
           </TabsContent>
 
           {/* ===== TAB 5: BILLING ===== */}

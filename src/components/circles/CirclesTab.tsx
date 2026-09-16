@@ -46,6 +46,7 @@ export default function CirclesTab() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const [members, setMembers] = useState<PickableMember[]>([]);
+  const [pendingAdd, setPendingAdd] = useState<{ member: PickableMember; note: string } | null>(null);
   const [available, setAvailable] = useState<PickableMember[]>([]);
   const [resources, setResources] = useState<PickableMember[]>([]);
   const [resourcePool, setResourcePool] = useState<PickableMember[]>([]);
@@ -329,8 +330,31 @@ export default function CirclesTab() {
       await loadCircles();
     });
 
+  /**
+   * Adding a member can hand out projects, so it asks first and says exactly
+   * how many. The number comes from public.circle_member_grant_preview, which
+   * reads the same source as the page guard — read-only, nothing is saved yet.
+   */
+  const askAddMember = async (m: PickableMember) => {
+    if (!activeId) return;
+    const { data, error } = await supabase.rpc('circle_member_grant_preview', {
+      _circle: activeId, _member_type: m.type, _member_id: m.id,
+    });
+    const row = ((data ?? []) as { projects: number; people: number }[])[0];
+    setPendingAdd({
+      member: m,
+      // A failed read must never read as "this changes nothing".
+      note: error
+        ? 'Could not work out what this changes — the check itself failed.'
+        : !row || row.projects === 0
+          ? 'This hands out no additional projects.'
+          : `This makes ${row.projects} project${row.projects === 1 ? '' : 's'} visible to ${row.people} ${row.people === 1 ? 'person' : 'people'}.`,
+    });
+  };
+
   const addMember = async (m: PickableMember) => {
     if (!activeId) return;
+    setPendingAdd(null);
     const { error } = await supabase
       .from('circle_members')
       .insert({ circle_id: activeId, member_type: m.type, member_id: m.id, added_by: user?.id ?? null });
@@ -542,10 +566,22 @@ export default function CirclesTab() {
                   </p>
                 </div>
 
+                {pendingAdd && (
+                  <div className="rounded border border-warning/50 bg-warning/10 p-3 text-xs space-y-2">
+                    <div>
+                      <strong>Add {pendingAdd.member.label} to this Circle?</strong> {pendingAdd.note}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => void addMember(pendingAdd.member)}>Add them</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPendingAdd(null)}>Cancel</Button>
+                    </div>
+                  </div>
+                )}
+
                 <TwoPaneMemberPicker
                   available={available}
                   selected={members}
-                  onAdd={addMember}
+                  onAdd={askAddMember}
                   onRemove={removeMember}
                   canEdit={canEditMembers}
                   notPermittedReason="Only an owner, admin or manager of this organisation can change its Circles."

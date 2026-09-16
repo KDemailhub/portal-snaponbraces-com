@@ -7961,6 +7961,31 @@ export type Database = {
     Functions: {
       _portal_care_team: { Args: { _patient_id: string }; Returns: string[] }
       _slugify: { Args: { txt: string }; Returns: string }
+      access_edges: {
+        Args: { _patient?: string; _user?: string }
+        Returns: {
+          patient_id: string
+          route: string
+          user_id: string
+        }[]
+      }
+      access_edges_selftest: {
+        Args: never
+        Returns: {
+          check_name: string
+          detail: string
+          passed: boolean
+        }[]
+      }
+      access_integrity_register: {
+        Args: never
+        Returns: {
+          detail: string
+          kind: string
+          subject: string
+          subject_id: string
+        }[]
+      }
       access_parity_probe: {
         Args: never
         Returns: {
@@ -8141,6 +8166,13 @@ export type Database = {
           row_id: string
         }[]
       }
+      circle_member_grant_preview: {
+        Args: { _circle: string; _member_id: string; _member_type: string }
+        Returns: {
+          people: number
+          projects: number
+        }[]
+      }
       circle_test_cleanup: { Args: { _circle: string }; Returns: undefined }
       circle_test_manager_link: {
         Args: { _create: boolean; _org: string; _user: string }
@@ -8275,6 +8307,17 @@ export type Database = {
         Returns: undefined
       }
       ensure_entity_circle: { Args: { p_entity_id: string }; Returns: string }
+      entity_access_coverage: {
+        Args: never
+        Returns: {
+          entity_id: string
+          entity_name: string
+          entity_type: string
+          people: number
+          projects: number
+          routes: string
+        }[]
+      }
       entity_circle_authorised: { Args: { _entity: string }; Returns: boolean }
       entity_circle_backfill: { Args: never; Returns: Json }
       entity_circle_backfill_preview: {

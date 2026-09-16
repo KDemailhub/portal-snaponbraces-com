@@ -186,3 +186,141 @@ id is the single key that ties clinical, production, dispatch and billing togeth
 4. Presets: plan sections, tags, request types.
 5. Knowledge base: upload SOPs as *Global*, then add ~20 lexicon terms (doctor names, appliance brands, top procedures) — biggest accuracy win for voice notes.
 6. Configure the email domain in the new workspace, then send a test notification.
+
+---
+
+## 19. People, roles, permissions, organisations, records and Circles — the complete guide
+
+This section is the whole access model in plain language. Read it once and every
+screen in Workspace Setup will make sense.
+
+### 19.1 The four things a name can be
+
+Two of them are often given the SAME name, which is the single biggest source of
+confusion, so the app tags every name with which one it is.
+
+| Thing | What it is | Example |
+|---|---|---|
+| **Organisation** | A tenant. It owns people, logins and settings. | "Pan Dental Surgery" |
+| **Record** | A place work is booked to — a clinic, lab, doctor, company or vendor. Projects point at records. | "Pan Dental Surgery (clinic)" |
+| **Person** | A login. Somebody who signs in. | "Dr Apeksha Anand" |
+| **Circle** | A group that shares tools, documents and reach. | "Pan Dental Surgery (clinic)" Circle |
+
+### 19.2 The two questions that decide everything
+
+- **What can they DO?** → their role and the permissions grid. Nothing else.
+- **What can they SEE?** → the records attached to them, and the Circles they are in. Their role never widens what they see.
+
+Because visibility is *derived*, a new project is shared correctly the moment it
+is created — nobody maintains a list. The price is that a setup can look complete
+while a link is missing, so the app now shows you the result (19.8).
+
+### 19.3 Creating a person, step by step
+
+1. **Workspace Setup → People → Add person.** Enter name and email. An invitation
+   is emailed; the person sets their own password. You never type their password.
+2. **Choose the global role** (what they can do everywhere). Roles available:
+   admin, coordinator, receptionist, customer agent, accounts, sales, production,
+   dispatch, designer, doctor, clinic, lab, user, patient. The record kind changes
+   which *records* you can attach — never which roles are offered.
+3. **Choose the organisation role** (owner, admin, manager, member, viewer). This
+   says where they have authority. It can never exceed the global role.
+4. **Attach a record** — the clinic, doctor, lab or company whose work they should
+   see. This is the step that grants project visibility.
+5. **Read the preview before saving.** The dialog states how many projects they
+   will be able to open. If it says zero, the save is refused with an explanation
+   rather than creating a person who signs in to an empty app.
+
+### 19.4 Roles and permissions in detail
+
+- **One grid decides everything.** Admin → Roles & Permissions is the single
+  source of truth: which pages open, which modules appear, whether someone can
+  create share links, download files or use Tools.
+- **A cell is module + action** (for example `invoicing.approve`), and some cells
+  have finer sub-items (invoice, estimate, credit note, receipt, expense).
+- **Page switches** live under the `route` module — one switch per page. Switch a
+  page off and it disappears from the menu as well as refusing to open; empty
+  menu groups vanish entirely.
+- **Order of decision:** platform administrator (always yes) → a per-person
+  override → the role's grant → otherwise no.
+- **Per-person overrides** are on the person's page under "Adjust permissions" —
+  use them sparingly; the role is easier to reason about.
+- **Custom roles** (Admin → Roles & Permissions → Custom roles) let you save a
+  named bundle of grants and assign it to a person. The custom role *replaces*
+  the base role for what they can do, while the base role still caps what data
+  the database will hand over.
+
+### 19.5 Organisations
+
+- Create one in Workspace Setup → Organisations. Give it a name and a kind
+  (clinic, lab, company).
+- Appoint an owner. An owner can invite members and manage their own
+  organisation, but **cannot grant platform-admin or owner rights** — such an
+  invitation parks for platform-admin approval.
+- **Modules** can be switched off per organisation (Finance, Production, and so
+  on). A module with no row is enabled — a newly added module never silently
+  disappears for an existing tenant. Settings and page switches can never be
+  switched off wholesale, so you can always get back in.
+- Retiring an organisation shows an impact preview first and never deletes
+  financial history.
+
+### 19.6 Records and mapping
+
+- Records live in Workspace Setup → Records (also the Catalogue).
+- Every project should point at a **record**, not just a typed name. A typed name
+  with no record behind it grants nobody anything — those cases are listed in
+  "Things that quietly hide work".
+- Attaching a person to a record is done from the person's page or the
+  organisation's People card, with an optional expiry date.
+
+### 19.7 Circles
+
+- A Circle is created automatically for each record, and you can create custom
+  ones.
+- Members can be **people** or **records**. Adding a record adds everyone
+  currently attached to it.
+- A Circle hands out: the projects of its source record, plus the tools and
+  knowledge documents listed in "What this Circle hands out".
+- Circles are never nested, so reach is always one hop and easy to reason about.
+- **Adding a member now asks first** and states exactly what it changes, for
+  example "This makes 4 projects visible to 2 people."
+
+### 19.8 Seeing who can reach what
+
+- **Person page** shows the number of projects they can see *and the route*:
+  "5 projects visible — 5 named on the project · 5 via Circle · 5 via doctor record".
+- **Project → More → Lifecycle** has "Who can see this project": every person and
+  how they reach it. If it says only an administrator, you are looking at work
+  nobody else can open, and the panel tells you how to fix it.
+- **System Health** has two registers: "Who can reach what" (every record, its
+  projects, and how many people can reach them) and "Things that quietly hide
+  work" (projects nobody can see, records with nobody attached, projects written
+  as a name with no record, Circles with no members).
+- All of these come from one calculation, which is proved against the live access
+  rule before any number is displayed. If it ever disagreed, the app withholds
+  the number rather than showing something false.
+
+### 19.9 People who never sign in
+
+Not everybody needs a login. Four supported ways to include them:
+
+| Who | How | Life |
+|---|---|---|
+| A patient or doctor who should see one plan, phase or journey | **Share** on the project, or **Link settings** to configure several links at once | Optional PIN, optional expiry, revocable at any time |
+| A patient who should be able to comment | Same share link with remarks switched on (off by default) | Same as the link |
+| An outside person receiving a direct message | Messages → type or pick their email. Only administrators may type an address that is not already known; it is saved as a reusable contact | File links in the email last 30 days |
+| Somebody replying to a message | The reply link in the email — they type into a page, not an email client. No inbound mail is accepted, so nobody can push a message into your app | Reply link 30 days, 20 replies |
+
+Guests never get a login, never see other projects, and every view of a share
+link is recorded in Admin → Share audit.
+
+### 19.10 If somebody says "I can't see anything"
+
+1. Open their person page. If it reads 0 projects, the reason is printed there.
+2. No record attached → attach the clinic, doctor or lab whose work they need.
+3. Record attached but it holds no projects → the work is booked to a different
+   record; fix the project, not the person.
+4. They can see projects but a page is missing → that is the permissions grid,
+   not visibility. Switch the page on for their role.
+5. Still stuck → System Health → "Things that quietly hide work" names the exact
+   fault and links to the screen that fixes it.
