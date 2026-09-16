@@ -58,6 +58,9 @@ export default function ConsentGenerateDialog({
   const [authorLabel, setAuthorLabel] = useState<string>('');
   const [printerLabel, setPrinterLabel] = useState<string>('');
   const taRef = useRef<HTMLTextAreaElement>(null);
+  /** Set once the wording is hand-edited, so typed blanks stop rewriting it. */
+  const [handEdited, setHandEdited] = useState(false);
+  const editHtml = (next: string) => { setHandEdited(true); setHtml(next); };
 
   useEffect(() => {
     if (!open || !template) return;
