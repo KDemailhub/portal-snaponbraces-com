@@ -36,18 +36,19 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = Deno.env.get("EMAIL_SITE_NAME") ?? "Snaponbraces"
-const ROOT_DOMAIN = Deno.env.get("EMAIL_FROM_DOMAIN") ?? "inkd.snaponbraces.com"
+const SITE_NAME = Deno.env.get("EMAIL_SITE_NAME") ?? "Snapon Braces"
+const ROOT_DOMAIN = Deno.env.get("EMAIL_FROM_DOMAIN") ?? "secure.snaponbraces.com"
 // Must match the delegated subdomain in Lovable Cloud → Emails.
-const SENDER_DOMAIN = Deno.env.get("EMAIL_SENDER_DOMAIN") ?? "info.inkd.snaponbraces.com"
-const FROM_ADDRESS = `${SITE_NAME} <noreply@${SENDER_DOMAIN}>`
+const SENDER_DOMAIN = Deno.env.get("EMAIL_SENDER_DOMAIN") ?? "secure.snaponbraces.com"
+const FROM_MAILBOX = Deno.env.get("EMAIL_FROM_MAILBOX") ?? "info"
+const FROM_ADDRESS = `${SITE_NAME} <${FROM_MAILBOX}@${SENDER_DOMAIN}>`
 
 // Sample data for preview mode ONLY (not used in actual email sending).
 // URLs are baked in at scaffold time from the project's real data.
 // The sample email uses a fixed placeholder (RFC 6761 .test TLD) so the Go backend
 // can always find-and-replace it with the actual recipient when sending test emails,
 // even if the project's domain has changed since the template was scaffolded.
-const SAMPLE_PROJECT_URL = "https://inkd.snaponbraces.com"
+const SAMPLE_PROJECT_URL = "https://secure.snaponbraces.com"
 const SAMPLE_EMAIL = "user@example.test"
 const SAMPLE_DATA: Record<string, object> = {
   signup: {

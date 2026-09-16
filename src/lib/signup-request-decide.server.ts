@@ -32,7 +32,7 @@ export async function handleSignupRequestDecide(data: SignupRequestDecideInput, 
 
   const { data: callerProfile } = await admin.from('profiles').select('email, display_name').eq('user_id', context.userId).maybeSingle();
 
-  const PUBLIC_SITE_URL = process.env['PUBLIC_SITE_URL'] || 'https://inkd.snaponbraces.com';
+  const PUBLIC_SITE_URL = process.env['PUBLIC_SITE_URL'] || 'https://secure.snaponbraces.com';
 
   if (action === 'request_info') {
     if (!message || message.trim().length < 5) {

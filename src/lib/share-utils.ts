@@ -8,10 +8,10 @@
 
 const ENV_BASE = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PUBLIC_SHARE_BASE_URL) as string | undefined;
 
-// Production custom domain currently published at inkd.snaponbraces.com.
+// Production custom domain: secure.snaponbraces.com.
 // Override via VITE_PUBLIC_SHARE_BASE_URL when switching to a new domain
-// (e.g. secure.snaponbraces.com) — no code change required.
-export const SHARE_BASE_URL = (ENV_BASE && ENV_BASE.trim()) || 'https://inkd.snaponbraces.com';
+// — no code change required.
+export const SHARE_BASE_URL = (ENV_BASE && ENV_BASE.trim()) || 'https://secure.snaponbraces.com';
 
 /**
  * Returns the public-facing base URL for any link given to a patient or
