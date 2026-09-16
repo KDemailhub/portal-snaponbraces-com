@@ -36,7 +36,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
-  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount, lowStockCount, pendingSignupRequests } = useNavCounts();
+  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount, lowStockCount, pendingSignupRequests, nextActionsCount } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
   const { isModuleEnabled } = useOrgModules();
   const { canOpen } = useRouteAccess();
@@ -181,7 +181,9 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const homeLinks = [
     { to: '/', icon: LayoutGrid, label: 'Home', show: true },
     { to: '/command', icon: Sparkles, label: 'Command Center', show: !isPatient },
-    { to: '/inbox', icon: Inbox, label: 'Inbox', show: true, badge: pendingCaptureCount, badgeTone: 'warning' as const },
+    // Inbox badge = exactly what this page holds for me: my next actions plus
+    // my captures awaiting triage. Nothing here is counted by another badge.
+    { to: '/inbox', icon: Inbox, label: 'Inbox', show: true, badge: nextActionsCount + pendingCaptureCount, badgeTone: 'warning' as const },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true, badge: notificationsUnread, badgeTone: 'destructive' as const },
     { to: '/tools', icon: Wrench, label: 'Tools', show: true },
     { to: '/profile', icon: User, label: 'My Profile', show: true },

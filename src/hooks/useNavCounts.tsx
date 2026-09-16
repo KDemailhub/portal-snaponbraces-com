@@ -8,7 +8,13 @@
  *  - notificationsUnread — derived from <NotificationsProvider> (already shared)
  *  - capturesPending     — quick-captures pending triage (re-uses existing hook)
  *  - casesPending        — case_requests with status='pending'
- *  - inboxAllUnread      — admin-only: total pending+unhandled across requests
+ *  - inboxAllUnread      — admin-only: captures awaiting triage across all users
+ *
+ * De-duplication contract: every badge counts a row exactly once across the
+ * whole navigation. Messages = conversations addressed to me; Notifications =
+ * my unread notification rows; Inbox = my next actions + my pending captures;
+ * Submitted Cases = pending case requests; Inbox — All Users = everyone's
+ * pending captures. No row is represented in two badges.
  */
 import { useEffect } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
@@ -152,16 +158,18 @@ export function useNavCounts(): NavCounts {
     },
   });
 
+  // Inbox — All Users: captures awaiting triage across EVERY user, which is
+  // exactly what /inbox?view=all renders. It deliberately does NOT count
+  // case_requests — those are already counted once on Submitted Cases.
   const { data: inboxAllUnread = 0 } = useQuery({
     queryKey: ['nav-counts', 'inbox-all'],
     enabled: !!user && isAdmin,
     staleTime: 60_000,
     queryFn: async () => {
       const { count } = await supabase
-        .from('case_requests')
+        .from('quick_captures')
         .select('id', { count: 'exact', head: true })
-        .in('status', ['pending', 'in_review'])
-        .eq('is_deleted', false);
+        .eq('status', 'pending');
       return count || 0;
     },
   });
@@ -228,6 +236,8 @@ export function useNavCounts(): NavCounts {
       .channel(`nav-counts-${user.id}-${Math.random().toString(36).slice(2, 10)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'cases-pending'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_captures' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'inbox-all'] });
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'communications' }, () => {

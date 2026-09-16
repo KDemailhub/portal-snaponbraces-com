@@ -42,6 +42,8 @@ interface ConversationItem {
   unread_count: number;
   subject?: string;
   isDirect?: boolean;
+  /** Direct threads: who is on the thread (login name, record name or email). */
+  participants?: string[];
 }
 
 interface ProfileItem {
@@ -154,7 +156,7 @@ export default function Messages() {
     setLoadError(null);
     const { data: comms, error: commsError } = await supabase
       .from('communications')
-      .select('case_id, content, created_at, related_type, related_id, subject, recipient_ids, type')
+      .select('case_id, content, created_at, related_type, related_id, subject, recipient_ids, sender_id, type')
       .not('type', 'in', `(${SYSTEM_TYPES.join(',')})`)
       .order('created_at', { ascending: false })
       .limit(500);
@@ -198,8 +200,22 @@ export default function Messages() {
     // conversations and produced an id no stored row could ever match.
     const directKey = (subject: string | null | undefined) => `direct-${subject || 'no-subject'}`;
     const directMap = new Map<string, ConversationItem>();
+    // Who is on each direct thread. Logins are stored as plain ids; records and
+    // typed addresses are stored as objects carrying their name and email, so
+    // the thread can always show who it went to even without a login.
+    const loginIds = new Set<string>();
+    const threadPeople = new Map<string, Map<string, string>>(); // thread key -> id -> label
     directComms.forEach(c => {
       const key = directKey(c.subject);
+      const people = threadPeople.get(key) || new Map<string, string>();
+      const entries: unknown[] = Array.isArray(c.recipient_ids) ? c.recipient_ids : [];
+      if (c.sender_id) entries.push(c.sender_id);
+      for (const raw of entries) {
+        if (typeof raw === 'string') { people.set(raw, ''); loginIds.add(raw); continue; }
+        const o = raw as { id?: string; name?: string; email?: string };
+        if (o?.id) people.set(o.id, o.name || o.email || 'Contact');
+      }
+      threadPeople.set(key, people);
       if (!directMap.has(key)) {
         directMap.set(key, {
           case_id: null, patient_name: c.subject || 'Direct Message',
@@ -208,6 +224,22 @@ export default function Messages() {
           unread: false, unread_count: 0, subject: c.subject || '', isDirect: true,
         });
       }
+    });
+
+    if (loginIds.size > 0) {
+      const { data: people } = await supabase
+        .from('profiles')
+        .select('user_id, display_name, email')
+        .in('user_id', [...loginIds]);
+      const nameMap = new Map<string, string>();
+      (people || []).forEach(p => nameMap.set(p.user_id, p.display_name || p.email || 'User'));
+      threadPeople.forEach(map => {
+        map.forEach((label, id) => { if (!label) map.set(id, nameMap.get(id) || 'User'); });
+      });
+    }
+    directMap.forEach((conv, key) => {
+      const labels = [...(threadPeople.get(key)?.values() || [])].filter(Boolean);
+      conv.participants = [...new Set(labels)];
     });
 
     const allConvs = [...convMap.values()];
@@ -421,6 +453,16 @@ export default function Messages() {
                           {conv.unread_count > 0 && <span className="bg-destructive text-destructive-foreground text-[9px] rounded-full px-1.5 shrink-0">{conv.unread_count}</span>}
                         </div>
                         {conv.subject && <p className="text-[10px] text-muted-foreground truncate">📌 {conv.subject}</p>}
+                        {conv.isDirect && (conv.participants?.length ?? 0) > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-0.5">
+                            {conv.participants!.slice(0, 3).map(p => (
+                              <Badge key={p} variant="secondary" className="text-[9px] font-normal">{p}</Badge>
+                            ))}
+                            {conv.participants!.length > 3 && (
+                              <Badge variant="outline" className="text-[9px] font-normal">+{conv.participants!.length - 3}</Badge>
+                            )}
+                          </div>
+                        )}
                         <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}>{conv.last_message.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}</p>
                       </div>
                       <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
@@ -444,7 +486,12 @@ export default function Messages() {
                       label={selected.patient_name}
                     />
                   ) : (
-                    <Badge variant="secondary">📌 {selected.subject || 'Direct Message'}</Badge>
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                      <Badge variant="secondary">📌 {selected.subject || 'Direct Message'}</Badge>
+                      {(selected.participants || []).map(p => (
+                        <Badge key={p} variant="outline" className="text-[10px] font-normal">{p}</Badge>
+                      ))}
+                    </div>
                   )}
                   <button className="text-xs text-muted-foreground md:hidden" onClick={() => setSelected(null)}>← Back</button>
                 </div>
