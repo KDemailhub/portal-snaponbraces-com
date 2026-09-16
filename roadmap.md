@@ -196,3 +196,13 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - [x] Layer 6 role walks complete: accounts (23 pages), sales (15), receptionist (16), dispatch (7), production (9), designer (6), customer_agent (14) — desktop 1280 and phone 390, every opened/denied page matching the saved grid cell for cell, no crashes, no blank pages, no runtime errors. Dispatch has no Home page grant (inherited from the old fixed lists) — flagged for a product decision, not changed. Parity identical: permission d862b93b41f625a79ec1bb8c39dbcd06 299/1080, project b918024d02ed1236b67c033dfe83800c 46/252.
 
 - [x] Layer 6 sign-off (16/09/2026): Home page switched on for the dispatch, designer and production job roles so every role lands somewhere (previously inherited from the old fixed lists). Proof: signed in as the test-only login with the dispatch role, Home rendered with its counters and Dispatch opened as before, no console errors; role cleared afterwards. Parity identical before and after (permission d862b93b41f625a79ec1bb8c39dbcd06 299/1080, project b918024d02ed1236b67c033dfe83800c 46/252). Typecheck clean, tests 83/83.
+
+## Make the access layer visible (approved 2026-09-16)
+- [ ] 1. `access_edges()` — one read-only source for (project, person, route), proved equal to `can_access_patient` by self-test.
+- [ ] 2. Coverage map on records + link-integrity register on the health page.
+- [ ] 3. "Who can see this?" panel on the project page.
+- [ ] 4. Route breakdown ("35 — 20 via clinic record, 15 via Circle") on the person page.
+- [ ] 5. Previews in the assignment, Circle-member and org-role dialogs.
+- [ ] 6. Creation-time warning when a project would be reachable by nobody (write path, own turn).
+- [ ] 7. Manual: creating people, roles, permissions, organisations, records, Circles, non-logged-in users (share links), end to end.
+- [ ] Queued from the earlier approved plan: full export, selective cleanup (3 empty duplicate circles), preset role bundles, fix the 6 admin-only projects.

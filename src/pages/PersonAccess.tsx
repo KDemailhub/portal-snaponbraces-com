@@ -47,6 +47,7 @@ export default function PersonAccess() {
   const [customRoleKey, setCustomRoleKey] = useState<string | null>(null);
   const [customRoleLabel, setCustomRoleLabel] = useState<string | null>(null);
   const [customRoleOpen, setCustomRoleOpen] = useState(false);
+  const [routeBreakdown, setRouteBreakdown] = useState<string[] | null>(null);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -79,6 +80,34 @@ export default function PersonAccess() {
   }, [userId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // How they reach those projects, not just how many. Same source as the guard
+  // (public.access_edges); a failure here leaves the line off rather than
+  // printing a wrong breakdown.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void supabase.rpc('access_edges' as never, { _user: userId } as never).then(({ data, error: err }) => {
+      if (cancelled || err) return;
+      const edges = (data ?? []) as unknown as { patient_id: string; route: string }[];
+      const byRoute = new Map<string, Set<string>>();
+      for (const e of edges) {
+        const label = e.route === 'owner'
+          ? 'named on the project'
+          : e.route === 'circle'
+            ? 'via Circle'
+            : `via ${e.route.replace('record:', '')} record`;
+        if (!byRoute.has(label)) byRoute.set(label, new Set());
+        byRoute.get(label)!.add(e.patient_id);
+      }
+      setRouteBreakdown(
+        Array.from(byRoute.entries())
+          .map(([label, ids]) => `${ids.size} ${label}`)
+          .sort(),
+      );
+    });
+    return () => { cancelled = true; };
+  }, [userId]);
 
   // Device count is a separate, non-blocking read: it is useful context, never a
   // reason to fail the page. Same live-device rule as the notice.
@@ -119,6 +148,9 @@ export default function PersonAccess() {
           <div>
             <div className="text-4xl font-semibold tabular-nums">{visible ?? '—'}</div>
             <div className="text-sm text-muted-foreground">projects visible</div>
+            {routeBreakdown && routeBreakdown.length > 0 && (
+              <div className="mt-1 text-xs text-muted-foreground">{routeBreakdown.join(' · ')}</div>
+            )}
             {/* Several devices at once is allowed, so it is shown rather than blocked. */}
             {deviceCount !== null && (
               <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">

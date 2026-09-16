@@ -7,6 +7,7 @@ import { format } from "date-fns";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { supabase } from "@/integrations/supabase/client";
 import { healthCheck } from "@/lib/health-check.functions";
+import AccessCoveragePanel from "@/components/access/AccessCoveragePanel";
 
 type WiringReport = {
   unmappedEvents: string[];
@@ -119,6 +120,8 @@ export default function AdminHealth() {
           <CardContent className="pt-6 text-destructive">{error}</CardContent>
         </Card>
       )}
+
+      <AccessCoveragePanel />
 
       {data && (
         <>
