@@ -4,7 +4,7 @@ import GlobalKanban from "@/pages/GlobalKanban";
 
 export const Route = createFileRoute("/_shell/kanban/board")({
   component: () => (
-    <ProtectedRoute allowedRoles={['admin', 'coordinator', 'customer_agent', 'sales']} moduleAccess={{ customer_agent: 'read', sales: 'read' }} >
+    <ProtectedRoute allowedRoles={['admin', 'coordinator', 'customer_agent', 'sales']} moduleAccess={{ coordinator: 'full', customer_agent: 'read', sales: 'read' }} >
       <GlobalKanban />
     </ProtectedRoute>
   ),

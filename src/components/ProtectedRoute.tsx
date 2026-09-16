@@ -133,11 +133,15 @@ export default function ProtectedRoute({
     );
   }
 
-  // Determine the access level for the current role
+  // Determine the access level for the current role.
+  // A role that already passed the page gate above but has no level listed here
+  // is a wiring gap, not a refusal: fall back to view-only instead of locking
+  // the page (that gap is what refused coordinators on Files and the board).
   let access: ModuleAccess = 'full';
   if (moduleAccess && role && !isAdmin) {
-    access = moduleAccess[role] || 'none';
-    if (access === 'none') return <NoAccessScreen area="this section" />;
+    const listed = moduleAccess[role];
+    if (listed === 'none') return <NoAccessScreen area="this section" />;
+    access = listed || 'read';
   }
 
   return (
