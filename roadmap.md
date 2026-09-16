@@ -198,11 +198,11 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - [x] Layer 6 sign-off (16/09/2026): Home page switched on for the dispatch, designer and production job roles so every role lands somewhere (previously inherited from the old fixed lists). Proof: signed in as the test-only login with the dispatch role, Home rendered with its counters and Dispatch opened as before, no console errors; role cleared afterwards. Parity identical before and after (permission d862b93b41f625a79ec1bb8c39dbcd06 299/1080, project b918024d02ed1236b67c033dfe83800c 46/252). Typecheck clean, tests 83/83.
 
 ## Make the access layer visible (approved 2026-09-16)
-- [ ] 1. `access_edges()` — one read-only source for (project, person, route), proved equal to `can_access_patient` by self-test.
-- [ ] 2. Coverage map on records + link-integrity register on the health page.
-- [ ] 3. "Who can see this?" panel on the project page.
-- [ ] 4. Route breakdown ("35 — 20 via clinic record, 15 via Circle") on the person page.
-- [ ] 5. Previews in the assignment, Circle-member and org-role dialogs.
+- [x] 1. `access_edges()` — one read-only source for (project, person, route), proved equal to `can_access_patient` by self-test.
+- [x] 2. Coverage map on records + link-integrity register on the health page.
+- [x] 3. "Who can see this?" panel on the project page.
+- [x] 4. Route breakdown ("35 — 20 via clinic record, 15 via Circle") on the person page.
+- [~] 5. Previews: Circle-member add now previews (circle_member_grant_preview); assignment editor already previewed; org-role change still to do.
 - [ ] 6. Creation-time warning when a project would be reachable by nobody (write path, own turn).
-- [ ] 7. Manual: creating people, roles, permissions, organisations, records, Circles, non-logged-in users (share links), end to end.
+- [x] 7. Manual: creating people, roles, permissions, organisations, records, Circles, non-logged-in users (share links), end to end.
 - [ ] Queued from the earlier approved plan: full export, selective cleanup (3 empty duplicate circles), preset role bundles, fix the 6 admin-only projects.
