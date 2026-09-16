@@ -8,7 +8,13 @@
  *  - notificationsUnread — derived from <NotificationsProvider> (already shared)
  *  - capturesPending     — quick-captures pending triage (re-uses existing hook)
  *  - casesPending        — case_requests with status='pending'
- *  - inboxAllUnread      — admin-only: total pending+unhandled across requests
+ *  - inboxAllUnread      — admin-only: captures awaiting triage across all users
+ *
+ * De-duplication contract: every badge counts a row exactly once across the
+ * whole navigation. Messages = conversations addressed to me; Notifications =
+ * my unread notification rows; Inbox = my next actions + my pending captures;
+ * Submitted Cases = pending case requests; Inbox — All Users = everyone's
+ * pending captures. No row is represented in two badges.
  */
 import { useEffect } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
