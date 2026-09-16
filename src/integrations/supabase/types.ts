@@ -8166,6 +8166,13 @@ export type Database = {
           row_id: string
         }[]
       }
+      circle_member_grant_preview: {
+        Args: { _circle: string; _member_id: string; _member_type: string }
+        Returns: {
+          people: number
+          projects: number
+        }[]
+      }
       circle_test_cleanup: { Args: { _circle: string }; Returns: undefined }
       circle_test_manager_link: {
         Args: { _create: boolean; _org: string; _user: string }
