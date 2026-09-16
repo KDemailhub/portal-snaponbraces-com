@@ -98,13 +98,30 @@ export default function ConsentGenerateDialog({
           if (r?.printed_by) setPrinterLabel(byId[r.printed_by] || '');
         }
       } else {
-        setHtml(applyPlaceholders(template.body_html, ctx.values));
+        setHtml(applyPlaceholders(template.body_html, {
+          ...ctx.values,
+          ...buildFillValues(template.fields, {}),
+        }));
       }
       setMode('edit');
       setResolving(false);
     })();
     return () => { alive = false; };
   }, [open, template, patientId, treatmentOptionId, user?.email, consentId]);
+
+  // Reopening a saved consent keeps its stored wording; treat it as hand-edited.
+  useEffect(() => { setHandEdited(Boolean(consentId)); }, [consentId, open]);
+
+  // Answers typed into the structured fields flow into the matching {{fill.*}}
+  // blanks in the wording, until someone edits the wording by hand.
+  useEffect(() => {
+    if (!open || !template || handEdited || resolving) return;
+    setHtml(applyPlaceholders(template.body_html, {
+      ...values,
+      ...buildFillValues(template.fields, fieldsResponse),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fieldsResponse, values, handEdited, open, resolving]);
 
   const safeHtml = useMemo(() => sanitizeHtml(html), [html]);
   const templateSections = useMemo(() => normalizeFields(template?.fields ?? []), [template?.fields]);
