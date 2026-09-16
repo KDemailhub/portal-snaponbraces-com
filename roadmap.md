@@ -6,7 +6,8 @@
 - [ ] Pre-fill missing catalogue sheets (expense items + BOM + lexicon still open; tags/consents done): expense items, tags, consent templates, procedure BOM, lexicon (283 terms)
 
 ## 2. Workbook round-trip (one file in / out)
-- [ ] Extend catalog registry with Organisations, Records, People, Role_Bundles, Permissions_Grid, Circles, Assignments, Projects, Lexicon sheets
+- [x] Bulk workbook extended with Organisations, Records, Circles, Lexicon sheets (round-trip verified; removals archive, never delete)
+- [ ] People/logins, Role bundles, Permissions grid, Assignments, Projects sheets — deliberately kept out of the generic workbook; need invite + access-safe flows
 - [ ] Dry-run preview (create / update / delete / blocked) before Apply
 - [ ] Download-with-live-data for bulk edits
 
