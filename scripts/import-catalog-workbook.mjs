@@ -11,6 +11,7 @@
  *   node scripts/import-catalog-workbook.mjs <file.xlsx> [--dry]
  */
 import * as XLSX from 'xlsx';
+import { readFileSync } from 'node:fs';
 
 const file = process.argv[2];
 const DRY = process.argv.includes('--dry');
@@ -77,7 +78,7 @@ async function rest(path, init = {}) {
   return t ? JSON.parse(t) : null;
 }
 
-const wb = XLSX.readFile(file);
+const wb = XLSX.read(readFileSync(file));
 const report = [];
 
 for (const kind of KINDS) {
