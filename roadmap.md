@@ -22,8 +22,8 @@
 - [x] Same treatment for other consent types
 
 ## 5. Counts and surfaces
-- [ ] De-duplicate Messages / Notifications / Inbox — each item counted once
-- [ ] Recipient badge (entity or email) in thread list and sent thread
+- [x] De-duplicate Messages / Notifications / Inbox — each item counted once
+- [x] Recipient badge (entity or email) in thread list and sent thread
 - [ ] Direct-message email delivery verified
 
 ## 6. Sweeps
