@@ -12,9 +12,9 @@
 
 ## 3. Inventory
 - [ ] Consumption recipes (Procedure_BOM) proposed for review
-- [ ] Stock take: expected vs counted, variance, single reason-stamped correction entry
-- [ ] Variance report (recipe vs manual vs count corrections)
-- [ ] Live search on Use / Restock item pickers
+- [x] Stock take: expected vs counted, variance, single reason-stamped correction entry
+- [x] Variance report (recipe vs manual vs count corrections)
+- [x] Live search on Use / Restock item pickers
 
 ## 4. Consents
 - [x] Import uploaded orthodontic consent as a template with placeholders

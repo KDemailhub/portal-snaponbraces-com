@@ -28,6 +28,8 @@ import { readErrorMessage } from '@/lib/read-error';
 import PageHeader from '@/components/layout/PageHeader';
 import PageQuickFab from '@/components/PageQuickFab';
 import InventoryImportDialog from '@/components/inventory/InventoryImportDialog';
+import StockTakePanel from '@/components/inventory/StockTakePanel';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
 
@@ -58,6 +60,8 @@ interface InventoryTransaction {
 }
 
 const CATEGORIES = ['material', 'consumable', 'tool', 'packaging', 'other'];
+/** Movement types that reduce stock. Count corrections can go either way. */
+const NEGATIVE_TX = new Set(['use', 'consume', 'count_loss', 'waste']);
 
 export default function Inventory() {
   const { user } = useAuth();
@@ -133,6 +137,16 @@ export default function Inventory() {
   }, [items, search, sortBy, filterCat]);
 
   const stockValue = useMemo(() => items.reduce((s, i) => s + (i.current_stock * i.cost_per_unit), 0), [items]);
+
+  // Variance view: recipe/manual consumption vs restock vs count corrections.
+  const movementTotals = useMemo(() => {
+    const t = { use: 0, restock: 0, count_gain: 0, count_loss: 0 } as Record<string, number>;
+    for (const tx of transactions) {
+      const key = tx.transaction_type === 'consume' ? 'use' : tx.transaction_type;
+      if (key in t) t[key] += Number(tx.qty || 0);
+    }
+    return t as { use: number; restock: number; count_gain: number; count_loss: number };
+  }, [transactions]);
 
   const openAdd = () => {
     setEditItem(null);
@@ -286,6 +300,7 @@ export default function Inventory() {
         <TabsList>
           <TabsTrigger value="catalog">Catalog ({items.length})</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
+          <TabsTrigger value="stocktake">Stock takes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="catalog">
@@ -402,13 +417,13 @@ export default function Inventory() {
               <div className="divide-y">
                 {transactions.map(tx => (
                   <div key={tx.id} className="flex items-center gap-3 p-4">
-                    {tx.transaction_type === 'use' ? <ArrowDownCircle className="h-4 w-4 text-destructive" /> : tx.transaction_type === 'restock' ? <ArrowUpCircle className="h-4 w-4 text-success" /> : <RefreshCw className="h-4 w-4 text-muted-foreground" />}
+                    {NEGATIVE_TX.has(tx.transaction_type) ? <ArrowDownCircle className="h-4 w-4 text-destructive" /> : tx.transaction_type === 'restock' ? <ArrowUpCircle className="h-4 w-4 text-success" /> : tx.transaction_type === 'count_gain' ? <RefreshCw className="h-4 w-4 text-success" /> : <RefreshCw className="h-4 w-4 text-muted-foreground" />}
                     <div className="flex-1">
                       <p className="text-sm font-medium">{tx.item_name}</p>
                       <p className="text-xs text-muted-foreground">{tx.notes || tx.transaction_type}</p>
                     </div>
-                    <span className={`text-sm font-mono font-medium ${tx.transaction_type === 'use' ? 'text-destructive' : 'text-success'}`}>
-                      {tx.transaction_type === 'use' ? '-' : '+'}{tx.qty}
+                    <span className={`text-sm font-mono font-medium ${NEGATIVE_TX.has(tx.transaction_type) ? 'text-destructive' : 'text-success'}`}>
+                      {NEGATIVE_TX.has(tx.transaction_type) ? '-' : '+'}{tx.qty}
                     </span>
                     <span className="text-xs text-muted-foreground">{format(new Date(tx.created_at), 'dd/MM HH:mm')}</span>
                   </div>
@@ -417,6 +432,25 @@ export default function Inventory() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="stocktake" className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: 'Used (jobs & chair-side)', value: movementTotals.use, tone: 'text-destructive' },
+              { label: 'Restocked', value: movementTotals.restock, tone: 'text-success' },
+              { label: 'Count corrections up', value: movementTotals.count_gain, tone: 'text-success' },
+              { label: 'Count corrections down', value: movementTotals.count_loss, tone: 'text-destructive' },
+            ].map(m => (
+              <Card key={m.label}>
+                <CardContent className="p-3">
+                  <p className={`text-xl font-bold ${m.tone}`}>{m.value}</p>
+                  <p className="text-[11px] text-muted-foreground">{m.label}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <StockTakePanel items={items as any} canManage={canTransact} onApplied={fetchData} />
         </TabsContent>
       </Tabs>
 
@@ -458,10 +492,13 @@ export default function Inventory() {
           <div className="space-y-3">
             <div>
               <Label>Item</Label>
-              <Select value={txForm.item_id} onValueChange={v => setTxForm(p => ({ ...p, item_id: v }))}>
-                <SelectTrigger><SelectValue placeholder="Select item" /></SelectTrigger>
-                <SelectContent>{items.map(i => <SelectItem key={i.id} value={i.id}>{i.name} ({i.current_stock} {i.unit})</SelectItem>)}</SelectContent>
-              </Select>
+              <SearchableSelect
+                value={txForm.item_id}
+                onValueChange={v => setTxForm(p => ({ ...p, item_id: v }))}
+                options={items.map(i => ({ value: i.id, label: i.name, hint: `${i.current_stock} ${i.unit}`, group: i.category, keywords: i.supplier || undefined }))}
+                placeholder="Select item"
+                searchPlaceholder="Search items…"
+              />
             </div>
             <div><Label>Quantity</Label><Input type="number" min={1} value={txForm.qty} onChange={e => setTxForm(p => ({ ...p, qty: parseFloat(e.target.value) || 0 }))} /></div>
             <div><Label>Notes</Label><Input value={txForm.notes} onChange={e => setTxForm(p => ({ ...p, notes: e.target.value }))} placeholder="Optional notes" /></div>
