@@ -190,3 +190,6 @@ Estimates + Expenses — looks intentional, confirm before any change.
 - [x] Apeksha delivery diagnosis: the two direct-message attempts on 15/09 reached `new-message` sending but were refused with `no_matching_sender` before the sender domain was configured. Apeksha is not suppressed; three earlier app emails were accepted. `info.inkd.snaponbraces.com` is now verified and enabled.
 - [x] Post-configuration proof: sent one clearly labelled direct message to Apeksha at 14:39 UTC; the app logged `new-message` as sent and the delivery service accepted it from `info.inkd.snaponbraces.com`. Browser showed “Message sent”; no console/runtime/build errors.
 - [ ] Resume Access Layer 2 in the next turn; keep it separate from this repair.
+
+- [x] Layer 6 defect A: Files page now lists only files the viewer can actually open (project-linked files scoped by the same predicate that signs them; project-less files only for their uploader; case-request attachments scoped to reachable projects or own submissions). Verified as doctor (0 broken previews, no console errors) and admin (585 files unchanged). Parity identical: permission d862b93b41f625a79ec1bb8c39dbcd06 299/1080, project b918024d02ed1236b67c033dfe83800c 46/252.
+- [ ] Layer 6 remaining role walks: accounts, sales, receptionist, dispatch, production, designer, customer_agent.
