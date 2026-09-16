@@ -45,8 +45,8 @@ export default function WhoCanSeeThis({ patientId }: { patientId: string }) {
     let admins = new Set<string>();
     if (ids.length > 0) {
       const [{ data: profiles }, { data: roles }] = await Promise.all([
-        supabase.from('profiles').select('user_id, display_name, email').in('user_id', ids),
-        supabase.from('user_roles').select('user_id, role').in('user_id', ids),
+        supabase.from('profiles').select('user_id, display_name, email').in('user_id', ids).limit(500),
+        supabase.from('user_roles').select('user_id, role').in('user_id', ids).limit(500),
       ]);
       names = Object.fromEntries((profiles ?? []).map((p: any) => [p.user_id, p.display_name || p.email || 'Unnamed person']));
       admins = new Set((roles ?? []).filter((r: any) => r.role === 'admin').map((r: any) => r.user_id));
