@@ -57,13 +57,26 @@ Six real projects are reachable by nobody except the platform administrator:
 
 Cause: those clinics exist as records with a Circle, but no working login is attached to the clinic, so nobody inherits the projects. Fix: attach the responsible clinic/doctor record to a real login (or add that login to the clinic's Circle) — one change at a time, with a before/after access snapshot, and no widening of anyone else's reach. I will list the candidate login per clinic and ask you to confirm each pairing, since it decides who sees patient data.
 
-## E. Making "who sees what" understandable
+## E. Making people, roles, circles and organisations simple
 
-Three additions, no new access rules:
+Today the same outcome is reachable from nine screens (two add-person paths, a change-role dialog, an org-role dialog, an assignment editor, a per-person exceptions grid, a role grid, a read-only matrix, a Circles tab). Nothing is broken — it is just spread out, so no single screen answers "what does this person actually have, and why?".
 
-1. **Access review page** — one table: every person, their role bundle, how many projects they can reach, and why (owner / assigned / Circle). Click a person to see the exact list.
-2. **"Who can see this?" on every project** — a small panel on the project page naming each person who can reach it and the reason, plus "nobody but the administrator" as a red warning when true.
-3. **Health check card** — standing counts: projects reachable by only the administrator, people with no reachable project, records with no attached login. These are the three ways a record goes quietly invisible.
+Proposal — one console, four plain questions. No new access rules, no new authority; every existing dialog stays as the editor behind the scenes.
+
+1. **People list becomes the front door.** One table: person, organisation, bundle, projects they can reach, status. Filters for "can see nothing", "no bundle", "no record attached". Add Person is one button, one flow.
+2. **One person page, four questions** — replacing the dialog hunt:
+   - Who are they? (name, login, organisation, org role)
+   - What can they do? (bundle + the switches it turned on, editable inline)
+   - What can they see? (projects count, and the reason: owner / assignment / Circle)
+   - Where do they belong? (records and Circles, with add/remove)
+   Each block has one Edit that opens the existing guarded dialog, and a one-line explanation of what that choice changes.
+3. **Plain-language everywhere a choice is made.** "Bundle decides what they can do. Record and Circle decide what they can see." shown at the point of choosing, with a live preview of the result before saving.
+4. **A single access review page** (admin): every person against the things that matter — bundle, pages they can open, share links, downloads, projects visible — one screen, exportable, with a search box. This replaces reading the big grid to answer everyday questions; the grid stays for fine-tuning.
+5. **"Who can see this?" on every project** — names each person who can reach it and why, and warns in red when the answer is "only the administrator".
+6. **Health card** — standing counts of the three silent failures: projects only the administrator can reach, people who can see nothing, records with no login attached. Each row links to the fix.
+
+What this does not do: it does not remove the advanced grid, the Circles tab or the org pages — they stay reachable from an Advanced row, within two clicks, so nothing you rely on disappears. Risk is low because none of it changes who may do what; if a number looks wrong on these pages it is showing you an existing setup problem, not creating one.
+
 
 ## Technical notes
 
