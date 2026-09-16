@@ -132,10 +132,10 @@ export default function CatalogueTabList({ kind }: Props) {
               {def.sheet} <Badge variant="secondary" className="text-[10px]">{filtered.length} row{filtered.length === 1 ? '' : 's'}</Badge>
             </CardTitle>
             <p className="text-[11px] text-muted-foreground max-w-2xl">{nav.blurb}</p>
-            <p className="text-[10px] text-muted-foreground flex flex-wrap items-center gap-1">
+            <div className="text-[10px] text-muted-foreground flex flex-wrap items-center gap-1">
               <Link2 className="h-3 w-3" /> <span className="font-medium">Used by:</span>
               {nav.usedBy.map((u) => <Badge key={u} variant="outline" className="text-[9px] font-normal">{u}</Badge>)}
-            </p>
+            </div>
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditSheet({ open: true, editId: null })}>
