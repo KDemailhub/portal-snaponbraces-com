@@ -334,10 +334,33 @@ export default function GlobalAssets() {
     }
 
     // 3. Case requests (already fetched above in parallel)
+    // Only list attachments whose project the viewer can actually reach — the
+    // same predicate that signs the file. Otherwise the gallery shows files
+    // that fail to open ("Unknown (Project)" with a refused preview).
     if (caseReqs) {
+      let reachableCaseReqIds = new Set<string>(caseReqs.map(cr => cr.id));
+      if (!isAdmin) {
+        const crPatientIds = [...new Set(caseReqs.map(cr => (cr as any).patient_id).filter((p): p is string => !!p))];
+        const { data: crPatients } = crPatientIds.length > 0
+          ? await supabase.from('patients').select('id, patient_name, clinic_name, doctor_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id').in('id', crPatientIds)
+          : { data: [] as any[] };
+        const reachablePatientIds = new Set((crPatients || []).filter(p => canAccessPatient(p)).map(p => p.id));
+        reachableCaseReqIds = new Set(
+          caseReqs
+            .filter(cr => {
+              const pid = (cr as any).patient_id as string | null;
+              if (pid) return reachablePatientIds.has(pid);
+              // Not yet converted to a project: only the submitter keeps sight of it.
+              return !!user?.id && (cr as any).user_id === user.id;
+            })
+            .map(cr => cr.id),
+        );
+      }
       caseReqs.forEach(cr => {
+        if (!reachableCaseReqIds.has(cr.id)) return;
         const attachments = cr.attachments as any[];
         if (!Array.isArray(attachments)) return;
+
         attachments.forEach((att, idx) => {
           if (!att.url) return;
           allAssets.push({
