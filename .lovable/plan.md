@@ -1,70 +1,48 @@
-# Make the access layer visible — findings, corrections, and four proposals
+# Move the app to secure.snaponbraces.com, brand it "Snapon Braces", clean up the leftover keys
 
-Investigation only. Nothing is built in this turn. Read live from the database and the code today.
+## Answers first
 
-## 1. Corrections to your framing (checked, not assumed)
+**Resend** — nothing in the app uses it. It is only a leftover saved key. I will delete it; no replacement needed. Email goes out through Lovable's own email service, which is already what the app uses.
 
-**The number is not 26 of 31.** Live count: 28 projects, one of which is the archived John Does billing shell and one the locked test project, so 27 working projects. Of those, **6 real projects are reachable by nobody but the platform administrator**: Anisa Omary (Empire Dental Clinic); Safa Juma, Evergrace Muvara and Priscilla Zengeni ×2 (The Esthetic Zone); Fatima Rashid (Elite Dental Clinic). The other 21 each reach at least one working person — Pan Dental's 14 reach aligners@pandentalsurgery.com, Apeksha's 5 reach her, Sample reaches the coordinator. So the access layer is not unpopulated; it is populated for two organisations and empty for three clinic records that have no login attached.
+**The cron task key** — it is not something you fetch from anywhere. It is a private password the app invents for itself, so that only the app's own scheduled jobs (overdue-invoice checks, reminder sweeps, the event dispatcher) can trigger those two background addresses. Nobody types it and it is never shown. I will have the system generate a fresh random one — no action from you.
 
-**Your architectural reading is right, with one addition.** Access is derived: a project points at a clinic/doctor/lab record, a person is attached to that record (assignment) or is in that record's Circle, and the overlap is computed by one function, `can_access_patient`. A new case therefore arrives correctly shared with nobody maintaining a list — and a record with no attached login looks perfectly healthy while granting nothing. The addition: the missing link is almost always at the **record → login** step, not the project → record step. All 6 invisible projects have a valid clinic record and a valid Circle; what is missing is a login inside it. That is a single, checkable condition, which is good news for making it visible.
+**Direct messages to outside addresses** — already works exactly as you describe, verified in the code: an administrator may type any email address, it is checked against existing people and records first, and if it is new it is saved as a lightweight Contact so it is reusable, appears in reports, and later links to a login or a fuller record without losing message history. Non-admins can still only pick from existing people.
 
-**Bundle question 1 — "Treating Doctor grants no clinical write" is wrong.** Live grants for `doctor`: clinical view, create, edit, approve, assets view/create/download, invoicing view/create, sharing manage. So a Treating Doctor bundle does include clinical writing, and the bundle description should say exactly that.
+**Your superadmin sign-in** — `inkd@kdx.8shield.net` is already the root admin account the app re-asserts on boot. You will get a secure form to set its password. Two-step verification is set up from inside the app once you are signed in.
 
-**Bundle question 2 — Read-only Observer.** The global `user` role holds no clinical permission at all (assets view/download, communications, storefront, tools view). `viewer` holds only assets view and production view. So neither carries clinical.view; a Read-only Observer built on `viewer` is genuinely read-only, but too thin to be useful — it cannot open Projects or Plans until those page switches are added to it. That is a deliberate choice to make when we build the bundle, and it should be stated on screen.
+## What changes
 
-## 2. The four ideas, answered
+### 1. Website address
+Everywhere the app currently hardcodes `inkd.snaponbraces.com` becomes `secure.snaponbraces.com`:
+- share links (companion, journey, phase, plan, report, booking, shop price lists, reply links)
+- page previews when a link is pasted into WhatsApp/social
+- the printed admin handbook and the setup documents
 
-### a. Coverage map — fits, and is the highest value
-Nothing does this today. `ZeroAccessPeoplePanel` answers the mirror question (people with no projects); no surface answers "this record holds 5 projects and 0 people can reach them".
+### 2. Email brand and sender
+- Brand name in every email subject, heading and footer becomes **Snapon Braces**
+- Sender becomes `info@secure.snaponbraces.com`, reply-to `info@secure.snaponbraces.com`
+- Links inside emails point at `secure.snaponbraces.com`
+- This covers all sign-in emails (confirm, invite, magic link, reset, email change, verification code) and all app emails (invoices, payments, plans, appointments, consents, messages, dispatch, stock, signups, roles)
+- Every value stays overridable later without code edits, so when you move to the other workspace and set up the real sending domain, nothing here needs re-editing
 
-Cost, honestly: `user_visible_project_count` does **not** invert cheaply. It loops `can_access_patient` per project, so a coverage map written naively is projects × people — 243 evaluations today, ~18,000 at 300 projects and 60 people. That is the wrong shape. The right shape is one set-based, read-only function that produces the same edges directly from the three sources (owner columns, live assignments, Circle membership) as `(project, person, route)` rows — cost proportional to rows, not pairs, and indexable.
+### 3. Keys
+- Delete the unused Resend key
+- Generate a fresh background-jobs key automatically
+- Open a secure form for the root admin password and the imaging admin password
 
-Keeping one definition: the display function must be proved equal to the authority, not merely similar. So it ships with a self-test that compares its edge set against `can_access_patient` for every pair at current scale and fails loudly on any difference. If they ever diverge, the page refuses to show a number rather than showing a wrong one.
+### 4. Verification before I call it done
+- Render the sign-in email previews and a sample app email, confirming brand and sender read correctly
+- Open a share link and confirm the address it produces
+- Confirm the two background addresses still refuse callers without the new key
+- Build clean, no page errors
 
-### b. "Who can see this?" on a project — same computation, reversed
-It is the same edge set filtered by project, so it costs one small query per project page and needs no second definition. It should print the route beside each name ("Apeksha — via doctor record", "you — platform administrator") and say plainly when the answer is only the administrator. Note one honesty point: administrators bypass `can_access_patient` entirely (their count short-circuits to "all projects"), so admins must be listed as a separate line, not as an edge.
+## Notes on the later workspace move
+The real sending domain is set up in the workspace that owns the domain. Until then emails are prepared with the correct brand and sender but delivery stays refused rather than sending from the wrong name — no silent wrong-brand mail. Setting up the domain there is a single guided step with no code change.
 
-### c. Show the route, not just the number — needs the new function, then it is free
-Today `PersonAccess` shows a single number from `user_visible_project_count`; the route is not distinguished anywhere, because `can_access_patient` returns one boolean over three OR branches. Once the edge function exists, "35 — 20 via clinic record, 15 via Circle, 3 as owner" is a group-by on the same rows. No new access logic.
-
-### d. Preview before saving — partly exists
-`assignment_grant_preview` already exists and the add-person flow uses it. Deletion previews exist for entities, circles and organisations. **No preview exists** for adding or removing a Circle member, for editing an existing assignment, for changing a Circle's source record, or for attaching a login to a record. Those are exactly the actions that move patient visibility. Each can be previewed with the same edge function: "this adds 4 projects for 2 people" before the save, computed read-only.
-
-## 3. What I would add that you did not ask for
-
-**A link-integrity register, in the same shape as the unbilled register.** The coverage map shows the state; this shows the *fault*: records with projects but no attached login, records with an attached login whose account is disabled, projects whose clinic/doctor/lab field is a name string with no record link, and Circles with zero members. Those four rows are every way a project goes quietly invisible. It belongs on the existing health/data-quality surface, each row linking to the one screen that fixes it.
-
-**Catch it at creation, not at audit.** When a project is saved against a record that nobody can reach, the save should say so on the spot ("nobody but an administrator will see this case — attach a person to The Esthetic Zone"). That is a warning, not a refusal, and it is what stops the next six from accumulating. This is the one item that touches a write path, so it is its own turn.
-
-## 4. Where each thing lives — no new tabs
-
-| Idea | Existing surface |
-|---|---|
-| Coverage map | Records catalogue (Settings) as a column set + a register card on the health page |
-| Who can see this? | Project page, in the existing right-hand rail |
-| Route breakdown | Person page, replacing the bare number |
-| Previews | Inside the existing assignment, Circle-member and org-role dialogs |
-| Link-integrity register | Existing data-quality/health page |
-| Creation-time warning | Project create/edit form (separate turn) |
-
-## 5. Recommendation and order
-
-Making the derived model visible is the right fix — the alternative (maintaining explicit lists) would throw away the property that new cases share themselves correctly. Suggested order, one turn each:
-
-1. The edge function + equality self-test (no UI). Read-only.
-2. Coverage map columns + link-integrity register.
-3. "Who can see this?" on the project page.
-4. Route breakdown on the person page.
-5. Previews in the three access-changing dialogs.
-6. Creation-time warning (touches a write path; own turn, parity proof).
-
-Everything above is read-only except item 6. If any step turns out to need an access rule changed, I stop and report instead of changing it.
-
-## Technical notes
-
-- New function `public.access_edges(_patient uuid default null, _user uuid default null)` returning `(patient_id, user_id, route text)` — three UNION ALL branches mirroring `can_access_patient` exactly (owner columns; live `user_assignments` with the deleted-record and expiry filters; `circle_members` via user or entity membership with the same is_deleted filters). SECURITY DEFINER, locked search_path, admin/org-lead read gate identical to `user_visible_project_count`.
-- Equality proof: a `access_edges_selftest()` comparing `bool_or(edge)` per pair against `can_access_patient` across all pairs; the register card refuses to render a number if the self-test fails.
-- Index check before shipping: `user_assignments(user_id, assignment_type, assignment_entity_id)`, `circle_members(circle_id, member_type, member_id)`, `patients(clinic_id/doctor_id/lab_id/company_id)`.
-- Admin visibility stays a separate line in every surface, since admins short-circuit the predicate.
-- Guards: `lint:soft-delete` (80 vs 78) and uncapped queries (249 vs 240) are currently above baseline from recent work; those files get fixed rather than the baselines raised.
-- Sections A–D of the approved plan (export, cleanup, bundles, fixing the 6 invisible projects) stay queued and run in your stated order after you pick the scope here.
+## Technical detail
+- `src/lib/share-utils.ts`: default `SHARE_BASE_URL` → `https://secure.snaponbraces.com` (still `VITE_PUBLIC_SHARE_BASE_URL`-overridable).
+- `src/lib/email-templates/brand.ts`: `SITE_NAME=Snapon Braces`, `SENDER_DOMAIN`/`FROM_DOMAIN=secure.snaponbraces.com`, `SITE_URL=https://secure.snaponbraces.com`, from/reply `info@`. All env-overridable.
+- `supabase/functions/auth-email-hook/index.ts` + `_shared/transactional-email-templates/*` and `src/lib/email-templates/*`: same constants, plus hardcoded old-domain strings replaced.
+- `src/routes/__root.tsx`: `og:url` + canonical.
+- Secrets: `delete_secret RESEND_API_KEY`; `generate_secret CRON_TASK_KEY` (64 chars); `update_secret` form for `ROOT_ADMIN_PASSWORD` and `CEPH_ADMIN_PASSWORD`.
+- No database, access-rule or permission change in this plan.
