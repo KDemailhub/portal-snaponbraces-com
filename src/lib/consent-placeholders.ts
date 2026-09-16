@@ -167,7 +167,8 @@ export async function resolveConsentContext(opts: {
 
 /** Replace every {{key}} in html with the resolved value (empty string if missing). */
 export function applyPlaceholders(html: string, values: Record<string, string>): string {
-  return html.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (_m, k: string) => {
+  // Dots are allowed so manual blanks can use the fill.<token> namespace.
+  return html.replace(/\{\{\s*([a-z0-9_.]+)\s*\}\}/gi, (_m, k: string) => {
     const key = k.toLowerCase();
     return key in values ? values[key] : '';
   });
