@@ -30,7 +30,8 @@ export type CatalogKind =
   | 'fee' | 'tax' | 'discount'
   | 'request_type' | 'work_order' | 'plan_preset'
   | 'expense_item' | 'tag'
-  | 'item' | 'consent' | 'procedure_bom';
+  | 'item' | 'consent' | 'procedure_bom'
+  | 'organisation' | 'record' | 'circle' | 'lexicon';
 
 /** Normalised row that travels between sheet, validator, and writer. */
 export interface CatalogRow {
@@ -49,7 +50,8 @@ interface CatalogKindDef {
   /** Sheet column order. */
   cols: string[];
   /** Source table for read/write. */
-  table: 'presets' | 'inventory_items' | 'consent_templates';
+  table: 'presets' | 'inventory_items' | 'consent_templates'
+    | 'organisations' | 'settings_entities' | 'circles' | 'kb_lexicon';
   /** Read filter (column → value or array). */
   readFilter: Record<string, string | string[]>;
   /** Defaults merged into every write (type, category, etc.). */
@@ -274,7 +276,119 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
     toSheet: () => ({}), // unused — handled in exportCatalog
     toPayload: () => ({}), // unused — handled in applyImport
   },
+  // ── Workspace sheets ──────────────────────────────────────────────────────
+  // These are not clinical catalogues but they round-trip the same way, so one
+  // workbook can carry the whole workspace: who you work with and how they are
+  // grouped. Logins, roles and project data are deliberately NOT writable here.
+  organisation: {
+    kind: 'organisation', sheet: 'Organisations', keyCol: 'name',
+    cols: ['name','kind','slug','credit_expiry_months'],
+    table: 'organisations', readFilter: {}, writeDefaults: {},
+    summary: 'Organisations (tenants) the workspace serves. kind = clinic / lab / company.',
+    notes: 'Deleting an organisation from here is blocked while records or projects still point at it.',
+    toSheet: (o) => ({ name: o.name || '', kind: o.kind || 'clinic', slug: o.slug || '', credit_expiry_months: o.credit_expiry_months ?? 12 }),
+    toPayload: (r) => ({
+      name: txt(r.name).trim(),
+      kind: r.kind ? String(r.kind).trim() : 'clinic',
+      slug: r.slug ? String(r.slug).trim() : null,
+      credit_expiry_months: toNum(r.credit_expiry_months) ?? 12,
+    }),
+    validate: (r) => !txt(r.name).trim() ? 'name is required' : null,
+  },
+  record: {
+    kind: 'record', sheet: 'Records', keyCol: 'entity_name',
+    cols: ['entity_name','entity_type','entity_code','contact_person','email','phone','city','state','country','gst_number','notes','active'],
+    table: 'settings_entities', readFilter: {}, writeDefaults: {},
+    summary: 'Records: clinics, doctors, labs, companies and vendors — people and firms you work with, with or without a login.',
+    notes: 'entity_type must be one of clinic / doctor / lab / company / vendor. active = FALSE archives the record.',
+    toSheet: (e) => ({
+      entity_name: e.entity_name || '', entity_type: e.entity_type || '', entity_code: e.entity_code || '',
+      contact_person: e.contact_person || '', email: e.email || '', phone: e.phone || '',
+      city: e.city || '', state: e.state || '', country: e.country || '',
+      gst_number: e.gst_number || '', notes: e.notes || '', active: e.is_deleted !== true,
+    }),
+    toPayload: (r) => ({
+      entity_name: txt(r.entity_name).trim(),
+      entity_type: r.entity_type ? String(r.entity_type).trim().toLowerCase() : 'clinic',
+      entity_code: r.entity_code ? String(r.entity_code).trim() : null,
+      contact_person: r.contact_person ? String(r.contact_person).trim() : null,
+      email: r.email ? String(r.email).trim().toLowerCase() : null,
+      phone: r.phone ? String(r.phone).trim() : null,
+      city: r.city ? String(r.city).trim() : null,
+      state: r.state ? String(r.state).trim() : null,
+      country: r.country ? String(r.country).trim() : null,
+      gst_number: r.gst_number ? String(r.gst_number).trim() : null,
+      notes: r.notes ? String(r.notes) : null,
+      is_vendor: String(r.entity_type ?? '').trim().toLowerCase() === 'vendor',
+      is_deleted: !toBool(r.active),
+    }),
+    validate: (r) => {
+      if (!txt(r.entity_name).trim()) return 'entity_name is required';
+      const t = String(r.entity_type ?? '').trim().toLowerCase();
+      if (t && !['clinic','doctor','lab','company','vendor'].includes(t)) return `unknown entity_type "${r.entity_type}"`;
+      const e = String(r.email ?? '').trim();
+      if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return `invalid email "${e}"`;
+      return null;
+    },
+  },
+  circle: {
+    kind: 'circle', sheet: 'Circles', keyCol: 'name',
+    cols: ['name','kind','description','active'],
+    table: 'circles', readFilter: {}, writeDefaults: {},
+    summary: 'Circles group people and projects so a whole team sees the same work. Membership itself is managed in the app.',
+    notes: 'New Circles are created under the default organisation. System Circles are exported for reference but should not be renamed.',
+    toSheet: (c) => ({ name: c.name || '', kind: c.kind || 'custom', description: c.description || '', active: c.is_deleted !== true }),
+    toPayload: (r) => ({
+      name: txt(r.name).trim(),
+      kind: r.kind ? String(r.kind).trim() : 'custom',
+      description: r.description ? String(r.description) : null,
+      is_deleted: !toBool(r.active),
+      ...(DEFAULT_ORG_ID ? { org_id: DEFAULT_ORG_ID } : {}),
+    }),
+    validate: (r) => !txt(r.name).trim() ? 'name is required' : null,
+  },
+  lexicon: {
+    kind: 'lexicon', sheet: 'Lexicon', keyCol: 'term',
+    cols: ['term','category','spoken_variants','note','scope','active'],
+    table: 'kb_lexicon', readFilter: {}, writeDefaults: {},
+    summary: 'Dictation and search vocabulary — the words the app should recognise, with the ways people say them.',
+    notes: 'spoken_variants is a comma-separated list. scope = global or a module name.',
+    toSheet: (l) => ({
+      term: l.term || '', category: l.category || 'general',
+      spoken_variants: Array.isArray(l.spoken_variants) ? l.spoken_variants.join(', ') : '',
+      note: l.note || '', scope: l.scope || 'global', active: l.active !== false,
+    }),
+    toPayload: (r) => ({
+      term: txt(r.term).trim(),
+      category: r.category ? String(r.category).trim() : 'general',
+      spoken_variants: csvToArray(r.spoken_variants),
+      note: r.note ? String(r.note) : null,
+      scope: r.scope ? String(r.scope).trim() : 'global',
+      active: toBool(r.active),
+    }),
+    validate: (r) => !txt(r.term).trim() ? 'term is required' : null,
+  },
 };
+
+/**
+ * Circles always belong to an organisation. Bulk sheets do not ask for it —
+ * new Circles join the workspace's default organisation, which is resolved
+ * once per import/export run and cached here.
+ */
+let DEFAULT_ORG_ID: string | null = null;
+/** Forget the cached organisation, e.g. after an import creates the first one. */
+export function resetDefaultOrgCache() { DEFAULT_ORG_ID = null; }
+export async function resolveDefaultOrgId(): Promise<string | null> {
+  if (DEFAULT_ORG_ID) return DEFAULT_ORG_ID;
+  const sb: any = supabase;
+  const { data } = await sb.from('organisations').select('id, is_default, created_at')
+    .order('is_default', { ascending: false }).order('created_at', { ascending: true }).limit(1);
+  DEFAULT_ORG_ID = data?.[0]?.id ?? null;
+  return DEFAULT_ORG_ID;
+}
+
+const csvToArray = (v: any): string[] =>
+  String(v ?? '').split(/[,;|]/).map((x) => x.trim()).filter(Boolean);
 
 export const CATALOG_KINDS = Object.keys(CATALOG_REGISTRY) as CatalogKind[];
 
@@ -300,7 +414,9 @@ export interface ImportPreviewRow {
 async function readKind(def: CatalogKindDef): Promise<any[]> {
   const sb: any = supabase;
   let q: any = sb.from(def.table).select('*').limit(10000);
-  // presets has soft-delete; inventory_items has is_deleted; consent_templates has neither.
+  // Tables with a soft-delete flag are exported including archived rows for
+  // Records and Circles (their `active` column carries the state), while
+  // catalogue tables hide deleted rows entirely.
   if (def.table === 'presets' || def.table === 'inventory_items') q = q.eq('is_deleted', false);
   for (const [col, val] of Object.entries(def.readFilter)) {
     q = Array.isArray(val) ? q.in(col, val) : q.eq(col, val);
@@ -313,6 +429,7 @@ async function readKind(def: CatalogKindDef): Promise<any[]> {
 /** Build the workbook from live data and trigger a download. */
 export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise<void> {
   const X = XLSX;
+  await resolveDefaultOrgId();
   const wb = X.utils.book_new();
 
   // Read every kind in parallel.
@@ -492,6 +609,7 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
 /** Build a dry-run preview by comparing each incoming row against the DB. */
 export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPreviewRow[]> {
   const preview: ImportPreviewRow[] = [];
+  await resolveDefaultOrgId();
 
   // Procedure_BOM is special — strip it, evaluate, append at end.
   const bomRows = rows.filter((r) => r.kind === 'procedure_bom');
@@ -644,6 +762,7 @@ export async function applyImport(
   decisions: Record<string, ConflictDecision['action']>,
 ): Promise<{ inserted: number; updated: number; deleted: number; skipped: number; errors: string[] }> {
   const result = { inserted: 0, updated: 0, deleted: 0, skipped: 0, errors: [] as string[] };
+  await resolveDefaultOrgId();
 
   // Resolve current user once for audit attribution.
   let actorId = 'system';
@@ -653,7 +772,11 @@ export async function applyImport(
     if (user) { actorId = user.id; actorName = user.email || user.id; }
   } catch { /* non-fatal */ }
 
-  for (const row of preview) {
+  // Organisations first: Circles created in the same run need one to belong to.
+  const KIND_ORDER: Partial<Record<CatalogKind, number>> = { organisation: -2, record: -1 };
+  const ordered = [...preview].sort((a, b) => (KIND_ORDER[a.kind] ?? 0) - (KIND_ORDER[b.kind] ?? 0));
+
+  for (const row of ordered) {
     const decisionKey = `${row.kind}:${row.code}`;
     const decision: ConflictDecision['action'] = row.status === 'new' ? 'replace'
       : row.status === 'conflict' ? (decisions[decisionKey] || 'keep')
@@ -688,6 +811,32 @@ export async function applyImport(
       continue;
     }
 
+    // Removing a workspace row (organisation, record, Circle, lexicon term)
+    // never hard-deletes — history and links must survive, so it archives.
+    const ARCHIVE_PATCH: Partial<Record<CatalogKind, Record<string, any>>> = {
+      organisation: { archived_at: new Date().toISOString() },
+      record: { is_deleted: true },
+      circle: { is_deleted: true },
+      lexicon: { active: false },
+    };
+    if (row.status === 'delete' && row.existingId && ARCHIVE_PATCH[row.kind]) {
+      const sb: any = supabase;
+      const { error } = await sb.from(def.table).update(ARCHIVE_PATCH[row.kind]).eq('id', row.existingId);
+      if (error) { result.errors.push(`${row.kind}/${row.code}: archive failed: ${error.message}`); continue; }
+      result.deleted++;
+      void supabase.from('audit_logs').insert({
+        action: `catalog.${row.kind}.archive`,
+        target_type: `${def.table}:${row.kind}`,
+        target_id: row.existingId,
+        target_name: row.code,
+        user_id: actorId,
+        user_name: actorName,
+        details: 'source: bulk_catalog_import (archived, not deleted)',
+        severity: 'warning',
+      } as any);
+      continue;
+    }
+
     // Hard delete branch.
     if (row.status === 'delete' && row.existingId) {
       const sb: any = supabase;
@@ -710,6 +859,8 @@ export async function applyImport(
       continue;
     }
 
+    // A brand-new workspace has no organisation until this run creates one.
+    if (row.kind === 'circle' && !DEFAULT_ORG_ID) { resetDefaultOrgCache(); await resolveDefaultOrgId(); }
     const payload = def.toPayload(row.incoming.data);
     // Ensure the key column is always present in the payload.
     if (payload[def.keyCol] == null || payload[def.keyCol] === '') {
