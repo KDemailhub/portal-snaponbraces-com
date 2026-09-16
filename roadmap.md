@@ -1,9 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
 ## 1. Foundations
-- [ ] Seed permissions grid (13 roles × route/feature rows) — grid is currently empty
-- [ ] Import CLEAN catalogue (findings, procedures, services, fees, taxes, discounts, request types, work orders, plan presets, inventory, tags, consents)
-- [ ] Pre-fill missing catalogue sheets: expense items, tags, consent templates, procedure BOM, lexicon (283 terms)
+- [x] Seed permissions grid (13 roles × route/feature rows) — grid is currently empty
+- [x] Import CLEAN catalogue (findings, procedures, services, fees, taxes, discounts, request types, work orders, plan presets, inventory, tags, consents)
+- [ ] Pre-fill missing catalogue sheets (expense items + BOM + lexicon still open; tags/consents done): expense items, tags, consent templates, procedure BOM, lexicon (283 terms)
 
 ## 2. Workbook round-trip (one file in / out)
 - [ ] Extend catalog registry with Organisations, Records, People, Role_Bundles, Permissions_Grid, Circles, Assignments, Projects, Lexicon sheets
@@ -17,9 +17,9 @@
 - [ ] Live search on Use / Restock item pickers
 
 ## 4. Consents
-- [ ] Import uploaded orthodontic consent as a template with placeholders
-- [ ] Fill-in blanks: auto placeholders vs manual-entry fields
-- [ ] Same treatment for other consent types
+- [x] Import uploaded orthodontic consent as a template with placeholders
+- [x] Fill-in blanks: auto placeholders vs manual-entry fields
+- [x] Same treatment for other consent types
 
 ## 5. Counts and surfaces
 - [ ] De-duplicate Messages / Notifications / Inbox — each item counted once
