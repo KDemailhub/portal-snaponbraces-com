@@ -159,7 +159,7 @@ export default function AccessCoveragePanel() {
                   <div className="flex items-center gap-1.5 font-medium">
                     <ShieldAlert className="h-3.5 w-3.5 text-warning" />
                     {r.kind.startsWith('project') ? (
-                      <Link to={`/patients/${r.subject_id}`} className="truncate hover:underline">{r.subject || 'Untitled project'}</Link>
+                      <Link to={`/patient/${r.subject_id}`} className="truncate hover:underline">{r.subject || 'Untitled project'}</Link>
                     ) : (
                       <span className="truncate">{r.subject || 'Unnamed'}</span>
                     )}
