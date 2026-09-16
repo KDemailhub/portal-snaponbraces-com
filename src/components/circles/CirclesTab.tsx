@@ -329,8 +329,31 @@ export default function CirclesTab() {
       await loadCircles();
     });
 
+  /**
+   * Adding a member can hand out projects, so it asks first and says exactly
+   * how many. The number comes from public.circle_member_grant_preview, which
+   * reads the same source as the page guard — read-only, nothing is saved yet.
+   */
+  const askAddMember = async (m: PickableMember) => {
+    if (!activeId) return;
+    const { data, error } = await supabase.rpc('circle_member_grant_preview', {
+      _circle: activeId, _member_type: m.type, _member_id: m.id,
+    });
+    const row = ((data ?? []) as { projects: number; people: number }[])[0];
+    setPendingAdd({
+      member: m,
+      // A failed read must never read as "this changes nothing".
+      note: error
+        ? 'Could not work out what this changes — the check itself failed.'
+        : !row || row.projects === 0
+          ? 'This hands out no additional projects.'
+          : `This makes ${row.projects} project${row.projects === 1 ? '' : 's'} visible to ${row.people} ${row.people === 1 ? 'person' : 'people'}.`,
+    });
+  };
+
   const addMember = async (m: PickableMember) => {
     if (!activeId) return;
+    setPendingAdd(null);
     const { error } = await supabase
       .from('circle_members')
       .insert({ circle_id: activeId, member_type: m.type, member_id: m.id, added_by: user?.id ?? null });
