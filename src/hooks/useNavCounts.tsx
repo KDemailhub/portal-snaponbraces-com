@@ -230,6 +230,8 @@ export function useNavCounts(): NavCounts {
       .channel(`nav-counts-${user.id}-${Math.random().toString(36).slice(2, 10)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'cases-pending'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_captures' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'inbox-all'] });
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'communications' }, () => {
