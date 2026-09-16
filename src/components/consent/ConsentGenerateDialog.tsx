@@ -18,6 +18,7 @@ import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { resolveConsentContext, applyPlaceholders } from '@/lib/consent-placeholders';
+import { buildFillValues } from '@/lib/consent-fill';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import BuilderForm from '@/components/form/BuilderForm';
@@ -58,6 +59,9 @@ export default function ConsentGenerateDialog({
   const [authorLabel, setAuthorLabel] = useState<string>('');
   const [printerLabel, setPrinterLabel] = useState<string>('');
   const taRef = useRef<HTMLTextAreaElement>(null);
+  /** Set once the wording is hand-edited, so typed blanks stop rewriting it. */
+  const [handEdited, setHandEdited] = useState(false);
+  const editHtml = (next: string) => { setHandEdited(true); setHtml(next); };
 
   useEffect(() => {
     if (!open || !template) return;
@@ -95,13 +99,30 @@ export default function ConsentGenerateDialog({
           if (r?.printed_by) setPrinterLabel(byId[r.printed_by] || '');
         }
       } else {
-        setHtml(applyPlaceholders(template.body_html, ctx.values));
+        setHtml(applyPlaceholders(template.body_html, {
+          ...ctx.values,
+          ...buildFillValues(template.fields, {}),
+        }));
       }
       setMode('edit');
       setResolving(false);
     })();
     return () => { alive = false; };
   }, [open, template, patientId, treatmentOptionId, user?.email, consentId]);
+
+  // Reopening a saved consent keeps its stored wording; treat it as hand-edited.
+  useEffect(() => { setHandEdited(Boolean(consentId)); }, [consentId, open]);
+
+  // Answers typed into the structured fields flow into the matching {{fill.*}}
+  // blanks in the wording, until someone edits the wording by hand.
+  useEffect(() => {
+    if (!open || !template || handEdited || resolving) return;
+    setHtml(applyPlaceholders(template.body_html, {
+      ...values,
+      ...buildFillValues(template.fields, fieldsResponse),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fieldsResponse, values, handEdited, open, resolving]);
 
   const safeHtml = useMemo(() => sanitizeHtml(html), [html]);
   const templateSections = useMemo(() => normalizeFields(template?.fields ?? []), [template?.fields]);
@@ -313,7 +334,7 @@ export default function ConsentGenerateDialog({
           ) : mode === 'edit' ? (
             <div className="h-full overflow-y-auto p-4 sm:p-6">
               <div className="max-w-[820px] mx-auto space-y-3">
-                <RichTextEditor value={html} onChange={setHtml} className="min-h-[60vh]" />
+                <RichTextEditor value={html} onChange={editHtml} className="min-h-[60vh]" />
                 {templateSections.length > 0 && (
                   <div className="pt-2">
                     <p className="text-[11px] font-medium text-muted-foreground mb-1">Structured fields</p>
@@ -331,7 +352,7 @@ export default function ConsentGenerateDialog({
             <Textarea
               ref={taRef}
               value={html}
-              onChange={(e) => setHtml(e.target.value)}
+              onChange={(e) => editHtml(e.target.value)}
               className="h-full w-full rounded-none border-0 font-mono text-xs resize-none"
             />
           )}
