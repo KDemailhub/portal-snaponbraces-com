@@ -198,8 +198,22 @@ export default function Messages() {
     // conversations and produced an id no stored row could ever match.
     const directKey = (subject: string | null | undefined) => `direct-${subject || 'no-subject'}`;
     const directMap = new Map<string, ConversationItem>();
+    // Who is on each direct thread. Logins are stored as plain ids; records and
+    // typed addresses are stored as objects carrying their name and email, so
+    // the thread can always show who it went to even without a login.
+    const loginIds = new Set<string>();
+    const threadPeople = new Map<string, Map<string, string>>(); // thread key -> id -> label
     directComms.forEach(c => {
       const key = directKey(c.subject);
+      const people = threadPeople.get(key) || new Map<string, string>();
+      const entries: unknown[] = Array.isArray(c.recipient_ids) ? c.recipient_ids : [];
+      if (c.sender_id) entries.push(c.sender_id);
+      for (const raw of entries) {
+        if (typeof raw === 'string') { people.set(raw, ''); loginIds.add(raw); continue; }
+        const o = raw as { id?: string; name?: string; email?: string };
+        if (o?.id) people.set(o.id, o.name || o.email || 'Contact');
+      }
+      threadPeople.set(key, people);
       if (!directMap.has(key)) {
         directMap.set(key, {
           case_id: null, patient_name: c.subject || 'Direct Message',
@@ -208,6 +222,22 @@ export default function Messages() {
           unread: false, unread_count: 0, subject: c.subject || '', isDirect: true,
         });
       }
+    });
+
+    if (loginIds.size > 0) {
+      const { data: people } = await supabase
+        .from('profiles')
+        .select('user_id, display_name, email')
+        .in('user_id', [...loginIds]);
+      const nameMap = new Map<string, string>();
+      (people || []).forEach(p => nameMap.set(p.user_id, p.display_name || p.email || 'User'));
+      threadPeople.forEach(map => {
+        map.forEach((label, id) => { if (!label) map.set(id, nameMap.get(id) || 'User'); });
+      });
+    }
+    directMap.forEach((conv, key) => {
+      const labels = [...(threadPeople.get(key)?.values() || [])].filter(Boolean);
+      conv.participants = [...new Set(labels)];
     });
 
     const allConvs = [...convMap.values()];
