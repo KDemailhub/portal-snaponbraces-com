@@ -1,6 +1,15 @@
 # Roadmap — clean rebuild for production readiness
 
+## 0. Write-path corrections (found by proving the task picker, Sep 2026)
+- [ ] Step 0: task create/update must require project access for BOTH creator and assignee (audit first, parity snapshot before/after)
+- [ ] Same gap on other tables: production_jobs (role-only), clinical_notes / clinical_findings / procedure_records (self-declared provider) — decide and fix
+- [ ] Fix dead-end alert links: agent_alert rows link to /inbox instead of the record
+- [ ] Delegation record (tasks, plans, phases) — refusal not grant, trigger-enforced
+- [ ] Assignment notifications + decline loop (assignor told, item returns to unassigned)
+- [ ] Two new chips on the existing work list (assigned to me / handed out by me) — no new screens
+
 ## 1. Foundations
+
 - [x] Seed permissions grid (13 roles × route/feature rows) — grid is currently empty
 - [x] Import CLEAN catalogue (findings, procedures, services, fees, taxes, discounts, request types, work orders, plan presets, inventory, tags, consents)
 - [ ] Pre-fill missing catalogue sheets (expense items + BOM + lexicon still open; tags/consents done): expense items, tags, consent templates, procedure BOM, lexicon (283 terms)
