@@ -21,6 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
@@ -1341,52 +1342,52 @@ export default function CaseSubmission() {
                   <Label>Doctor</Label>
                   <InlineEntityCreate entityType="doctor" onCreated={(name) => { loadEntities(); setFormData(p => ({ ...p, doctor_name: name })); }} />
                 </div>
-                <Select value={formData.doctor_name || '__none__'} onValueChange={v => setFormData(p => ({ ...p, doctor_name: v === '__none__' ? '' : v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select doctor..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {doctorEntities.map(e => <SelectItem key={`doctor-${e.entity_name}`} value={e.entity_name}>{e.entity_name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={formData.doctor_name || '__none__'}
+                  onValueChange={v => setFormData(p => ({ ...p, doctor_name: v === '__none__' ? '' : v }))}
+                  placeholder="Select doctor..."
+                  searchPlaceholder="Search doctors…"
+                  options={[{ value: '__none__', label: 'None' }, ...doctorEntities.map(e => ({ value: e.entity_name, label: e.entity_name }))]}
+                />
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label>Clinic</Label>
                   <InlineEntityCreate entityType="clinic" onCreated={(name) => { loadEntities(); setFormData(p => ({ ...p, clinic_name: name })); }} />
                 </div>
-                <Select value={formData.clinic_name || '__none__'} onValueChange={v => setFormData(p => ({ ...p, clinic_name: v === '__none__' ? '' : v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select clinic..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {clinicEntities.map(e => <SelectItem key={`clinic-${e.entity_name}`} value={e.entity_name}>{e.entity_name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={formData.clinic_name || '__none__'}
+                  onValueChange={v => setFormData(p => ({ ...p, clinic_name: v === '__none__' ? '' : v }))}
+                  placeholder="Select clinic..."
+                  searchPlaceholder="Search clinics…"
+                  options={[{ value: '__none__', label: 'None' }, ...clinicEntities.map(e => ({ value: e.entity_name, label: e.entity_name }))]}
+                />
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label>Lab</Label>
                   <InlineEntityCreate entityType="lab" onCreated={(name) => { loadEntities(); setFormData(p => ({ ...p, lab_name: name })); }} />
                 </div>
-                <Select value={formData.lab_name || '__none__'} onValueChange={v => setFormData(p => ({ ...p, lab_name: v === '__none__' ? '' : v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select lab..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {labEntities.map(e => <SelectItem key={`lab-${e.entity_name}`} value={e.entity_name}>{e.entity_name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={formData.lab_name || '__none__'}
+                  onValueChange={v => setFormData(p => ({ ...p, lab_name: v === '__none__' ? '' : v }))}
+                  placeholder="Select lab..."
+                  searchPlaceholder="Search labs…"
+                  options={[{ value: '__none__', label: 'None' }, ...labEntities.map(e => ({ value: e.entity_name, label: e.entity_name }))]}
+                />
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label>Company</Label>
                   <InlineEntityCreate entityType="company" onCreated={(name) => { loadEntities(); setFormData(p => ({ ...p, company_name: name })); }} />
                 </div>
-                <Select value={formData.company_name || '__none__'} onValueChange={v => setFormData(p => ({ ...p, company_name: v === '__none__' ? '' : v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select company..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">None</SelectItem>
-                    {companyEntities.map(e => <SelectItem key={`company-${e.entity_name}`} value={e.entity_name}>{e.entity_name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={formData.company_name || '__none__'}
+                  onValueChange={v => setFormData(p => ({ ...p, company_name: v === '__none__' ? '' : v }))}
+                  placeholder="Select company..."
+                  searchPlaceholder="Search companies…"
+                  options={[{ value: '__none__', label: 'None' }, ...companyEntities.map(e => ({ value: e.entity_name, label: e.entity_name }))]}
+                />
               </div>
             </div>
 
@@ -1397,28 +1398,31 @@ export default function CaseSubmission() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-2">
                       <Label>Primary User</Label>
-                      <Select value={assignedPrimaryUserId || '__none__'} onValueChange={v => setAssignedPrimaryUserId(v === '__none__' ? null : v)}>
-                        <SelectTrigger><SelectValue placeholder="Select primary user..." /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none__">None</SelectItem>
-                          {allProfiles.map(profile => <SelectItem key={profile.user_id} value={profile.user_id}>{profileLabel(profile)}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
+                      <SearchableSelect
+                        value={assignedPrimaryUserId || '__none__'}
+                        onValueChange={v => setAssignedPrimaryUserId(v === '__none__' ? null : v)}
+                        placeholder="Select primary user..."
+                        searchPlaceholder="Search people…"
+                        options={[{ value: '__none__', label: 'None' }, ...allProfiles.map(profile => ({ value: profile.user_id, label: profileLabel(profile) }))]}
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label>Secondary Users</Label>
-                      <Select value="__add__" onValueChange={v => {
-                        if (v === '__add__') return;
-                        setAssignedSecondaryUserIds(prev => mergeUserIds(prev, v).filter(userId => userId !== assignedPrimaryUserId));
-                      }}>
-                        <SelectTrigger><SelectValue placeholder="Add secondary user..." /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__add__">Add secondary user...</SelectItem>
-                          {allProfiles.filter(profile => profile.user_id !== assignedPrimaryUserId && !assignedSecondaryUserIds.includes(profile.user_id)).map(profile => (
-                            <SelectItem key={profile.user_id} value={profile.user_id}>{profileLabel(profile)}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <SearchableSelect
+                        value="__add__"
+                        onValueChange={v => {
+                          if (v === '__add__') return;
+                          setAssignedSecondaryUserIds(prev => mergeUserIds(prev, v).filter(userId => userId !== assignedPrimaryUserId));
+                        }}
+                        placeholder="Add secondary user..."
+                        searchPlaceholder="Search people…"
+                        options={[
+                          { value: '__add__', label: 'Add secondary user...' },
+                          ...allProfiles
+                            .filter(profile => profile.user_id !== assignedPrimaryUserId && !assignedSecondaryUserIds.includes(profile.user_id))
+                            .map(profile => ({ value: profile.user_id, label: profileLabel(profile) })),
+                        ]}
+                      />
                     </div>
                   </div>
                   {assignedSecondaryUserIds.length > 0 && (

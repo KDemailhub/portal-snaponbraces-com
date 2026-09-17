@@ -2,23 +2,25 @@
 /**
  * lint-searchable-select — a long dropdown without search fails the check.
  *
- * Rule: a file that renders more than THRESHOLD literal <SelectItem> entries
- * with the plain shadcn <Select> must use <SearchableSelect> instead.
+ * Rule: a single <Select> control that renders more than THRESHOLD literal
+ * <SelectItem> entries must use <SearchableSelect> instead.
  *
- * Files not yet converted live in scripts/searchable-select.baseline.json. The
- * baseline may only SHRINK: adding a file, or raising the count for an existing
- * one, fails unless run with --allow-baseline-raise and --reason "...". Same
- * guard shape as lint-uncapped-queries / lint-schema-drift, for the same reason:
- * a baseline that silently drifts upward is not a baseline.
+ * Counting is PER CONTROL, not per file. The earlier per-file version could not
+ * tell three short 5-option selects apart from one 15-option select, so its
+ * baseline named 15 files whose individual dropdowns were all short — search on
+ * a 4-item list is noise, and converting them would have been busywork.
+ *
+ * Files not yet converted live in scripts/searchable-select.baseline.json,
+ * keyed "path#index" (index = which <Select> in the file). The baseline may only
+ * SHRINK: adding an entry, or raising a count, fails unless run with
+ * --allow-baseline-raise and --reason "...".
  *
  * KNOWN LIMITS — this guard is a floor, not a proof:
- *  - it counts LITERAL <SelectItem> per FILE, not per control, so a file with
- *    three 9-item selects and a file with one 27-item select look identical;
- *  - it cannot see options built from `.map()` over live data (entities,
- *    people, presets, invoices), which are the lists that actually grow past
- *    8 rows in production. Those must be converted by review, not by count;
- *  - native <select>, aliased imports and selects composed in helper
- *    functions are invisible to it.
+ *  - options built from `.map()` over live data (entities, people, presets,
+ *    invoices) are reported under "dynamic" but cannot be counted; those must be
+ *    converted by review, not by count;
+ *  - native <select>, aliased imports and selects composed in helper functions
+ *    are invisible to it.
  * Treat a clean run as "no NEW static long dropdown", nothing stronger.
  */
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
@@ -33,6 +35,7 @@ const reason = (() => {
   return i >= 0 ? args[i + 1] : null;
 })();
 const write = args.includes('--write');
+const showDynamic = args.includes('--dynamic');
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -44,13 +47,32 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** Split a file into individual <Select …> … </Select> blocks. */
+function selectBlocks(src) {
+  const blocks = [];
+  const open = /<Select(\s|>)/g;
+  let m;
+  while ((m = open.exec(src))) {
+    const start = m.index;
+    const end = src.indexOf('</Select>', start);
+    if (end === -1) break;
+    blocks.push(src.slice(start, end));
+    open.lastIndex = end;
+  }
+  return blocks;
+}
+
 const offenders = {};
+const dynamic = [];
 for (const file of walk('src')) {
   if (file.endsWith('ui/select.tsx') || file.endsWith('ui/searchable-select.tsx')) continue;
   const src = readFileSync(file, 'utf8');
   if (!/from ['"]@\/components\/ui\/select['"]/.test(src)) continue;
-  const count = (src.match(/<SelectItem\b/g) || []).length;
-  if (count > THRESHOLD) offenders[file] = count;
+  selectBlocks(src).forEach((block, i) => {
+    const count = (block.match(/<SelectItem\b/g) || []).length;
+    if (count > THRESHOLD) offenders[`${file}#${i}`] = count;
+    if (/\.map\(/.test(block)) dynamic.push(`${file}#${i}`);
+  });
 }
 
 let baseline = {};
@@ -58,21 +80,21 @@ try { baseline = JSON.parse(readFileSync(BASELINE, 'utf8')); } catch { /* first 
 
 if (write) {
   writeFileSync(BASELINE, `${JSON.stringify(offenders, null, 2)}\n`);
-  console.log(`searchable-select baseline written: ${Object.keys(offenders).length} files`);
+  console.log(`searchable-select baseline written: ${Object.keys(offenders).length} controls`);
   process.exit(0);
 }
 
 const violations = [];
-for (const [file, count] of Object.entries(offenders)) {
-  const allowed = baseline[file];
+for (const [key, count] of Object.entries(offenders)) {
+  const allowed = baseline[key];
   if (allowed === undefined) {
-    violations.push(`NEW long dropdown without search: ${file} (${count} options > ${THRESHOLD}) — use <SearchableSelect>`);
+    violations.push(`NEW long dropdown without search: ${key} (${count} options > ${THRESHOLD}) — use <SearchableSelect>`);
   } else if (count > allowed) {
-    violations.push(`${file} grew from ${allowed} to ${count} literal options — convert it to <SearchableSelect> instead of adding more`);
+    violations.push(`${key} grew from ${allowed} to ${count} options — convert it to <SearchableSelect> instead of adding more`);
   }
 }
 
-const fixed = Object.keys(baseline).filter((f) => !(f in offenders));
+const fixed = Object.keys(baseline).filter((k) => !(k in offenders));
 
 if (violations.length && !allowRaise) {
   console.error('\nlint-searchable-select FAILED\n');
@@ -88,8 +110,10 @@ if (violations.length && allowRaise) {
   console.warn(`baseline raise allowed. Reason: ${reason}`);
 }
 
-console.log(`lint-searchable-select OK — ${Object.keys(offenders).length} unconverted, ${fixed.length} converted since baseline.`);
+console.log(`lint-searchable-select OK — ${Object.keys(offenders).length} unconverted controls, ${fixed.length} converted since baseline.`);
 if (fixed.length) {
   console.log('Converted (run with --write to shrink the baseline):');
   for (const f of fixed) console.log(`  + ${f}`);
 }
+console.log(`${dynamic.length} controls build options from live data (review, not counted)${showDynamic ? ':' : ' — run with --dynamic to list.'}`);
+if (showDynamic) for (const d of dynamic) console.log(`  ~ ${d}`);

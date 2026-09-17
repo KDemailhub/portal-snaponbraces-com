@@ -296,18 +296,15 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
           </div>
           <div>
             <Label className="text-xs">Add to secondary team</Label>
-            <Select value="" onValueChange={(v) => v && !secondary.includes(v) && setSecondary([...secondary, v])}>
-              <SelectTrigger><SelectValue placeholder="Pick a team member" /></SelectTrigger>
-              <SelectContent>
-                {profiles
-                  .filter((p) => p.user_id !== primaryDoctor && !secondary.includes(p.user_id))
-                  .map((p) => (
-                    <SelectItem key={p.user_id} value={p.user_id}>
-                      {p.display_name || p.email || p.user_id.slice(0, 8)}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value=""
+              onValueChange={(v) => { if (v && !secondary.includes(v)) setSecondary([...secondary, v]); }}
+              placeholder="Pick a team member"
+              searchPlaceholder="Search people…"
+              options={profiles
+                .filter((p) => p.user_id !== primaryDoctor && !secondary.includes(p.user_id))
+                .map((p) => ({ value: p.user_id, label: p.display_name || p.email || p.user_id.slice(0, 8), keywords: p.email ?? '' }))}
+            />
           </div>
         </div>
         {secondary.length > 0 && (

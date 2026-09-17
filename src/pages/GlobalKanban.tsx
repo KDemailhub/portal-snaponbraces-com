@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
@@ -438,13 +439,14 @@ export default function GlobalKanban() {
             <Input placeholder="Search..." className="pl-9 h-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           {activeView === 'plans' && uniqueDoctors.length > 0 && (
-            <Select value={filterDoctor} onValueChange={setFilterDoctor}>
-              <SelectTrigger className="w-32 h-9 text-xs"><SelectValue placeholder="Doctor" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Doctors</SelectItem>
-                {uniqueDoctors.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={filterDoctor}
+              onValueChange={setFilterDoctor}
+              className="w-32 h-9 text-xs"
+              placeholder="Doctor"
+              searchPlaceholder="Search doctors…"
+              options={[{ value: 'all', label: 'All Doctors' }, ...uniqueDoctors.map(d => ({ value: d, label: d }))]}
+            />
           )}
           {activeView === 'cases' && (
             <>

@@ -500,16 +500,13 @@ export default function FinanceRateCards() {
             </div>
             <div>
               <Label>Party</Label>
-              <Select value={card.party_entity_id} onValueChange={(v) => setCard({ ...card, party_entity_id: v })}>
-                <SelectTrigger><SelectValue placeholder="Doctor, clinic, lab or company" /></SelectTrigger>
-                <SelectContent>
-                  {entities.map((x) => (
-                    <SelectItem key={x.id} value={x.id}>
-                      {x.entity_name} · {x.entity_type}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={card.party_entity_id}
+                onValueChange={(v) => setCard({ ...card, party_entity_id: v })}
+                placeholder="Doctor, clinic, lab or company"
+                searchPlaceholder="Search records…"
+                options={entities.map((x) => ({ value: x.id, label: x.entity_name, hint: x.entity_type ?? undefined }))}
+              />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -586,14 +583,13 @@ export default function FinanceRateCards() {
               </div>
               <div>
                 <Label>Party</Label>
-                <Select value={tf.party_entity_id} onValueChange={(v) => setTf({ ...tf, party_entity_id: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>
-                    {entities.map((x) => (
-                      <SelectItem key={x.id} value={x.id}>{x.entity_name} · {x.entity_type}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={tf.party_entity_id}
+                  onValueChange={(v) => setTf({ ...tf, party_entity_id: v })}
+                  placeholder="Select"
+                  searchPlaceholder="Search records…"
+                  options={entities.map((x) => ({ value: x.id, label: x.entity_name, hint: x.entity_type ?? undefined }))}
+                />
               </div>
               <div>
                 <Label>Share model</Label>

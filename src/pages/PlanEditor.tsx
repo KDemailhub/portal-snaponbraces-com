@@ -33,6 +33,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
 import { closeTab } from '@/hooks/useOpenTabs';
@@ -1777,13 +1778,14 @@ export default function PlanEditor() {
             <CardContent className="p-3 flex items-center gap-3">
               <BookTemplate className="w-4 h-4 text-primary shrink-0" />
               <span className="text-xs font-medium text-muted-foreground">Load Preset:</span>
-              <Select value={selectedPresetId || '__none__'} onValueChange={v => { if (v !== '__none__') loadPresetById(v); }}>
-                <SelectTrigger className="h-8 text-xs w-48"><SelectValue placeholder="Select preset..." /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">None</SelectItem>
-                  {planPresets.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={selectedPresetId || '__none__'}
+                onValueChange={v => { if (v !== '__none__') loadPresetById(v); }}
+                className="h-8 text-xs w-48"
+                placeholder="Select preset..."
+                searchPlaceholder="Search presets…"
+                options={[{ value: '__none__', label: 'None' }, ...planPresets.map(p => ({ value: p.id, label: p.name }))]}
+              />
               {selectedPresetId && (
                 <Badge variant="secondary" className="text-[10px]">Active: {planPresets.find(p => p.id === selectedPresetId)?.name}</Badge>
               )}

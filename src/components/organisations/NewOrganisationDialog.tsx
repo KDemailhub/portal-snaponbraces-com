@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Plus } from 'lucide-react';
 import { useNameCollision } from '@/lib/name-collision';
 import NameCollisionNotice from '@/components/workspace/NameCollisionNotice';
@@ -110,16 +111,13 @@ export function NewOrganisationDialog({ onCreated }: { onCreated?: (orgId?: stri
 
           <div className="space-y-1.5">
             <Label>Organisation owner</Label>
-            <Select value={ownerId} onValueChange={setOwnerId}>
-              <SelectTrigger><SelectValue placeholder="Choose a person (optional)" /></SelectTrigger>
-              <SelectContent>
-                {people.map((p) => (
-                  <SelectItem key={p.user_id} value={p.user_id}>
-                    {p.display_name || p.email || p.user_id}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={ownerId}
+              onValueChange={setOwnerId}
+              placeholder="Choose a person (optional)"
+              searchPlaceholder="Search people…"
+              options={people.map((p) => ({ value: p.user_id, label: p.display_name || p.email || p.user_id, keywords: p.email ?? '' }))}
+            />
             <p className="text-xs text-muted-foreground">
               Leave empty to create the organisation without an owner — nobody but a platform admin will be able to
               invite people into it until an owner is appointed.

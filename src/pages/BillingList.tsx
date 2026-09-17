@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 import { format } from 'date-fns';
@@ -473,13 +474,14 @@ export default function BillingList() {
             </Button>
           )}
           {clinics.length > 0 && (
-            <Select value={filterClinic} onValueChange={setFilterClinic}>
-              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Clinic" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Clinics</SelectItem>
-                {clinics.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={filterClinic}
+              onValueChange={setFilterClinic}
+              className="w-32 h-7 text-[10px]"
+              placeholder="Clinic"
+              searchPlaceholder="Search clinics…"
+              options={[{ value: 'all', label: 'All Clinics' }, ...clinics.map(c => ({ value: c, label: c }))]}
+            />
           )}
           {labs.length > 0 && (
             <Select value={filterLab} onValueChange={setFilterLab}>
@@ -491,13 +493,14 @@ export default function BillingList() {
             </Select>
           )}
           {doctors.length > 0 && (
-            <Select value={filterDoctor} onValueChange={setFilterDoctor}>
-              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Doctor" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Doctors</SelectItem>
-                {doctors.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={filterDoctor}
+              onValueChange={setFilterDoctor}
+              className="w-32 h-7 text-[10px]"
+              placeholder="Doctor"
+              searchPlaceholder="Search doctors…"
+              options={[{ value: 'all', label: 'All Doctors' }, ...doctors.map(d => ({ value: d, label: d }))]}
+            />
           )}
           {companies.length > 0 && (
             <Select value={filterCompany} onValueChange={setFilterCompany}>
@@ -509,13 +512,14 @@ export default function BillingList() {
             </Select>
           )}
           {projectNames.length > 1 && (
-            <Select value={filterProject} onValueChange={setFilterProject}>
-              <SelectTrigger className="w-36 h-7 text-[10px]"><SelectValue placeholder="Project" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Projects</SelectItem>
-                {projectNames.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={filterProject}
+              onValueChange={setFilterProject}
+              className="w-36 h-7 text-[10px]"
+              placeholder="Project"
+              searchPlaceholder="Search projects…"
+              options={[{ value: 'all', label: 'All Projects' }, ...projectNames.map(p => ({ value: p, label: p }))]}
+            />
           )}
           {hasActiveFilters && (
             <Button variant="ghost" size="sm" className="h-7 text-[10px] text-muted-foreground" onClick={clearEntityFilters}>
