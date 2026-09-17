@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye, Shield, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
@@ -296,21 +297,17 @@ export default function TeamManagement({ embedded = false }: { embedded?: boolea
             <div className="space-y-2"><Label>Display Name</Label><Input value={editDisplayName} onChange={e => setEditDisplayName(e.target.value)} /></div>
             <div className="space-y-2">
               <Label>Country</Label>
-              <Select
+              <SearchableSelect
                 value={editCountry}
                 onValueChange={(v) => {
                   setEditCountry(v);
                   const tz = tzForCountry(v);
                   if (tz) setEditTimezone(tz);
                 }}
-              >
-                <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
-                <SelectContent className="max-h-72">
-                  {COUNTRIES.map(c => (
-                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={COUNTRIES.map(c => ({ value: c.code, label: c.name, keywords: c.code }))}
+                placeholder="Select country"
+                searchPlaceholder="Search countries…"
+              />
             </div>
             <div className="space-y-2">
               <Label>Timezone</Label>

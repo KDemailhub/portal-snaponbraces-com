@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ArrowLeft, Plus, Trash2, Pencil, Wrench, FileText, Image as ImageIcon, AppWindow, Loader2, Eye } from 'lucide-react';
@@ -350,13 +351,12 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
         </div>
         <div>
           <Label>Category</Label>
-          <Select value={category} onValueChange={(v) => { setCategory(v); if (v !== '__new') setNewCategory(''); }}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {categoryOptions.map(c => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}
-              <SelectItem value="__new">+ New category…</SelectItem>
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={category}
+            onValueChange={(v) => { setCategory(v); if (v !== '__new') setNewCategory(''); }}
+            searchPlaceholder="Search categories…"
+            options={[...categoryOptions.map(c => ({ value: c, label: c })), { value: '__new', label: '+ New category…' }]}
+          />
           {category === '__new' && (
             <Input className="mt-1" value={newCategory} onChange={e => setNewCategory(e.target.value)} placeholder="New category name" />
           )}

@@ -1055,10 +1055,14 @@ export default function Billing() {
                 <div><Label className="text-xs">Due Date</Label><Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} disabled={!isEditable} /></div>
                 <div>
                   <Label className="text-xs">Currency</Label>
-                  <Select value={currency} onValueChange={(v) => { setCurrency(v); if (v === 'USD') setExchangeRate(1); }} disabled={!isEditable}>
-                    <SelectTrigger className="h-10 text-sm"><SelectValue /></SelectTrigger>
-                    <SelectContent>{CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.code} ({c.symbol})</SelectItem>)}</SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    value={currency}
+                    onValueChange={(v) => { setCurrency(v); if (v === 'USD') setExchangeRate(1); }}
+                    disabled={!isEditable}
+                    className="h-10 text-sm"
+                    options={CURRENCIES.map(c => ({ value: c.code, label: `${c.code} (${c.symbol})` }))}
+                    searchPlaceholder="Search currencies…"
+                  />
                 </div>
                 {currency !== 'USD' && (
                   <div>

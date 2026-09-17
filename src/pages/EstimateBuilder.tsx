@@ -28,6 +28,7 @@ import {
 } from '@/services/estimates';
 import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { BASE_CURRENCY, CURRENCY_LIST, formatMoney, getCurrencySettings } from '@/lib/money';
 import CancelExitButton from '@/components/CancelExitButton';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
@@ -377,14 +378,13 @@ export default function EstimateBuilder() {
         <div className="grid grid-cols-2 gap-2">
           <div>
             <Label className="text-xs">Currency</Label>
-            <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger><SelectValue placeholder="Currency" /></SelectTrigger>
-              <SelectContent>
-                {CURRENCY_LIST.map(c => (
-                  <SelectItem key={c.code} value={c.code}>{c.symbol} {c.code} — {c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={currency}
+              onValueChange={setCurrency}
+              options={CURRENCY_LIST.map(c => ({ value: c.code, label: `${c.symbol} ${c.code} — ${c.name}`, keywords: c.name }))}
+              placeholder="Currency"
+              searchPlaceholder="Search currencies…"
+            />
           </div>
           <div>
             <Label className="text-xs">Valid until</Label>

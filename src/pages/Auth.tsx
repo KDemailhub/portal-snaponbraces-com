@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { toast } from 'sonner';
 import SnaponLogo from '@/components/SnaponLogo';
 import InstallAppPrompt from '@/components/InstallAppPrompt';
@@ -304,21 +305,17 @@ export default function Auth() {
                 </div>
                 <div className="space-y-2">
                   <Label>Country</Label>
-                  <Select
+                  <SearchableSelect
                     value={country}
                     onValueChange={(v) => {
                       setCountry(v);
                       const tz = tzForCountry(v);
                       if (tz) setTimezone(tz);
                     }}
-                  >
-                    <SelectTrigger><SelectValue placeholder="Select your country" /></SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {COUNTRIES.map(c => (
-                        <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    options={COUNTRIES.map(c => ({ value: c.code, label: c.name, keywords: c.code }))}
+                    placeholder="Select your country"
+                    searchPlaceholder="Search countries…"
+                  />
                   <p className="text-[10px] text-muted-foreground">
                     Sets your default timezone so booking links and appointments display in your local time.
                   </p>
@@ -335,14 +332,13 @@ export default function Auth() {
                     </button>
                   </div>
                   {showTzAdvanced && (
-                  <Select value={timezone} onValueChange={setTimezone}>
-                    <SelectTrigger><SelectValue placeholder="Select your timezone" /></SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {tzOptions.map(tz => (
-                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    value={timezone}
+                    onValueChange={setTimezone}
+                    options={tzOptions.map(tz => ({ value: tz, label: tz }))}
+                    placeholder="Select your timezone"
+                    searchPlaceholder="Search timezones…"
+                  />
                   )}
                 </div>
                 <Button type="submit" className="w-full dental-gradient" disabled={loading}>

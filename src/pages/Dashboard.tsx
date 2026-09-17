@@ -692,13 +692,14 @@ export default function Dashboard() {
               />
             )}
             {uniqueLabs.length > 0 && (
-              <Select value={filterLab} onValueChange={setFilterLab}>
-                <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="Lab" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Labs</SelectItem>
-                  {uniqueLabs.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={filterLab}
+                onValueChange={setFilterLab}
+                className="w-[160px] h-8 text-xs"
+                placeholder="Lab"
+                searchPlaceholder="Search labs…"
+                options={[{ value: 'all', label: 'All Labs' }, ...uniqueLabs.map(l => ({ value: l, label: l }))]}
+              />
             )}
             <Button variant="ghost" size="sm" className="text-xs h-8" onClick={() => { setFilterDoctor('all'); setFilterClinic('all'); setFilterLab('all'); }}>
               Clear Filters

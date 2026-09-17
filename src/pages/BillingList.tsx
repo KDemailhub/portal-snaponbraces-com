@@ -484,13 +484,14 @@ export default function BillingList() {
             />
           )}
           {labs.length > 0 && (
-            <Select value={filterLab} onValueChange={setFilterLab}>
-              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Lab" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Labs</SelectItem>
-                {labs.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={filterLab}
+              onValueChange={setFilterLab}
+              className="w-32 h-7 text-[10px]"
+              placeholder="Lab"
+              searchPlaceholder="Search labs…"
+              options={[{ value: 'all', label: 'All Labs' }, ...labs.map(l => ({ value: l, label: l }))]}
+            />
           )}
           {doctors.length > 0 && (
             <SearchableSelect
@@ -503,13 +504,14 @@ export default function BillingList() {
             />
           )}
           {companies.length > 0 && (
-            <Select value={filterCompany} onValueChange={setFilterCompany}>
-              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Company" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Companies</SelectItem>
-                {companies.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={filterCompany}
+              onValueChange={setFilterCompany}
+              className="w-32 h-7 text-[10px]"
+              placeholder="Company"
+              searchPlaceholder="Search companies…"
+              options={[{ value: 'all', label: 'All Companies' }, ...companies.map(c => ({ value: c, label: c }))]}
+            />
           )}
           {projectNames.length > 1 && (
             <SearchableSelect
