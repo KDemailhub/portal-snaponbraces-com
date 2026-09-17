@@ -1,101 +1,152 @@
-# Clean start: one workbook in, one workbook out
+# Delegation: hand work to a person, and track it
 
-Two facts I confirmed first, because they shape everything:
+## Short answer
 
-- **This copy's database is completely empty.** No people, records, organisations, projects, catalogue, inventory — and **the permissions grid itself has zero rows**. Right now only the platform administrator can do anything; every other role would see nothing, because the grid that decides access has nothing in it.
-- **I can read the original app's code, but not its data.** So the real-data list has to come from the original app's own export, or be typed into the workbook below.
+Yes, this application is suitable — most of the plumbing already exists. What is
+missing is that delegation lives in only a few places, the person you hand work
+to is not told, and there is no single screen showing "what I gave out" or "what
+I owe".
 
-You chose: curated rebuild from spreadsheets, `inkd-catalog-CLEAN.xlsx` as master, no financial history, inventory with consumption recipes.
+## What already works today (checked in the live workspace)
 
-## Step 1 — The gaps in what you uploaded
+- A project can carry **tasks** with a title, description, person, due date and
+  status. You create them on the project page and in the visit close-out step.
+- A **journey** (a sequence of steps) has an owner, and each step can have its
+  own person and due date.
+- **Production jobs** carry a designer and a technician; aligner treatments
+  carry a designer; an expense carries a person.
+- The personal work list (Inbox) already gathers: journey steps assigned to me,
+  tasks assigned to me, alerts aimed at me or my role, overdue aligner changes,
+  and booking or reschedule requests I am responsible for. So a handed-over task
+  does surface to the assignee.
 
-`inkd-catalog-CLEAN.xlsx` is genuinely clean: zero duplicate keys in every sheet. `clinical-catalog.xlsx` has 44 duplicated work orders, 22 duplicated plan presets and 18 duplicated request types, so CLEAN is the right master.
+## The real gaps
 
-What is missing or nearly empty, and what I will pre-fill for your review:
+1. **Silence on hand-over.** Creating or reassigning a task writes the record
+   and stops. No bell, no email. The assignee only finds it if they open the
+   Inbox.
+2. **Only two things can be delegated properly.** A plan, a phase, a plan
+   section, a case request, a lab lot or a vendor order has no "person
+   responsible" field at all, so those cannot be handed to anyone.
+3. **The alert wording table is empty in this workspace.** Even where alerts do
+   fire, they would show the internal event name and email would stay off until
+   the wording rows are set up.
+4. **No "who can delegate" control.** The permission grid controls viewing,
+   creating and editing per module, but there is no separate switch for
+   assigning work to someone else. Today anyone who can edit a project can
+   assign.
+5. **No tracking screen for the assignor.** You see tasks inside one project,
+   but not one list of everything you handed out across projects with overdue
+   flags.
 
-| Sheet | In your file | What I will propose |
-|---|---|---|
-| Expense_Items | empty | ~20 standard clinic/lab expense heads (rent, salaries, courier, lab outsourcing, consumables, utilities, marketing, equipment service, software) |
-| Tags | 1 | ~14 working tags (urgent, VIP, rework, insurance, follow-up, aligner, implant, paediatric, awaiting payment…) |
-| Consent_Templates | 1 | 6 templates (extraction, implant, orthodontic/aligner, root canal, anaesthesia, photo/media use) |
-| Procedure_BOM | empty | consumption recipes — Step 2 |
-| Taxes / Discounts / Fees | 8 / 11 / 9 | reviewed against Indian GST practice; anything I add is marked as a suggestion |
+## Recommended approach: one delegation record for everything
 
-Your clinical lexicon CSV (283 spoken-variant terms) has nowhere to go today. I will add a **Lexicon** sheet so it loads with everything else.
+Rather than adding a "person responsible" field to a dozen different tables,
+add one **assignment** record that can point at anything: a project, a plan, a
+phase, a production job, a lab lot, a vendor order, an aligner treatment, a case
+request, or a plain task. Each record holds who assigned it, who it went to,
+what it is about, a note, a due date, and a status (open, accepted, done,
+declined, reassigned).
 
-## Step 2 — Inventory, consumption and stock-take reconciliation
+Why this shape:
 
-**Your question, answered.** You understood it correctly, and your worry is the right one. A recipe is an *estimate* of what a job consumes. When a job completes, the app deducts the recipe quantity. If your real usage differs, the on-screen stock drifts away from what is on the shelf. So the recipe alone is not enough — the plan adds the second half:
+- One place to look for "what I gave out" and "what I owe", regardless of module.
+- Adding delegation to a new module later means one line, not a migration.
+- History is kept — reassignments append rather than overwrite, so you can see
+  a step was passed from one person to another.
 
-- **Stock take (physical count).** You enter what you actually counted. The app shows *expected vs counted*, the difference, and whether it is over- or under-consumption. You confirm, and it posts a single correction entry with the reason — so the history says "adjusted after count", not a silent overwrite.
-- **Variance report.** Per item and per period: how much was consumed by recipes, how much by manual entries, and how much the counts corrected. A recipe that is consistently off shows up here, and you can fix the recipe once instead of correcting stock every week.
-- **Nothing financial is affected.** Recipes never touch invoices or prices; they only move stock numbers.
+## Options for who may delegate
 
-Proposed recipes for your review (you edit quantities, delete what does not apply):
+- **A. Role-based (recommended).** Add two switches to the permission grid:
+  "Assign work to others" and "Assign work outside my organisation". Organisation
+  owners and coordinators get the first by default; only owners and platform
+  admins get the second.
+- **B. Anyone who can edit.** Simplest, no new controls, but a junior user can
+  push work onto a senior one.
+- **C. Owner-only.** Safest, but coordinators lose the day-to-day job they exist
+  for.
 
-```text
-Aligner set        → aligner sheet x14, model resin 80g, attachment kit x1, pouch x1
-Crown (single)     → impression material 30g, die stone 150g, temp material x1
-Retainer           → retainer sheet x1, model resin 60g, case x1
-Implant guide      → guide resin 40g, sleeve x1
-Extraction         → anaesthetic x1, gauze x2, suture x1
-```
+## External team members
 
-**Live search** is missing on the Use / Restock item pickers, as you noted. I will fix it there and complete the same sweep everywhere a list is picked (recipients, projects, doctors, records, organisations, catalogue items, inventory items, vendors, assignees) using the shared searchable picker the app already has — the `lint-searchable-select` guard exists and its baseline will be driven to zero.
+An external person (a lab technician, a visiting doctor, a vendor) can be an
+assignee only if they can actually see the thing you delegate. Two variants:
 
-## Step 3 — The people, organisations and access workbook (new)
+- **They have a login.** Assignment automatically grants access to that one
+  project for as long as the assignment is open — narrow and revocable.
+- **They have no login, only an email.** They get an email with a secure link to
+  a single-item page where they can mark it done or add a remark. No login, no
+  access to anything else.
 
-The workbook round-trip covers only the catalogue today. I will extend it with the human side:
+Risk to watch: assignment must never widen access silently. Every access an
+assignment grants will be visible on the access review screen and removed when
+the assignment closes.
 
-| New sheet | What you fill | Import creates |
-|---|---|---|
-| Organisations | name, kind (clinic / lab / company / vendor / practice), city, GST | the organisation and its automatic Circle |
-| Records | name, type (Doctor / Clinic / Lab / Vendor / Contact), email, phone, organisation | the record, plus a lightweight contact if email-only |
-| People (logins) | name, email, role bundle, organisation, may-invite | the invitation and the role |
-| Role_Bundles | bundle name, what it can see and do | rows in the permissions grid |
-| Permissions_Grid | page/feature × role × level (none / view / full) | the grid that decides everything |
-| Circles | circle name, organisation, member records and people | shared access |
-| Assignments | person × what they can reach | direct reachability |
-| Projects | project name, patient details, doctor record, clinic record, organisation | the projects |
-| Lexicon | term, spoken variants | voice/AI recognition terms |
+## Notifications
 
-Your `inkd-roles-and-setup-TEMPLATE.xlsx` is a written explanation, not machine-readable; its 12 role bundles and 5 record kinds fold into the importable sheets.
+On assign, reassign, due-soon, overdue and completion:
 
-Every sheet keeps the two control columns already in use: `__id` (blank = new) and `__delete` (`x` = remove). Matching is by code or name, case-insensitive, so re-uploading the same file twice cannot create a second copy. Upload always shows a preview — *will create X, update Y, delete Z, N rows blocked and why* — and nothing is saved until you press Apply.
+- an in-app alert to the assignee, plus one back to the assignor on completion
+  or decline;
+- an email when the person's alert settings allow it;
+- one alert per event, never duplicated into Messages, matching the existing
+  rule that Messages, Notifications and Inbox never show the same thing twice.
 
-## Step 4 — Seed the permissions grid, then walk every role
+The wording rows for these events need seeding, since that table is empty here.
 
-Seed the grid from the 13 role definitions the app ships with, then walk it role by role and confirm pages, menus, links, share links, direct messages, Shop, Tools, downloads and Files all obey the same grid, with no leftover hardcoded role checks. Reported as a per-role table.
+## Impact on other parts of the app
 
-## Step 5 — Notifications, Messages and Inbox: no item in two places
+- **Inbox** gains delegated items of every kind, not just tasks and journey steps.
+- **Project page** gains a "Delegated" section listing everything handed out on
+  that project with its status.
+- **A new "My delegations" view** shows both directions: assigned to me, and
+  assigned by me, with overdue first.
+- **Production and lab screens** keep their existing designer/technician fields;
+  the new record sits alongside them and does not change how jobs are billed or
+  how stock moves.
+- **Reports and export** include delegations, so the workbook round trip stays
+  complete.
+- **Nothing financial changes.** Invoices, receipts and stock are untouched.
 
-Today each badge counts independently, so the same thing can appear in two or three places. I will define each surface once:
+## Risks and how they are handled
 
-| Surface | Contains | Badge counts |
-|---|---|---|
-| Messages | conversations with people/records only | unread conversations (one per thread, not per line) |
-| Notifications | system alerts about things that happened | unread alerts, **excluding** anything already shown as a message |
-| Inbox | only things needing an action **from you** — approvals, overdue items, unanswered requests | open actions, **excluding** items already counted above |
+- *Notification noise* — batched due reminders, and each person can mute
+  categories.
+- *Work assigned to someone who cannot see it* — blocked at the point of
+  assigning, with a plain message explaining why.
+- *Orphaned work when a person leaves* — archiving a person lists their open
+  delegations and forces a reassign or close.
+- *Two sources of truth for production ownership* — the production fields stay
+  authoritative for the job; the delegation record references them rather than
+  copying them.
 
-Then verify with a real check: every open item is listed, and no item appears in two badges. I will also list what feeds each surface so nothing quietly disappears.
+## Suggested order of work
 
-**Direct messages** — the recipient badge (Vendor / Record / Doctor / Administrator / contact) already shows in the picker; I will show the same badge in the sent thread and the thread list, with the email address shown when the recipient has no login. Then send one real labelled test with an attachment to an email-only address. Delivery needs `secure.snaponbraces.com` verified in this workspace; until then it queues, and I will say so rather than claim success.
-
-## Step 6 — Cross-module wiring and render sweep
-
-A single pass over every module you listed, checking two things each: does it **open and render** for the roles allowed, and are its **links to other modules** present and live. Covered: Dashboard, Command Centre, Projects, Kanban, Workspace/Network, Clinical, Plans, Appointments, Kiosk, Assets, Messages, Inbox, Notifications, Inventory, Production, Dispatch, Vendor, CRM, Orders/Estimates, Shop, Finance, Logs, Archives, Knowledge Base, Catalogue, Tools, Users/Roles/Permissions, Workspace Setup, and every shareable link type (plan, phase, journey/companion, report, booking, shop price list, capture, reply). Result is a table: module, renders, links out, links in, anything broken — and I fix what the sweep finds.
-
-## What you get, in order
-
-1. One workbook: CLEAN catalogue + my proposed additions + the new people/organisation/access sheets, every suggested row marked.
-2. You edit, rename, remap, delete, re-upload.
-3. Preview → Apply. Then the role walk, badge de-duplication, live-search sweep and the render/wiring sweep.
-4. From then on, **Admin → Catalogs → Download** returns the same workbook with live data, for bulk edits any time.
+1. Delegation record plus the permission switches, applied to tasks and journey
+   steps only. Verify end to end.
+2. Notifications and emails on assign, reassign, overdue, complete, decline.
+3. "My delegations" view and the project page section.
+4. Extend to plans, phases, production jobs, lab lots, vendor orders, case
+   requests, aligner treatments.
+5. External assignees: scoped access for logins, secure single-item link for
+   email-only people.
+6. Export, reports and the walkthrough guide updated.
 
 ## Technical notes
 
-- Extends `CATALOG_REGISTRY` in `src/lib/catalog-xlsx.ts` (sheet → table → key → validators) rather than adding a second importer; new entries for `organisations`, `settings_entities`, `entity_users`, `circles`/`circle_members`, `user_assignments`, `permissions`/`role_permissions`, `custom_roles`, `patients`, `kb_lexicon`.
-- Stock take posts `inventory_transactions` rows of a `count_adjustment` kind with expected/counted/variance and reason, so the ledger stays append-only.
-- Badge de-duplication centralises the three counts in `useNavCounts`, with the exclusion rules expressed once and covered by a test.
-- Login creation stays invite-based; no passwords in a spreadsheet. Import runs through an admin-checked server function, per-sheet transaction, dry-run first.
-- Financial tables stay untouched and empty, per your choice. Any schema change is a migration shown to you first.
+- New `assignments` table: `id`, `assigner_user_id`, `assignee_user_id`
+  (nullable), `assignee_entity_id` (nullable), `assignee_email` (nullable),
+  `subject_type`, `subject_id`, `patient_id` (project key, for access checks),
+  `note`, `due_at`, `status`, `accepted_at`, `completed_at`, `superseded_by`,
+  timestamps. Grants for `authenticated` and `service_role`; RLS via
+  `can_access_patient` plus assigner/assignee visibility.
+- Reachability check reuses `can_access_patient`; assignment-granted access is an
+  additive branch, mirrored in `access_snapshot` and the parity probe, with a
+  before/after parity snapshot on the turn that adds it.
+- Notifications go through the existing `notify()` engine with new event types
+  and seeded `notification_templates` rows, so per-user settings and email
+  toggles keep working. `get_my_inbox` gains an `assignment` branch.
+- Two new permission rows (`delegation.assign`, `delegation.assign_external`)
+  seeded into `permissions`/`role_permissions` for owner and coordinator, with
+  the grid remaining the single source of truth.
+- Email-only assignees reuse the existing reply-token pattern rather than a new
+  auth path.
