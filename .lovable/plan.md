@@ -1,168 +1,165 @@
-# Delegation — investigation report, then a small proposal
+# Delegation — verified findings, then a deliberately small build
 
-My earlier draft was too generous. The trace through the code shows less
-working than I claimed. Corrections are marked below.
+All three of your constraints accepted. Two of them changed what I found.
 
-## 1. What exists today (verified in code and in the live database)
+## A. The picker check you asked for — done, and it fails
 
-| Thing | Person field | Way to set it in the app | Anyone told? |
+I read the live database rules for tasks. Result:
+
+**The screen filters the assignee list. The database does not check it at all.**
+
+The rule for creating a task says only "the creator must be you, or you are a
+platform admin". It does **not** require that the person you hand it to can see
+the project, and it does not even require that *you* can see the project. So
+today, any signed-in person can create a task on any project and hand it to
+anyone, by any means other than the screen.
+
+Same shape as the zero-access rule living in one doorway of eighteen — you were
+right to insist on proving it.
+
+Journey steps are better: their rules do check project access on the way in.
+Tasks are the outlier.
+
+So step 0 is now: **fix the task rule** so creating or reassigning a task
+requires that both you and the assignee can see the project. This is a
+correction to something already live, independent of delegation, and it will be
+its own change with a before/after parity snapshot.
+
+One related detail: the read rule lets an assignee read a task row even with no
+project access. That leaks a task title, not the project. Once the write rule is
+fixed, no such row can be created, but I will note it rather than quietly widen
+or narrow reading.
+
+## B. No new views — confirmed possible
+
+The personal work list already has a row of filter chips (All, Journey, Task,
+Agent, Invoice, Aligner, Appt change, Booking) driven by the item's source. So:
+
+- items handed **to me** arrive as one more source in that same list — no new
+  screen;
+- **"Handed out by me"** becomes one more chip on that same row, not a page.
+
+No new destination is added anywhere. Nothing to say "why not" about.
+
+## C. Dead-end links — first, and separately
+
+Confirmed from the live function: agent alerts always link to `/inbox`, and the
+aligner-overdue rows link to the project but not the specific aligner. Fixing
+this needs no new table and touches nothing else, so it goes first as its own
+change: each alert links to the record it is about, using the existing single
+link-builder so a bad path cannot ship again.
+
+## D. What exists today (corrected)
+
+| Thing | Person field | Way to set it | Anyone told? |
 |---|---|---|---|
-| Task on a project | yes | yes — "Assign to" picker on the project page, and self-assigned follow-ups at visit close-out | **no** |
-| Journey step | yes | **no** — only the test-data seeder ever fills it | no |
-| Production job (designer, technician) | yes | **no** — the form carries the values through a save but never shows a control | no |
-| Aligner treatment (designer) | yes | **no** — nothing in the app reads or writes it | no |
-| Expense (person) | yes | not a work hand-over; it records who spent | no |
-| Procedure record (performed by) | yes | yes — but it is attribution for billing, not a hand-over |  n/a |
-| Team access grants | n/a | yes, on the team screen | n/a |
+| Task on a project | yes | yes — picker on the project page; self-assigned follow-up at visit close-out | no |
+| Journey step | yes | **no** — seed data only | no |
+| Production job (designer, technician) | yes | **no** — carried through a save, never shown | no |
+| Aligner treatment (designer) | yes | **no** — nothing reads or writes it | no |
+| Expense (person) | yes | records who spent, not a hand-over | no |
+| Procedure record (performed by) | yes | yes — billing attribution, not a hand-over | n/a |
+| Team access grants | n/a | yes, on the team screen — this is *who may see what*, not a work queue | n/a |
 
-Two of my earlier claims were wrong: journey-step assignment and production
-designer/technician are **not** usable features — the columns exist and nothing
-in the app sets them. Only task assignment is real.
+Cannot be handed to anyone at all: plans, phases, plan sections, case requests,
+estimates, invoices, consents, lab lots, vendor orders, quick captures.
 
-The team access grants are a different idea entirely: they say *which clinics,
-doctors, labs and projects a person may see*. They are not a work queue, and
-they must not be confused with delegation.
+Nothing notifies on assignment. The "also notify related parties (…assigned)"
+toggle is not inert, but "assigned" there means *staff holding an access grant
+for that clinic, doctor or lab* — nothing reads an assignee column. For
+delegation it is the wrong list. The wording table is also empty here, so an
+alert would show a raw event name and no email.
 
-## 2. What cannot be delegated at all
+## E. Decline behaviour — confirmed as you expect
 
-No person field exists on: plans, phases, plan sections, case requests,
-estimates, invoices, consents, lab lots, vendor orders, quick captures. So
-none of these can be handed to anyone today.
+When someone declines:
 
-## 3. Does anything notify on assignment? No.
+1. the assignor gets a bell and an email naming who declined and why;
+2. the item returns to unassigned immediately — it is never left owned by
+   someone who refused it;
+3. it appears in the assignor's "handed out by me" chip flagged **Needs
+   attention**, and stays there until reassigned or closed;
+4. the declined record is kept, so the chain (given → declined → given again) is
+   visible rather than overwritten.
 
-Creating or reassigning a task writes the row and stops — no bell, no email.
-Notifications are fired only by domain events (bookings, case-request changes,
-lot updates, user management).
+Nothing is silently dropped, and no item can sit unowned and invisible.
 
-The "also notify related parties (patient, providers, assigned)" toggle is
-**not inert, but "assigned" does not mean the assignee**. It resolves to staff
-who hold an *access grant* for that clinic, doctor or lab. Nothing reads a task's
-or a job's assignee column. So for delegation purposes it is the wrong list.
+## F. Everything else, as you confirmed it
 
-The wording table for notifications is also empty in this workspace, so even a
-correctly fired alert would show a raw event name and no email.
+- Refusal, never a grant. If the person cannot already see the project the
+  hand-over is refused with a plain reason and a link to the access screen.
+- Enforced by a database trigger, so it cannot be side-stepped by a direct
+  write, not only by the screen.
+- The parity snapshot before and after must be byte-identical. That is the proof
+  it grants nothing.
+- Plans, phases and tasks only.
+- People with logins only. Email-only external delegation is a separate piece of
+  work, not a footnote.
+- Production untouched. When production is added later the delegation record
+  points at the existing designer/technician fields rather than copying them.
+- One new grid switch, "Hand work to others", on for owner, coordinator and
+  doctor.
 
-## 4. Is there an "assigned to me" or "I delegated this" view?
+## G. Order of work
 
-Half of one. The personal work list does gather journey steps and tasks
-assigned to me, plus alerts, overdue aligner changes and booking requests — I
-confirmed this in the live function. So "assigned to me" works for tasks.
+0. **Fix the task write rule** (both sides must see the project). Own change,
+   parity snapshot, proven by attempting a refused write as a low-access role.
+1. **Fix the dead-end alert links.** Own change, no new table.
+2. Delegation record + refusal trigger + grid switch — plans, phases, tasks.
+   Verified by walking two roles including a refused hand-over.
+3. Notification wording rows, bell and email, correct deep links, decline loop.
+4. The two new chips on the existing work list. No new screens.
+5. Only then: production, lab lots, vendor orders, aligner steps.
+6. Only then: email-only external assignees, as its own piece.
 
-There is no "I delegated this" view anywhere. And you are right about the
-alerts: they link to `/inbox` instead of to the thing itself, so an alert is a
-dead end.
+## H. Remaining risks
 
-There is also no "assign" permission anywhere in the grid. Today anyone who can
-edit a project can assign a task to anyone.
-
-## 5. What I now propose — deliberately small
-
-### The smallest useful version
-
-**One delegation record, wired to plans and phases plus the existing tasks,
-with a notification and both-side views. Nothing else.**
-
-That is: a single `assignments` record that points at a subject (a task, a plan,
-a phase) and holds who gave it, who has it, a note, a due date and a status.
-Plus:
-
-- a bell and an email to the assignee on hand-over,
-- the item appearing in their personal work list, linked **to the item**, not to
-  the inbox,
-- a "Delegated by me" view for the assignor, overdue first.
-
-Everything else — production jobs, lab lots, vendor orders, case requests,
-aligner steps, external people — waits. I would rather plan and phase
-delegation be trustworthy than have eight half-features.
-
-### Assignment does not grant access — full stop
-
-If the person cannot already see that project, the hand-over is **refused**
-with a plain reason ("Priya cannot see this project. Give her access first, or
-pick someone else."). It is checked in the database, not only in the screen, so
-it cannot be bypassed. No new access path is created, and the single definition
-of who can see a project stays the only one.
-
-This is a change from my earlier draft, which proposed granting scoped access
-automatically. That was wrong for exactly the reason you gave.
-
-### Who may assign
-
-A new switch in the permission grid: **"Hand work to others"**. Turned on for
-organisation owner, coordinator and doctor to start; off for everyone else.
-The grid stays the only thing that decides. Because access is never granted by
-assigning, a bad assignment is an annoyance, not a security hole.
-
-### External people — not in the first version
-
-An external party can only be handed something if they can already see the
-project, which for a lab or referring doctor means they already have a login
-and a grant. So: **people with logins only**, in the first version. Email-only
-delegation would need a per-item secure link with its own expiry and audit, and
-that is a separate piece of work, not a footnote.
-
-### What each side sees
-
-- **Assignee:** the item in their personal work list with its due date, a link
-  straight to the plan or phase, and Accept / Done / Decline with a reason.
-- **Assignor:** a "Delegated by me" list across all projects showing status and
-  overdue flags, plus a "Delegated" section on the project itself.
-- Both see the history: reassignments append, so a hand-over chain is visible.
-
-## 6. Risks and honest concerns
-
-- **The two-writers trap.** The dead designer/technician columns are exactly the
-  problem you named. The new record must not become a second answer to "who owns
-  this job". So in this version it does **not** touch production at all, and when
-  production is added later, the production fields stay authoritative and the
-  delegation record points at them rather than copying them.
-- **Refusals will feel obstructive** the first few times, because three of your
-  real projects are currently reachable by almost nobody. The refusal message
-  will name that and link to the access screen.
-- **Notification noise** — one alert per hand-over, batched due reminders, and
-  never mirrored into Messages.
+- **Refusals will feel obstructive at first**, because three of your real
+  projects are reachable by almost nobody. The refusal message names that and
+  links to the access screen.
+- **Step 0 may break an existing habit.** If anyone has been creating tasks on
+  projects they cannot see, that stops working. I expect nobody has, but I will
+  count existing task rows that would fail the new rule and report before
+  applying it.
+- **Notification noise** — one alert per hand-over, batched due reminders, never
+  mirrored into Messages.
 - **People leaving** — archiving a person must list their open hand-overs and
-  force a reassign or close, otherwise work silently disappears.
-- **What I still cannot promise** — whether the task-assignee picker is
-  restricted server-side today. The screen says it shows only people with access,
-  but I have not proven the database enforces it. Step one of the build verifies
-  this before anything is added.
-
-## 7. Order of work
-
-1. Delegation record, refusal rule, permission switch — plans, phases, tasks.
-   Verify by walking two roles, including a refused hand-over.
-2. Notification wording rows, bell and email, correct deep links.
-3. "Delegated by me" view and the project section.
-4. Only then consider production, lab lots, vendor orders, aligner steps.
-5. Only then consider email-only external assignees, as its own piece.
+  force a reassign or close.
+- **Rendering** — the work-list chips, the project task section and the alert
+  cards are present in code; I will confirm each one on screen as a signed-in
+  user in the same step that touches it, rather than claiming it now.
 
 ## Technical notes
 
-- `public.assignments`: `id`, `assigner_user_id`, `assignee_user_id`,
+- Step 0: replace `tasks` INSERT/UPDATE policies so the check requires
+  `can_access_patient(auth.uid(), patient_id)` and, when `assigned_to` is not
+  null, `can_access_patient(assigned_to, patient_id)`. Count violating existing
+  rows first. Snapshot `access_parity_take` before and after.
+- Step 1: `get_my_inbox` `agent_alert` branch links via the existing
+  `notification-links` vocabulary using the alert's subject; add a subject
+  reference to `agent_alerts` only if one is missing, otherwise derive it.
+  `lint-notification-links.mjs` must stay green.
+- Step 2: `public.assignments` — `id`, `assigner_user_id`, `assignee_user_id`,
   `subject_type` (`task` | `treatment_plan` | `phase`), `subject_id`,
   `patient_id`, `note`, `due_at`, `status`
   (`open|accepted|done|declined|superseded`), `accepted_at`, `completed_at`,
   `decline_reason`, `superseded_by`, timestamps. GRANT to `authenticated` and
-  `service_role`; RLS: readable by assigner, assignee, or anyone passing
-  `can_access_patient`.
-- Reachability is enforced by a `BEFORE INSERT/UPDATE` trigger asserting
-  `can_access_patient(assignee_user_id, patient_id)`, so RLS cannot be
-  side-stepped by a direct write. No branch is added to `can_access_patient`,
-  `access_snapshot` or `user_visible_project_count` — a parity snapshot before
-  and after should be byte-identical, which is the proof this grants nothing.
-- `get_my_inbox` gains an `assignment` branch with `link` pointing at the
-  subject (`/patient/<id>?plan=<id>` etc.), not `/inbox`. The existing
-  `agent_alert` branch's `/inbox` links get fixed in the same step.
-- One permission row `delegation.assign` seeded into
-  `permissions`/`role_permissions` for admin, owner, coordinator, doctor;
-  `usePermissions`/`Can` used at the control, `has_permission` at the write.
-- Notifications via the existing `notify()` path with new event types
-  (`assignment_created`, `assignment_completed`, `assignment_declined`,
-  `assignment_overdue`) and seeded `notification_templates` rows so per-user
-  email toggles keep working. Related-party fan-out stays off for these events —
-  the recipient is explicit.
-- Before step 1: confirm live RLS on `tasks`/`journey_steps` for whether
-  `assigned_to` is server-side restricted, and record the answer.
-- Export/import workbook gains an `Assignments` sheet in step 3.
+  `service_role`; RLS readable by assigner, assignee, or `can_access_patient`.
+  `BEFORE INSERT OR UPDATE` trigger asserts `can_access_patient(assignee, patient_id)`.
+  No branch added to `can_access_patient`, `access_snapshot` or
+  `user_visible_project_count`.
+- Step 3: new event types `assignment_created`, `assignment_completed`,
+  `assignment_declined`, `assignment_overdue` through the existing `notify()`
+  path with seeded `notification_templates` rows; related-party fan-out off —
+  the recipient is explicit. Decline sets `assignee_user_id` to null, `status`
+  to `declined`, and notifies the assigner.
+- Step 4: `get_my_inbox` gains an `assignment` source plus a `handed_out` source
+  for open items I assigned; `NextActionsView` `SOURCE_META` gains two entries.
+  No route added.
+- Export workbook gains an `Assignments` sheet at step 4.
+
+## Note
+
+`roadmap.md` needs the step-0 task rule fix and the alert-link fix added as
+their own entries. I have not edited it because planning does not touch project
+files; it is the first thing I will do on approval.
