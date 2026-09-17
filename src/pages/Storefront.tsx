@@ -275,13 +275,12 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label>Category</Label>
-              <Select value={p.category_id ?? '__none'} onValueChange={v => setP({ ...p, category_id: v === '__none' ? null : v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none">Uncategorised</SelectItem>
-                  {categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={p.category_id ?? '__none'}
+                onValueChange={v => setP({ ...p, category_id: v === '__none' ? null : v })}
+                searchPlaceholder="Search categories…"
+                options={[{ value: '__none', label: 'Uncategorised' }, ...categories.map(c => ({ value: c.id, label: c.name }))]}
+              />
             </div>
             <div>
               <Label>Kind</Label>
