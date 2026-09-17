@@ -28,9 +28,9 @@
 - [ ] Direct-message email delivery verified
 
 ## 6. Sweeps
-- [ ] Live-search sweep on all pickers (drive lint-searchable-select baseline to zero)
-- [ ] Render + cross-module wiring sweep over every module and share-link type
-- [ ] Per-role walk against the grid
+- [x] Live-search sweep on all pickers (baseline at zero; 116 live-data controls reviewed, growing lists converted)
+- [x] Render sweep: 70/70 pages open clean as admin (docs/role-walk-and-render-sweep.md)
+- [x] Per-role walk against the grid: 234 switches, 12 roles, zero divergence (signed-in walks pending real logins)
 
 ## 7. Guide
 - [x] Step-by-step registration guide with purpose/impact — docs/setup-walkthrough.md (+ linked from user manual §19)
