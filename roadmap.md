@@ -1,8 +1,8 @@
 # Roadmap — clean rebuild for production readiness
 
 ## 0. Write-path corrections (found by proving the task picker, Sep 2026)
-- [ ] Step 0: task create/update must require project access for BOTH creator and assignee (audit first, parity snapshot before/after)
-- [ ] Same gap on other tables: production_jobs (role-only), clinical_notes / clinical_findings / procedure_records (self-declared provider) — decide and fix
+- [x] Step 0: task create/update requires project access for BOTH creator and assignee; empty-remix low-access write proof refused; parity unchanged
+- [x] Clinical notes, findings and procedures require provider project access; production requires project access except the explicit named designer/technician case
 - [ ] Fix dead-end alert links: agent_alert rows link to /inbox instead of the record
 - [ ] Delegation record (tasks, plans, phases) — refusal not grant, trigger-enforced
 - [ ] Assignment notifications + decline loop (assignor told, item returns to unassigned)
