@@ -377,14 +377,13 @@ export default function EstimateBuilder() {
         <div className="grid grid-cols-2 gap-2">
           <div>
             <Label className="text-xs">Currency</Label>
-            <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger><SelectValue placeholder="Currency" /></SelectTrigger>
-              <SelectContent>
-                {CURRENCY_LIST.map(c => (
-                  <SelectItem key={c.code} value={c.code}>{c.symbol} {c.code} — {c.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={currency}
+              onValueChange={setCurrency}
+              options={CURRENCY_LIST.map(c => ({ value: c.code, label: `${c.symbol} ${c.code} — ${c.name}`, keywords: c.name }))}
+              placeholder="Currency"
+              searchPlaceholder="Search currencies…"
+            />
           </div>
           <div>
             <Label className="text-xs">Valid until</Label>
