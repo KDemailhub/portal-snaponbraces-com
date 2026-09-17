@@ -504,13 +504,14 @@ export default function BillingList() {
             />
           )}
           {companies.length > 0 && (
-            <Select value={filterCompany} onValueChange={setFilterCompany}>
-              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Company" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Companies</SelectItem>
-                {companies.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={filterCompany}
+              onValueChange={setFilterCompany}
+              className="w-32 h-7 text-[10px]"
+              placeholder="Company"
+              searchPlaceholder="Search companies…"
+              options={[{ value: 'all', label: 'All Companies' }, ...companies.map(c => ({ value: c, label: c }))]}
+            />
           )}
           {projectNames.length > 1 && (
             <SearchableSelect
