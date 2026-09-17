@@ -350,13 +350,12 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
         </div>
         <div>
           <Label>Category</Label>
-          <Select value={category} onValueChange={(v) => { setCategory(v); if (v !== '__new') setNewCategory(''); }}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {categoryOptions.map(c => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}
-              <SelectItem value="__new">+ New category…</SelectItem>
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={category}
+            onValueChange={(v) => { setCategory(v); if (v !== '__new') setNewCategory(''); }}
+            searchPlaceholder="Search categories…"
+            options={[...categoryOptions.map(c => ({ value: c, label: c })), { value: '__new', label: '+ New category…' }]}
+          />
           {category === '__new' && (
             <Input className="mt-1" value={newCategory} onChange={e => setNewCategory(e.target.value)} placeholder="New category name" />
           )}
