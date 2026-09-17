@@ -304,21 +304,17 @@ export default function Auth() {
                 </div>
                 <div className="space-y-2">
                   <Label>Country</Label>
-                  <Select
+                  <SearchableSelect
                     value={country}
                     onValueChange={(v) => {
                       setCountry(v);
                       const tz = tzForCountry(v);
                       if (tz) setTimezone(tz);
                     }}
-                  >
-                    <SelectTrigger><SelectValue placeholder="Select your country" /></SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {COUNTRIES.map(c => (
-                        <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    options={COUNTRIES.map(c => ({ value: c.code, label: c.name, keywords: c.code }))}
+                    placeholder="Select your country"
+                    searchPlaceholder="Search countries…"
+                  />
                   <p className="text-[10px] text-muted-foreground">
                     Sets your default timezone so booking links and appointments display in your local time.
                   </p>
