@@ -28,6 +28,7 @@ import {
 } from '@/services/estimates';
 import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { BASE_CURRENCY, CURRENCY_LIST, formatMoney, getCurrencySettings } from '@/lib/money';
 import CancelExitButton from '@/components/CancelExitButton';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
