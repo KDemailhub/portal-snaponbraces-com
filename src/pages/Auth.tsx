@@ -331,14 +331,13 @@ export default function Auth() {
                     </button>
                   </div>
                   {showTzAdvanced && (
-                  <Select value={timezone} onValueChange={setTimezone}>
-                    <SelectTrigger><SelectValue placeholder="Select your timezone" /></SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {tzOptions.map(tz => (
-                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    value={timezone}
+                    onValueChange={setTimezone}
+                    options={tzOptions.map(tz => ({ value: tz, label: tz }))}
+                    placeholder="Select your timezone"
+                    searchPlaceholder="Search timezones…"
+                  />
                   )}
                 </div>
                 <Button type="submit" className="w-full dental-gradient" disabled={loading}>
