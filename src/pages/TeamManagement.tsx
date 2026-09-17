@@ -296,21 +296,17 @@ export default function TeamManagement({ embedded = false }: { embedded?: boolea
             <div className="space-y-2"><Label>Display Name</Label><Input value={editDisplayName} onChange={e => setEditDisplayName(e.target.value)} /></div>
             <div className="space-y-2">
               <Label>Country</Label>
-              <Select
+              <SearchableSelect
                 value={editCountry}
                 onValueChange={(v) => {
                   setEditCountry(v);
                   const tz = tzForCountry(v);
                   if (tz) setEditTimezone(tz);
                 }}
-              >
-                <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
-                <SelectContent className="max-h-72">
-                  {COUNTRIES.map(c => (
-                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={COUNTRIES.map(c => ({ value: c.code, label: c.name, keywords: c.code }))}
+                placeholder="Select country"
+                searchPlaceholder="Search countries…"
+              />
             </div>
             <div className="space-y-2">
               <Label>Timezone</Label>
