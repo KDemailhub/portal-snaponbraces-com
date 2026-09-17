@@ -60,3 +60,14 @@ intended split.
   has to be repeated after the people are registered. The grid comparison above
   is the strongest proof available until then.
 - Direct-message email delivery: no sender domain is verified here yet.
+
+## 5. Live search coverage
+
+Every dropdown fed by live or long data now has a search box: countries and
+timezones (sign-up and team profile), currencies (invoice and estimate), labs,
+companies, clinics, doctors, projects, people, entities, presets, consent
+templates, inventory items, tools categories and storefront categories.
+`node scripts/lint-searchable-select.mjs` reports 0 unconverted controls. The 68
+remaining `.map()`-backed dropdowns are short fixed lists (statuses, payment
+methods, priorities, arch options, blood groups and similar) where a search box
+would only add noise.
