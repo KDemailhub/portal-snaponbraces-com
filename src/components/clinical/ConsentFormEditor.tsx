@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CheckCircle, Printer, FileText, Plus, Stethoscope, X, Pencil, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -147,18 +148,15 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       <Card>
         <CardContent className="pt-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
-              <SelectTrigger className="text-xs"><SelectValue placeholder="Select template..." /></SelectTrigger>
-              <SelectContent>
-                {templates.length === 0 ? (
-                  <div className="px-2 py-3 text-xs text-muted-foreground">
-                    No active templates. Add one in Settings → Consent Forms.
-                  </div>
-                ) : templates.map(t => (
-                  <SelectItem key={t.id} value={t.id}>{t.name} ({t.category})</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={selectedTemplate}
+              onValueChange={setSelectedTemplate}
+              className="text-xs"
+              placeholder="Select template..."
+              searchPlaceholder="Search templates…"
+              emptyText="No active templates. Add one in Settings → Consent Forms."
+              options={templates.map(t => ({ value: t.id, label: t.name, hint: t.category }))}
+            />
             {planOptions.length > 0 && (
               <Select value={selectedPlanOption} onValueChange={setSelectedPlanOption}>
                 <SelectTrigger className="text-xs"><SelectValue placeholder="Link treatment plan (optional)..." /></SelectTrigger>

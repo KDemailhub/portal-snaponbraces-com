@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Download, RefreshCw, BarChart3, Save, ExternalLink, Table2, LineChart as LineIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -223,12 +224,14 @@ export default function ReportBuilderWidget({ entities }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {presets.length > 0 && (
-            <Select onValueChange={applyPreset}>
-              <SelectTrigger className="h-8 w-40 text-xs"><SelectValue placeholder="Load preset…" /></SelectTrigger>
-              <SelectContent>
-                {presets.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={null}
+              onValueChange={applyPreset}
+              className="h-8 w-40 text-xs"
+              placeholder="Load preset…"
+              searchPlaceholder="Search presets…"
+              options={presets.map(p => ({ value: p.id, label: p.name }))}
+            />
           )}
           <Select
             value={spec.entity}

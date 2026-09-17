@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { toast } from 'sonner';
 import { CheckCircle2, Link2, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
 import WorkspaceSetupBanner from '@/components/WorkspaceSetupBanner';
@@ -232,25 +233,15 @@ export default function AdminIdentity() {
                   </div>
 
                   <div className="flex items-center gap-2 sm:w-[420px]">
-                    <Select
+                    <SearchableSelect
                       value={choice[row.id] ?? ''}
                       onValueChange={v => setChoice(p => ({ ...p, [row.id]: v }))}
-                    >
-                      <SelectTrigger className="h-9 flex-1">
-                        <SelectValue placeholder={`Link to a ${row.kind}…`} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {opts.length === 0 ? (
-                          <div className="px-2 py-1.5 text-xs text-muted-foreground">No {row.kind} records yet</div>
-                        ) : (
-                          opts.map(o => (
-                            <SelectItem key={o.id} value={o.id}>
-                              {o.entity_name}{o.city ? ` · ${o.city}` : ''}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                      className="h-9 flex-1"
+                      placeholder={`Link to a ${row.kind}…`}
+                      searchPlaceholder="Search records…"
+                      emptyText={`No ${row.kind} records yet`}
+                      options={opts.map(o => ({ value: o.id, label: o.entity_name, hint: o.city ?? undefined }))}
+                    />
                     <Button size="sm" onClick={() => void resolve(row)} disabled={busy === row.id}>Link</Button>
                     <Button size="sm" variant="ghost" onClick={() => void ignore(row)} disabled={busy === row.id}>Ignore</Button>
                   </div>

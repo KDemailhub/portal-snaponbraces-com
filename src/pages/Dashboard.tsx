@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -671,22 +672,24 @@ export default function Dashboard() {
         {showFilters && (
           <div className="flex flex-wrap gap-3 p-3 rounded-lg bg-muted/30 border border-border/50">
             {uniqueDoctors.length > 0 && (
-              <Select value={filterDoctor} onValueChange={setFilterDoctor}>
-                <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="Doctor" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Doctors</SelectItem>
-                  {uniqueDoctors.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={filterDoctor}
+                onValueChange={setFilterDoctor}
+                className="w-[160px] h-8 text-xs"
+                placeholder="Doctor"
+                searchPlaceholder="Search doctors…"
+                options={[{ value: 'all', label: 'All Doctors' }, ...uniqueDoctors.map(d => ({ value: d, label: d }))]}
+              />
             )}
             {uniqueClinics.length > 0 && (
-              <Select value={filterClinic} onValueChange={setFilterClinic}>
-                <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="Clinic" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Clinics</SelectItem>
-                  {uniqueClinics.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={filterClinic}
+                onValueChange={setFilterClinic}
+                className="w-[160px] h-8 text-xs"
+                placeholder="Clinic"
+                searchPlaceholder="Search clinics…"
+                options={[{ value: 'all', label: 'All Clinics' }, ...uniqueClinics.map(c => ({ value: c, label: c }))]}
+              />
             )}
             {uniqueLabs.length > 0 && (
               <Select value={filterLab} onValueChange={setFilterLab}>

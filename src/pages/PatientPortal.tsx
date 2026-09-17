@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Calendar, FileText, ClipboardList, Stethoscope, Receipt, Bell, CheckCircle, CalendarPlus, Clock, Smile, Camera, Upload, Activity, MoreHorizontal } from 'lucide-react';
@@ -474,12 +475,14 @@ export default function PatientPortal() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Provider</Label>
-                  <Select value={selectedProvider} onValueChange={setSelectedProvider}>
-                    <SelectTrigger className="h-10"><SelectValue placeholder="Select doctor..." /></SelectTrigger>
-                    <SelectContent>
-                      {providers.map(p => <SelectItem key={p.user_id} value={p.user_id}>{p.display_name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    value={selectedProvider}
+                    onValueChange={setSelectedProvider}
+                    className="h-10"
+                    placeholder="Select doctor..."
+                    searchPlaceholder="Search doctors…"
+                    options={providers.map(p => ({ value: p.user_id, label: p.display_name }))}
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Date</Label>

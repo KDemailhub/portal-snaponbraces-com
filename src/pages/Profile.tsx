@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { toast } from 'sonner';
 import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
 import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
@@ -222,38 +223,34 @@ export default function Profile() {
             <div className="space-y-2"><Label>Clinic Name</Label><Input value={clinicName} onChange={e => setClinicName(e.target.value)} /></div>
             <div className="space-y-2">
               <Label>Country</Label>
-              <Select
+              <SearchableSelect
                 value={country}
                 onValueChange={(v) => {
                   setCountry(v);
                   const tz = tzForCountry(v);
                   if (tz) setTimezone(tz);
                 }}
-              >
-                <SelectTrigger><SelectValue placeholder="Select your country" /></SelectTrigger>
-                <SelectContent className="max-h-72">
-                  {COUNTRIES.map(c => (
-                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-[10px] text-muted-foreground">Selecting a country auto-fills your timezone.</p>
+                placeholder="Select your country"
+                searchPlaceholder="Search countries…"
+                options={COUNTRIES.map(c => ({ value: c.code, label: c.name, keywords: c.code }))}
+              />
             </div>
-            <div className="space-y-2">
-              <Label>Timezone</Label>
-              <Select value={timezone} onValueChange={setTimezone}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent className="max-h-72">
-                  {((): string[] => {
-                    try {
-                      const list = (Intl as any).supportedValuesOf?.('timeZone') as string[] | undefined;
-                      return list && list.length ? list : ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'];
-                    } catch {
-                      return ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'];
-                    }
-                  })().map(tz => <SelectItem key={tz} value={tz}>{tz}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Time zone</Label>
+              <SearchableSelect
+                value={timezone}
+                onValueChange={setTimezone}
+                placeholder="Select a time zone"
+                searchPlaceholder="Search time zones…"
+                options={((): string[] => {
+                  try {
+                    const list = (Intl as any).supportedValuesOf?.('timeZone') as string[] | undefined;
+                    return list && list.length ? list : ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'];
+                  } catch {
+                    return ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'];
+                  }
+                })().map(tz => ({ value: tz, label: tz }))}
+              />
               <p className="text-[10px] text-muted-foreground">Used by booking links and the calendar to display times in your clinic's local time.</p>
             </div>
             <Button onClick={save} disabled={saving} className="w-full gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save'}</Button>

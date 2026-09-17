@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Plus, Play, CheckCircle, Search, Stethoscope, ArrowLeft } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
@@ -195,10 +196,14 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
             {!patientId && (
               <div className="space-y-1">
                 <Label className="text-xs">Patient</Label>
-                <Select value={formPatientId} onValueChange={setFormPatientId}>
-                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select patient" /></SelectTrigger>
-                  <SelectContent>{patients.map(p => <SelectItem key={p.id} value={p.id}>{p.patient_name}</SelectItem>)}</SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={formPatientId}
+                  onValueChange={setFormPatientId}
+                  className="h-8 text-xs"
+                  placeholder="Select project"
+                  searchPlaceholder="Search projects…"
+                  options={patients.map(p => ({ value: p.id, label: p.patient_name }))}
+                />
               </div>
             )}
             <div className="grid grid-cols-2 gap-2">

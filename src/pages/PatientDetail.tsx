@@ -1738,13 +1738,14 @@ export default function PatientDetail() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <Label className="text-xs">Assign to</Label>
-                    <Select value={newTaskAssignee || '__none__'} onValueChange={v => setNewTaskAssignee(v === '__none__' ? '' : v)}>
-                      <SelectTrigger className="h-9"><SelectValue placeholder="Select..." /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">Unassigned</SelectItem>
-                        {allProfiles.map(p => <SelectItem key={p.user_id} value={p.user_id}>{formatAssigneeLabel(p)}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <SearchableSelect
+                      value={newTaskAssignee || '__none__'}
+                      onValueChange={v => setNewTaskAssignee(v === '__none__' ? '' : v)}
+                      className="h-9"
+                      placeholder="Select..."
+                      searchPlaceholder="Search people…"
+                      options={[{ value: '__none__', label: 'Unassigned' }, ...allProfiles.map(p => ({ value: p.user_id, label: formatAssigneeLabel(p) }))]}
+                    />
                     {!isAdmin && <p className="text-[10px] text-muted-foreground mt-0.5">Showing users with access to this project</p>}
                   </div>
                   <div className="space-y-1">
@@ -2438,12 +2439,14 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label className="text-xs">Doctor</Label>
-              <Select value={newApptDoctor} onValueChange={setNewApptDoctor}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select doctor" /></SelectTrigger>
-                <SelectContent>
-                  {doctors.map(d => <SelectItem key={d.user_id} value={d.user_id}>{d.display_name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={newApptDoctor}
+                onValueChange={setNewApptDoctor}
+                className="h-8 text-xs"
+                placeholder="Select doctor"
+                searchPlaceholder="Search doctors…"
+                options={doctors.map(d => ({ value: d.user_id, label: d.display_name }))}
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Room</Label>

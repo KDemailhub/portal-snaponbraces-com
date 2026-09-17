@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2, CheckSquare, Share2, Star, Play } from 'lucide-react';
 import { isSystemTag } from '@/lib/tag-presets';
 import { TagManagerSheet } from '@/components/assets/TagManagerSheet';
@@ -545,13 +546,14 @@ export default function GlobalAssets() {
             </SelectContent>
           </Select>
           {allTags.length > 0 && (
-            <Select value={filterTag} onValueChange={setFilterTag}>
-              <SelectTrigger className="w-32 h-9 text-xs"><SelectValue placeholder="Tag" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All">All Tags</SelectItem>
-                {visibleAllTags.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              value={filterTag}
+              onValueChange={setFilterTag}
+              className="w-32 h-9 text-xs"
+              placeholder="Tag"
+              searchPlaceholder="Search tags…"
+              options={[{ value: 'All', label: 'All Tags' }, ...visibleAllTags.map(t => ({ value: t, label: t }))]}
+            />
           )}
           <div className="flex items-center border rounded-md overflow-hidden">
             <Button variant={viewMode === 'grid' ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-none" onClick={() => setViewMode('grid')}><LayoutGrid className="w-3 h-3" /></Button>

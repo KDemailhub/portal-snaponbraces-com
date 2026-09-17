@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -322,10 +323,14 @@ export default function ExpensesList() {
                     <Label className="text-xs font-semibold">Line items {lineItems.length > 0 && <span className="text-muted-foreground font-normal">({lineItems.length})</span>}</Label>
                     <div className="flex items-center gap-1">
                       {expensePresets.length > 0 && (
-                        <Select onValueChange={v => { const p = expensePresets.find(x => x.id === v); if (p) addPresetAsLine(p); }}>
-                          <SelectTrigger className="h-7 text-[10px] w-32"><SelectValue placeholder="+ Preset" /></SelectTrigger>
-                          <SelectContent>{expensePresets.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
-                        </Select>
+                        <SearchableSelect
+                          value={null}
+                          onValueChange={v => { const p = expensePresets.find(x => x.id === v); if (p) addPresetAsLine(p); }}
+                          className="h-7 text-[10px] w-32"
+                          placeholder="+ Preset"
+                          searchPlaceholder="Search presets…"
+                          options={expensePresets.map(p => ({ value: p.id, label: p.name }))}
+                        />
                       )}
                       <Button type="button" size="sm" variant="outline" className="h-7 text-[10px]" onClick={addLineItem}>
                         <Plus className="w-3 h-3 mr-0.5" /> Add row

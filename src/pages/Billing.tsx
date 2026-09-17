@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
@@ -1005,25 +1006,32 @@ export default function Billing() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/50">
                     <div>
                       <Label className="text-xs">Assign Primary User</Label>
-                      <Select value={primaryUserId || '__none__'} onValueChange={v => setPrimaryUserId(v === '__none__' ? null : v)} disabled={!isEditable}>
-                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none__">None</SelectItem>
-                          {allProfiles.map(p => <SelectItem key={p.user_id} value={p.user_id}>{profileLabel(p)}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
+                      <SearchableSelect
+                        value={primaryUserId || '__none__'}
+                        onValueChange={v => setPrimaryUserId(v === '__none__' ? null : v)}
+                        disabled={!isEditable}
+                        className="h-8 text-xs"
+                        placeholder="Select..."
+                        searchPlaceholder="Search people…"
+                        options={[{ value: '__none__', label: 'None' }, ...allProfiles.map(p => ({ value: p.user_id, label: profileLabel(p) }))]}
+                      />
                     </div>
                     <div>
                       <Label className="text-xs">Secondary Users</Label>
-                      <Select value="__add__" onValueChange={v => { if (v !== '__add__' && !secondaryUserIds.includes(v)) setSecondaryUserIds(prev => [...prev, v]); }} disabled={!isEditable}>
-                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Add user..." /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__add__">Add user...</SelectItem>
-                          {allProfiles.filter(p => p.user_id !== primaryUserId && !secondaryUserIds.includes(p.user_id)).map(p => (
-                            <SelectItem key={p.user_id} value={p.user_id}>{profileLabel(p)}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <SearchableSelect
+                        value="__add__"
+                        onValueChange={v => { if (v !== '__add__' && !secondaryUserIds.includes(v)) setSecondaryUserIds(prev => [...prev, v]); }}
+                        disabled={!isEditable}
+                        className="h-8 text-xs"
+                        placeholder="Add user..."
+                        searchPlaceholder="Search people…"
+                        options={[
+                          { value: '__add__', label: 'Add user...' },
+                          ...allProfiles
+                            .filter(p => p.user_id !== primaryUserId && !secondaryUserIds.includes(p.user_id))
+                            .map(p => ({ value: p.user_id, label: profileLabel(p) })),
+                        ]}
+                      />
                       {secondaryUserIds.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {secondaryUserIds.map(uid => (
@@ -1076,10 +1084,14 @@ export default function Billing() {
               <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <CardTitle className="text-sm">Line Items</CardTitle>
                 {isEditable && presets.length > 0 && (
-                  <Select onValueChange={v => { const p = presets.find(x => x.id === v); if (p) applyPreset(p); }}>
-                    <SelectTrigger className="h-7 text-[10px] w-28"><SelectValue placeholder="Apply Preset" /></SelectTrigger>
-                    <SelectContent>{presets.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    value={null}
+                    onValueChange={v => { const p = presets.find(x => x.id === v); if (p) applyPreset(p); }}
+                    className="h-7 text-[10px] w-28"
+                    placeholder="Apply Preset"
+                    searchPlaceholder="Search presets…"
+                    options={presets.map(p => ({ value: p.id, label: p.name }))}
+                  />
                 )}
               </CardHeader>
               <CardContent className="space-y-2">
@@ -1281,18 +1293,22 @@ export default function Billing() {
                           {expensePresets.length > 0 && (
                             <div>
                               <Label className="text-xs">Apply Preset</Label>
-                              <Select onValueChange={v => {
-                                const p = expensePresets.find(x => x.id === v);
-                                if (p) {
-                                  setExpVendor((p as any).description?.includes('vendor:') ? '' : (p.description || ''));
-                                  setExpDesc(p.name);
-                                  setExpAmount(String(p.unit_price || p.fee_usd || 0));
-                                  setExpCategory((p as any).fields?.[0]?.value || p.category || 'general');
-                                }
-                              }}>
-                                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select preset..." /></SelectTrigger>
-                                <SelectContent>{expensePresets.map(p => <SelectItem key={p.id} value={p.id}>{p.name} — {currencySymbol}{p.unit_price || p.fee_usd || 0}</SelectItem>)}</SelectContent>
-                              </Select>
+                              <SearchableSelect
+                                value={null}
+                                onValueChange={v => {
+                                  const p = expensePresets.find(x => x.id === v);
+                                  if (p) {
+                                    setExpVendor((p as any).description?.includes('vendor:') ? '' : (p.description || ''));
+                                    setExpDesc(p.name);
+                                    setExpAmount(String(p.unit_price || p.fee_usd || 0));
+                                    setExpCategory((p as any).fields?.[0]?.value || p.category || 'general');
+                                  }
+                                }}
+                                className="h-8 text-xs"
+                                placeholder="Select preset..."
+                                searchPlaceholder="Search presets…"
+                                options={expensePresets.map(p => ({ value: p.id, label: p.name, hint: `${currencySymbol}${p.unit_price || p.fee_usd || 0}` }))}
+                              />
                             </div>
                           )}
                           <div><Label className="text-xs">Vendor</Label><Input value={expVendor} onChange={e => setExpVendor(e.target.value)} placeholder="Vendor name" /></div>

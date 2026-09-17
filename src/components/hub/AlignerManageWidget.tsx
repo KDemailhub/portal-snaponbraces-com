@@ -792,20 +792,20 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             </div>
             <div>
               <Label className="text-xs">Secondary team</Label>
-              <Select
+              <SearchableSelect
                 value="__add__"
                 onValueChange={(v) => {
                   if (v && v !== '__add__' && !secondary.includes(v)) setSecondary([...secondary, v]);
                 }}
-              >
-                <SelectTrigger><SelectValue placeholder="Add team member" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__add__" disabled>Pick someone…</SelectItem>
-                  {profiles.filter((p) => p.user_id !== primaryDoctor && !secondary.includes(p.user_id)).map((p) => (
-                    <SelectItem key={p.user_id} value={p.user_id}>{p.display_name || p.email || p.user_id.slice(0, 8)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                placeholder="Add team member"
+                searchPlaceholder="Search people…"
+                options={[
+                  { value: '__add__', label: 'Pick someone…', disabled: true },
+                  ...profiles
+                    .filter((p) => p.user_id !== primaryDoctor && !secondary.includes(p.user_id))
+                    .map((p) => ({ value: p.user_id, label: p.display_name || p.email || p.user_id.slice(0, 8), keywords: p.email ?? '' })),
+                ]}
+              />
               {secondary.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {secondary.map((id) => (

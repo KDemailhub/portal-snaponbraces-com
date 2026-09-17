@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Trash2, Plus, Info } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -100,16 +101,14 @@ export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenC
               <div key={i} className="grid grid-cols-12 gap-2 items-end border rounded-md p-2">
                 <div className="col-span-6">
                   <Label className="text-[10px]">Inventory item</Label>
-                  <Select value={line.inventory_item_id} onValueChange={v => updateLine(i, { inventory_item_id: v })}>
-                    <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select item" /></SelectTrigger>
-                    <SelectContent>
-                      {items.map(x => (
-                        <SelectItem key={x.id} value={x.id}>
-                          {x.name} <span className="text-muted-foreground">({x.unit}, stock {x.current_stock})</span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    value={line.inventory_item_id}
+                    onValueChange={v => updateLine(i, { inventory_item_id: v })}
+                    className="h-8 text-xs"
+                    placeholder="Select item"
+                    searchPlaceholder="Search items…"
+                    options={items.map(x => ({ value: x.id, label: x.name, hint: `${x.unit}, stock ${x.current_stock}` }))}
+                  />
                 </div>
                 <div className="col-span-2">
                   <Label className="text-[10px]">Qty / procedure</Label>

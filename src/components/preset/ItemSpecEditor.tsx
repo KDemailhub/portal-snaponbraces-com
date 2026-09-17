@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { Save } from 'lucide-react';
@@ -230,13 +231,14 @@ export default function ItemSpecEditor({
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Hydrate plan from preset</Label>
-              <Select value={planPresetId} onValueChange={setPlanPresetId}>
-                <SelectTrigger className="h-9"><SelectValue placeholder="None" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">None</SelectItem>
-                  {planPresets.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={planPresetId}
+                onValueChange={setPlanPresetId}
+                className="h-9"
+                placeholder="None"
+                searchPlaceholder="Search plan presets…"
+                options={[{ value: '__none__', label: 'None' }, ...planPresets.map(p => ({ value: p.id, label: p.name }))]}
+              />
             </div>
           </div>
 

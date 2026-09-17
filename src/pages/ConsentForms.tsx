@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, Edit, Trash2, FileText, Search, Printer, ShieldCheck, Maximize2, FileSpreadsheet } from 'lucide-react';
 import { Link } from '@/lib/router-compat';
@@ -423,12 +424,14 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
               <p className="text-xs text-muted-foreground">Render a template for a project, sign digitally, or print for physical signature.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 sm:min-w-[520px]">
-              <Select value={selectedPatientId} onValueChange={setSelectedPatientId}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select project" /></SelectTrigger>
-                <SelectContent>
-                  {patients.map(p => <SelectItem key={p.id} value={p.id}>{p.patient_name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SearchableSelect
+                value={selectedPatientId}
+                onValueChange={setSelectedPatientId}
+                className="h-9 text-xs"
+                placeholder="Select project"
+                searchPlaceholder="Search projects…"
+                options={patients.map(p => ({ value: p.id, label: p.patient_name }))}
+              />
               <Select value={selectedRenderTemplateId} onValueChange={setSelectedRenderTemplateId}>
                 <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select template" /></SelectTrigger>
                 <SelectContent>

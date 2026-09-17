@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
@@ -363,18 +364,14 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
               {procedures.map((p, idx) => (
                 <div key={idx} className="space-y-1">
                   {presets.length > 0 && (
-                    <Select onValueChange={(v) => applyPreset(idx, v)}>
-                      <SelectTrigger className="h-6 text-[10px] w-full sm:w-48">
-                        <SelectValue placeholder="Apply preset..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {presets.map(pr => (
-                          <SelectItem key={pr.id} value={pr.id} className="text-xs">
-                            {pr.name} {pr.unit_price ? `($${pr.unit_price})` : ''}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <SearchableSelect
+                      value={null}
+                      onValueChange={(v) => applyPreset(idx, v)}
+                      className="h-6 text-[10px] w-full sm:w-48"
+                      placeholder="Apply preset..."
+                      searchPlaceholder="Search presets…"
+                      options={presets.map(pr => ({ value: pr.id, label: pr.name, hint: pr.unit_price ? `$${pr.unit_price}` : undefined }))}
+                    />
                   )}
                   {/* Two-row layout: full-width name on row 1, numbers + actions on row 2.
                       Avoids clipping inside the narrow right-rail (xl col-4). */}
