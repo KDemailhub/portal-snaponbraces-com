@@ -83,6 +83,24 @@ export default function NextActionsView() {
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <ToggleGroup
+          type="single"
+          value={direction}
+          onValueChange={(v) => v && setDirection(v as 'all' | InboxDirection)}
+          className="flex-wrap"
+        >
+          <ToggleGroupItem value="all" className="text-xs gap-1.5">
+            Everything <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">{directionCounts.all ?? 0}</Badge>
+          </ToggleGroupItem>
+          {(Object.keys(DIRECTION_META) as InboxDirection[]).map((dir) => (
+            <ToggleGroupItem key={dir} value={dir} className="text-xs gap-1.5">
+              {DIRECTION_META[dir].label}
+              <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">{directionCounts[dir] ?? 0}</Badge>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
         <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
         <ToggleGroup
           type="single"
