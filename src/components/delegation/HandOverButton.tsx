@@ -107,6 +107,11 @@ export default function HandOverButton({
               searchPlaceholder="Search people…"
               options={people.map((p) => ({ value: p.user_id, label: formatAssigneeLabel(p) }))}
             />
+            {people.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No one is set up to receive work yet. Add people in Workspace Setup first.
+              </p>
+            )}
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Due by (optional)</Label>
