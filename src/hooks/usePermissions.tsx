@@ -30,6 +30,9 @@ export type PermModule =
   // 'sharing' holds the share-link control: sharing.manage decides who may
   // create, copy and change public links and their PIN/expiry.
   | 'sharing'
+  // 'delegation' holds the hand-over control: delegation.assign decides who may
+  // hand a task, plan or phase to another person.
+  | 'delegation'
   // 'route' holds one row per page: `route.open.<page>` decides whether that
   // page opens for a role. Seeded from the page gates, editable in the grid.
   | 'route';
