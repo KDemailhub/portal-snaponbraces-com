@@ -102,6 +102,7 @@ import { resolveAssetAccess } from '@/lib/asset-access';
 import { usePermissions } from '@/hooks/usePermissions';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
+import HandOverButton from '@/components/delegation/HandOverButton';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { fetchProjectClinicalBundle } from '@/lib/offline-warmup-fetchers';
