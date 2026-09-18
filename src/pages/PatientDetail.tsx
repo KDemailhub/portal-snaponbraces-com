@@ -1817,6 +1817,15 @@ export default function PatientDetail() {
                             </Badge>
                           </div>
                         </div>
+                        {patient && task.status !== 'completed' && (
+                          <HandOverButton
+                            entityType="task"
+                            entityId={task.id}
+                            patientId={patient.id}
+                            subject={task.title}
+                            className="h-6 px-1.5 shrink-0"
+                          />
+                        )}
                         {isAdmin && (
                           <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={async () => {
                             await deleteTask(task.id);
