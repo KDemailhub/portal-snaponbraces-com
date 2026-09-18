@@ -63,6 +63,7 @@ import { undoToast } from '@/lib/undo-toast';
 import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
 import { resolvePresetFieldsForPlan, resolvePresetIdForPlan } from '@/lib/plan-preset-resolver';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
+import DelegationBar from '@/components/delegation/DelegationBar';
 import PlanEmbedFrame from '@/components/plan/PlanEmbedFrame';
 import { savePlanEmbed, getPlanEmbedUrl } from '@/lib/plan-embed.functions';
 import OwnerChips from '@/components/OwnerChips';
@@ -1767,6 +1768,16 @@ export default function PlanEditor() {
               </p>
             </CardContent>
           </Card>
+        )}
+
+        {/* Who this plan is currently with, and hand-over */}
+        {!isNew && planId && ownerPatientId && (
+          <DelegationBar
+            entityType="treatment_plan"
+            entityId={planId}
+            patientId={ownerPatientId}
+            subject={planName || 'Treatment plan'}
+          />
         )}
 
         {/* Production status (bidirectional plan ↔ jobs) */}
