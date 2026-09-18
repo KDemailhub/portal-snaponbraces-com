@@ -1763,9 +1763,9 @@ export default function PlanEditor() {
         {!isEditing && !isNew && (
           <Card className="bg-muted/40 border-border/40">
             <CardContent className="p-2.5">
-              <p className="text-xs text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 Read-only — this plan is <Badge variant="outline" className="mx-1 text-[10px]">{planStatus}</Badge>. Use <strong>Edit</strong> above to make changes.
-              </p>
+              </div>
             </CardContent>
           </Card>
         )}
