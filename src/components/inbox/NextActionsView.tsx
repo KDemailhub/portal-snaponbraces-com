@@ -59,19 +59,47 @@ export default function NextActionsView() {
   const { openLink } = useOpenLink();
   const { data, isLoading, isError, refetch } = useInbox(100);
   const [filter, setFilter] = useState<'all' | InboxSource>('all');
+  const [direction, setDirection] = useState<'all' | InboxDirection>('all');
 
+  const byDirection = useMemo(
+    () => (data ?? []).filter((i) => direction === 'all' || (i.mine_as ?? 'assigned') === direction),
+    [data, direction],
+  );
   const items = useMemo(
-    () => (data ?? []).filter((i) => filter === 'all' || i.source === filter),
-    [data, filter],
+    () => byDirection.filter((i) => filter === 'all' || i.source === filter),
+    [byDirection, filter],
   );
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: data?.length ?? 0 };
-    (data ?? []).forEach((i) => { c[i.source] = (c[i.source] ?? 0) + 1; });
+    const c: Record<string, number> = { all: byDirection.length };
+    byDirection.forEach((i) => { c[i.source] = (c[i.source] ?? 0) + 1; });
+    return c;
+  }, [byDirection]);
+  const directionCounts = useMemo(() => {
+    const c: Record<string, number> = { all: data?.length ?? 0, assigned: 0, delegated_by_me: 0 };
+    (data ?? []).forEach((i) => { const k = i.mine_as ?? 'assigned'; c[k] = (c[k] ?? 0) + 1; });
     return c;
   }, [data]);
 
   return (
     <div className="space-y-3">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <ToggleGroup
+          type="single"
+          value={direction}
+          onValueChange={(v) => v && setDirection(v as 'all' | InboxDirection)}
+          className="flex-wrap"
+        >
+          <ToggleGroupItem value="all" className="text-xs gap-1.5">
+            Everything <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">{directionCounts.all ?? 0}</Badge>
+          </ToggleGroupItem>
+          {(Object.keys(DIRECTION_META) as InboxDirection[]).map((dir) => (
+            <ToggleGroupItem key={dir} value={dir} className="text-xs gap-1.5">
+              {DIRECTION_META[dir].label}
+              <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">{directionCounts[dir] ?? 0}</Badge>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
         <ToggleGroup

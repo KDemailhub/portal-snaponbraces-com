@@ -102,6 +102,7 @@ import { resolveAssetAccess } from '@/lib/asset-access';
 import { usePermissions } from '@/hooks/usePermissions';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
+import HandOverButton from '@/components/delegation/HandOverButton';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { fetchProjectClinicalBundle } from '@/lib/offline-warmup-fetchers';
@@ -1816,6 +1817,15 @@ export default function PatientDetail() {
                             </Badge>
                           </div>
                         </div>
+                        {patient && task.status !== 'completed' && (
+                          <HandOverButton
+                            entityType="task"
+                            entityId={task.id}
+                            patientId={patient.id}
+                            subject={task.title}
+                            className="h-6 px-1.5 shrink-0"
+                          />
+                        )}
                         {isAdmin && (
                           <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={async () => {
                             await deleteTask(task.id);
