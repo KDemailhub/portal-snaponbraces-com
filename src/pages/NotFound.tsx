@@ -23,7 +23,7 @@ const NotFound = () => {
           <Link to="/">Return to portal</Link>
         </Button>
       </div>
-      <p className="mt-10 text-xs text-muted-foreground">© Snap-on Braces · portal.snaponbraces.in</p>
+      <p className="mt-10 text-xs text-muted-foreground">© Snap-on Braces · secure.snaponbraces.com</p>
     </div>
   );
 };
