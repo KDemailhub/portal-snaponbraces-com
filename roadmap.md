@@ -7,8 +7,9 @@
 - [x] Delegation record (tasks, plans, phases) — one table, trigger-refused when either side cannot see the project; append-only history; grid switch delegation.assign (coordinator, doctor)
 - [x] Assignment notifications + decline loop wording seeded (delegation.assigned / declined / updated); receiver told on hand-over, giver told on outcome
 - [x] Two chips on the existing work list (On my plate / Handed out by me) — no new screens
-- [ ] Hand-over control still only mounted on project tasks; add it to plan and phase headers
-- [ ] Accept / Done / Decline buttons for the receiver on the hand-over row
+- [x] Hand-over control mounted on project tasks, phase headers and the plan header
+- [x] Accept / Done / Hand back buttons for the receiver on the hand-over row
+- [x] Hand-over access check now lets administrators hand over on any project; refusal still proven for a user without access
 
 ## 1. Foundations
 
