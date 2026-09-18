@@ -3,10 +3,12 @@
 ## 0. Write-path corrections (found by proving the task picker, Sep 2026)
 - [x] Step 0: task create/update requires project access for BOTH creator and assignee; empty-remix low-access write proof refused; parity unchanged
 - [x] Clinical notes, findings and procedures require provider project access; production requires project access except the explicit named designer/technician case
-- [ ] Fix dead-end alert links: agent_alert rows link to /inbox instead of the record
-- [ ] Delegation record (tasks, plans, phases) — refusal not grant, trigger-enforced
-- [ ] Assignment notifications + decline loop (assignor told, item returns to unassigned)
-- [ ] Two new chips on the existing work list (assigned to me / handed out by me) — no new screens
+- [x] Fix dead-end alert links: alerts now open the project, plan, invoice, job, case or section they refer to (/inbox only when there is no reference)
+- [x] Delegation record (tasks, plans, phases) — one table, trigger-refused when either side cannot see the project; append-only history; grid switch delegation.assign (coordinator, doctor)
+- [x] Assignment notifications + decline loop wording seeded (delegation.assigned / declined / updated); receiver told on hand-over, giver told on outcome
+- [x] Two chips on the existing work list (On my plate / Handed out by me) — no new screens
+- [ ] Hand-over control still only mounted on project tasks; add it to plan and phase headers
+- [ ] Accept / Done / Decline buttons for the receiver on the hand-over row
 
 ## 1. Foundations
 
