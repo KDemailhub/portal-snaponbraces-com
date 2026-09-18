@@ -47,10 +47,10 @@ export default function DelegationBar({ entityType, entityId, patientId, subject
     if (found) {
       const { data } = await supabase
         .from('profiles')
-        .select('full_name, email')
+        .select('display_name, email')
         .eq('user_id', found.assigned_to)
         .maybeSingle();
-      setWho((data as any)?.full_name || (data as any)?.email || 'someone');
+      setWho((data as any)?.display_name || (data as any)?.email || 'someone');
     } else {
       setWho('');
     }
