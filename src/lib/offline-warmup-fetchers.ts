@@ -28,11 +28,15 @@ import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 export type InboxSource =
   | 'journey_step'
   | 'task'
+  | 'delegation'
   | 'agent_alert'
   | 'overdue_invoice'
   | 'overdue_aligner'
   | 'appointment_change_request'
   | 'booking_request';
+
+/** Which side of a hand-over this row is: work given to me, or work I gave out. */
+export type InboxDirection = 'assigned' | 'delegated_by_me';
 
 export interface InboxItem {
   source: InboxSource;
@@ -44,6 +48,7 @@ export interface InboxItem {
   severity: 'info' | 'warning' | 'critical';
   link: string;
   created_at: string;
+  mine_as: InboxDirection;
 }
 
 /** The caller's own inbox via the SECURITY DEFINER RPC (RLS-scoped server-side). */

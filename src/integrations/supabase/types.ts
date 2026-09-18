@@ -2522,6 +2522,98 @@ export type Database = {
         }
         Relationships: []
       }
+      delegation_history: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          delegation_id: string
+          from_assignee: string | null
+          from_status: string | null
+          id: string
+          note: string | null
+          to_assignee: string | null
+          to_status: string | null
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          delegation_id: string
+          from_assignee?: string | null
+          from_status?: string | null
+          id?: string
+          note?: string | null
+          to_assignee?: string | null
+          to_status?: string | null
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          delegation_id?: string
+          from_assignee?: string | null
+          from_status?: string | null
+          id?: string
+          note?: string | null
+          to_assignee?: string | null
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delegation_history_delegation_id_fkey"
+            columns: ["delegation_id"]
+            isOneToOne: false
+            referencedRelation: "delegations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      delegations: {
+        Row: {
+          assigned_by: string
+          assigned_to: string
+          created_at: string
+          decided_at: string | null
+          decision_note: string | null
+          due_at: string | null
+          entity_id: string
+          entity_type: string
+          id: string
+          note: string | null
+          patient_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_by: string
+          assigned_to: string
+          created_at?: string
+          decided_at?: string | null
+          decision_note?: string | null
+          due_at?: string | null
+          entity_id: string
+          entity_type: string
+          id?: string
+          note?: string | null
+          patient_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_by?: string
+          assigned_to?: string
+          created_at?: string
+          decided_at?: string | null
+          decision_note?: string | null
+          due_at?: string | null
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          note?: string | null
+          patient_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       dental_history: {
         Row: {
           brushing_frequency: string | null
@@ -8451,6 +8543,7 @@ export type Database = {
           detail: string
           due_at: string
           link: string
+          mine_as: string
           patient_id: string
           ref_id: string
           severity: string

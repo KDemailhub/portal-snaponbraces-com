@@ -5,13 +5,13 @@
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from '@/lib/router-compat';
-import { AlertTriangle, Clock, Inbox as InboxIcon, Bot, Receipt, CheckCircle2, Smile, Filter, CalendarClock, CalendarPlus } from 'lucide-react';
+import { AlertTriangle, Clock, Inbox as InboxIcon, Bot, Receipt, CheckCircle2, Smile, Filter, CalendarClock, CalendarPlus, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { useInbox, type InboxItem, type InboxSource } from '@/hooks/useInbox';
+import { useInbox, type InboxItem, type InboxSource, type InboxDirection } from '@/hooks/useInbox';
 import { formatProjectDateTime } from '@/lib/format';
 import RelationalChip from '@/components/RelationalChip';
 import { useOpenLink } from '@/hooks/useOpenLink';
@@ -19,6 +19,7 @@ import { useOpenLink } from '@/hooks/useOpenLink';
 const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; tint: string }> = {
   journey_step:               { label: 'Journey',     icon: CheckCircle2,  tint: 'text-primary' },
   task:                       { label: 'Task',        icon: InboxIcon,     tint: 'text-foreground' },
+  delegation:                 { label: 'Hand-over',   icon: Send,          tint: 'text-primary' },
   agent_alert:                { label: 'Agent',       icon: Bot,           tint: 'text-accent-foreground' },
   overdue_invoice:            { label: 'Invoice',     icon: Receipt,       tint: 'text-destructive' },
   overdue_aligner:            { label: 'Aligner',     icon: Clock,         tint: 'text-warning' },
@@ -27,6 +28,12 @@ const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; 
 };
 
 const FALLBACK_META = { label: 'Item', icon: InboxIcon, tint: 'text-muted-foreground' } as const;
+
+/** Two sides of the same list: what I owe, and what I am waiting on. */
+const DIRECTION_META: Record<InboxDirection, { label: string }> = {
+  assigned:         { label: 'On my plate' },
+  delegated_by_me:  { label: 'Handed out by me' },
+};
 
 const SEVERITY_TINT: Record<string, string> = {
   critical: 'border-l-destructive bg-destructive/5',
