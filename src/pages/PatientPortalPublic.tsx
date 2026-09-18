@@ -918,7 +918,7 @@ export default function PatientPortalPublic() {
         </p>
         <div className="pt-4 border-t flex flex-col items-center gap-1">
           <SnaponLogo size={20} />
-          <p className="text-[10px] text-muted-foreground">© Snap-on Braces · portal.snaponbraces.in</p>
+          <p className="text-[10px] text-muted-foreground">© Snap-on Braces · secure.snaponbraces.com</p>
         </div>
 
         <Sheet open={!!bookingSheet} onOpenChange={(v) => { if (!v) setBookingSheet(null); }}>

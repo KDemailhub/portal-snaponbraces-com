@@ -30,7 +30,7 @@ export default function PublicBookV2() {
         </div>
       </main>
       <footer className="text-center text-xs text-muted-foreground py-4">
-        © Snap-on Braces · portal.snaponbraces.in
+        © Snap-on Braces · secure.snaponbraces.com
       </footer>
     </div>
   );
