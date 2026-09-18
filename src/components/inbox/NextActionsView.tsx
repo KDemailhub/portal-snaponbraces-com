@@ -59,14 +59,24 @@ export default function NextActionsView() {
   const { openLink } = useOpenLink();
   const { data, isLoading, isError, refetch } = useInbox(100);
   const [filter, setFilter] = useState<'all' | InboxSource>('all');
+  const [direction, setDirection] = useState<'all' | InboxDirection>('all');
 
+  const byDirection = useMemo(
+    () => (data ?? []).filter((i) => direction === 'all' || (i.mine_as ?? 'assigned') === direction),
+    [data, direction],
+  );
   const items = useMemo(
-    () => (data ?? []).filter((i) => filter === 'all' || i.source === filter),
-    [data, filter],
+    () => byDirection.filter((i) => filter === 'all' || i.source === filter),
+    [byDirection, filter],
   );
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: data?.length ?? 0 };
-    (data ?? []).forEach((i) => { c[i.source] = (c[i.source] ?? 0) + 1; });
+    const c: Record<string, number> = { all: byDirection.length };
+    byDirection.forEach((i) => { c[i.source] = (c[i.source] ?? 0) + 1; });
+    return c;
+  }, [byDirection]);
+  const directionCounts = useMemo(() => {
+    const c: Record<string, number> = { all: data?.length ?? 0, assigned: 0, delegated_by_me: 0 };
+    (data ?? []).forEach((i) => { const k = i.mine_as ?? 'assigned'; c[k] = (c[k] ?? 0) + 1; });
     return c;
   }, [data]);
 
