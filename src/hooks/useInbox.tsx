@@ -13,7 +13,7 @@ import { fetchInboxPayload } from '@/lib/offline-warmup-fetchers';
 
 // The payload types and the query itself live in offline-warmup-fetchers so the
 // sign-in warm-up and this screen persist byte-identical snapshots.
-export type { InboxItem, InboxSource } from '@/lib/offline-warmup-fetchers';
+export type { InboxItem, InboxSource, InboxDirection } from '@/lib/offline-warmup-fetchers';
 import type { InboxItem } from '@/lib/offline-warmup-fetchers';
 
 export function useInbox(limit = 100) {
@@ -46,6 +46,7 @@ export function useInbox(limit = 100) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_change_requests' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'agent_alerts' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'delegations' }, bump)
       .subscribe();
     return () => {
       if (pending) clearTimeout(pending);
