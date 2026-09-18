@@ -102,7 +102,7 @@ import { resolveAssetAccess } from '@/lib/asset-access';
 import { usePermissions } from '@/hooks/usePermissions';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
-import HandOverButton from '@/components/delegation/HandOverButton';
+import DelegationBar from '@/components/delegation/DelegationBar';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { fetchProjectClinicalBundle } from '@/lib/offline-warmup-fetchers';
@@ -1247,6 +1247,15 @@ export default function PatientDetail() {
                 {activePhase &&
               <div className="space-y-4">
                     {/* Phase actions */}
+                    {/* Who this phase is currently with, and hand-over */}
+                    {patient && (
+                      <DelegationBar
+                        entityType="phase"
+                        entityId={activePhase.id}
+                        patientId={patient.id}
+                        subject={`${patientName} — ${activePhase.phase_name}`}
+                      />
+                    )}
                     {/* Phase share link - visible to all users */}
                     {activePhase.share_token && canManageShareLinks &&
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => copyShareLink(activePhase.share_token!, 'phase')}>
@@ -1818,12 +1827,12 @@ export default function PatientDetail() {
                           </div>
                         </div>
                         {patient && task.status !== 'completed' && (
-                          <HandOverButton
+                          <DelegationBar
                             entityType="task"
                             entityId={task.id}
                             patientId={patient.id}
                             subject={task.title}
-                            className="h-6 px-1.5 shrink-0"
+                            className="shrink-0"
                           />
                         )}
                         {isAdmin && (
