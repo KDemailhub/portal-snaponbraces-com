@@ -1248,12 +1248,14 @@ export default function PatientDetail() {
               <div className="space-y-4">
                     {/* Phase actions */}
                     {/* Who this phase is currently with, and hand-over */}
-                    <DelegationBar
-                      entityType="phase"
-                      entityId={activePhase.id}
-                      patientId={patient.id}
-                      subject={`${patientName} — ${activePhase.phase_name}`}
-                    />
+                    {patient && (
+                      <DelegationBar
+                        entityType="phase"
+                        entityId={activePhase.id}
+                        patientId={patient.id}
+                        subject={`${patientName} — ${activePhase.phase_name}`}
+                      />
+                    )}
                     {/* Phase share link - visible to all users */}
                     {activePhase.share_token && canManageShareLinks &&
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => copyShareLink(activePhase.share_token!, 'phase')}>
