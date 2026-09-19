@@ -75,6 +75,8 @@ export default function Inventory() {
   const canTransact = canEdit || can('inventory', 'create') || isProduction || isCoordinator || access === 'domain';
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
+  const [txLimit, setTxLimit] = useState(100);
+
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState<string | null>(null);
 
@@ -120,7 +122,7 @@ export default function Inventory() {
 
 
   const invTick = usePresetsLive('inventory_items');
-  useEffect(() => { fetchData(); }, [invTick]);
+  useEffect(() => { fetchData(); }, [invTick, txLimit]);
 
   const filteredItems = useMemo(() => {
     let result = items.filter(i => {
@@ -431,6 +433,8 @@ export default function Inventory() {
                   </div>
                 ))}
                 {transactions.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No transactions yet.</p>}
+                <LoadMoreBar loaded={transactions.length} limit={txLimit} onMore={() => setTxLimit(l => l + 100)} label="stock movements" loading={loading} />
+
               </div>
             </CardContent>
           </Card>

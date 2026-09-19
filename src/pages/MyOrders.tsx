@@ -138,6 +138,10 @@ export default function MyOrders() {
           })}
         </div>
       )}
+      {!loading && !readError && rows.length > 0 && (
+        <LoadMoreBar loaded={rows.length} limit={limit} onMore={() => setLimit(l => l + 200)} label="orders" loading={loading} />
+      )}
+
     </div>
   );
 }
