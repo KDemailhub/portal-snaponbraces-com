@@ -32,6 +32,8 @@ import StockTakePanel from '@/components/inventory/StockTakePanel';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
+import { LoadMoreBar } from '@/components/ui/load-more';
+
 
 interface InventoryItem {
   id: string;
@@ -73,6 +75,8 @@ export default function Inventory() {
   const canTransact = canEdit || can('inventory', 'create') || isProduction || isCoordinator || access === 'domain';
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
+  const [txLimit, setTxLimit] = useState(100);
+
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState<string | null>(null);
 
@@ -100,7 +104,7 @@ export default function Inventory() {
         200,
         'Inventory.items'
       ),
-      supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(txLimit),
     ]);
     // Stock levels drive reordering — a failed read must not show zero items.
     if (itemsRes.error) { setReadError(readErrorMessage(itemsRes.error)); setLoading(false); return; }
@@ -118,7 +122,7 @@ export default function Inventory() {
 
 
   const invTick = usePresetsLive('inventory_items');
-  useEffect(() => { fetchData(); }, [invTick]);
+  useEffect(() => { fetchData(); }, [invTick, txLimit]);
 
   const filteredItems = useMemo(() => {
     let result = items.filter(i => {
@@ -429,6 +433,8 @@ export default function Inventory() {
                   </div>
                 ))}
                 {transactions.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No transactions yet.</p>}
+                <LoadMoreBar loaded={transactions.length} limit={txLimit} onMore={() => setTxLimit(l => l + 100)} label="stock movements" loading={loading} />
+
               </div>
             </CardContent>
           </Card>

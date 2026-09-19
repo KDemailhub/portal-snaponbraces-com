@@ -49,6 +49,8 @@ export default function MyOrders() {
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(200);
+
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -60,7 +62,7 @@ export default function MyOrders() {
         .eq('is_deleted', false)
         .eq('primary_user_id', user.id)
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(limit);
       if (error) throw error;
       setRows((data || []) as Row[]);
       setReadError(null);
@@ -69,7 +71,7 @@ export default function MyOrders() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, limit]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -136,6 +138,10 @@ export default function MyOrders() {
           })}
         </div>
       )}
+      {!loading && !readError && rows.length > 0 && (
+        <LoadMoreBar loaded={rows.length} limit={limit} onMore={() => setLimit(l => l + 200)} label="orders" loading={loading} />
+      )}
+
     </div>
   );
 }

@@ -19,6 +19,8 @@ import ICD10Picker from '@/components/ICD10Picker';
 import ProcedureStopwatch from '@/components/clinical/ProcedureStopwatch';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
+import { LoadMoreBar } from '@/components/ui/load-more';
+
 
 
 const PROCEDURE_STATUSES = ['planned', 'in_progress', 'completed'];
@@ -41,6 +43,8 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   const [readError, setReadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [limit, setLimit] = useState(300);
+
 
 
   // Form
@@ -54,11 +58,11 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { loadData(); }, [patientId]);
+  useEffect(() => { loadData(); }, [patientId, limit]);
 
   const loadData = async () => {
     setReadError(null);
-    let query = supabase.from('procedure_records').select('*').order('created_at', { ascending: false }).limit(300);
+    let query = supabase.from('procedure_records').select('*').order('created_at', { ascending: false }).limit(limit);
     if (patientId) query = query.eq('patient_id', patientId);
     const { data, error } = await query;
     // A refused/failed procedure read must never look like "no procedures".
@@ -186,6 +190,8 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
         ) : filtered.length === 0 ? (
           <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No procedures found</p></Card>
         ) : null}
+        {!readError && <LoadMoreBar loaded={procedures.length} limit={limit} onMore={() => setLimit(l => l + 300)} label="procedures" />}
+
 
       </div>
 
