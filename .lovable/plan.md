@@ -1,165 +1,132 @@
-# Delegation — verified findings, then a deliberately small build
+# Whole-application readiness review — what is here, what is missing, what I advise
 
-All three of your constraints accepted. Two of them changed what I found.
+I checked the live database, the automated guards, and the module reports. The build is healthy and
+every consistency check passes. The gaps are almost all **"switched off / not filled in yet"**, not
+broken code — but two of them mean the app is silently doing nothing where you expect it to act.
 
-## A. The picker check you asked for — done, and it fails
+## Verified healthy
 
-I read the live database rules for tasks. Result:
+- All 9 automated guards pass: page-access grid matches the page list (43 pages), every alert link
+  resolves (118 routes), every email-enabled alert has a branded template (79), no database-column
+  drift across 5,020 field references, search pickers converted, offline cache and project surfaces OK.
+- 97 alert templates seeded, 134 permissions × 456 role grants seeded, write-access hardening on
+  tasks/clinical notes/findings/procedures/production jobs in place, hand-over (delegation) working
+  end to end, 676 catalogue entries loaded (255 findings, 323 procedures, 22 services, 76 case types),
+  6 consent templates.
 
-**The screen filters the assignee list. The database does not check it at all.**
+## Gap 1 — Nothing automatic ever runs (highest impact)
 
-The rule for creating a task says only "the creator must be you, or you are a
-platform admin". It does **not** require that the person you hand it to can see
-the project, and it does not even require that *you* can see the project. So
-today, any signed-in person can create a task on any project and hand it to
-anyone, by any means other than the screen.
+There are **zero scheduled background jobs** in this workspace, and **zero delivery rules**
+(the table that says "when X happens, tell these people / do this thing" is empty).
 
-Same shape as the zero-access rule living in one doorway of eighteen — you were
-right to insist on proving it.
+In plain terms, today: approving a treatment plan does **not** create the production job;
+overdue invoices raise no alert; capacity overload, stock warnings, appointment reminders and
+event-driven emails never fire. The events are recorded correctly — nobody is listening.
 
-Journey steps are better: their rules do check project access on the way in.
-Tasks are the outlier.
+Fix: seed the delivery rules for the events that already emit, then schedule the two protected
+background routes (event dispatcher every ~30s, agent pulse hourly). Then prove it by approving a
+plan and watching the job appear.
 
-So step 0 is now: **fix the task rule** so creating or reassigning a task
-requires that both you and the assignee can see the project. This is a
-correction to something already live, independent of delegation, and it will be
-its own change with a before/after parity snapshot.
+## Gap 2 — Email cannot leave this workspace
 
-One related detail: the read rule lets an assignee read a task row even with no
-project access. That leaks a task title, not the project. Once the write rule is
-fixed, no such row can be created, but I will note it rather than quietly widen
-or narrow reading.
+The app is set to send from **info@secure.snaponbraces.com** and to build every shareable link on
+**secure.snaponbraces.com**. That sender domain is not yet set up **in this project's workspace**.
+Until it is: app emails do not send, and sign-in emails come from a generic sender. Everything else
+(in-app alerts, links, reply pages) works. You said you would do this last — noted, nothing to change
+in code.
 
-## B. No new views — confirmed possible
+## Gap 3 — The workspace itself is empty of people and places
 
-The personal work list already has a row of filter chips (All, Journey, Task,
-Agent, Invoice, Aligner, Appt change, Booking) driven by the item's source. So:
+Live counts: **0 organisations, 0 clinic/doctor/lab records, 0 Circles, 0 project assignments,
+1 login (you)**. So nobody except you can see anything, because there is nothing to see and no one to
+see it. This is expected for a fresh rebuild, but it is the real blocker to "the app fulfils the vision".
 
-- items handed **to me** arrive as one more source in that same list — no new
-  screen;
-- **"Handed out by me"** becomes one more chip on that same row, not a page.
+Advice: do this as one guided pass using the existing step-by-step walkthrough — organisation first,
+then records (clinics, doctors, labs, vendors), then logins with a role, then assignments/Circles.
+I will drive it with you and verify each person's visible-project count after each step.
 
-No new destination is added anywhere. Nothing to say "why not" about.
+## Gap 4 — Catalogue and settings are half-filled
 
-## C. Dead-end links — first, and separately
+| Area | Now | Consequence |
+| --- | --- | --- |
+| Fee schedules / price lines | 0 | Nothing is priced; estimates and invoices start from blank amounts |
+| Inventory items | 4 | Real list of 59 + consumption recipes still waiting on your review of the proposed sheet |
+| Consumption recipes (BOM) | 0 | Stock does not deduct when work completes |
+| Dictionary (lexicon) | 0 of 283 | Voice notes and transcripts miss dental vocabulary |
+| Shop products | 0 | Shop and orders have nothing to show |
+| Tools library | 0 | Tools section empty |
+| Plan preset sections | 0 | Plan templates start blank |
+| Branding, app settings, document counters, booking settings, feature flags | 0 rows each | Logo/brand, invoice numbering start point, booking windows and module switches all on code defaults |
 
-Confirmed from the live function: agent alerts always link to `/inbox`, and the
-aligner-overdue rows link to the project but not the specific aligner. Fixing
-this needs no new table and touches nothing else, so it goes first as its own
-change: each alert links to the record it is about, using the existing single
-link-builder so a bad path cannot ship again.
+None of this is a defect; it is data entry. My advice is to import the machine-fillable parts
+(fees, inventory + recipes, dictionary, products) from spreadsheets and set the singletons through
+the settings screens once, with me checking each afterwards.
 
-## D. What exists today (corrected)
+## Gap 5 — Two money-path defects reported earlier, to re-verify here
 
-| Thing | Person field | Way to set it | Anyone told? |
-|---|---|---|---|
-| Task on a project | yes | yes — picker on the project page; self-assigned follow-up at visit close-out | no |
-| Journey step | yes | **no** — seed data only | no |
-| Production job (designer, technician) | yes | **no** — carried through a save, never shown | no |
-| Aligner treatment (designer) | yes | **no** — nothing reads or writes it | no |
-| Expense (person) | yes | records who spent, not a hand-over | no |
-| Procedure record (performed by) | yes | yes — billing attribution, not a hand-over | n/a |
-| Team access grants | n/a | yes, on the team screen — this is *who may see what*, not a work queue | n/a |
+From the earlier module-health pass (original workspace — must be re-checked against this database):
 
-Cannot be handed to anyone at all: plans, phases, plan sections, case requests,
-estimates, invoices, consents, lab lots, vendor orders, quick captures.
+1. **Vendor order cost cannot be cleared** — a trigger writes to a column that does not exist on
+   expenses, so zeroing a vendor order cost fails outright.
+2. **Foreign-currency spend is booked 1:1** — the exchange rate was stored as 1.000000 even when the
+   expense currency differed from the base currency, so the financial ledger overstates or understates
+   that spend.
 
-Nothing notifies on assignment. The "also notify related parties (…assigned)"
-toggle is not inert, but "assigned" there means *staff holding an access grant
-for that clinic, doctor or lab* — nothing reads an assignee column. For
-delegation it is the wrong list. The wording table is also empty here, so an
-alert would show a raw event name and no email.
+Both are money-correctness issues. I will re-run them here and fix whichever still applies, each with
+a before/after proof.
 
-## E. Decline behaviour — confirmed as you expect
+## Gap 6 — The one class of bug no guard catches
 
-When someone declines:
+Three separate crashes have come from the same shape: two places writing the *same* field in
+*different* formats, and one reader understanding only one of them (message attachments took a whole
+thread view down this way). Every guard inspects one file at a time, so this is invisible to all of them.
 
-1. the assignor gets a bell and an email naming who declined and why;
-2. the item returns to unassigned immediately — it is never left owned by
-   someone who refused it;
-3. it appears in the assignor's "handed out by me" chip flagged **Needs
-   attention**, and stays there until reassigned or closed;
-4. the declined record is kept, so the chain (given → declined → given again) is
-   visible rather than overwritten.
+Advice: add a tenth guard that, for each shared payload field, asserts every writer produces a shape
+the declared reader accepts. Cheap to build, and it closes a class of blank-screen faults rather than
+one instance.
 
-Nothing is silently dropped, and no item can sit unowned and invisible.
+## Gap 7 — Areas never exercised on real data
 
-## F. Everything else, as you confirmed it
+Dispatch shipments, production batches, vendor orders and aligner lots have never run on data in this
+workspace. They render, but their main actions are unproven here. Advice: one throwaway rehearsal
+project walked end to end (case → plan → production → dispatch → invoice → receipt), then removed,
+with counts shown before and after.
 
-- Refusal, never a grant. If the person cannot already see the project the
-  hand-over is refused with a plain reason and a link to the access screen.
-- Enforced by a database trigger, so it cannot be side-stepped by a direct
-  write, not only by the screen.
-- The parity snapshot before and after must be byte-identical. That is the proof
-  it grants nothing.
-- Plans, phases and tasks only.
-- People with logins only. Email-only external delegation is a separate piece of
-  work, not a footnote.
-- Production untouched. When production is added later the delegation record
-  points at the existing designer/technician fields rather than copying them.
-- One new grid switch, "Hand work to others", on for owner, coordinator and
-  doctor.
+## Housekeeping (no effect today)
 
-## G. Order of work
+235 list reads without a size cap and 76 reads that include archived rows remain at the agreed
+baseline, plus 527 database-linter notices that are by-design security helpers. Safe to leave; can be
+whittled down whenever you want.
 
-0. **Fix the task write rule** (both sides must see the project). Own change,
-   parity snapshot, proven by attempting a refused write as a low-access role.
-1. **Fix the dead-end alert links.** Own change, no new table.
-2. Delegation record + refusal trigger + grid switch — plans, phases, tasks.
-   Verified by walking two roles including a refused hand-over.
-3. Notification wording rows, bell and email, correct deep links, decline loop.
-4. The two new chips on the existing work list. No new screens.
-5. Only then: production, lab lots, vendor orders, aligner steps.
-6. Only then: email-only external assignees, as its own piece.
+## Suggested order (one step per turn, verified as we go)
 
-## H. Remaining risks
+1. Delivery rules + background schedule (Gap 1) — makes the app act on its own.
+2. Re-verify and fix the two money defects (Gap 5).
+3. Guided workspace setup with you: organisation → records → logins → access (Gap 3).
+4. Imports: fees, inventory + recipes, dictionary, products; settings singletons (Gap 4).
+5. Rehearsal project end to end, then removed (Gap 7).
+6. Multi-writer payload guard (Gap 6).
+7. Email domain, whenever you are ready (Gap 2).
 
-- **Refusals will feel obstructive at first**, because three of your real
-  projects are reachable by almost nobody. The refusal message names that and
-  links to the access screen.
-- **Step 0 may break an existing habit.** If anyone has been creating tasks on
-  projects they cannot see, that stops working. I expect nobody has, but I will
-  count existing task rows that would fail the new rule and report before
-  applying it.
-- **Notification noise** — one alert per hand-over, batched due reminders, never
-  mirrored into Messages.
-- **People leaving** — archiving a person must list their open hand-overs and
-  force a reassign or close.
-- **Rendering** — the work-list chips, the project task section and the alert
-  cards are present in code; I will confirm each one on screen as a signed-in
-  user in the same step that touches it, rather than claiming it now.
+### Choices I need from you
+
+- **Gap 1 scope:** seed delivery rules for *every* event that already emits (broader, more noise at
+  first) or only the ones with a clear recipient today — plans, invoices, appointments, stock?
+- **Gap 4 pricing:** should I generate a proposed price list from the 323 procedures and 22 services
+  for you to edit, or will you supply the fee sheet?
+- **Gap 3 pace:** one organisation and a couple of people first as a pilot, or the full people list in
+  one sitting?
 
 ## Technical notes
 
-- Step 0: replace `tasks` INSERT/UPDATE policies so the check requires
-  `can_access_patient(auth.uid(), patient_id)` and, when `assigned_to` is not
-  null, `can_access_patient(assigned_to, patient_id)`. Count violating existing
-  rows first. Snapshot `access_parity_take` before and after.
-- Step 1: `get_my_inbox` `agent_alert` branch links via the existing
-  `notification-links` vocabulary using the alert's subject; add a subject
-  reference to `agent_alerts` only if one is missing, otherwise derive it.
-  `lint-notification-links.mjs` must stay green.
-- Step 2: `public.assignments` — `id`, `assigner_user_id`, `assignee_user_id`,
-  `subject_type` (`task` | `treatment_plan` | `phase`), `subject_id`,
-  `patient_id`, `note`, `due_at`, `status`
-  (`open|accepted|done|declined|superseded`), `accepted_at`, `completed_at`,
-  `decline_reason`, `superseded_by`, timestamps. GRANT to `authenticated` and
-  `service_role`; RLS readable by assigner, assignee, or `can_access_patient`.
-  `BEFORE INSERT OR UPDATE` trigger asserts `can_access_patient(assignee, patient_id)`.
-  No branch added to `can_access_patient`, `access_snapshot` or
-  `user_visible_project_count`.
-- Step 3: new event types `assignment_created`, `assignment_completed`,
-  `assignment_declined`, `assignment_overdue` through the existing `notify()`
-  path with seeded `notification_templates` rows; related-party fan-out off —
-  the recipient is explicit. Decline sets `assignee_user_id` to null, `status`
-  to `declined`, and notifies the assigner.
-- Step 4: `get_my_inbox` gains an `assignment` source plus a `handed_out` source
-  for open items I assigned; `NextActionsView` `SOURCE_META` gains two entries.
-  No route added.
-- Export workbook gains an `Assignments` sheet at step 4.
-
-## Note
-
-`roadmap.md` needs the step-0 task rule fix and the alert-link fix added as
-their own entries. I have not edited it because planning does not touch project
-files; it is the first thing I will do on approval.
+- No rows in `cron.job`; `event_reactions` empty. Dispatcher is `src/lib/event-dispatcher.server.ts`
+  behind `/api/public/tasks/event-dispatcher` with `CRON_TASK_KEY`; agent pulse likewise. Scheduling
+  goes in a migration using `cron.schedule` + `net.http_post` with the stable project URL.
+- Empty singleton tables: `branding_settings`, `app_settings`, `document_counters`,
+  `booking_link_settings`, `provider_booking_settings`, `app_feature_flags`, `org_modules`,
+  `notification_event_aliases`.
+- Gap 5 targets `tg_vendor_order_autoexpense` (`expenses.updated_at`) and `expenses.fx_rate`
+  population on non-base-currency rows.
+- Gap 6 guard: extend the lint script set with a writer/reader shape check over
+  `communications.attachments`, `communications.related_type/related_id`, `case_requests.attachments`,
+  `assets.tags`, `domain_events.payload`.
