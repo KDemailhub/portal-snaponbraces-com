@@ -6904,7 +6904,9 @@ export type Database = {
       shipments: {
         Row: {
           client_visible: boolean
+          cost_base_currency: string
           cost_currency: string
+          cost_fx_rate: number | null
           courier_name: string | null
           created_at: string
           created_by: string | null
@@ -6927,7 +6929,9 @@ export type Database = {
         }
         Insert: {
           client_visible?: boolean
+          cost_base_currency?: string
           cost_currency?: string
+          cost_fx_rate?: number | null
           courier_name?: string | null
           created_at?: string
           created_by?: string | null
@@ -6950,7 +6954,9 @@ export type Database = {
         }
         Update: {
           client_visible?: boolean
+          cost_base_currency?: string
           cost_currency?: string
+          cost_fx_rate?: number | null
           courier_name?: string | null
           created_at?: string
           created_by?: string | null
@@ -7303,6 +7309,39 @@ export type Database = {
           id?: string
           metadata?: Json | null
           reason?: string
+        }
+        Relationships: []
+      }
+      task_keys: {
+        Row: {
+          created_at: string
+          name: string
+          secret: string
+        }
+        Insert: {
+          created_at?: string
+          name: string
+          secret: string
+        }
+        Update: {
+          created_at?: string
+          name?: string
+          secret?: string
+        }
+        Relationships: []
+      }
+      task_wakes: {
+        Row: {
+          last_at: string
+          name: string
+        }
+        Insert: {
+          last_at?: string
+          name: string
+        }
+        Update: {
+          last_at?: string
+          name?: string
         }
         Relationships: []
       }
@@ -9258,6 +9297,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      wake_event_dispatcher: { Args: never; Returns: undefined }
       zero_access_people: {
         Args: never
         Returns: {

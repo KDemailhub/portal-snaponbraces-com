@@ -46,3 +46,11 @@
 
 ## 7. Guide
 - [x] Step-by-step registration guide with purpose/impact — docs/setup-walkthrough.md (+ linked from user manual §19)
+
+## Automation + money fixes (done this turn)
+- [x] Delivery rules seeded (event_reactions) — plan approval now spawns a production job; proven end to end with a throwaway project, then removed.
+- [x] Wake-on-event: emit_event nudges the dispatcher immediately (15s throttle); hourly backstop cron for dispatcher + agent pulse. Background key stored in public.task_keys (service-role only); routes accept CRON_TASK_KEY or that key.
+- [x] Shipping cost in a foreign currency: shipments now carry cost_base_currency + cost_fx_rate; trigger refuses a rate-less foreign cost instead of booking 1:1; cost/currency fields added to the dispatch form. Vendor-order defects were already fixed.
+- [ ] Cron jobs point at the published URL — automation starts working once the app is published.
+- [ ] Multi-writer payload shape guard (10th lint script).
+- [ ] Email sender domain (user), fees/presets/inventory-recipe imports (user).

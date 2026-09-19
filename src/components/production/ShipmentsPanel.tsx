@@ -22,6 +22,7 @@ import { logAction } from '@/lib/audit';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { ExportMenu } from '@/components/ExportMenu';
+import { BASE_CURRENCY, CURRENCY_LIST, getCurrencySettings, getDefaultFx, round6, safeNum } from '@/lib/money';
 
 interface Shipment {
   id: string;
@@ -65,6 +66,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
   const [newShipment, setNewShipment] = useState({
     courier_name: '', tracking_number: '', destination_address: '',
     recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [] as string[],
+    shipping_cost: '', cost_currency: BASE_CURRENCY,
   });
 
   const fetchData = useCallback(async () => {
@@ -93,6 +95,17 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
   const createShipment = async () => {
     if (newShipment.selected_jobs.length === 0) { toast.error('Select at least one job'); return; }
     const { createShipment: svcCreateShipment, updateProductionJob } = await import('@/services/production');
+    // Shipping cost: freeze the exchange rate at save time, exactly like vendor costs.
+    const cost = safeNum(newShipment.shipping_cost, 0);
+    const cur = newShipment.cost_currency || BASE_CURRENCY;
+    let fx = 1;
+    if (cost > 0 && cur !== BASE_CURRENCY) {
+      fx = round6(getDefaultFx(cur, await getCurrencySettings()));
+      if (!fx || fx <= 0 || fx === 1) {
+        toast.error(`No exchange rate available for ${cur} — set one in currency settings before recording this cost.`);
+        return;
+      }
+    }
     const res = await svcCreateShipment({
       job_ids: newShipment.selected_jobs,
       courier_name: newShipment.courier_name || null,
@@ -104,6 +117,10 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
       ship_date: new Date().toISOString().split('T')[0],
       status: 'shipped',
       created_by: user?.id,
+      shipping_cost: cost,
+      cost_currency: cur,
+      cost_base_currency: BASE_CURRENCY,
+      cost_fx_rate: fx,
     });
     if (!res.saved) { toast.error('Failed to create shipment'); return; }
     for (const jobId of newShipment.selected_jobs) {
@@ -116,7 +133,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
     if (user) await logAction({ action: 'Shipment Created', target_type: 'shipment', target_id: '', target_name: newShipment.recipient_name || 'Shipment', user_id: user.id, user_name: user.email || '', details: `Created shipment for ${newShipment.selected_jobs.length} jobs to ${newShipment.recipient_name}` });
     toast.success('Shipment created');
     setCreateOpen(false);
-    setNewShipment({ courier_name: '', tracking_number: '', destination_address: '', recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [] });
+    setNewShipment({ courier_name: '', tracking_number: '', destination_address: '', recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [], shipping_cost: '', cost_currency: BASE_CURRENCY });
     fetchData();
   };
 
@@ -216,6 +233,21 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
                   <div className="grid grid-cols-2 gap-3">
                     <div><label className="text-sm font-medium">Courier</label><Input className="mt-1" placeholder="e.g. BlueDart, DTDC" value={newShipment.courier_name} onChange={e => setNewShipment(p => ({ ...p, courier_name: e.target.value }))} /></div>
                     <div><label className="text-sm font-medium">Tracking #</label><Input className="mt-1" value={newShipment.tracking_number} onChange={e => setNewShipment(p => ({ ...p, tracking_number: e.target.value }))} /></div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-sm font-medium">Shipping Cost</label>
+                      <Input className="mt-1" type="number" min="0" step="0.01" placeholder="0.00" value={newShipment.shipping_cost} onChange={e => setNewShipment(p => ({ ...p, shipping_cost: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Currency</label>
+                      <Select value={newShipment.cost_currency} onValueChange={v => setNewShipment(p => ({ ...p, cost_currency: v }))}>
+                        <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {CURRENCY_LIST.map(c => (<SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div><label className="text-sm font-medium">Notes</label><Textarea className="mt-1" rows={2} value={newShipment.notes} onChange={e => setNewShipment(p => ({ ...p, notes: e.target.value }))} /></div>
                   <SubmitButton className="w-full" busy={shipGuard.busy} stage={shipGuard.stage} busyLabel="Dispatching…" onClick={() => shipGuard.run(async () => { await createShipment(); })}><Truck className="h-4 w-4 mr-2" /> Create &amp; Ship</SubmitButton>
