@@ -93,10 +93,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     notifications,
     unreadCount: notifications.filter(n => !n.is_read).length,
     loading,
+    limit,
+    hasMore,
+    loadMore,
     markRead,
     markAllRead,
     refresh,
-  }), [notifications, loading, markRead, markAllRead, refresh]);
+  }), [notifications, loading, limit, hasMore, loadMore, markRead, markAllRead, refresh]);
+
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }
