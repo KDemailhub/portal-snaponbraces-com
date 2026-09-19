@@ -62,7 +62,7 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
 
   const loadData = async () => {
     setReadError(null);
-    let query = supabase.from('procedure_records').select('*').order('created_at', { ascending: false }).limit(300);
+    let query = supabase.from('procedure_records').select('*').order('created_at', { ascending: false }).limit(limit);
     if (patientId) query = query.eq('patient_id', patientId);
     const { data, error } = await query;
     // A refused/failed procedure read must never look like "no procedures".
