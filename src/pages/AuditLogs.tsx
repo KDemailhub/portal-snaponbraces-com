@@ -26,6 +26,8 @@ import { ExportMenu } from '@/components/ExportMenu';
 import { AuditLog } from '@/types';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
+import { LoadMoreBar } from '@/components/ui/load-more';
+
 
 const TARGET_TYPES = [
   'all', 'invoice', 'receipt', 'expense', 'patient', 'treatment_plan', 'phase',
@@ -202,6 +204,7 @@ export default function AuditLogs() {
                       {filteredLogs.length === 0 ? (
                         <p className="text-center text-muted-foreground py-8">No logs found</p>
                       ) : filteredLogs.map(renderLog)}
+                      <LoadMoreBar loaded={logs.length} limit={limit} onMore={() => setLimit(l => l + 500)} label="log entries" loading={loading} />
                     </div>
                   </ScrollArea>
                 </TabsContent>
@@ -211,9 +214,11 @@ export default function AuditLogs() {
                       {filteredLogs.length === 0 ? (
                         <p className="text-center text-muted-foreground py-8">No archived logs</p>
                       ) : filteredLogs.map(renderLog)}
+                      <LoadMoreBar loaded={logs.length} limit={limit} onMore={() => setLimit(l => l + 500)} label="archived entries" loading={loading} />
                     </div>
                   </ScrollArea>
                 </TabsContent>
+
               </Tabs>
             )}
           </CardContent>
