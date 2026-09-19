@@ -106,7 +106,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     enabled: projectsEnabled && expandedPatientIds.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data } = await supabase.from('phases').select('id, patient_id, phase_name').in('patient_id', expandedPatientIds).order('phase_order');
+      const { data } = await supabase.from('phases').select('id, patient_id, phase_name').in('patient_id', expandedPatientIds).eq('is_deleted', false).order('phase_order').limit(500);
       return data || [];
     },
   });
@@ -118,7 +118,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     enabled: projectsEnabled && expandedPhaseIds.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data } = await supabase.from('treatment_plans').select('id, phase_id, plan_name').in('phase_id', expandedPhaseIds).order('sort_order');
+      const { data } = await supabase.from('treatment_plans').select('id, phase_id, plan_name').in('phase_id', expandedPhaseIds).eq('is_deleted', false).order('sort_order').limit(500);
       return data || [];
     },
   });

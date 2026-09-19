@@ -22,7 +22,8 @@ export default function FeatureFlagsCard() {
     const { data, error } = await supabase
       .from('app_feature_flags')
       .select('name, enabled, description')
-      .order('name');
+      .order('name')
+      .limit(200);
     if (error) toast.error('Failed to load flags');
     setFlags((data ?? []) as FlagRow[]);
     setLoading(false);

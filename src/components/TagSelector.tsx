@@ -24,7 +24,7 @@ export default function TagSelector({ selectedTags, onChange, compact = false, p
 
   const tagTick = usePresetsLive('presets');
   useEffect(() => {
-    supabase.from('presets').select('name').eq('is_deleted', false).eq('category', 'tag').then(({ data }) => {
+    supabase.from('presets').select('name').eq('is_deleted', false).eq('category', 'tag').limit(300).then(({ data }) => {
       const custom = (data || []).map(d => d.name);
       setCategories(mergeWithCustomTags(custom));
     });

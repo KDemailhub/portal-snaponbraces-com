@@ -40,7 +40,8 @@ export default function RoleSwitcher() {
       .from('profiles')
       .select('user_id, display_name, email')
       .like('email', '%.demo@kdx.test')
-      .order('email');
+      .order('email')
+      .limit(200);
     if (!profiles?.length) {
       setLoaded(true);
       return;
@@ -49,7 +50,8 @@ export default function RoleSwitcher() {
     const { data: roles } = await supabase
       .from('user_roles')
       .select('user_id, role')
-      .in('user_id', ids);
+      .in('user_id', ids)
+      .limit(500);
     const roleMap = new Map((roles || []).map((r) => [r.user_id, r.role]));
     setUsers(
       profiles.map((p) => ({

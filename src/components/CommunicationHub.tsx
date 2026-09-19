@@ -155,7 +155,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     const msgs = data || [];
     const userIds = [...new Set(msgs.map((m) => m.sender_id))];
     if (userIds.length > 0) {
-      const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
+      const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds).limit(500);
       const profileMap: Record<string, string> = {};
       profileData?.forEach((p) => { if (p.user_id) profileMap[p.user_id] = p.display_name || 'Unknown'; });
       setProfiles(profileMap);

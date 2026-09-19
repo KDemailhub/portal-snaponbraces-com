@@ -94,7 +94,8 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
       const { data: profs } = await supabase
         .from('profiles_public')
         .select('user_id, display_name')
-        .in('user_id', ids);
+        .in('user_id', ids)
+        .limit(500);
       const map: Record<string, string> = {};
       (profs || []).forEach((p: any) => { map[p.user_id] = p.display_name || 'Unknown'; });
       setAuthors(map);
