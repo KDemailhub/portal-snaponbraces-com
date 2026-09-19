@@ -234,6 +234,21 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
                     <div><label className="text-sm font-medium">Courier</label><Input className="mt-1" placeholder="e.g. BlueDart, DTDC" value={newShipment.courier_name} onChange={e => setNewShipment(p => ({ ...p, courier_name: e.target.value }))} /></div>
                     <div><label className="text-sm font-medium">Tracking #</label><Input className="mt-1" value={newShipment.tracking_number} onChange={e => setNewShipment(p => ({ ...p, tracking_number: e.target.value }))} /></div>
                   </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-sm font-medium">Shipping Cost</label>
+                      <Input className="mt-1" type="number" min="0" step="0.01" placeholder="0.00" value={newShipment.shipping_cost} onChange={e => setNewShipment(p => ({ ...p, shipping_cost: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Currency</label>
+                      <Select value={newShipment.cost_currency} onValueChange={v => setNewShipment(p => ({ ...p, cost_currency: v }))}>
+                        <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {CURRENCY_LIST.map(c => (<SelectItem key={c.code} value={c.code}>{c.code}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
                   <div><label className="text-sm font-medium">Notes</label><Textarea className="mt-1" rows={2} value={newShipment.notes} onChange={e => setNewShipment(p => ({ ...p, notes: e.target.value }))} /></div>
                   <SubmitButton className="w-full" busy={shipGuard.busy} stage={shipGuard.stage} busyLabel="Dispatching…" onClick={() => shipGuard.run(async () => { await createShipment(); })}><Truck className="h-4 w-4 mr-2" /> Create &amp; Ship</SubmitButton>
                 </div>
