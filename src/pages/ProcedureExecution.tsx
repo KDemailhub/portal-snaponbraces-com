@@ -43,6 +43,8 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   const [readError, setReadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [limit, setLimit] = useState(300);
+
 
 
   // Form
@@ -56,7 +58,7 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { loadData(); }, [patientId]);
+  useEffect(() => { loadData(); }, [patientId, limit]);
 
   const loadData = async () => {
     setReadError(null);
@@ -188,6 +190,8 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
         ) : filtered.length === 0 ? (
           <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No procedures found</p></Card>
         ) : null}
+        {!readError && <LoadMoreBar loaded={procedures.length} limit={limit} onMore={() => setLimit(l => l + 300)} label="procedures" />}
+
 
       </div>
 
