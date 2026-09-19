@@ -46,6 +46,7 @@ export default function AuditLogs() {
   const [dateTo, setDateTo] = useState('');
   const [readError, setReadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [limit, setLimit] = useState(500);
 
   useEffect(() => {
     const fetch = async () => {
@@ -53,7 +54,8 @@ export default function AuditLogs() {
         .from('audit_logs')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(500);
+        .limit(limit);
+
 
       if (activeTab === 'recent') {
         query = query.eq('is_archived', false);
