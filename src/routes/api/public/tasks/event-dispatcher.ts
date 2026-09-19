@@ -4,9 +4,8 @@ export const Route = createFileRoute('/api/public/tasks/event-dispatcher')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const key = process.env['CRON_TASK_KEY'];
-        const provided = request.headers.get('x-task-key');
-        if (!key || provided !== key) {
+        const { verifyTaskKey } = await import('@/lib/task-auth.server');
+        if (!(await verifyTaskKey(request))) {
           return new Response('Unauthorized', { status: 401 });
         }
         const { handleEventDispatcher } = await import('@/lib/event-dispatcher.server');
