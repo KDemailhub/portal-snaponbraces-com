@@ -95,6 +95,17 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
   const createShipment = async () => {
     if (newShipment.selected_jobs.length === 0) { toast.error('Select at least one job'); return; }
     const { createShipment: svcCreateShipment, updateProductionJob } = await import('@/services/production');
+    // Shipping cost: freeze the exchange rate at save time, exactly like vendor costs.
+    const cost = safeNum(newShipment.shipping_cost, 0);
+    const cur = newShipment.cost_currency || BASE_CURRENCY;
+    let fx = 1;
+    if (cost > 0 && cur !== BASE_CURRENCY) {
+      fx = round6(getDefaultFx(cur, await getCurrencySettings()));
+      if (!fx || fx <= 0 || fx === 1) {
+        toast.error(`No exchange rate available for ${cur} — set one in currency settings before recording this cost.`);
+        return;
+      }
+    }
     const res = await svcCreateShipment({
       job_ids: newShipment.selected_jobs,
       courier_name: newShipment.courier_name || null,
