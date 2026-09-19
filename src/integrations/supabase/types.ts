@@ -6904,7 +6904,9 @@ export type Database = {
       shipments: {
         Row: {
           client_visible: boolean
+          cost_base_currency: string
           cost_currency: string
+          cost_fx_rate: number | null
           courier_name: string | null
           created_at: string
           created_by: string | null
@@ -6927,7 +6929,9 @@ export type Database = {
         }
         Insert: {
           client_visible?: boolean
+          cost_base_currency?: string
           cost_currency?: string
+          cost_fx_rate?: number | null
           courier_name?: string | null
           created_at?: string
           created_by?: string | null
@@ -6950,7 +6954,9 @@ export type Database = {
         }
         Update: {
           client_visible?: boolean
+          cost_base_currency?: string
           cost_currency?: string
+          cost_fx_rate?: number | null
           courier_name?: string | null
           created_at?: string
           created_by?: string | null
