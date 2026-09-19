@@ -133,7 +133,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
     if (user) await logAction({ action: 'Shipment Created', target_type: 'shipment', target_id: '', target_name: newShipment.recipient_name || 'Shipment', user_id: user.id, user_name: user.email || '', details: `Created shipment for ${newShipment.selected_jobs.length} jobs to ${newShipment.recipient_name}` });
     toast.success('Shipment created');
     setCreateOpen(false);
-    setNewShipment({ courier_name: '', tracking_number: '', destination_address: '', recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [] });
+    setNewShipment({ courier_name: '', tracking_number: '', destination_address: '', recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [], shipping_cost: '', cost_currency: BASE_CURRENCY });
     fetchData();
   };
 
