@@ -51,7 +51,8 @@ export default function ProductionStatusStrip({ planId }: { planId: string }) {
         .select('id, display_id, job_type, current_stage, status, due_date, expected_ship_date')
         .eq('treatment_plan_id', planId)
         .eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(100);
       if (!cancelled) {
         setJobs((data || []) as JobRow[]);
         setLoading(false);

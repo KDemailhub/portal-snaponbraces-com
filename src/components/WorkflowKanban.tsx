@@ -91,10 +91,10 @@ export default function WorkflowKanban({ lane, search }: Props) {
         const phaseIds = Array.from(new Set((jobs || []).map((j: any) => j.phase_id).filter(Boolean)));
         const [{ data: pats }, { data: plans }, { data: phases }] = await Promise.all([
           ids.length
-            ? supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids)
+            ? supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids).is('archived_at', null).limit(500)
             : Promise.resolve({ data: [] as any[] }),
           planIds.length
-            ? supabase.from('treatment_plans').select('id, plan_name').in('id', planIds)
+            ? supabase.from('treatment_plans').select('id, plan_name').in('id', planIds).eq('is_deleted', false).limit(500)
             : Promise.resolve({ data: [] as any[] }),
           phaseIds.length
             ? supabase.from('phases').select('id, phase_name').in('id', phaseIds)
@@ -130,7 +130,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
           .limit(200);
         const ids = Array.from(new Set((findings || []).map((f: any) => f.patient_id).filter(Boolean)));
         const { data: pats } = ids.length
-          ? await supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids)
+          ? await supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids).is('archived_at', null).limit(500)
           : { data: [] as any[] };
         const pmap = new Map((pats || []).map((p: any) => [p.id, p]));
         if (cancelled) return;
@@ -171,7 +171,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
           .limit(200);
         const ids = Array.from(new Set((appts || []).map((a: any) => a.patient_id).filter(Boolean)));
         const { data: pats } = ids.length
-          ? await supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids)
+          ? await supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids).is('archived_at', null).limit(500)
           : { data: [] as any[] };
         const pmap = new Map((pats || []).map((p: any) => [p.id, p]));
         if (cancelled) return;

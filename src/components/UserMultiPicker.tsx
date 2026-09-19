@@ -176,7 +176,7 @@ export function useRoleCounts(): Record<string, number> {
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from('user_roles').select('role');
+      const { data } = await supabase.from('user_roles').select('role').limit(2000);
       const out: Record<string, number> = {};
       (data || []).forEach((r: any) => { out[r.role] = (out[r.role] || 0) + 1; });
       setCounts(out);

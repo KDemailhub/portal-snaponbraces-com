@@ -49,7 +49,7 @@ export default function BookingLinkDialog({ open, onOpenChange, providerId, prov
   const refresh = async () => {
     setLoading(true);
     const { data } = await supabase.from('provider_booking_tokens')
-      .select('*').eq('provider_id', providerId).order('created_at', { ascending: false });
+      .select('*').eq('provider_id', providerId).order('created_at', { ascending: false }).limit(100);
     setTokens((data as any[]) || []);
     setLoading(false);
   };

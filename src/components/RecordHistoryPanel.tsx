@@ -50,7 +50,7 @@ export default function RecordHistoryPanel({
       const names: Record<string, string> = {};
       if (actorIds.length) {
         const { data: profiles } = await supabase
-          .from('profiles_public').select('user_id, display_name').in('user_id', [...new Set(actorIds)]);
+          .from('profiles_public').select('user_id, display_name').in('user_id', [...new Set(actorIds)]).limit(500);
         for (const p of profiles ?? []) if (p.user_id) names[p.user_id] = p.display_name || 'Unknown';
       }
 

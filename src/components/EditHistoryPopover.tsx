@@ -43,7 +43,7 @@ export default function EditHistoryPopover({ entityType, entityId, showBadge = t
       .limit(50);
     if (data && data.length > 0) {
       const userIds = [...new Set(data.map(d => d.edited_by))];
-      const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
+      const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds).limit(500);
       const nameMap: Record<string, string> = {};
       profiles?.forEach(p => { if (p.user_id) nameMap[p.user_id] = p.display_name || 'Unknown'; });
       setEdits(data.map(d => ({ ...d, editor_name: nameMap[d.edited_by] || 'Unknown' })));
