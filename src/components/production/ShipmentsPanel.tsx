@@ -22,6 +22,7 @@ import { logAction } from '@/lib/audit';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { ExportMenu } from '@/components/ExportMenu';
+import { BASE_CURRENCY, CURRENCY_LIST, getCurrencySettings, getDefaultFx, round6, safeNum } from '@/lib/money';
 
 interface Shipment {
   id: string;
@@ -65,6 +66,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
   const [newShipment, setNewShipment] = useState({
     courier_name: '', tracking_number: '', destination_address: '',
     recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [] as string[],
+    shipping_cost: '', cost_currency: BASE_CURRENCY,
   });
 
   const fetchData = useCallback(async () => {
