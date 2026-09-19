@@ -10,6 +10,8 @@
 - [x] Hand-over control mounted on project tasks, phase headers and the plan header
 - [x] Accept / Done / Hand back buttons for the receiver on the hand-over row
 - [x] Hand-over access check now lets administrators hand over on any project; refusal still proven for a user without access
+- [x] Grid defaults extended: designers may move their own production jobs; receptionists and production leads may hand work over. The hand-over checkbox is enforced in the database, not only hidden in the screen.
+- [x] Production stage strip now refuses stale or inaccessible moves before writing stage history, alerts, or audit entries.
 
 ## 1. Foundations
 

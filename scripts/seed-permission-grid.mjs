@@ -68,6 +68,7 @@ const MODULE_ROLES = {
   vendor:     { full: ['accounts'], view: ['coordinator'] },
   analytics:  { full: [], view: ['accounts', 'coordinator'] },
   appointments: { full: ['receptionist', 'coordinator', 'doctor'], view: [] },
+  delegation: { full: [], view: [], only: { assign: ['coordinator', 'doctor', 'receptionist', 'production'] } },
   tools:      { full: [], view: [...ALL_STAFF, ...CLIENTS] },
   critical_transitions: { full: [], view: [] },
   storefront: { full: ['accounts', 'receptionist', 'sales'], view: ['coordinator', 'doctor', ...CLIENTS], extra: ['manage'] },
@@ -80,7 +81,7 @@ const RESOURCE_ROWS = [
   ['clinical', 'edit', 'findings'], ['clinical', 'delete', 'findings'],
   ['clinical', 'edit', 'procedures'], ['clinical', 'edit', 'consents'],
   ['communications', 'create', 'internal'], ['communications', 'edit', 'internal'],
-  ['production', 'edit', 'job'], ['production', 'edit', 'dispatch'],
+  ['production', 'edit', 'job', ['designer']], ['production', 'edit', 'dispatch'],
   ['production', 'edit', 'inventory'], ['production', 'view', 'vendor_identity'],
   ['finance', 'view', 'lot_costs'], ['finance', 'view', 'vendor_cost'],
   ['settings', 'administer', 'templates'],
@@ -103,7 +104,7 @@ function rowsToSeed() {
     for (const action of ['create', 'edit']) perms.push({ module: mod, action, resource: null, roles: full });
     for (const action of def.extra || []) perms.push({ module: mod, action, resource: null, roles: full });
   }
-  for (const [module, action, resource] of RESOURCE_ROWS) perms.push({ module, action, resource, roles: [] });
+  for (const [module, action, resource, roles = []] of RESOURCE_ROWS) perms.push({ module, action, resource, roles });
   return perms;
 }
 
