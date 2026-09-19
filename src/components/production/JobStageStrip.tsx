@@ -77,11 +77,25 @@ export default function JobStageStrip({ jobId, patientId, caseRequestId, current
   const handleConfirm = async (comment: string) => {
     if (!user) return;
     const toIdx = STAGES.findIndex(s => s.key === dialog.toStage);
-    const { error } = await supabase
-      .from('production_jobs')
-      .update({ current_stage: dialog.toStage, updated_at: new Date().toISOString() })
-      .eq('id', jobId);
-    if (error) { toast.error('Failed to move stage'); return; }
+    // Guarded: a stale/duplicate move matches zero rows, and a row hidden by
+    // row-level security (e.g. a designer who is not the named holder on this
+    // job) also matches zero rows — both must refuse BEFORE the stage log,
+    // audit entry and event fan-out below.
+    const moved = await guardedTransition({
+      table: 'production_jobs',
+      id: jobId,
+      from: currentStage,
+      to: dialog.toStage,
+      column: 'current_stage',
+    });
+    if (!moved.ok) {
+      toast.error(
+        moved.stale
+          ? 'Could not move this job — either it changed already, or this job is not yours to move.'
+          : moved.message || 'Failed to move stage'
+      );
+      return;
+    }
 
     await supabase.from('production_stages').insert({
       job_id: jobId,
