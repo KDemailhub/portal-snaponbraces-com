@@ -122,7 +122,7 @@ export default function Notifications() {
         'body.ilike.%invoice%', 'body.ilike.%receipt%', 'body.ilike.%payment%', 'body.ilike.%expense%', 'body.ilike.%refund%', 'body.ilike.%credit%'
       ].join(','))
       .order('created_at', { ascending: false })
-      .limit(100)
+      .limit(billingLimit)
       .then(({ data }) => {
         if (!cancelled) {
           setBillingNotifications((data || []) as NotificationItem[]);
@@ -130,7 +130,7 @@ export default function Notifications() {
         }
       });
     return () => { cancelled = true; };
-  }, [user?.id, canViewBilling, permissionsLoading]);
+  }, [user?.id, canViewBilling, permissionsLoading, billingLimit]);
 
   useEffect(() => {
     if (!permissionsLoading && !canViewBilling && tab === 'billing') setTab('all');
@@ -206,6 +206,26 @@ export default function Notifications() {
             })}
           </div>
         )}
+        {!pageLoading && filtered.length > 0 && (
+          tab === 'billing' ? (
+            <LoadMoreBar
+              loaded={billingNotifications.length}
+              limit={billingLimit}
+              onMore={() => setBillingLimit(l => l + 100)}
+              label="billing alerts"
+              loading={billingLoading}
+            />
+          ) : (
+            <LoadMoreBar
+              loaded={notifications.length}
+              limit={hasMore ? notifications.length : notifications.length + 1}
+              onMore={loadMore}
+              label="notifications"
+              loading={loading}
+            />
+          )
+        )}
+
       </main>
     </div>
   );
