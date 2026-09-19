@@ -7306,6 +7306,39 @@ export type Database = {
         }
         Relationships: []
       }
+      task_keys: {
+        Row: {
+          created_at: string
+          name: string
+          secret: string
+        }
+        Insert: {
+          created_at?: string
+          name: string
+          secret: string
+        }
+        Update: {
+          created_at?: string
+          name?: string
+          secret?: string
+        }
+        Relationships: []
+      }
+      task_wakes: {
+        Row: {
+          last_at: string
+          name: string
+        }
+        Insert: {
+          last_at?: string
+          name: string
+        }
+        Update: {
+          last_at?: string
+          name?: string
+        }
+        Relationships: []
+      }
       tasks: {
         Row: {
           assigned_to: string | null
@@ -9258,6 +9291,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      wake_event_dispatcher: { Args: never; Returns: undefined }
       zero_access_people: {
         Args: never
         Returns: {
