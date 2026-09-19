@@ -17,6 +17,8 @@ import { useNavigate } from '@/lib/router-compat';
 import { RelationalChip } from '@/components/RelationalChip';
 import type { EntityType } from '@/hooks/useRelationalNav';
 import { useOpenLink } from '@/hooks/useOpenLink';
+import { LoadMoreBar } from '@/components/ui/load-more';
+
 
 function deriveEntity(link: string | null): { type: EntityType; id: string } | null {
   if (!link) return null;
@@ -52,7 +54,9 @@ export default function Notifications() {
   const { openLink } = useOpenLink();
   const { user } = useAuth();
   const { can, loading: permissionsLoading } = usePermissions();
-  const { notifications, loading, markRead, markAllRead: markAllReadCtx } = useNotifications();
+  const { notifications, loading, hasMore, loadMore, markRead, markAllRead: markAllReadCtx } = useNotifications();
+  const [billingLimit, setBillingLimit] = useState(100);
+
   const [tab, setTab] = useState('all');
   const [billingNotifications, setBillingNotifications] = useState<NotificationItem[]>([]);
   const [billingLoading, setBillingLoading] = useState(false);
