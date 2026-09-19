@@ -17,6 +17,7 @@ import StageTransitionDialog from '@/components/StageTransitionDialog';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { logStateChange } from '@/lib/state-change';
 import { logAction } from '@/lib/audit';
+import { guardedTransition } from '@/lib/guarded-transition';
 import { toast } from 'sonner';
 
 const STAGES = [
