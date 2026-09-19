@@ -21,6 +21,8 @@ import { formatDateTime } from '@/lib/utils';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
 import { estimateStage } from '@/services/estimates';
+import { LoadMoreBar } from '@/components/ui/load-more';
+
 
 interface Row {
   id: string;

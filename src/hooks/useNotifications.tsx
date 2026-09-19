@@ -21,6 +21,9 @@ interface Ctx {
   notifications: NotificationItem[];
   unreadCount: number;
   loading: boolean;
+  limit: number;
+  hasMore: boolean;
+  loadMore: () => void;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -28,10 +31,14 @@ interface Ctx {
 
 const NotificationsContext = createContext<Ctx | null>(null);
 
+const PAGE = 50;
+
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [limit, setLimit] = useState(PAGE);
+  const [hasMore, setHasMore] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!user) { setNotifications([]); setLoading(false); return; }
@@ -40,10 +47,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .select('*')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
-      .limit(50);
-    setNotifications((data || []) as NotificationItem[]);
+      .limit(limit);
+    const rows = (data || []) as NotificationItem[];
+    setNotifications(rows);
+    setHasMore(rows.length >= limit);
     setLoading(false);
-  }, [user]);
+  }, [user, limit]);
+
+  const loadMore = useCallback(() => setLimit(l => l + PAGE), []);
 
   useEffect(() => {
     if (!user) { setNotifications([]); setLoading(false); return; }
@@ -54,7 +65,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .channel(`notifications-shared-${user.id}`)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
-        (payload) => setNotifications(prev => [payload.new as NotificationItem, ...prev].slice(0, 50)))
+        (payload) => setNotifications(prev => [payload.new as NotificationItem, ...prev].slice(0, limit)))
       .on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
         (payload) => {
@@ -64,7 +75,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [user, refresh]);
+  }, [user, refresh, limit]);
+
 
   const markRead = useCallback(async (id: string) => {
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
@@ -81,10 +93,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     notifications,
     unreadCount: notifications.filter(n => !n.is_read).length,
     loading,
+    limit,
+    hasMore,
+    loadMore,
     markRead,
     markAllRead,
     refresh,
-  }), [notifications, loading, markRead, markAllRead, refresh]);
+  }), [notifications, loading, limit, hasMore, loadMore, markRead, markAllRead, refresh]);
+
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }

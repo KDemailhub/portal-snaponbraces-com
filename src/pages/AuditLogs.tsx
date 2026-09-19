@@ -26,6 +26,8 @@ import { ExportMenu } from '@/components/ExportMenu';
 import { AuditLog } from '@/types';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
+import { LoadMoreBar } from '@/components/ui/load-more';
+
 
 const TARGET_TYPES = [
   'all', 'invoice', 'receipt', 'expense', 'patient', 'treatment_plan', 'phase',
@@ -46,6 +48,7 @@ export default function AuditLogs() {
   const [dateTo, setDateTo] = useState('');
   const [readError, setReadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [limit, setLimit] = useState(500);
 
   useEffect(() => {
     const fetch = async () => {
@@ -53,7 +56,8 @@ export default function AuditLogs() {
         .from('audit_logs')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(500);
+        .limit(limit);
+
 
       if (activeTab === 'recent') {
         query = query.eq('is_archived', false);
@@ -200,6 +204,7 @@ export default function AuditLogs() {
                       {filteredLogs.length === 0 ? (
                         <p className="text-center text-muted-foreground py-8">No logs found</p>
                       ) : filteredLogs.map(renderLog)}
+                      <LoadMoreBar loaded={logs.length} limit={limit} onMore={() => setLimit(l => l + 500)} label="log entries" loading={loading} />
                     </div>
                   </ScrollArea>
                 </TabsContent>
@@ -209,9 +214,11 @@ export default function AuditLogs() {
                       {filteredLogs.length === 0 ? (
                         <p className="text-center text-muted-foreground py-8">No archived logs</p>
                       ) : filteredLogs.map(renderLog)}
+                      <LoadMoreBar loaded={logs.length} limit={limit} onMore={() => setLimit(l => l + 500)} label="archived entries" loading={loading} />
                     </div>
                   </ScrollArea>
                 </TabsContent>
+
               </Tabs>
             )}
           </CardContent>
