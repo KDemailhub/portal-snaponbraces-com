@@ -32,6 +32,8 @@ import StockTakePanel from '@/components/inventory/StockTakePanel';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
+import { LoadMoreBar } from '@/components/ui/load-more';
+
 
 interface InventoryItem {
   id: string;
@@ -100,7 +102,7 @@ export default function Inventory() {
         200,
         'Inventory.items'
       ),
-      supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(txLimit),
     ]);
     // Stock levels drive reordering — a failed read must not show zero items.
     if (itemsRes.error) { setReadError(readErrorMessage(itemsRes.error)); setLoading(false); return; }

@@ -19,6 +19,8 @@ import ICD10Picker from '@/components/ICD10Picker';
 import ProcedureStopwatch from '@/components/clinical/ProcedureStopwatch';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
+import { LoadMoreBar } from '@/components/ui/load-more';
+
 
 
 const PROCEDURE_STATUSES = ['planned', 'in_progress', 'completed'];
