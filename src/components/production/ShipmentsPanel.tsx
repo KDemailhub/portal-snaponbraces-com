@@ -117,6 +117,10 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
       ship_date: new Date().toISOString().split('T')[0],
       status: 'shipped',
       created_by: user?.id,
+      shipping_cost: cost,
+      cost_currency: cur,
+      cost_base_currency: BASE_CURRENCY,
+      cost_fx_rate: fx,
     });
     if (!res.saved) { toast.error('Failed to create shipment'); return; }
     for (const jobId of newShipment.selected_jobs) {
