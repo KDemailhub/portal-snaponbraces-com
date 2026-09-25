@@ -316,7 +316,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         preset_id: p.preset_id || null,
       }));
       if (procRecords.length > 0) {
-        await supabase.from('procedure_records').insert(procRecords);
+        const { error: procError } = await supabase.from('procedure_records').insert(procRecords);
+        if (procError) {
+          toast.error(`The plan was finalised but the procedures could not be created: ${procError.message}`);
+          loadOptions();
+          return;
+        }
       }
       onPlanFinalized?.(finalizedOpt);
     }
