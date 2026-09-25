@@ -336,7 +336,10 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
 
     {/* Voice-note review dialog — transcript first; AI + audio are opt-in */}
     <Dialog open={noteDialogOpen} onOpenChange={(o) => !savingNote && !aiAnalyzing && setNoteDialogOpen(o)}>
-      <DialogContent className="max-w-lg">
+      {/* On a phone the review must never push Save off the screen: the dialog is
+          capped to the visible height, the transcript area scrolls, and the
+          buttons stay put at the bottom. */}
+      <DialogContent className="max-w-lg w-[calc(100vw-1.5rem)] sm:w-full max-h-[90svh] flex flex-col gap-3 overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base"><Mic className="h-4 w-4 text-primary" /> Review voice note</DialogTitle>
           <DialogDescription className="text-xs">
