@@ -99,6 +99,9 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const [optionName, setOptionName] = useState('');
   const [procedures, setProcedures] = useState<ProcedureItem[]>([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
   const [saving, setSaving] = useState(false);
+  /** Set while editing an existing not-yet-finalised option, so Save updates it
+   *  instead of creating a second option with the same content. */
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingUnfinalizeId, setPendingUnfinalizeId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
