@@ -239,18 +239,32 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     return () => { void supabase.removeChannel(channel); };
   }, [patientId, loadProcedures]);
 
+  // Both transitions go through the same guarded write: the row must still be in
+  // the state this screen is showing. A refused or stale move writes no history,
+  // no alert and no billing state — it just says so.
   const startProcedure = async (id: string) => {
     if (!user) return;
     const providerId = effectiveUserId || user.id;
-    await supabase.from('procedure_records').update({
-      status: 'in_progress', start_time: new Date().toISOString(), provider_id: providerId
-    }).eq('id', id);
+    const proc = procedures.find(p => p.id === id);
+    const moved = await guardedTransition({
+      table: 'procedure_records',
+      id,
+      from: proc?.status ?? 'planned',
+      to: 'in_progress',
+      patch: { start_time: new Date().toISOString(), provider_id: providerId },
+    });
+    if (!moved.ok) {
+      toast.error(moved.stale
+        ? 'This procedure already moved on — refresh to see where it is now.'
+        : `Could not start this procedure: ${moved.message}`);
+      loadProcedures();
+      return;
+    }
     await supabase.from('edit_history').insert({
       entity_type: 'procedure', entity_id: id, field_name: 'status',
-      old_value: 'planned', new_value: 'in_progress', edited_by: user.id
+      old_value: proc?.status ?? 'planned', new_value: 'in_progress', edited_by: user.id
     });
     toast.success('Procedure started');
-    const proc = procedures.find(p => p.id === id);
     sendNotification({
       eventType: 'procedure_started',
       placeholders: { patient_name: patientName || '', procedure_name: proc?.procedure_name || '' },
@@ -264,17 +278,33 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     if (!user) return;
     const providerId = effectiveUserId || user.id;
     const notes = completionNotes[id]?.trim() || null;
-    await supabase.from('procedure_records').update({
-      status: 'completed', end_time: new Date().toISOString(),
-      completed_by: providerId, completed_at: new Date().toISOString(),
-      billing_status: 'unbilled', notes
-    }).eq('id', id);
+    const proc = procedures.find(p => p.id === id);
+    const moved = await guardedTransition({
+      table: 'procedure_records',
+      id,
+      from: proc?.status ?? 'in_progress',
+      to: 'completed',
+      patch: {
+        end_time: new Date().toISOString(),
+        completed_by: providerId,
+        completed_at: new Date().toISOString(),
+        billing_status: 'unbilled',
+        ...(notes ? { notes } : {}),
+      },
+    });
+    if (!moved.ok) {
+      toast.error(moved.stale
+        ? 'This procedure is no longer in progress — refresh to see its current state.'
+        : `Could not complete this procedure: ${moved.message}`);
+      loadProcedures();
+      return;
+    }
     await supabase.from('edit_history').insert({
       entity_type: 'procedure', entity_id: id, field_name: 'status',
-      old_value: 'in_progress', new_value: 'completed', edited_by: user.id
+      old_value: proc?.status ?? 'in_progress', new_value: 'completed', edited_by: user.id
     });
-    toast.success('Procedure completed — marked as unbilled');
-    const proc = procedures.find(p => p.id === id);
+    setCompletionNotes(prev => { const next = { ...prev }; delete next[id]; return next; });
+    toast.success('Procedure completed — waiting to be billed');
     sendNotification({
       eventType: 'procedure_completed',
       placeholders: { patient_name: patientName || '', procedure_name: proc?.procedure_name || '' },
