@@ -339,11 +339,31 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const unfinalizePlan = async (optionId: string) => {
     if (!user) return;
     const providerId = effectiveUserId || user.id;
-    const { error } = await supabase.from('treatment_plan_options').update({
+    // Work that has already begun, finished, or been charged cannot be un-done
+    // by reopening the plan. Only untouched planned rows are withdrawn.
+    const { data: linked, error: linkErr } = await supabase
+      .from('procedure_records')
+      .select('id, status, billing_status, invoice_id')
+      .eq('treatment_option_id', optionId)
+      .neq('is_deleted', true);
+    if (linkErr) { toast.error(`Could not check the linked procedures: ${linkErr.message}`); return; }
+    const touched = (linked || []).filter((p: any) =>
+      p.status !== 'planned' || p.invoice_id || (p.billing_status && p.billing_status !== 'unbilled'));
+    if (touched.length > 0) {
+      toast.error(`This plan cannot be reopened: ${touched.length} of its procedures have already been started, completed or billed.`);
+      return;
+    }
+    const { data: reopened, error } = await supabase.from('treatment_plan_options').update({
       status: 'proposed', finalized_at: null, finalized_by: null, updated_by: providerId
-    }).eq('id', optionId);
-    if (error) { toast.error('Failed to un-finalize'); return; }
-    toast.success('Plan un-finalized');
+    }).eq('id', optionId).eq('status', 'finalized').select('id').maybeSingle();
+    if (error) { toast.error(`Could not reopen the plan: ${error.message}`); return; }
+    if (!reopened) { toast.error('This plan is no longer finalised — refresh to see its current state.'); loadOptions(); return; }
+    // Withdraw the untouched planned rows so editing and re-finalising is clean.
+    const plannedIds = (linked || []).map((p: any) => p.id);
+    if (plannedIds.length > 0) {
+      await supabase.from('procedure_records').update({ is_deleted: true }).in('id', plannedIds);
+    }
+    toast.success('Plan reopened for editing — its untouched planned procedures were withdrawn');
     sendNotification({
       eventType: 'plan_unfinalized',
       placeholders: { patient_name: patientName || '', plan_name: options.find(o => o.id === optionId)?.option_name || '' },
