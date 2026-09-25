@@ -117,7 +117,9 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     const qty = Math.max(1, Number(adHoc.qty) || 1);
     const fee = Number(adHoc.fee) || 0;
     const nowIso = new Date().toISOString();
-    const { error } = await supabase.from('procedure_records').insert({
+    // A silent refusal used to look like success here. We ask for the new row
+    // back and only report success when a row actually exists.
+    const { data: inserted, error } = await supabase.from('procedure_records').insert({
       patient_id: patientId,
       procedure_name: adHoc.name.trim(),
       procedure_code: adHoc.code || null,
@@ -130,8 +132,14 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       fee: fee * qty,
       preset_id: adHoc.presetId || null,
       notes: adHoc.note ? `${adHoc.note}${qty > 1 ? ` · qty ${qty}` : ''}` : (qty > 1 ? `Qty ${qty}` : null),
-    } as any);
-    if (error) { toast.error('Failed to add procedure'); return; }
+    } as any).select('id').maybeSingle();
+    // The typed values stay on screen on failure — re-typing a procedure at the
+    // chair is the worst possible recovery step.
+    if (error) { toast.error(`Could not add the procedure: ${error.message}`); return; }
+    if (!inserted) {
+      toast.error('The procedure was not saved. You may not have access to this project, or you are not recorded as the treating clinician.');
+      return;
+    }
     toast.success('Procedure added and marked completed');
     setAdHoc({ presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '' });
     setAdHocOpen(false);
