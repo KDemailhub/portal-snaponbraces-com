@@ -430,7 +430,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           </div>
         </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-2">
+        <DialogFooter className="shrink-0 flex-col sm:flex-row gap-2 sm:gap-2 border-t border-border/60 pt-3 bg-background">
           <Button variant="ghost" size="sm" onClick={() => setNoteDialogOpen(false)} disabled={savingNote || aiAnalyzing} className="gap-1">
             <Trash2 className="h-3.5 w-3.5" /> Discard note
           </Button>
