@@ -22,6 +22,9 @@ import { sendNotification } from '@/lib/notifications';
 import { logStateChange } from '@/lib/state-change';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
+import { guardedTransition } from '@/lib/guarded-transition';
+import HandOverButton from '@/components/delegation/HandOverButton';
+import ProcedureTaskButton from './ProcedureTaskButton';
 // ProcedureExecutionVoice was removed in favor of the unified Voice-to-Clinical
 // recorder at the top of the Clinical Workflow panel — one mic, three intents.
 
