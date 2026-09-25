@@ -276,8 +276,7 @@ export default function AppointmentCalendar() {
       setSaving(false);
       return;
     }
-    if (false) { /* unreachable */ }
-    else {
+    {
       toast.success('Appointment created');
       setDialogOpen(false);
       const patientName = getPatientName(formPatientId);
