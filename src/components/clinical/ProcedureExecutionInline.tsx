@@ -160,7 +160,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
         .select('*')
         .eq('patient_id', patientId)
         .eq('is_deleted', false)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(500);
       if (error) throw error;
       if (reqId !== requestIdRef.current) return;
       const rows = data ?? [];

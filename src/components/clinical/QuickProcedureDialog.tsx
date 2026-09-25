@@ -114,7 +114,13 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
         } as never)
         .select('id')
         .maybeSingle();
-      if (error) { toast.error('Failed to add procedure'); return; }
+      if (error) { toast.error(`Could not add the procedure: ${error.message}`); return; }
+      // No row back means the save was refused (no access to this project).
+      // Say so and keep the form filled instead of claiming success.
+      if (!data) {
+        toast.error('Could not add the procedure — you do not have access to this project.');
+        return;
+      }
       toast.success('Procedure added & marked done');
       onSaved?.();
       onOpenChange(false);

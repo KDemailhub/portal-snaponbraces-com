@@ -299,7 +299,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         .from('procedure_records')
         .select('procedure_name')
         .eq('treatment_option_id', optionId)
-        .neq('is_deleted', true);
+        .neq('is_deleted', true)
+        .limit(500);
       const already = new Set((existing || []).map((r: any) => String(r.procedure_name).trim().toLowerCase()));
       const procRecords = finalizedOpt.procedures
         .filter(p => p.procedure_name && !already.has(p.procedure_name.trim().toLowerCase()))
@@ -345,7 +346,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       .from('procedure_records')
       .select('id, status, billing_status, invoice_id')
       .eq('treatment_option_id', optionId)
-      .neq('is_deleted', true);
+      .neq('is_deleted', true)
+      .limit(500);
     if (linkErr) { toast.error(`Could not check the linked procedures: ${linkErr.message}`); return; }
     const touched = (linked || []).filter((p: any) =>
       p.status !== 'planned' || p.invoice_id || (p.billing_status && p.billing_status !== 'unbilled'));
