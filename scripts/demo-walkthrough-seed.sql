@@ -5,6 +5,11 @@
 --   settings_entities.entity_code like 'DEMO-%'
 BEGIN;
 
+-- Guards on these tables read auth.uid(); run as the admin user so the same
+-- rules a real signed-in admin faces also apply to this demo data.
+SET LOCAL request.jwt.claims = '{"sub":"b72d3e24-d263-49bf-b13a-786305362c6a","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+
 DO $$
 DECLARE
   v_admin uuid;
