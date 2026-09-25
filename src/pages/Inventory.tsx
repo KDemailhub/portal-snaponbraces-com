@@ -203,14 +203,19 @@ export default function Inventory() {
 
   const saveTransaction = async () => {
     if (!txForm.item_id || txForm.qty <= 0) { toast.error('Select item and valid quantity'); return; }
-    const { error } = await supabase.from('inventory_transactions').insert({
+    const { data: tx, error } = await supabase.from('inventory_transactions').insert({
       item_id: txForm.item_id,
       qty: txForm.qty,
       transaction_type: txForm.transaction_type,
       notes: txForm.notes || null,
       created_by: user?.id,
-    });
-    if (error) { toast.error('Failed: ' + error.message); return; }
+    }).select('id').single();
+    // No row back means the movement was refused; never adjust the stock figure
+    // afterwards, or the count drifts away from its own history.
+    if (error || !tx) {
+      toast.error(error?.message ? `Could not record the stock movement — ${error.message}` : 'Could not record the stock movement — you may not have permission to manage stock.');
+      return;
+    }
 
     const item = items.find(i => i.id === txForm.item_id);
     if (item) {
