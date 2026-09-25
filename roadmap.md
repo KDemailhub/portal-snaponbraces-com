@@ -56,3 +56,12 @@
 - [ ] Cron jobs point at the published URL — automation starts working once the app is published.
 - [ ] Multi-writer payload shape guard (10th lint script).
 - [ ] Email sender domain (user), fees/presets/inventory-recipe imports (user).
+
+## 8. Clinical workflow repair
+- [ ] Make direct and chart procedure creation prove a saved row and show actionable refusals
+- [ ] Allow proposed plans to be edited; reconcile safely across un-finalize/re-finalize without duplicates
+- [ ] Make Start/Complete verified transitions with no false history or notifications
+- [ ] Expose completed-procedure billing and task/hand-over actions according to the Grid
+- [ ] Make voice-note review usable on mobile
+- [ ] Group clinical notes and procedure activity into clear accordions without deleting audit history
+- [ ] Verify desktop/mobile, permissions, billing, notifications, and error-free rendering
