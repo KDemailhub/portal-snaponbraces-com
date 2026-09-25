@@ -1,132 +1,53 @@
-# Whole-application readiness review — what is here, what is missing, what I advise
+# Clinical workflow repair for real chair-side use
 
-I checked the live database, the automated guards, and the module reports. The build is healthy and
-every consistency check passes. The gaps are almost all **"switched off / not filled in yet"**, not
-broken code — but two of them mean the app is silently doing nothing where you expect it to act.
+## Outcome
+Clinical staff can reliably add procedures directly or through a draft plan, edit proposed plans, start and complete work once, and hand completed work into billing or the existing task/hand-over flow. Mobile voice notes remain fully usable, while notes and audit events are grouped instead of flooding one long ledger.
 
-## Verified healthy
+## What will change
 
-- All 9 automated guards pass: page-access grid matches the page list (43 pages), every alert link
-  resolves (118 routes), every email-enabled alert has a branded template (79), no database-column
-  drift across 5,020 field references, search pickers converted, offline cache and project surfaces OK.
-- 97 alert templates seeded, 134 permissions × 456 role grants seeded, write-access hardening on
-  tasks/clinical notes/findings/procedures/production jobs in place, hand-over (delegation) working
-  end to end, 676 catalogue entries loaded (255 findings, 323 procedures, 22 services, 76 case types),
-  6 consent templates.
+### 1. Reliable procedure creation and status changes
+- Make every direct-add path return and verify the saved procedure before showing success.
+- Fix the tooth-chart quick-add path so it includes the clinician identity required by the existing access rules.
+- Preserve entered values after a refusal and show the real, actionable reason.
+- Use one guarded procedure transition path for Start and Complete. A stale, inaccessible, or already-completed record will not create false success messages, history, or notifications.
+- Refresh the chart, summary, execution list, and unbilled list after confirmed changes.
 
-## Gap 1 — Nothing automatic ever runs (highest impact)
+### 2. Editable proposed plans without duplicate procedures
+- Add Edit to proposed/un-finalized plan options, prefilled with their name, linked findings, procedures, quantities, teeth, and fees.
+- Save edits back to the same plan rather than creating a second option.
+- Finalization will create only missing planned procedure records and verify every write.
+- Un-finalizing will be blocked when linked procedures have started, completed, or been billed. When all linked rows are still untouched planned work, they can be safely reconciled with the edited proposal before re-finalization.
+- No clinical or financial history will be deleted.
 
-There are **zero scheduled background jobs** in this workspace, and **zero delivery rules**
-(the table that says "when X happens, tell these people / do this thing" is empty).
+### 3. Clear billing and task handoff
+- Keep billing deliberate: completed procedures enter the existing “Performed but unbilled” register.
+- Show “Add to draft invoice” to roles allowed by the Grid and a clear “billing is done by accounts” state to other roles.
+- Add a procedure-level “Create task” action using the existing project task rules.
+- Reuse the existing task hand-over control, so the receiver is notified and must already have project access; handing over never grants access.
 
-In plain terms, today: approving a treatment plan does **not** create the production job;
-overdue invoices raise no alert; capacity overload, stock warnings, appointment reminders and
-event-driven emails never fire. The events are recorded correctly — nobody is listening.
+### 4. Mobile-safe voice notes
+- Constrain the review window to the phone viewport, make its content independently scrollable, and keep the save actions reachable above the device safe area and keyboard.
+- Stack and wrap audio, retention, AI, discard, and save controls on narrow screens without horizontal overflow.
+- Keep transcript-first behavior, optional AI analysis, optional audio storage, and retention choices unchanged.
 
-Fix: seed the delivery rules for the events that already emit, then schedule the two protected
-background routes (event dispatcher every ~30s, agent pulse hourly). Then prove it by approving a
-plan and watching the job appear.
+### 5. Less-cluttered clinical record
+- Replace the single long Clinical “Procedures & Ledger” stream with collapsible sections:
+  - Procedures requiring action
+  - Completed and billing
+  - Clinical notes and voice transcripts
+  - Procedure activity and audit history
+- Group procedure created/started/completed events by procedure inside the activity section.
+- Preserve every underlying note and audit event; this is presentation cleanup, not deletion.
 
-## Gap 2 — Email cannot leave this workspace
+## Technical details
+- Add database functions for atomic, access-checked procedure transitions and safe plan finalization/reconciliation. They will verify expected prior state and return whether a row actually changed.
+- Keep the current project-access and provider-attribution rules. No permission broadening and no automatic billing.
+- Extend the existing procedure transition helper rather than duplicating transition logic in the chart and execution list.
+- Reuse the existing task, hand-over, notification, billing, accordion, money-format, and design-system components.
 
-The app is set to send from **info@secure.snaponbraces.com** and to build every shareable link on
-**secure.snaponbraces.com**. That sender domain is not yet set up **in this project's workspace**.
-Until it is: app emails do not send, and sign-in emails come from a generic sender. Everything else
-(in-app alerts, links, reply pages) works. You said you would do this last — noted, nothing to change
-in code.
-
-## Gap 3 — The workspace itself is empty of people and places
-
-Live counts: **0 organisations, 0 clinic/doctor/lab records, 0 Circles, 0 project assignments,
-1 login (you)**. So nobody except you can see anything, because there is nothing to see and no one to
-see it. This is expected for a fresh rebuild, but it is the real blocker to "the app fulfils the vision".
-
-Advice: do this as one guided pass using the existing step-by-step walkthrough — organisation first,
-then records (clinics, doctors, labs, vendors), then logins with a role, then assignments/Circles.
-I will drive it with you and verify each person's visible-project count after each step.
-
-## Gap 4 — Catalogue and settings are half-filled
-
-| Area | Now | Consequence |
-| --- | --- | --- |
-| Fee schedules / price lines | 0 | Nothing is priced; estimates and invoices start from blank amounts |
-| Inventory items | 4 | Real list of 59 + consumption recipes still waiting on your review of the proposed sheet |
-| Consumption recipes (BOM) | 0 | Stock does not deduct when work completes |
-| Dictionary (lexicon) | 0 of 283 | Voice notes and transcripts miss dental vocabulary |
-| Shop products | 0 | Shop and orders have nothing to show |
-| Tools library | 0 | Tools section empty |
-| Plan preset sections | 0 | Plan templates start blank |
-| Branding, app settings, document counters, booking settings, feature flags | 0 rows each | Logo/brand, invoice numbering start point, booking windows and module switches all on code defaults |
-
-None of this is a defect; it is data entry. My advice is to import the machine-fillable parts
-(fees, inventory + recipes, dictionary, products) from spreadsheets and set the singletons through
-the settings screens once, with me checking each afterwards.
-
-## Gap 5 — Two money-path defects reported earlier, to re-verify here
-
-From the earlier module-health pass (original workspace — must be re-checked against this database):
-
-1. **Vendor order cost cannot be cleared** — a trigger writes to a column that does not exist on
-   expenses, so zeroing a vendor order cost fails outright.
-2. **Foreign-currency spend is booked 1:1** — the exchange rate was stored as 1.000000 even when the
-   expense currency differed from the base currency, so the financial ledger overstates or understates
-   that spend.
-
-Both are money-correctness issues. I will re-run them here and fix whichever still applies, each with
-a before/after proof.
-
-## Gap 6 — The one class of bug no guard catches
-
-Three separate crashes have come from the same shape: two places writing the *same* field in
-*different* formats, and one reader understanding only one of them (message attachments took a whole
-thread view down this way). Every guard inspects one file at a time, so this is invisible to all of them.
-
-Advice: add a tenth guard that, for each shared payload field, asserts every writer produces a shape
-the declared reader accepts. Cheap to build, and it closes a class of blank-screen faults rather than
-one instance.
-
-## Gap 7 — Areas never exercised on real data
-
-Dispatch shipments, production batches, vendor orders and aligner lots have never run on data in this
-workspace. They render, but their main actions are unproven here. Advice: one throwaway rehearsal
-project walked end to end (case → plan → production → dispatch → invoice → receipt), then removed,
-with counts shown before and after.
-
-## Housekeeping (no effect today)
-
-235 list reads without a size cap and 76 reads that include archived rows remain at the agreed
-baseline, plus 527 database-linter notices that are by-design security helpers. Safe to leave; can be
-whittled down whenever you want.
-
-## Suggested order (one step per turn, verified as we go)
-
-1. Delivery rules + background schedule (Gap 1) — makes the app act on its own.
-2. Re-verify and fix the two money defects (Gap 5).
-3. Guided workspace setup with you: organisation → records → logins → access (Gap 3).
-4. Imports: fees, inventory + recipes, dictionary, products; settings singletons (Gap 4).
-5. Rehearsal project end to end, then removed (Gap 7).
-6. Multi-writer payload guard (Gap 6).
-7. Email domain, whenever you are ready (Gap 2).
-
-### Choices I need from you
-
-- **Gap 1 scope:** seed delivery rules for *every* event that already emits (broader, more noise at
-  first) or only the ones with a clear recipient today — plans, invoices, appointments, stock?
-- **Gap 4 pricing:** should I generate a proposed price list from the 323 procedures and 22 services
-  for you to edit, or will you supply the fee sheet?
-- **Gap 3 pace:** one organisation and a couple of people first as a pilot, or the full people list in
-  one sitting?
-
-## Technical notes
-
-- No rows in `cron.job`; `event_reactions` empty. Dispatcher is `src/lib/event-dispatcher.server.ts`
-  behind `/api/public/tasks/event-dispatcher` with `CRON_TASK_KEY`; agent pulse likewise. Scheduling
-  goes in a migration using `cron.schedule` + `net.http_post` with the stable project URL.
-- Empty singleton tables: `branding_settings`, `app_settings`, `document_counters`,
-  `booking_link_settings`, `provider_booking_settings`, `app_feature_flags`, `org_modules`,
-  `notification_event_aliases`.
-- Gap 5 targets `tg_vendor_order_autoexpense` (`expenses.updated_at`) and `expenses.fx_rate`
-  population on non-base-currency rows.
-- Gap 6 guard: extend the lint script set with a writer/reader shape check over
-  `communications.attachments`, `communications.related_type/related_id`, `case_requests.attachments`,
-  `assets.tags`, `domain_events.payload`.
+## Verification
+- Prove direct add, chart add, draft-plan edit, finalize, safe un-finalize/re-finalize, Start, Complete, and duplicate-click refusal.
+- Prove completed procedures appear in billing and that task hand-over notifies only an already-authorized recipient.
+- Walk an allowed clinical role and a low-access role to confirm success and refusal paths.
+- Check the voice-note review and all clinical accordions at phone and desktop sizes, including long transcripts and the on-screen keyboard area.
+- Run targeted tests, existing safeguards, and the live build/error checks before completion.
