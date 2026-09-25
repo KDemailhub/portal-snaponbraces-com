@@ -564,18 +564,13 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                             </Button>
                           </div>
                         )}
-                        {/* Follow-up work and hand-over live next to the procedure they
-                            belong to, so a completed procedure is never a dead end. */}
+                        {/* Follow-up work lives next to the procedure it belongs to, so a
+                            completed procedure is never a dead end. The task it creates can
+                            be pointed at a person, and that task is what gets handed over
+                            later — a procedure itself is not a hand-over record. */}
                         <ProcedureTaskButton
                           patientId={patientId}
                           procedureName={proc.procedure_name}
-                          className="h-6 px-1.5 text-[10px]"
-                        />
-                        <HandOverButton
-                          entityType="task"
-                          entityId={proc.id}
-                          patientId={patientId}
-                          subject={proc.procedure_name}
                           className="h-6 px-1.5 text-[10px]"
                         />
                         {/* Whoever may not bill is told who does, instead of seeing nothing. */}
