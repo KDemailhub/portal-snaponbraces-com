@@ -205,13 +205,53 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   const totalEstimate = procedures.reduce((s, p) => s + (p.fee * p.units), 0);
 
+  const resetForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setOptionName('');
+    setProcedures([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
+  };
+
+  /** Open the form on an existing not-yet-finalised option, pre-filled. */
+  const startEditing = (opt: PlanOption) => {
+    setEditingId(opt.id);
+    setOptionName(opt.option_name);
+    setProcedures(opt.procedures.length
+      ? opt.procedures.map(p => ({ ...p, tooth_numbers: p.tooth_numbers || [], units: p.units || 1, fee: p.fee || 0 }))
+      : [{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
+    setShowForm(true);
+  };
+
   const saveOption = async () => {
     if (!user || !optionName.trim()) { toast.error('Give the plan option a name'); return; }
     if (procedures.filter(p => p.procedure_name.trim()).length === 0) { toast.error('Add at least one procedure'); return; }
     setSaving(true);
     const validProcedures = procedures.filter(p => p.procedure_name.trim());
     const providerId = effectiveUserId || user.id;
-    const { error } = await supabase.from('treatment_plan_options').insert({
+
+    if (editingId) {
+      // Editing a proposal changes that proposal — it never spawns a duplicate.
+      const { data, error } = await supabase.from('treatment_plan_options')
+        .update({
+          option_name: optionName.trim(),
+          procedures: validProcedures as any,
+          total_estimate: totalEstimate,
+          updated_by: providerId,
+        })
+        .eq('id', editingId)
+        .neq('status', 'finalized')
+        .select('id')
+        .maybeSingle();
+      setSaving(false);
+      if (error) { toast.error(`Could not save the changes: ${error.message}`); return; }
+      if (!data) { toast.error('These changes were not saved — the plan may have been finalised meanwhile, or it is not yours to change.'); loadOptions(); return; }
+      toast.success('Plan option updated');
+      resetForm();
+      loadOptions();
+      return;
+    }
+
+    const { data, error } = await supabase.from('treatment_plan_options').insert({
       patient_id: patientId,
       finding_ids: findingIds,
       option_name: optionName.trim(),
@@ -219,16 +259,13 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       total_estimate: totalEstimate,
       status: 'proposed',
       created_by: providerId,
-    }).select().single();
-    if (error) toast.error('Failed to save');
-    else {
-      toast.success('Treatment plan option created');
-      setShowForm(false);
-      setOptionName('');
-      setProcedures([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
-      loadOptions();
-    }
+    }).select('id').maybeSingle();
     setSaving(false);
+    if (error) { toast.error(`Could not save: ${error.message}`); return; }
+    if (!data) { toast.error('The plan option was not saved — you may not have access to this project.'); return; }
+    toast.success('Treatment plan option created');
+    resetForm();
+    loadOptions();
   };
 
   const finalizePlan = async (optionId: string) => {
