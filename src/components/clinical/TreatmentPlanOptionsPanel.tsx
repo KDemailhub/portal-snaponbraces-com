@@ -293,7 +293,17 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     // Create procedure_records for the finalized plan
     const finalizedOpt = options.find(o => o.id === optionId);
     if (finalizedOpt) {
-      const procRecords = finalizedOpt.procedures.filter(p => p.procedure_name).map(p => ({
+      // Only procedures that are not already on the chart for this plan are
+      // created, so re-finalising after an edit never doubles the list.
+      const { data: existing } = await supabase
+        .from('procedure_records')
+        .select('procedure_name')
+        .eq('treatment_option_id', optionId)
+        .neq('is_deleted', true);
+      const already = new Set((existing || []).map((r: any) => String(r.procedure_name).trim().toLowerCase()));
+      const procRecords = finalizedOpt.procedures
+        .filter(p => p.procedure_name && !already.has(p.procedure_name.trim().toLowerCase()))
+        .map(p => ({
         patient_id: patientId,
         procedure_name: p.procedure_name,
         procedure_code: p.code || null,
