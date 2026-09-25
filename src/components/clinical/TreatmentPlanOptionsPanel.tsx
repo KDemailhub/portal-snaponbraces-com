@@ -299,7 +299,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         .from('procedure_records')
         .select('procedure_name')
         .eq('treatment_option_id', optionId)
-        .neq('is_deleted', true);
+        .neq('is_deleted', true)
+        .limit(500);
       const already = new Set((existing || []).map((r: any) => String(r.procedure_name).trim().toLowerCase()));
       const procRecords = finalizedOpt.procedures
         .filter(p => p.procedure_name && !already.has(p.procedure_name.trim().toLowerCase()))
