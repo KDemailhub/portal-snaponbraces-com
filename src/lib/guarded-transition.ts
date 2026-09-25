@@ -25,7 +25,8 @@ export type TransitionTable =
   | 'case_requests'
   | 'production_jobs'
   | 'appointments'
-  | 'aligner_treatments';
+  | 'aligner_treatments'
+  | 'procedure_records';
 
 export interface TransitionResult {
   ok: boolean;
