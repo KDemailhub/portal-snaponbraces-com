@@ -271,10 +271,18 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const finalizePlan = async (optionId: string) => {
     if (!user) return;
     const providerId = effectiveUserId || user.id;
-    const { error } = await supabase.from('treatment_plan_options').update({
+    // Only a plan that is still a proposal can be finalised, so a second click
+    // or a stale screen cannot finalise twice and create duplicate procedures.
+    const { data: finalizedRow, error } = await supabase.from('treatment_plan_options').update({
       status: 'finalized', finalized_at: new Date().toISOString(), finalized_by: providerId, updated_by: providerId
-    }).eq('id', optionId);
-    if (error) { toast.error('Failed to finalize'); return; }
+    }).eq('id', optionId).eq('status', 'proposed').select('id').maybeSingle();
+    if (error) { toast.error(`Could not finalise: ${error.message}`); return; }
+    if (!finalizedRow) {
+      toast.error('This plan is no longer a proposal — refresh to see its current state.');
+      loadOptions();
+      return;
+    }
+
 
     // Reject other proposed options
     const otherIds = options.filter(o => o.id !== optionId && o.status === 'proposed').map(o => o.id);
