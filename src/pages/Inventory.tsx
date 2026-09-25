@@ -182,9 +182,14 @@ export default function Inventory() {
       if (user) await logAction({ action: 'Inventory Item Updated', target_type: 'inventory_item', target_id: editItem.id, target_name: form.name, user_id: user.id, user_name: user.email || '', details: `Updated inventory item: ${form.name}` });
       toast.success('Item updated');
     } else {
-      const { error } = await supabase.from('inventory_items').insert(payload);
-      if (error) { toast.error('Failed to create: ' + error.message); return; }
-      if (user) await logAction({ action: 'Inventory Item Created', target_type: 'inventory_item', target_id: '', target_name: form.name, user_id: user.id, user_name: user.email || '', details: `Created inventory item: ${form.name}` });
+      // Confirm the row came back — a refused insert returns no row, and the
+      // form used to close as if the item had been created.
+      const { data: created, error } = await supabase.from('inventory_items').insert(payload).select('id').single();
+      if (error || !created) {
+        toast.error(error?.message ? `Could not create the item — ${error.message}` : 'Could not create the item — you may not have permission to manage stock.');
+        return;
+      }
+      if (user) await logAction({ action: 'Inventory Item Created', target_type: 'inventory_item', target_id: created.id, target_name: form.name, user_id: user.id, user_name: user.email || '', details: `Created inventory item: ${form.name}` });
       toast.success('Item created');
     }
     setDialogOpen(false);
