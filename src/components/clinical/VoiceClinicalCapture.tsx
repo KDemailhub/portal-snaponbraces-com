@@ -348,7 +348,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="space-y-3 flex-1 min-h-0 overflow-y-auto pr-1">
           <div className="space-y-1">
             <Label className="text-[11px]">Transcript</Label>
             <Textarea
