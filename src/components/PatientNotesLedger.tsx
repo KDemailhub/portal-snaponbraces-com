@@ -54,13 +54,20 @@ const SOURCE_META: Record<string, { label: string; color: string; Icon: typeof S
 
 type DateFilter = 'today' | '7d' | 'all';
 
+/** Sources a person typed or dictated, as opposed to the automatic audit trail. */
+const PEOPLE_WRITTEN = new Set(['manual', 'voice', 'ai-voice']);
+
 interface Props {
   patientId: string;
   /** Compact under-chart variant. Defaults to 20 rows + Today + no page header. */
   embedded?: boolean;
+  /** Only notes and transcripts written by people; hides the automatic trail. */
+  onlyPeopleWritten?: boolean;
+  /** Only the automatic trail (created / started / completed, invoices, consents). */
+  onlyAutomatic?: boolean;
 }
 
-export default function PatientNotesLedger({ patientId, embedded = false }: Props) {
+export default function PatientNotesLedger({ patientId, embedded = false, onlyPeopleWritten = false, onlyAutomatic = false }: Props) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [notes, setNotes] = useState<PatientNote[]>([]);
