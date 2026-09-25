@@ -150,7 +150,9 @@ BEGIN
           'INR', 1, 3500, 3500, 1500, v_admin, v_appt, v_clinic, v_plan)
   RETURNING id INTO v_invoice;
 
-  UPDATE procedure_records SET invoice_id = v_invoice, billing_status = 'billed' WHERE id = v_proc_a;
+  -- Link the completed procedure to the draft invoice through the same routine
+  -- the billing screen uses, so the demo data follows the real billing path.
+  PERFORM bill_procedures(v_patient, ARRAY[v_proc_a]);
 
   INSERT INTO receipts (invoice_id, amount, payment_date, payment_method, reference_number, notes,
                         currency_local, fx_rate, amount_base)
