@@ -162,7 +162,7 @@ BEGIN
   INSERT INTO shipments (job_ids, courier_name, tracking_number, ship_date, destination_address,
                          recipient_name, recipient_phone, status, notes, created_by, patient_id,
                          shipping_cost, cost_currency, cost_base_currency, cost_fx_rate)
-  VALUES (to_jsonb(ARRAY[v_job::text]), 'Demo Express', 'DEMOTRACK001', CURRENT_DATE,
+  VALUES (ARRAY[v_job], 'Demo Express', 'DEMOTRACK001', CURRENT_DATE,
           'Demo Dental Clinic, Mumbai', 'Front Desk', '+91 90000 00001', 'shipped',
           'Demo walkthrough shipment', v_admin, v_patient, 250, 'INR', 'INR', 1);
 
