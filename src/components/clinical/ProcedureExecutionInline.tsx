@@ -22,6 +22,9 @@ import { sendNotification } from '@/lib/notifications';
 import { logStateChange } from '@/lib/state-change';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
+import { guardedTransition } from '@/lib/guarded-transition';
+import HandOverButton from '@/components/delegation/HandOverButton';
+import ProcedureTaskButton from './ProcedureTaskButton';
 // ProcedureExecutionVoice was removed in favor of the unified Voice-to-Clinical
 // recorder at the top of the Clinical Workflow panel — one mic, three intents.
 
@@ -117,7 +120,9 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     const qty = Math.max(1, Number(adHoc.qty) || 1);
     const fee = Number(adHoc.fee) || 0;
     const nowIso = new Date().toISOString();
-    const { error } = await supabase.from('procedure_records').insert({
+    // A silent refusal used to look like success here. We ask for the new row
+    // back and only report success when a row actually exists.
+    const { data: inserted, error } = await supabase.from('procedure_records').insert({
       patient_id: patientId,
       procedure_name: adHoc.name.trim(),
       procedure_code: adHoc.code || null,
@@ -130,8 +135,14 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       fee: fee * qty,
       preset_id: adHoc.presetId || null,
       notes: adHoc.note ? `${adHoc.note}${qty > 1 ? ` · qty ${qty}` : ''}` : (qty > 1 ? `Qty ${qty}` : null),
-    } as any);
-    if (error) { toast.error('Failed to add procedure'); return; }
+    } as any).select('id').maybeSingle();
+    // The typed values stay on screen on failure — re-typing a procedure at the
+    // chair is the worst possible recovery step.
+    if (error) { toast.error(`Could not add the procedure: ${error.message}`); return; }
+    if (!inserted) {
+      toast.error('The procedure was not saved. You may not have access to this project, or you are not recorded as the treating clinician.');
+      return;
+    }
     toast.success('Procedure added and marked completed');
     setAdHoc({ presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '' });
     setAdHocOpen(false);
@@ -231,18 +242,32 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     return () => { void supabase.removeChannel(channel); };
   }, [patientId, loadProcedures]);
 
+  // Both transitions go through the same guarded write: the row must still be in
+  // the state this screen is showing. A refused or stale move writes no history,
+  // no alert and no billing state — it just says so.
   const startProcedure = async (id: string) => {
     if (!user) return;
     const providerId = effectiveUserId || user.id;
-    await supabase.from('procedure_records').update({
-      status: 'in_progress', start_time: new Date().toISOString(), provider_id: providerId
-    }).eq('id', id);
+    const proc = procedures.find(p => p.id === id);
+    const moved = await guardedTransition({
+      table: 'procedure_records',
+      id,
+      from: proc?.status ?? 'planned',
+      to: 'in_progress',
+      patch: { start_time: new Date().toISOString(), provider_id: providerId },
+    });
+    if (!moved.ok) {
+      toast.error(moved.stale
+        ? 'This procedure already moved on — refresh to see where it is now.'
+        : `Could not start this procedure: ${moved.message}`);
+      loadProcedures();
+      return;
+    }
     await supabase.from('edit_history').insert({
       entity_type: 'procedure', entity_id: id, field_name: 'status',
-      old_value: 'planned', new_value: 'in_progress', edited_by: user.id
+      old_value: proc?.status ?? 'planned', new_value: 'in_progress', edited_by: user.id
     });
     toast.success('Procedure started');
-    const proc = procedures.find(p => p.id === id);
     sendNotification({
       eventType: 'procedure_started',
       placeholders: { patient_name: patientName || '', procedure_name: proc?.procedure_name || '' },
@@ -256,17 +281,33 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     if (!user) return;
     const providerId = effectiveUserId || user.id;
     const notes = completionNotes[id]?.trim() || null;
-    await supabase.from('procedure_records').update({
-      status: 'completed', end_time: new Date().toISOString(),
-      completed_by: providerId, completed_at: new Date().toISOString(),
-      billing_status: 'unbilled', notes
-    }).eq('id', id);
+    const proc = procedures.find(p => p.id === id);
+    const moved = await guardedTransition({
+      table: 'procedure_records',
+      id,
+      from: proc?.status ?? 'in_progress',
+      to: 'completed',
+      patch: {
+        end_time: new Date().toISOString(),
+        completed_by: providerId,
+        completed_at: new Date().toISOString(),
+        billing_status: 'unbilled',
+        ...(notes ? { notes } : {}),
+      },
+    });
+    if (!moved.ok) {
+      toast.error(moved.stale
+        ? 'This procedure is no longer in progress — refresh to see its current state.'
+        : `Could not complete this procedure: ${moved.message}`);
+      loadProcedures();
+      return;
+    }
     await supabase.from('edit_history').insert({
       entity_type: 'procedure', entity_id: id, field_name: 'status',
-      old_value: 'in_progress', new_value: 'completed', edited_by: user.id
+      old_value: proc?.status ?? 'in_progress', new_value: 'completed', edited_by: user.id
     });
-    toast.success('Procedure completed — marked as unbilled');
-    const proc = procedures.find(p => p.id === id);
+    setCompletionNotes(prev => { const next = { ...prev }; delete next[id]; return next; });
+    toast.success('Procedure completed — waiting to be billed');
     sendNotification({
       eventType: 'procedure_completed',
       placeholders: { patient_name: patientName || '', procedure_name: proc?.procedure_name || '' },
@@ -502,26 +543,46 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
                     {proc.notes && <p className="text-xs text-muted-foreground">{proc.notes}</p>}
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-[10px] text-muted-foreground">
                         {proc.provider_name} · {proc.created_at ? format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm') : '—'}
                         {proc.completed_at && ` · Completed ${format(new Date(proc.completed_at), 'dd/MM/yyyy HH:mm')}`}
                       </p>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1 flex-wrap">
                         {proc.status === 'planned' && canExecuteProc && (
                           <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={() => startProcedure(proc.id)}>
                             <Play className="w-3 h-3" /> Start
                           </Button>
                         )}
                         {proc.status === 'in_progress' && canExecuteProc && (
-                          <div className="flex items-center gap-1">
-                            <Textarea className="text-[10px] h-6 min-h-0 w-40" placeholder="Completion notes..."
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <Textarea className="text-[10px] h-6 min-h-0 w-full sm:w-40" placeholder="Completion notes..."
                               value={completionNotes[proc.id] || ''}
                               onChange={e => setCompletionNotes(prev => ({ ...prev, [proc.id]: e.target.value }))} />
                             <Button size="sm" className="h-6 text-[10px] gap-1" onClick={() => completeProcedure(proc.id)}>
                               <CheckCircle className="w-3 h-3" /> Complete
                             </Button>
                           </div>
+                        )}
+                        {/* Follow-up work and hand-over live next to the procedure they
+                            belong to, so a completed procedure is never a dead end. */}
+                        <ProcedureTaskButton
+                          patientId={patientId}
+                          procedureName={proc.procedure_name}
+                          className="h-6 px-1.5 text-[10px]"
+                        />
+                        <HandOverButton
+                          entityType="task"
+                          entityId={proc.id}
+                          patientId={patientId}
+                          subject={proc.procedure_name}
+                          className="h-6 px-1.5 text-[10px]"
+                        />
+                        {/* Whoever may not bill is told who does, instead of seeing nothing. */}
+                        {proc.status === 'completed' && proc.billing_status === 'unbilled' && !proc.invoice_id && !canGenerateInvoice && (
+                          <span className="text-[10px] text-muted-foreground self-center">
+                            Waiting to be billed by accounts
+                          </span>
                         )}
                         {proc.status === 'completed' && proc.billing_status === 'unbilled' && !proc.invoice_id && canGenerateInvoice && (
                           <Button

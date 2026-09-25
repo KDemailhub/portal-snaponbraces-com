@@ -54,13 +54,20 @@ const SOURCE_META: Record<string, { label: string; color: string; Icon: typeof S
 
 type DateFilter = 'today' | '7d' | 'all';
 
+/** Sources a person typed or dictated, as opposed to the automatic audit trail. */
+const PEOPLE_WRITTEN = new Set(['manual', 'voice', 'ai-voice']);
+
 interface Props {
   patientId: string;
   /** Compact under-chart variant. Defaults to 20 rows + Today + no page header. */
   embedded?: boolean;
+  /** Only notes and transcripts written by people; hides the automatic trail. */
+  onlyPeopleWritten?: boolean;
+  /** Only the automatic trail (created / started / completed, invoices, consents). */
+  onlyAutomatic?: boolean;
 }
 
-export default function PatientNotesLedger({ patientId, embedded = false }: Props) {
+export default function PatientNotesLedger({ patientId, embedded = false, onlyPeopleWritten = false, onlyAutomatic = false }: Props) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [notes, setNotes] = useState<PatientNote[]>([]);
@@ -69,7 +76,10 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<string>('all');
-  const [dateFilter, setDateFilter] = useState<DateFilter>(embedded ? 'today' : 'all');
+  // A named section already narrows what is shown, so it opens on everything
+  // rather than only today — otherwise a collapsed section looks empty.
+  const sectioned = onlyPeopleWritten || onlyAutomatic;
+  const [dateFilter, setDateFilter] = useState<DateFilter>(embedded && !sectioned ? 'today' : 'all');
   const [expanded, setExpanded] = useState(!embedded);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -158,9 +168,11 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
       ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
       : dateFilter === '7d' ? now - 7 * 24 * 3600_000 : 0;
     return notes
+      .filter(n => (onlyPeopleWritten ? PEOPLE_WRITTEN.has(n.source) : true))
+      .filter(n => (onlyAutomatic ? !PEOPLE_WRITTEN.has(n.source) : true))
       .filter(n => filter === 'all' || n.source === filter)
       .filter(n => new Date(n.created_at).getTime() >= cutoff);
-  }, [notes, filter, dateFilter]);
+  }, [notes, filter, dateFilter, onlyPeopleWritten, onlyAutomatic]);
 
   // Group same-entity state changes (e.g. procedure planned→in_progress→completed)
   // into one card with an inner timeline. Solo sources are never grouped.

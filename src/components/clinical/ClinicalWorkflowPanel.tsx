@@ -21,6 +21,7 @@ import { useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
 import { ReadFailureChip } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
+import { guardedTransition } from '@/lib/guarded-transition';
 
 interface ClinicalWorkflowPanelProps {
   patientId: string;
@@ -346,26 +347,41 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                     invalidateClinical(patientId);
                     setFindingsReloadSignal((k) => k + 1);
                   } else if (payload.kind === 'add_procedure') {
-                    const { error } = await supabase.from('procedure_records').insert({
+                    // The treating clinician must be recorded, otherwise the save is
+                    // refused and the tap looks like it did nothing.
+                    const { data: added, error } = await supabase.from('procedure_records').insert({
                       patient_id: patientId,
                       procedure_name: payload.name,
                       procedure_code: payload.code,
                       tooth_numbers: payload.teeth,
                       status: 'planned',
+                      provider_id: providerId,
                       notes: 'Added from tooth chart',
-                    } as any);
-                    if (error) { toast.error('Failed to add procedure'); return; }
+                    } as any).select('id').maybeSingle();
+                    if (error) { toast.error(`Could not add the procedure: ${error.message}`); return; }
+                    if (!added) { toast.error('The procedure was not saved — you may not have access to this project.'); return; }
                     toast.success(`Procedure planned (${payload.teeth.length} tooth)`);
                     loadProcedures();
                     invalidateClinical(patientId);
                   } else if (payload.kind === 'advance_procedure') {
-                    const patch: any = { status: payload.nextStatus };
-                    if (payload.nextStatus === 'completed') {
-                      patch.completed_at = new Date().toISOString();
-                      patch.completed_by = providerId;
+                    const current = procedures.find(p => p.id === payload.procedureId)?.status
+                      ?? (payload.nextStatus === 'completed' ? 'in_progress' : 'planned');
+                    const moved = await guardedTransition({
+                      table: 'procedure_records',
+                      id: payload.procedureId,
+                      from: current,
+                      to: payload.nextStatus,
+                      patch: payload.nextStatus === 'completed'
+                        ? { completed_at: new Date().toISOString(), completed_by: providerId, end_time: new Date().toISOString(), billing_status: 'unbilled' }
+                        : { start_time: new Date().toISOString(), provider_id: providerId },
+                    });
+                    if (!moved.ok) {
+                      toast.error(moved.stale
+                        ? 'This procedure already moved on — refresh to see where it is now.'
+                        : `Could not update this procedure: ${moved.message}`);
+                      loadProcedures();
+                      return;
                     }
-                    const { error } = await supabase.from('procedure_records').update(patch).eq('id', payload.procedureId);
-                    if (error) { toast.error('Failed to update procedure'); return; }
                     toast.success(payload.nextStatus === 'completed' ? 'Procedure completed' : 'Procedure started');
                     loadProcedures();
                     invalidateClinical(patientId);
