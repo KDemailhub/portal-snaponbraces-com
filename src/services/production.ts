@@ -111,7 +111,7 @@ export async function createProductionJob(payload: Record<string, unknown>, opts
     .insert(payload as never)
     .select('id')
     .single();
-  if (error) return { saved: false as const, error: error.message };
+  if (error || !data) return { saved: false as const, error: error?.message ?? 'The job was not created — you may not have permission for this project.' };
   await emit('job.created', 'production_job', (data as { id: string }).id, opts?.patientId ?? null, {
     job_type: payload.job_type,
     current_stage: payload.current_stage,
