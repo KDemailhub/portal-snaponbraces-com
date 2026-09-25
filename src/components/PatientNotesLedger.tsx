@@ -76,7 +76,10 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<string>('all');
-  const [dateFilter, setDateFilter] = useState<DateFilter>(embedded ? 'today' : 'all');
+  // A named section already narrows what is shown, so it opens on everything
+  // rather than only today — otherwise a collapsed section looks empty.
+  const sectioned = onlyPeopleWritten || onlyAutomatic;
+  const [dateFilter, setDateFilter] = useState<DateFilter>(embedded && !sectioned ? 'today' : 'all');
   const [expanded, setExpanded] = useState(!embedded);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
