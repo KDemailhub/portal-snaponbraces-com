@@ -165,9 +165,11 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
       ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
       : dateFilter === '7d' ? now - 7 * 24 * 3600_000 : 0;
     return notes
+      .filter(n => (onlyPeopleWritten ? PEOPLE_WRITTEN.has(n.source) : true))
+      .filter(n => (onlyAutomatic ? !PEOPLE_WRITTEN.has(n.source) : true))
       .filter(n => filter === 'all' || n.source === filter)
       .filter(n => new Date(n.created_at).getTime() >= cutoff);
-  }, [notes, filter, dateFilter]);
+  }, [notes, filter, dateFilter, onlyPeopleWritten, onlyAutomatic]);
 
   // Group same-entity state changes (e.g. procedure planned→in_progress→completed)
   // into one card with an inner timeline. Solo sources are never grouped.
