@@ -55,13 +55,19 @@ export async function updateCaseStatus(
   return { saved: true as const };
 }
 
+/**
+ * Every writer below asks the row back and refuses to emit its event when
+ * nothing was written. A refused write returns no error and no row, so an
+ * error-only check used to fan out notifications for a change that never
+ * happened.
+ */
 export async function createShipment(payload: Record<string, unknown>, opts?: { patientId?: string | null }) {
   const { data, error } = await supabase
     .from('shipments')
     .insert(payload as never)
     .select()
     .single();
-  if (error) return { saved: false as const, error: error.message };
+  if (error || !data) return { saved: false as const, error: error?.message ?? 'The shipment was not created — you may not have permission to dispatch.' };
   await emit('shipment.created', 'shipment', (data as { id: string }).id, opts?.patientId ?? null, {
     courier_name: payload.courier_name,
     tracking_number: payload.tracking_number,
@@ -71,11 +77,13 @@ export async function createShipment(payload: Record<string, unknown>, opts?: { 
 }
 
 export async function updateShipment(id: string, updates: Record<string, unknown>, meta?: { eventType?: string; patientId?: string | null }) {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('shipments')
     .update(updates as never)
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
   if (error) return { saved: false as const, error: error.message };
+  if (!data || data.length === 0) return { saved: false as const, error: 'The shipment was not updated — it may have changed already, or you may not have permission.' };
   await emit(meta?.eventType ?? 'shipment.updated', 'shipment', id, meta?.patientId ?? null, {
     status: updates.status,
   });
@@ -83,11 +91,13 @@ export async function updateShipment(id: string, updates: Record<string, unknown
 }
 
 export async function updateProductionJob(id: string, updates: Record<string, unknown>, meta?: { patientId?: string | null; eventType?: string }) {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('production_jobs')
     .update(updates as never)
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
   if (error) return { saved: false as const, error: error.message };
+  if (!data || data.length === 0) return { saved: false as const, error: 'The job was not updated — it may have moved already, or you may not have permission.' };
   await emit(meta?.eventType ?? 'job.updated', 'production_job', id, meta?.patientId ?? null, {
     current_stage: updates.current_stage,
     status: updates.status,
