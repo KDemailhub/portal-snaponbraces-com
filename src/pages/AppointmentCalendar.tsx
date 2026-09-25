@@ -265,8 +265,18 @@ export default function AppointmentCalendar() {
       created_by: user.id,
     }).select().single();
 
-    if (error) { toast.error('Failed to create appointment'); }
-    else {
+    // A refused write returns no row. Without this check the dialog closed on a
+    // silent refusal and the appointment was never created.
+    if (error || !data) {
+      toast.error(
+        error?.message
+          ? `Could not create the appointment — ${error.message}`
+          : 'Could not create the appointment — you may not have access to this project.',
+      );
+      setSaving(false);
+      return;
+    }
+    {
       toast.success('Appointment created');
       setDialogOpen(false);
       const patientName = getPatientName(formPatientId);

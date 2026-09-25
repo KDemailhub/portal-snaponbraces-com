@@ -182,9 +182,14 @@ export default function Inventory() {
       if (user) await logAction({ action: 'Inventory Item Updated', target_type: 'inventory_item', target_id: editItem.id, target_name: form.name, user_id: user.id, user_name: user.email || '', details: `Updated inventory item: ${form.name}` });
       toast.success('Item updated');
     } else {
-      const { error } = await supabase.from('inventory_items').insert(payload);
-      if (error) { toast.error('Failed to create: ' + error.message); return; }
-      if (user) await logAction({ action: 'Inventory Item Created', target_type: 'inventory_item', target_id: '', target_name: form.name, user_id: user.id, user_name: user.email || '', details: `Created inventory item: ${form.name}` });
+      // Confirm the row came back — a refused insert returns no row, and the
+      // form used to close as if the item had been created.
+      const { data: created, error } = await supabase.from('inventory_items').insert(payload).select('id').single();
+      if (error || !created) {
+        toast.error(error?.message ? `Could not create the item — ${error.message}` : 'Could not create the item — you may not have permission to manage stock.');
+        return;
+      }
+      if (user) await logAction({ action: 'Inventory Item Created', target_type: 'inventory_item', target_id: created.id, target_name: form.name, user_id: user.id, user_name: user.email || '', details: `Created inventory item: ${form.name}` });
       toast.success('Item created');
     }
     setDialogOpen(false);
@@ -198,14 +203,19 @@ export default function Inventory() {
 
   const saveTransaction = async () => {
     if (!txForm.item_id || txForm.qty <= 0) { toast.error('Select item and valid quantity'); return; }
-    const { error } = await supabase.from('inventory_transactions').insert({
+    const { data: tx, error } = await supabase.from('inventory_transactions').insert({
       item_id: txForm.item_id,
       qty: txForm.qty,
       transaction_type: txForm.transaction_type,
       notes: txForm.notes || null,
       created_by: user?.id,
-    });
-    if (error) { toast.error('Failed: ' + error.message); return; }
+    }).select('id').single();
+    // No row back means the movement was refused; never adjust the stock figure
+    // afterwards, or the count drifts away from its own history.
+    if (error || !tx) {
+      toast.error(error?.message ? `Could not record the stock movement — ${error.message}` : 'Could not record the stock movement — you may not have permission to manage stock.');
+      return;
+    }
 
     const item = items.find(i => i.id === txForm.item_id);
     if (item) {
