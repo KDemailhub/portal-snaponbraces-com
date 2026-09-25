@@ -524,7 +524,13 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     )}
                     <EditHistoryPopover entityType="plan_option" entityId={opt.id} />
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 flex-wrap justify-end">
+                    {/* A proposal stays editable until it is finalised. */}
+                    {opt.status !== 'finalized' && (isAdmin || opt.created_by === user?.id) && (
+                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={() => startEditing(opt)}>
+                        <Pencil className="w-3 h-3" /> Edit
+                      </Button>
+                    )}
                     {opt.status === 'proposed' && (
                       <Button size="sm" variant="default" className="h-6 text-[10px] gap-1" onClick={() => finalizePlan(opt.id)}>
                         <CheckCircle className="w-3 h-3" /> Finalize
