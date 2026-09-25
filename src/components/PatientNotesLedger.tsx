@@ -249,7 +249,7 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
         </div>
       )}
 
-      {embedded && (
+      {embedded && !sectioned && (
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h3 className="text-sm font-semibold flex items-center gap-1.5">
             <ScrollText className="w-3.5 h-3.5 text-primary" /> Reconciliation Ledger
@@ -265,7 +265,8 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
         </div>
       )}
 
-      {/* Compose */}
+      {/* Compose — the automatic trail is written by the app, never typed into. */}
+      {!onlyAutomatic && (
       <Card>
         <CardContent className="p-3 space-y-2">
           <Textarea
