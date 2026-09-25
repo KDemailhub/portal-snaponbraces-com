@@ -543,26 +543,46 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
                     {proc.notes && <p className="text-xs text-muted-foreground">{proc.notes}</p>}
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-[10px] text-muted-foreground">
                         {proc.provider_name} · {proc.created_at ? format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm') : '—'}
                         {proc.completed_at && ` · Completed ${format(new Date(proc.completed_at), 'dd/MM/yyyy HH:mm')}`}
                       </p>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1 flex-wrap">
                         {proc.status === 'planned' && canExecuteProc && (
                           <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={() => startProcedure(proc.id)}>
                             <Play className="w-3 h-3" /> Start
                           </Button>
                         )}
                         {proc.status === 'in_progress' && canExecuteProc && (
-                          <div className="flex items-center gap-1">
-                            <Textarea className="text-[10px] h-6 min-h-0 w-40" placeholder="Completion notes..."
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <Textarea className="text-[10px] h-6 min-h-0 w-full sm:w-40" placeholder="Completion notes..."
                               value={completionNotes[proc.id] || ''}
                               onChange={e => setCompletionNotes(prev => ({ ...prev, [proc.id]: e.target.value }))} />
                             <Button size="sm" className="h-6 text-[10px] gap-1" onClick={() => completeProcedure(proc.id)}>
                               <CheckCircle className="w-3 h-3" /> Complete
                             </Button>
                           </div>
+                        )}
+                        {/* Follow-up work and hand-over live next to the procedure they
+                            belong to, so a completed procedure is never a dead end. */}
+                        <ProcedureTaskButton
+                          patientId={patientId}
+                          procedureName={proc.procedure_name}
+                          className="h-6 px-1.5 text-[10px]"
+                        />
+                        <HandOverButton
+                          entityType="task"
+                          entityId={proc.id}
+                          patientId={patientId}
+                          subject={proc.procedure_name}
+                          className="h-6 px-1.5 text-[10px]"
+                        />
+                        {/* Whoever may not bill is told who does, instead of seeing nothing. */}
+                        {proc.status === 'completed' && proc.billing_status === 'unbilled' && !proc.invoice_id && !canGenerateInvoice && (
+                          <span className="text-[10px] text-muted-foreground self-center">
+                            Waiting to be billed by accounts
+                          </span>
                         )}
                         {proc.status === 'completed' && proc.billing_status === 'unbilled' && !proc.invoice_id && canGenerateInvoice && (
                           <Button
