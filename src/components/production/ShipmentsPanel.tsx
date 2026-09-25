@@ -122,16 +122,30 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
       cost_base_currency: BASE_CURRENCY,
       cost_fx_rate: fx,
     });
-    if (!res.saved) { toast.error('Failed to create shipment'); return; }
+    if (!res.saved) { toast.error(res.error || 'Could not create the shipment'); return; }
+    const shipmentId = (res.data as { id?: string } | undefined)?.id ?? '';
+    // A job that refuses to move must be named, otherwise the shipment exists
+    // while the job still sits in "ready to dispatch" and nobody is told.
+    const stuck: string[] = [];
     for (const jobId of newShipment.selected_jobs) {
-      await updateProductionJob(jobId, {
+      const upd = await updateProductionJob(jobId, {
         current_stage: 'dispatched', status: 'completed',
         actual_ship_date: new Date().toISOString().split('T')[0],
         updated_at: new Date().toISOString(),
       }, { eventType: 'job.stage_changed' });
+      if (!upd.saved) {
+        const label = readyJobs.find(j => j.id === jobId)?.display_id || jobId.slice(0, 8);
+        stuck.push(label);
+      }
     }
-    if (user) await logAction({ action: 'Shipment Created', target_type: 'shipment', target_id: '', target_name: newShipment.recipient_name || 'Shipment', user_id: user.id, user_name: user.email || '', details: `Created shipment for ${newShipment.selected_jobs.length} jobs to ${newShipment.recipient_name}` });
-    toast.success('Shipment created');
+    if (user) await logAction({ action: 'Shipment Created', target_type: 'shipment', target_id: shipmentId, target_name: newShipment.recipient_name || 'Shipment', user_id: user.id, user_name: user.email || '', details: `Created shipment for ${newShipment.selected_jobs.length} jobs to ${newShipment.recipient_name}` });
+    if (stuck.length > 0) {
+      toast.warning('Shipment created, but some jobs did not move', {
+        description: `Still waiting to dispatch: ${stuck.join(', ')}. Check them in Production.`,
+      });
+    } else {
+      toast.success('Shipment created');
+    }
     setCreateOpen(false);
     setNewShipment({ courier_name: '', tracking_number: '', destination_address: '', recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [], shipping_cost: '', cost_currency: BASE_CURRENCY });
     fetchData();
@@ -140,11 +154,18 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
   const markDelivered = async (shipmentId: string) => {
     const { data: ship } = await supabase.from('shipments').select('patient_id, tracking_number, courier_name').eq('id', shipmentId).maybeSingle();
     const { updateShipment } = await import('@/services/production');
-    await updateShipment(shipmentId, {
+    const upd = await updateShipment(shipmentId, {
       status: 'delivered',
       delivery_date: new Date().toISOString().split('T')[0],
       updated_at: new Date().toISOString(),
     }, { eventType: 'shipment.delivered', patientId: (ship as any)?.patient_id ?? null });
+    // Refused or already-delivered: no audit entry, no timeline post, no toast
+    // claiming a delivery that was not recorded.
+    if (!upd.saved) {
+      toast.error(upd.error || 'Could not mark this shipment as delivered');
+      fetchData();
+      return;
+    }
     if (user) await logAction({ action: 'Shipment Delivered', target_type: 'shipment', target_id: shipmentId, target_name: 'Shipment', user_id: user.id, user_name: user.email || '', details: 'Marked shipment as delivered' });
     try {
       const { logStateChange } = await import('@/lib/state-change');

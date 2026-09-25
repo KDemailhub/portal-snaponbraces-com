@@ -154,11 +154,13 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
     }
     setSaving(true);
     const payload = { name, category, body_html: bodyHtml, fields: fields as any, is_active: true };
-    const { error } = editId
-      ? await supabase.from('consent_templates').update(payload).eq('id', editId)
-      : await supabase.from('consent_templates').insert(payload);
-    if (error) toast.error('Failed to save');
-    else {
+    // Both branches ask for the row back, so a silent refusal cannot look like a save.
+    const { data: saved, error } = editId
+      ? await supabase.from('consent_templates').update(payload).eq('id', editId).select('id').single()
+      : await supabase.from('consent_templates').insert(payload).select('id').single();
+    if (error || !saved) {
+      toast.error(error?.message ? `Could not save the template — ${error.message}` : 'Could not save the template — you may not have permission to edit templates.');
+    } else {
       toast.success('Template saved');
       setDialogOpen(false);
       loadTemplates();
@@ -176,10 +178,11 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
     const dupName = name.endsWith('(copy)') ? name : `${name} (copy)`;
     const payload = { name: dupName, category, body_html: bodyHtml, fields: fields as any, is_active: true };
     const { data, error } = await supabase.from('consent_templates').insert(payload).select('id').single();
-    if (error) toast.error('Failed to save as new');
-    else {
+    if (error || !data) {
+      toast.error(error?.message ? `Could not save a copy — ${error.message}` : 'Could not save a copy — you may not have permission to edit templates.');
+    } else {
       toast.success('Saved as new template');
-      setEditId(data?.id || null);
+      setEditId(data.id);
       setName(dupName);
       loadTemplates();
       onSaved?.();
