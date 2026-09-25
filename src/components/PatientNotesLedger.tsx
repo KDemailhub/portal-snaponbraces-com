@@ -205,7 +205,12 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
     });
   }, [filtered]);
 
-  const sources = Array.from(new Set(notes.map(n => n.source)));
+  // In a named section the chips describe that section only.
+  const sectionNotes = useMemo(() => notes
+    .filter(n => (onlyPeopleWritten ? PEOPLE_WRITTEN.has(n.source) : true))
+    .filter(n => (onlyAutomatic ? !PEOPLE_WRITTEN.has(n.source) : true)),
+    [notes, onlyPeopleWritten, onlyAutomatic]);
+  const sources = Array.from(new Set(sectionNotes.map(n => n.source)));
 
   // Per-source card counts (cards, not raw rows) for the chip labels.
   const cardCountBySource = useMemo(() => {
@@ -244,7 +249,7 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
         </div>
       )}
 
-      {embedded && (
+      {embedded && !sectioned && (
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h3 className="text-sm font-semibold flex items-center gap-1.5">
             <ScrollText className="w-3.5 h-3.5 text-primary" /> Reconciliation Ledger
@@ -260,7 +265,8 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
         </div>
       )}
 
-      {/* Compose */}
+      {/* Compose — the automatic trail is written by the app, never typed into. */}
+      {!onlyAutomatic && (
       <Card>
         <CardContent className="p-3 space-y-2">
           <Textarea
@@ -277,6 +283,7 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Filters */}
       <div className="flex gap-1 flex-wrap items-center">

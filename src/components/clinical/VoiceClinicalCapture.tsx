@@ -336,7 +336,10 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
 
     {/* Voice-note review dialog — transcript first; AI + audio are opt-in */}
     <Dialog open={noteDialogOpen} onOpenChange={(o) => !savingNote && !aiAnalyzing && setNoteDialogOpen(o)}>
-      <DialogContent className="max-w-lg">
+      {/* On a phone the review must never push Save off the screen: the dialog is
+          capped to the visible height, the transcript area scrolls, and the
+          buttons stay put at the bottom. */}
+      <DialogContent className="max-w-lg w-[calc(100vw-1.5rem)] sm:w-full max-h-[90svh] flex flex-col gap-3 overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base"><Mic className="h-4 w-4 text-primary" /> Review voice note</DialogTitle>
           <DialogDescription className="text-xs">
@@ -345,7 +348,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="space-y-3 flex-1 min-h-0 overflow-y-auto pr-1">
           <div className="space-y-1">
             <Label className="text-[11px]">Transcript</Label>
             <Textarea
@@ -427,7 +430,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           </div>
         </div>
 
-        <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-2">
+        <DialogFooter className="shrink-0 flex-col sm:flex-row gap-2 sm:gap-2 border-t border-border/60 pt-3 bg-background">
           <Button variant="ghost" size="sm" onClick={() => setNoteDialogOpen(false)} disabled={savingNote || aiAnalyzing} className="gap-1">
             <Trash2 className="h-3.5 w-3.5" /> Discard note
           </Button>

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SearchableSelect } from '@/components/ui/searchable-select';
-import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2 } from 'lucide-react';
+import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2, Pencil } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { ReadFailure } from '@/components/ui/read-failure';
@@ -99,6 +99,9 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const [optionName, setOptionName] = useState('');
   const [procedures, setProcedures] = useState<ProcedureItem[]>([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
   const [saving, setSaving] = useState(false);
+  /** Set while editing an existing not-yet-finalised option, so Save updates it
+   *  instead of creating a second option with the same content. */
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingUnfinalizeId, setPendingUnfinalizeId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
@@ -202,13 +205,53 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   const totalEstimate = procedures.reduce((s, p) => s + (p.fee * p.units), 0);
 
+  const resetForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setOptionName('');
+    setProcedures([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
+  };
+
+  /** Open the form on an existing not-yet-finalised option, pre-filled. */
+  const startEditing = (opt: PlanOption) => {
+    setEditingId(opt.id);
+    setOptionName(opt.option_name);
+    setProcedures(opt.procedures.length
+      ? opt.procedures.map(p => ({ ...p, tooth_numbers: p.tooth_numbers || [], units: p.units || 1, fee: p.fee || 0 }))
+      : [{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
+    setShowForm(true);
+  };
+
   const saveOption = async () => {
     if (!user || !optionName.trim()) { toast.error('Give the plan option a name'); return; }
     if (procedures.filter(p => p.procedure_name.trim()).length === 0) { toast.error('Add at least one procedure'); return; }
     setSaving(true);
     const validProcedures = procedures.filter(p => p.procedure_name.trim());
     const providerId = effectiveUserId || user.id;
-    const { error } = await supabase.from('treatment_plan_options').insert({
+
+    if (editingId) {
+      // Editing a proposal changes that proposal — it never spawns a duplicate.
+      const { data, error } = await supabase.from('treatment_plan_options')
+        .update({
+          option_name: optionName.trim(),
+          procedures: validProcedures as any,
+          total_estimate: totalEstimate,
+          updated_by: providerId,
+        })
+        .eq('id', editingId)
+        .neq('status', 'finalized')
+        .select('id')
+        .maybeSingle();
+      setSaving(false);
+      if (error) { toast.error(`Could not save the changes: ${error.message}`); return; }
+      if (!data) { toast.error('These changes were not saved — the plan may have been finalised meanwhile, or it is not yours to change.'); loadOptions(); return; }
+      toast.success('Plan option updated');
+      resetForm();
+      loadOptions();
+      return;
+    }
+
+    const { data, error } = await supabase.from('treatment_plan_options').insert({
       patient_id: patientId,
       finding_ids: findingIds,
       option_name: optionName.trim(),
@@ -216,25 +259,30 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       total_estimate: totalEstimate,
       status: 'proposed',
       created_by: providerId,
-    }).select().single();
-    if (error) toast.error('Failed to save');
-    else {
-      toast.success('Treatment plan option created');
-      setShowForm(false);
-      setOptionName('');
-      setProcedures([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
-      loadOptions();
-    }
+    }).select('id').maybeSingle();
     setSaving(false);
+    if (error) { toast.error(`Could not save: ${error.message}`); return; }
+    if (!data) { toast.error('The plan option was not saved — you may not have access to this project.'); return; }
+    toast.success('Treatment plan option created');
+    resetForm();
+    loadOptions();
   };
 
   const finalizePlan = async (optionId: string) => {
     if (!user) return;
     const providerId = effectiveUserId || user.id;
-    const { error } = await supabase.from('treatment_plan_options').update({
+    // Only a plan that is still a proposal can be finalised, so a second click
+    // or a stale screen cannot finalise twice and create duplicate procedures.
+    const { data: finalizedRow, error } = await supabase.from('treatment_plan_options').update({
       status: 'finalized', finalized_at: new Date().toISOString(), finalized_by: providerId, updated_by: providerId
-    }).eq('id', optionId);
-    if (error) { toast.error('Failed to finalize'); return; }
+    }).eq('id', optionId).eq('status', 'proposed').select('id').maybeSingle();
+    if (error) { toast.error(`Could not finalise: ${error.message}`); return; }
+    if (!finalizedRow) {
+      toast.error('This plan is no longer a proposal — refresh to see its current state.');
+      loadOptions();
+      return;
+    }
+
 
     // Reject other proposed options
     const otherIds = options.filter(o => o.id !== optionId && o.status === 'proposed').map(o => o.id);
@@ -245,7 +293,17 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     // Create procedure_records for the finalized plan
     const finalizedOpt = options.find(o => o.id === optionId);
     if (finalizedOpt) {
-      const procRecords = finalizedOpt.procedures.filter(p => p.procedure_name).map(p => ({
+      // Only procedures that are not already on the chart for this plan are
+      // created, so re-finalising after an edit never doubles the list.
+      const { data: existing } = await supabase
+        .from('procedure_records')
+        .select('procedure_name')
+        .eq('treatment_option_id', optionId)
+        .neq('is_deleted', true);
+      const already = new Set((existing || []).map((r: any) => String(r.procedure_name).trim().toLowerCase()));
+      const procRecords = finalizedOpt.procedures
+        .filter(p => p.procedure_name && !already.has(p.procedure_name.trim().toLowerCase()))
+        .map(p => ({
         patient_id: patientId,
         procedure_name: p.procedure_name,
         procedure_code: p.code || null,
@@ -258,7 +316,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         preset_id: p.preset_id || null,
       }));
       if (procRecords.length > 0) {
-        await supabase.from('procedure_records').insert(procRecords);
+        const { error: procError } = await supabase.from('procedure_records').insert(procRecords);
+        if (procError) {
+          toast.error(`The plan was finalised but the procedures could not be created: ${procError.message}`);
+          loadOptions();
+          return;
+        }
       }
       onPlanFinalized?.(finalizedOpt);
     }
@@ -276,11 +339,31 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const unfinalizePlan = async (optionId: string) => {
     if (!user) return;
     const providerId = effectiveUserId || user.id;
-    const { error } = await supabase.from('treatment_plan_options').update({
+    // Work that has already begun, finished, or been charged cannot be un-done
+    // by reopening the plan. Only untouched planned rows are withdrawn.
+    const { data: linked, error: linkErr } = await supabase
+      .from('procedure_records')
+      .select('id, status, billing_status, invoice_id')
+      .eq('treatment_option_id', optionId)
+      .neq('is_deleted', true);
+    if (linkErr) { toast.error(`Could not check the linked procedures: ${linkErr.message}`); return; }
+    const touched = (linked || []).filter((p: any) =>
+      p.status !== 'planned' || p.invoice_id || (p.billing_status && p.billing_status !== 'unbilled'));
+    if (touched.length > 0) {
+      toast.error(`This plan cannot be reopened: ${touched.length} of its procedures have already been started, completed or billed.`);
+      return;
+    }
+    const { data: reopened, error } = await supabase.from('treatment_plan_options').update({
       status: 'proposed', finalized_at: null, finalized_by: null, updated_by: providerId
-    }).eq('id', optionId);
-    if (error) { toast.error('Failed to un-finalize'); return; }
-    toast.success('Plan un-finalized');
+    }).eq('id', optionId).eq('status', 'finalized').select('id').maybeSingle();
+    if (error) { toast.error(`Could not reopen the plan: ${error.message}`); return; }
+    if (!reopened) { toast.error('This plan is no longer finalised — refresh to see its current state.'); loadOptions(); return; }
+    // Withdraw the untouched planned rows so editing and re-finalising is clean.
+    const plannedIds = (linked || []).map((p: any) => p.id);
+    if (plannedIds.length > 0) {
+      await supabase.from('procedure_records').update({ is_deleted: true }).in('id', plannedIds);
+    }
+    toast.success('Plan reopened for editing — its untouched planned procedures were withdrawn');
     sendNotification({
       eventType: 'plan_unfinalized',
       placeholders: { patient_name: patientName || '', plan_name: options.find(o => o.id === optionId)?.option_name || '' },
@@ -411,8 +494,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold">Total: ${totalEstimate.toLocaleString()}</span>
               <div className="flex gap-2">
-                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowForm(false)}>Cancel</Button>
-                <Button size="sm" className="h-7 text-xs" onClick={saveOption} disabled={saving}>{saving ? 'Saving...' : 'Save Option'}</Button>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={resetForm}>Cancel</Button>
+                <Button size="sm" className="h-7 text-xs" onClick={saveOption} disabled={saving}>{saving ? 'Saving...' : editingId ? 'Save changes' : 'Save Option'}</Button>
               </div>
             </div>
           </Card>
@@ -441,7 +524,13 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     )}
                     <EditHistoryPopover entityType="plan_option" entityId={opt.id} />
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 flex-wrap justify-end">
+                    {/* A proposal stays editable until it is finalised. */}
+                    {opt.status !== 'finalized' && (isAdmin || opt.created_by === user?.id) && (
+                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={() => startEditing(opt)}>
+                        <Pencil className="w-3 h-3" /> Edit
+                      </Button>
+                    )}
                     {opt.status === 'proposed' && (
                       <Button size="sm" variant="default" className="h-6 text-[10px] gap-1" onClick={() => finalizePlan(opt.id)}>
                         <CheckCircle className="w-3 h-3" /> Finalize
@@ -508,8 +597,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     <ConfirmDialog
       open={!!pendingUnfinalizeId}
       onOpenChange={(o) => !o && setPendingUnfinalizeId(null)}
-      title="Un-finalize this plan?"
-      description="Associated procedures will NOT be deleted."
+      title="Reopen this plan for editing?"
+      description="Only procedures that have not been started, completed or billed are withdrawn. If any have, the plan stays finalised."
       confirmLabel="Un-finalize"
       onConfirm={async () => { if (pendingUnfinalizeId) await unfinalizePlan(pendingUnfinalizeId); setPendingUnfinalizeId(null); }}
     />
