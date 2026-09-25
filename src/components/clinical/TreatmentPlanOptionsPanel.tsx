@@ -346,7 +346,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       .from('procedure_records')
       .select('id, status, billing_status, invoice_id')
       .eq('treatment_option_id', optionId)
-      .neq('is_deleted', true);
+      .neq('is_deleted', true)
+      .limit(500);
     if (linkErr) { toast.error(`Could not check the linked procedures: ${linkErr.message}`); return; }
     const touched = (linked || []).filter((p: any) =>
       p.status !== 'planned' || p.invoice_id || (p.billing_status && p.billing_status !== 'unbilled'));
