@@ -1,18 +1,23 @@
 /**
- * ProceduresAndLedgerPanel — merges the old "Execution" sub-tab with the
- * reconciliation ledger into a single workflow surface.
+ * ProceduresAndLedgerPanel — the clinical working surface for one project.
  *
- * Contains (top → bottom):
- *   1. Procedure execution list (reuses ProcedureExecutionInline), including
- *      the ad-hoc add row so follow-up visits don't require a plan.
- *   2. Reconciliation ledger (reuses PatientNotesLedger) for free-text
- *      comments and the auto-generated audit stream.
+ * Previously everything (procedures, billing state, notes, and every automatic
+ * audit entry) arrived as one long stream, so adding a few procedures buried the
+ * clinician's own notes. The same information is now grouped into named sections
+ * that can be collapsed:
  *
- * Billing context lives in the Billing module only — surfacing it inside
- * Clinical caused confusing RBAC + workflow overlap.
+ *   1. Procedures and their actions (add, start, complete, task, hand over)
+ *   2. Completed and waiting to be billed
+ *   3. Notes and voice transcripts written by people
+ *   4. Procedure activity — the automatic trail of created / started / completed
+ *
+ * Nothing is removed: the notes and the audit trail are the same records as
+ * before, only presented as separate sections instead of one column.
  */
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Syringe, Receipt, ScrollText, History } from 'lucide-react';
 import ProcedureExecutionInline from './ProcedureExecutionInline';
 import UnbilledRegister from '@/components/billing/UnbilledRegister';
 
@@ -28,28 +33,58 @@ interface Props {
 }
 
 export default function ProceduresAndLedgerPanel({ patientId, patientName, onProcedureChange, reloadSignal }: Props) {
+  // Procedures and billing are open by default — that is the chair-side job.
+  // Notes and the automatic trail start collapsed so they no longer dominate.
+  const [open, setOpen] = useState<string[]>(['procedures', 'billing']);
+
   return (
-    <div className="space-y-3">
-      {/* Performed but unbilled — billing is deliberate, never automatic */}
-      <UnbilledRegister patientId={patientId} onBilled={() => { onProcedureChange?.(); }} />
+    <Accordion type="multiple" value={open} onValueChange={setOpen} className="space-y-2">
+      <AccordionItem value="procedures" className="border rounded-md bg-card px-0">
+        <AccordionTrigger className="px-3 py-2 text-xs font-semibold hover:no-underline">
+          <span className="flex items-center gap-1.5"><Syringe className="w-3.5 h-3.5" /> Procedures</span>
+        </AccordionTrigger>
+        <AccordionContent className="px-0 pb-0">
+          <ProcedureExecutionInline
+            patientId={patientId}
+            patientName={patientName}
+            embedded
+            onBillingUpdate={() => { onProcedureChange?.(); }}
+            reloadSignal={reloadSignal}
+          />
+        </AccordionContent>
+      </AccordionItem>
 
-      {/* Execution list + ad-hoc add */}
-      <div className="rounded-md border bg-card">
-        <ProcedureExecutionInline
-          patientId={patientId}
-          patientName={patientName}
-          embedded
-          onBillingUpdate={() => { onProcedureChange?.(); }}
-          reloadSignal={reloadSignal}
-        />
-      </div>
+      <AccordionItem value="billing" className="border rounded-md bg-card">
+        <AccordionTrigger className="px-3 py-2 text-xs font-semibold hover:no-underline">
+          <span className="flex items-center gap-1.5"><Receipt className="w-3.5 h-3.5" /> Completed and waiting to be billed</span>
+        </AccordionTrigger>
+        <AccordionContent className="px-3 pb-3">
+          {/* Billing stays deliberate — completed work is never charged automatically. */}
+          <UnbilledRegister patientId={patientId} onBilled={() => { onProcedureChange?.(); }} />
+        </AccordionContent>
+      </AccordionItem>
 
-      {/* Reconciliation ledger */}
-      <div className="rounded-md border bg-card p-3">
-        <Suspense fallback={<Skeleton className="h-32 w-full" />}>
-          <PatientNotesLedger patientId={patientId} embedded />
-        </Suspense>
-      </div>
-    </div>
+      <AccordionItem value="notes" className="border rounded-md bg-card">
+        <AccordionTrigger className="px-3 py-2 text-xs font-semibold hover:no-underline">
+          <span className="flex items-center gap-1.5"><ScrollText className="w-3.5 h-3.5" /> Notes and voice transcripts</span>
+        </AccordionTrigger>
+        <AccordionContent className="px-3 pb-3">
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <PatientNotesLedger patientId={patientId} embedded onlyPeopleWritten />
+          </Suspense>
+        </AccordionContent>
+      </AccordionItem>
+
+      <AccordionItem value="activity" className="border rounded-md bg-card">
+        <AccordionTrigger className="px-3 py-2 text-xs font-semibold hover:no-underline">
+          <span className="flex items-center gap-1.5"><History className="w-3.5 h-3.5" /> Procedure activity and history</span>
+        </AccordionTrigger>
+        <AccordionContent className="px-3 pb-3">
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <PatientNotesLedger patientId={patientId} embedded onlyAutomatic />
+          </Suspense>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }

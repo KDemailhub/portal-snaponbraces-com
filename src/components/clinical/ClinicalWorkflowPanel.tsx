@@ -21,6 +21,7 @@ import { useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
 import { ReadFailureChip } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
+import { guardedTransition } from '@/lib/guarded-transition';
 
 interface ClinicalWorkflowPanelProps {
   patientId: string;
