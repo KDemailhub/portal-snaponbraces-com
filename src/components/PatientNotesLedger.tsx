@@ -205,7 +205,12 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
     });
   }, [filtered]);
 
-  const sources = Array.from(new Set(notes.map(n => n.source)));
+  // In a named section the chips describe that section only.
+  const sectionNotes = useMemo(() => notes
+    .filter(n => (onlyPeopleWritten ? PEOPLE_WRITTEN.has(n.source) : true))
+    .filter(n => (onlyAutomatic ? !PEOPLE_WRITTEN.has(n.source) : true)),
+    [notes, onlyPeopleWritten, onlyAutomatic]);
+  const sources = Array.from(new Set(sectionNotes.map(n => n.source)));
 
   // Per-source card counts (cards, not raw rows) for the chip labels.
   const cardCountBySource = useMemo(() => {
