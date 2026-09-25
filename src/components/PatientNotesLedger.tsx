@@ -283,6 +283,7 @@ export default function PatientNotesLedger({ patientId, embedded = false, onlyPe
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Filters */}
       <div className="flex gap-1 flex-wrap items-center">
