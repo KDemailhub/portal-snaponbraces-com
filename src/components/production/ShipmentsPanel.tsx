@@ -154,11 +154,18 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
   const markDelivered = async (shipmentId: string) => {
     const { data: ship } = await supabase.from('shipments').select('patient_id, tracking_number, courier_name').eq('id', shipmentId).maybeSingle();
     const { updateShipment } = await import('@/services/production');
-    await updateShipment(shipmentId, {
+    const upd = await updateShipment(shipmentId, {
       status: 'delivered',
       delivery_date: new Date().toISOString().split('T')[0],
       updated_at: new Date().toISOString(),
     }, { eventType: 'shipment.delivered', patientId: (ship as any)?.patient_id ?? null });
+    // Refused or already-delivered: no audit entry, no timeline post, no toast
+    // claiming a delivery that was not recorded.
+    if (!upd.saved) {
+      toast.error(upd.error || 'Could not mark this shipment as delivered');
+      fetchData();
+      return;
+    }
     if (user) await logAction({ action: 'Shipment Delivered', target_type: 'shipment', target_id: shipmentId, target_name: 'Shipment', user_id: user.id, user_name: user.email || '', details: 'Marked shipment as delivered' });
     try {
       const { logStateChange } = await import('@/lib/state-change');
