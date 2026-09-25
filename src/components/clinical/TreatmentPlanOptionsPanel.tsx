@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SearchableSelect } from '@/components/ui/searchable-select';
-import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2 } from 'lucide-react';
+import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2, Pencil } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { ReadFailure } from '@/components/ui/read-failure';
@@ -494,8 +494,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold">Total: ${totalEstimate.toLocaleString()}</span>
               <div className="flex gap-2">
-                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowForm(false)}>Cancel</Button>
-                <Button size="sm" className="h-7 text-xs" onClick={saveOption} disabled={saving}>{saving ? 'Saving...' : 'Save Option'}</Button>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={resetForm}>Cancel</Button>
+                <Button size="sm" className="h-7 text-xs" onClick={saveOption} disabled={saving}>{saving ? 'Saving...' : editingId ? 'Save changes' : 'Save Option'}</Button>
               </div>
             </div>
           </Card>
@@ -597,8 +597,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     <ConfirmDialog
       open={!!pendingUnfinalizeId}
       onOpenChange={(o) => !o && setPendingUnfinalizeId(null)}
-      title="Un-finalize this plan?"
-      description="Associated procedures will NOT be deleted."
+      title="Reopen this plan for editing?"
+      description="Only procedures that have not been started, completed or billed are withdrawn. If any have, the plan stays finalised."
       confirmLabel="Un-finalize"
       onConfirm={async () => { if (pendingUnfinalizeId) await unfinalizePlan(pendingUnfinalizeId); setPendingUnfinalizeId(null); }}
     />
