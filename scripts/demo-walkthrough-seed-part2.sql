@@ -80,7 +80,7 @@ BEGIN
   INSERT INTO aligner_treatments (patient_id, plan_id, arch, total_aligners, current_aligner_number,
                                   start_date, days_per_aligner, status, source, notes, created_by,
                                   primary_doctor_id, assigned_designer_id)
-  VALUES (v_patient, v_plan, 'both', 14, 3, CURRENT_DATE - 14, 7, 'active', 'demo',
+  VALUES (v_patient, v_plan, 'both', 14, 3, CURRENT_DATE - 14, 7, 'active', 'manual',
           'Demo walkthrough aligner treatment', v_admin, v_admin, v_admin)
   RETURNING id INTO v_treatment;
 
