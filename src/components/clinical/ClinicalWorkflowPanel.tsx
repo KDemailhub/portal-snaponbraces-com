@@ -264,7 +264,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                   </SheetTitle>
                 </SheetHeader>
                 <div className="flex-1 min-h-0 mt-2 flex flex-col">
-                  <SubTabs />
+                  {SubTabs()}
                 </div>
               </SheetContent>
             </Sheet>
@@ -415,7 +415,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
               <ClinicalSummary />
             </div>
             <div className="flex-1 min-h-0 flex flex-col">
-              <SubTabs />
+              {SubTabs()}
             </div>
           </aside>
         </div>
@@ -438,7 +438,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             headerExtra={workflowHeaderExtra}
           >
             <div className="flex flex-col h-full">
-              <SubTabs />
+              {SubTabs()}
             </div>
           </BottomDockPanel>
         )}
