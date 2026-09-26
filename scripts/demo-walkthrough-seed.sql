@@ -147,7 +147,7 @@ BEGIN
   VALUES (v_phase, v_admin, v_patient, 'Arjun Sharma', 'draft', 'invoice', 'DEMO-INV-001',
           CURRENT_DATE + 7,
           jsonb_build_array(jsonb_build_object('description','Composite restoration - 1 surface','qty',1,'rate',3500,'amount',3500,'procedure_id',v_proc_a)),
-          'INR', 1, 3500, 3500, 1500, v_admin, v_appt, v_clinic, v_plan)
+          'INR', 0.012048, 42.17, 42.17, 18.07, v_admin, v_appt, v_clinic, v_plan)
   RETURNING id INTO v_invoice;
 
   -- Link the completed procedure to the draft invoice through the same routine
@@ -156,7 +156,7 @@ BEGIN
 
   INSERT INTO receipts (invoice_id, amount, payment_date, payment_method, reference_number, notes,
                         currency_local, fx_rate, amount_base)
-  VALUES (v_invoice, 2000, CURRENT_DATE - 1, 'upi', 'DEMO-UPI-1', 'Part payment', 'INR', 1, 2000);
+  VALUES (v_invoice, 2000, CURRENT_DATE - 1, 'upi', 'DEMO-UPI-1', 'Part payment', 'INR', 0.012048, 24.10);
 
   -- Shipment for the job
   INSERT INTO shipments (job_ids, courier_name, tracking_number, ship_date, destination_address,
