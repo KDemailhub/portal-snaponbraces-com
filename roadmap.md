@@ -80,5 +80,8 @@
 - [x] Invoices/estimates in foreign currency refuse a missing rate; rate frozen and shown with USD equivalent
 - [x] Invoice lines in older formats no longer read as zero
 - [ ] Decision: coordinator estimates (nav lists it, Grid refuses)
-- [ ] Decision: in-app "Test world" button fails at record-creation guard (needs trusted-server exception)
+- [x] Trusted backend may create clinic/doctor/lab records (must name organisation)
 - [ ] One locked test invoice (TEST-INV-PAID) keeps its pre-rule 1:1 rate
+- [x] ~235 protected routines closed to not-signed-in visitors; public link routines kept
+- [x] 11 role presets (Preset · …) added on top of base roles
+- [ ] Decision: coordinator estimates (view-only recommended)
