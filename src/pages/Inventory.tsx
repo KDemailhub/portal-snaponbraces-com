@@ -472,9 +472,9 @@ export default function Inventory() {
 
       {/* Add/Edit Item Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden">
           <DialogHeader><DialogTitle>{editItem ? 'Edit Item' : 'Add Inventory Item'}</DialogTitle></DialogHeader>
-          <div className="space-y-3">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
             <div><Label>Name</Label><Input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} /></div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -493,7 +493,7 @@ export default function Inventory() {
             </div>
             <div><Label>Supplier</Label><Input value={form.supplier} onChange={e => setForm(p => ({ ...p, supplier: e.target.value }))} /></div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="shrink-0 border-t pt-3">
             <SubmitButton busy={itemGuard.busy} stage={itemGuard.stage} onClick={() => itemGuard.run(saveItem)}>
               {editItem ? 'Update Item' : 'Create Item'}
             </SubmitButton>
@@ -503,9 +503,9 @@ export default function Inventory() {
 
       {/* Transaction Dialog */}
       <Dialog open={txDialogOpen} onOpenChange={setTxDialogOpen}>
-        <DialogContent>
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden">
           <DialogHeader><DialogTitle>{txForm.transaction_type === 'use' ? 'Record Usage' : 'Restock'}</DialogTitle></DialogHeader>
-          <div className="space-y-3">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
             <div>
               <Label>Item</Label>
               <SearchableSelect
@@ -519,7 +519,7 @@ export default function Inventory() {
             <div><Label>Quantity</Label><Input type="number" min={1} value={txForm.qty} onChange={e => setTxForm(p => ({ ...p, qty: parseFloat(e.target.value) || 0 }))} /></div>
             <div><Label>Notes</Label><Input value={txForm.notes} onChange={e => setTxForm(p => ({ ...p, notes: e.target.value }))} placeholder="Optional notes" /></div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="shrink-0 border-t pt-3">
             <SubmitButton busy={txGuard.busy} stage={txGuard.stage} onClick={() => txGuard.run(saveTransaction)}>
               {txForm.transaction_type === 'use' ? 'Record Usage' : 'Record Restock'}
             </SubmitButton>
