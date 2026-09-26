@@ -52,8 +52,13 @@ BEGIN
   VALUES (v_org, 'Demo Clinic Circle', 'Demo circle for the walkthrough project', 'custom', v_admin)
   RETURNING id INTO v_circle;
 
-  INSERT INTO circle_resources (circle_id, ref_type, ref_id, created_by)
-  VALUES (v_circle, 'project', v_patient, v_admin);
+  IF v_petg IS NOT NULL THEN
+    INSERT INTO circle_resources (circle_id, resource_type, resource_id, added_by)
+    VALUES (v_circle, 'inventory_item', v_petg, v_admin);
+  END IF;
+
+  INSERT INTO circle_members (circle_id, member_type, member_id, added_by)
+  VALUES (v_circle, 'user', v_admin, v_admin);
 
   -- Submitted case request, already converted into the project above
   INSERT INTO case_requests (patient_name, patient_age, patient_sex, request_type, work_order_type,
@@ -75,7 +80,7 @@ BEGIN
   INSERT INTO aligner_treatments (patient_id, plan_id, arch, total_aligners, current_aligner_number,
                                   start_date, days_per_aligner, status, source, notes, created_by,
                                   primary_doctor_id, assigned_designer_id)
-  VALUES (v_patient, v_plan, 'both', 14, 3, CURRENT_DATE - 14, 7, 'active', 'demo',
+  VALUES (v_patient, v_plan, 'both', 14, 3, CURRENT_DATE - 14, 7, 'active', 'manual',
           'Demo walkthrough aligner treatment', v_admin, v_admin, v_admin)
   RETURNING id INTO v_treatment;
 
@@ -90,8 +95,8 @@ BEGIN
                              vendor_name, vendor_email, status, tracking_number, carrier,
                              expected_arrival_date, created_by, cost_amount, cost_currency,
                              cost_base_currency, cost_fx_rate, is_billable)
-  VALUES ('device', v_lot, v_patient, v_job, v_lab, 'Demo Aligner Lab', 'lab@example.test',
-          'shipped', 'DEMOVENDOR001', 'Demo Express', CURRENT_DATE + 3, v_admin,
+  VALUES ('device_lot', v_lot, v_patient, v_job, v_lab, 'Demo Aligner Lab', 'lab@example.test',
+          'shipped_by_vendor', 'DEMOVENDOR001', 'Demo Express', CURRENT_DATE + 3, v_admin,
           1200, 'INR', 'INR', 1, true);
 
   -- Knowledge base: one document and two lexicon terms

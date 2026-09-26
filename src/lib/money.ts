@@ -91,13 +91,19 @@ export function formatBase(amount: number | string | null | undefined): string {
   return formatMoney(amount, BASE_CURRENCY);
 }
 
-export function convertToBase(amount: number, fxRate: number): number {
-  return amount * (fxRate || 1);
+/**
+ * FX convention across the whole application: a stored rate means
+ * "1 BASE = N local" (e.g. 1 USD = 83 INR). Base amounts therefore DIVIDE
+ * by the rate and local amounts MULTIPLY. The DB triggers
+ * (receipts_inherit_fx, expenses_freeze_fx) use the same direction.
+ */
+export function convertToBase(amountLocal: number, fxRate: number): number {
+  if (!fxRate) return amountLocal;
+  return amountLocal / fxRate;
 }
 
 export function convertFromBase(amountBase: number, fxRate: number): number {
-  if (!fxRate) return amountBase;
-  return amountBase / fxRate;
+  return amountBase * (fxRate || 1);
 }
 
 // ---- App-level currency settings (cached) ---------------------------------
