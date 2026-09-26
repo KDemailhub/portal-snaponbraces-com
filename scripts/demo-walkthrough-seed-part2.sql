@@ -95,8 +95,8 @@ BEGIN
                              vendor_name, vendor_email, status, tracking_number, carrier,
                              expected_arrival_date, created_by, cost_amount, cost_currency,
                              cost_base_currency, cost_fx_rate, is_billable)
-  VALUES ('device', v_lot, v_patient, v_job, v_lab, 'Demo Aligner Lab', 'lab@example.test',
-          'shipped', 'DEMOVENDOR001', 'Demo Express', CURRENT_DATE + 3, v_admin,
+  VALUES ('device_lot', v_lot, v_patient, v_job, v_lab, 'Demo Aligner Lab', 'lab@example.test',
+          'shipped_by_vendor', 'DEMOVENDOR001', 'Demo Express', CURRENT_DATE + 3, v_admin,
           1200, 'INR', 'INR', 1, true);
 
   -- Knowledge base: one document and two lexicon terms
