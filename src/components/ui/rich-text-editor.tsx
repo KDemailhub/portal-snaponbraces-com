@@ -90,19 +90,18 @@ export function RichTextEditor({ value, onChange, className, readOnly = false }:
           {Btn({ active: editor.isActive({ textAlign: 'center' }), onClick: () => editor.chain().focus().setTextAlign('center').run(), title: "Align centre", children: <><AlignCenter className="w-3.5 h-3.5" /></> })}
           {Btn({ active: editor.isActive({ textAlign: 'right' }), onClick: () => editor.chain().focus().setTextAlign('right').run(), title: "Align right", children: <><AlignRight className="w-3.5 h-3.5" /></> })}
           <span className="mx-1 h-4 w-px bg-border" />
-          <Btn
-            active={editor.isActive('link')}
-            onClick={() => {
+          {Btn({
+            active: editor.isActive('link'),
+            onClick: () => {
               const prev = editor.getAttributes('link').href as string | undefined;
               const url = window.prompt('URL', prev || 'https://');
               if (url === null) return;
               if (url === '') { editor.chain().focus().unsetLink().run(); return; }
               editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
-            }}
-            title="Insert link"
-          >
-            <Link2 className="w-3.5 h-3.5" />
-          </Btn>
+            },
+            title: 'Insert link',
+            children: <Link2 className="w-3.5 h-3.5" />,
+          })}
           {editor.isActive('link') && (
             Btn({ onClick: () => editor.chain().focus().unsetLink().run(), title: "Remove link", children: <><Link2Off className="w-3.5 h-3.5" /></> })
           )}
