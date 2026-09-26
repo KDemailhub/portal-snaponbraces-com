@@ -125,7 +125,7 @@ export async function seedTestWorld(admin: any, actorId: string) {
   for (const p of TEST_PEOPLE) {
     await ensure(admin, counts, 'entity_users', { user_id: authUsers[p.key], org_id: orgOf(p), entity_id: null }, { role: p.org_role, is_primary: p.org_role === 'owner' });
   }
-  const entityMembers: Array<[string, string]> = [['doctor', entDoctor.id], ['clinic', entClinic.id], ['coordinator', entClinic.id], ['lab', entLab.id], ['production', entLab.id], ['designer', entLab.id]];
+  const entityMembers: Array<[string, string]> = [['doctor', entDoctor.id], ['clinic', entClinic.id], ['coordinator', entClinic.id], ['lab', entLab.id], ['production', entLab.id], ['designer', entLab.id], ['accounts', entClinic.id], ['sales', entClinic.id], ['viewer', entClinic.id], ['dispatch', entLab.id], ['agent', entLab.id]];
   for (const [key, entityId] of entityMembers) {
     await ensure(admin, counts, 'entity_users', { user_id: authUsers[key], entity_id: entityId }, { role: 'member', org_id: null });
   }
