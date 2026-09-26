@@ -114,14 +114,14 @@ export default function OrgProfileCard() {
           </div>
         ) : !editing ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Row label="Brand / Company name" value={profile.brand_name} />
-            <Row label="Website" value={profile.website} />
-            <Row label="Email" value={profile.email} />
-            <Row label="Phone" value={profile.phone} />
-            <Row label="GST / Tax ID" value={profile.gst_number} />
-            <div className="md:col-span-2"><Row label="Address" value={profile.address} /></div>
-            <div className="md:col-span-2"><Row label="Bank / UPI details" value={profile.bank_details} /></div>
-            <div className="md:col-span-2"><Row label="Terms & conditions" value={profile.terms_conditions} /></div>
+            {Row({ label: "Brand / Company name", value: profile.brand_name })}
+            {Row({ label: "Website", value: profile.website })}
+            {Row({ label: "Email", value: profile.email })}
+            {Row({ label: "Phone", value: profile.phone })}
+            {Row({ label: "GST / Tax ID", value: profile.gst_number })}
+            <div className="md:col-span-2">{Row({ label: "Address", value: profile.address })}</div>
+            <div className="md:col-span-2">{Row({ label: "Bank / UPI details", value: profile.bank_details })}</div>
+            <div className="md:col-span-2">{Row({ label: "Terms & conditions", value: profile.terms_conditions })}</div>
           </div>
         ) : (
           <>

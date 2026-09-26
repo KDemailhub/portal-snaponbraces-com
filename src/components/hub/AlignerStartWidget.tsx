@@ -229,12 +229,10 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {(archMode === 'upper' || archMode === 'both') && (
-            <ArchPanel label="Upper arch" total={upperTotal} days={upperDays}
-              setTotal={setUpperTotal} setDays={setUpperDays} />
+            ArchPanel({ label: "Upper arch", total: upperTotal, days: upperDays, setTotal: setUpperTotal, setDays: setUpperDays })
           )}
           {(archMode === 'lower' || archMode === 'both') && (
-            <ArchPanel label="Lower arch" total={lowerTotal} days={lowerDays}
-              setTotal={setLowerTotal} setDays={setLowerDays} />
+            ArchPanel({ label: "Lower arch", total: lowerTotal, days: lowerDays, setTotal: setLowerTotal, setDays: setLowerDays })
           )}
         </div>
       </CardContent></Card>

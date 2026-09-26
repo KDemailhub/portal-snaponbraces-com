@@ -292,7 +292,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
         {/* Clinical Summary — mobile/tablet only; on xl+ it lives inside the right aside header. */}
         <div className="xl:hidden">
-          <ClinicalSummary />
+          {ClinicalSummary()}
         </div>
 
         {/* xl+ : 12-col workbench — chart pinned + ledger scrolling on left (8), workflow right (4, sticky).
@@ -412,7 +412,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                 {workflowHeaderExtra}
               </div>
               {/* Summary lives here on xl+ — clinic-grade overview without taking top space. */}
-              <ClinicalSummary />
+              {ClinicalSummary()}
             </div>
             <div className="flex-1 min-h-0 flex flex-col">
               {SubTabs()}
