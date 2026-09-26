@@ -80,7 +80,22 @@ export default function EstimateBuilder() {
         setPatientId(row.patient_id);
         setPatientName(row.patient_name || '');
         setIsDynamic(!!row.is_dynamic);
-        setLines((row.items || []) as EstimateLine[]);
+        // Stored line shapes vary: lines written by the estimate builder carry
+        // id/name/unit_price, while lines written by invoice-side routines carry
+        // description/rate and no id. Without a stable unique id, React keys
+        // collide AND editing one row edits every row (updateLine matches on id),
+        // so normalise on load instead of trusting the stored shape.
+        setLines(((row.items || []) as any[]).map((l, i) => ({
+          ...l,
+          id: l?.id && String(l.id).length > 0 ? String(l.id) : `line-${i}-${crypto.randomUUID()}`,
+          name: l?.name ?? l?.description ?? '',
+          qty: Number(l?.qty ?? 1) || 1,
+          unit_price: Number(l?.unit_price ?? l?.rate ?? 0) || 0,
+          freight_per_unit: Number(l?.freight_per_unit ?? 0) || 0,
+          tax_rate: Number(l?.tax_rate ?? 0) || 0,
+          optional: !!l?.optional,
+          selected: l?.selected !== false,
+        })) as EstimateLine[]);
         setCurrency(row.currency_local || 'USD');
         setDueDate(row.due_date ? String(row.due_date).slice(0, 10) : '');
         const cd: any = row.client_details || {};
