@@ -52,8 +52,10 @@ BEGIN
   VALUES (v_org, 'Demo Clinic Circle', 'Demo circle for the walkthrough project', 'custom', v_admin)
   RETURNING id INTO v_circle;
 
-  INSERT INTO circle_resources (circle_id, resource_type, resource_id, added_by)
-  VALUES (v_circle, 'project', v_patient, v_admin);
+  IF v_petg IS NOT NULL THEN
+    INSERT INTO circle_resources (circle_id, resource_type, resource_id, added_by)
+    VALUES (v_circle, 'inventory_item', v_petg, v_admin);
+  END IF;
 
   INSERT INTO circle_members (circle_id, member_type, member_id, added_by)
   VALUES (v_circle, 'user', v_admin, v_admin);
