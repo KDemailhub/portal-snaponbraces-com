@@ -208,19 +208,19 @@ export async function seedTestWorld(admin: any, actorId: string) {
   await ensure(admin, counts, 'procedure_records', { patient_id: pB.id, procedure_name: 'TEST Scaling and polishing' }, { procedure_code: 'TEST-D1110', status: 'completed', billing_status: 'unbilled', provider_id: authUsers['doctor'], performed_by_entity_id: entDoctor.id, fee: 1500, completed_by: authUsers['doctor'], completed_at: iso(-3), notes: 'TEST DATA — left unbilled on purpose' });
 
   const invDraft = await ensure(admin, counts, 'invoices', { patient_name: pC.patient_name, display_id: 'TEST-INV-DRAFT' }, {
-    user_id: authUsers['accounts'], patient_id: pC.id, status: 'draft', type: 'standard', amount_usd: 12000, currency_local: 'INR',
+    user_id: authUsers['accounts'], patient_id: pC.id, status: 'draft', type: 'standard', amount_usd: 12000, currency_local: 'INR', exchange_rate: 83,
     items: [{ description: 'TEST line — consultation', amount: 12000, quantity: 1 }], due_date: day(15), client_entity_id: entClinic.id,
   });
   const invPaid = await ensure(admin, counts, 'invoices', { patient_name: pD.patient_name, display_id: 'TEST-INV-PAID' }, {
-    user_id: authUsers['accounts'], patient_id: pD.id, status: 'paid', type: 'standard', amount_usd: 8000, currency_local: 'INR',
+    user_id: authUsers['accounts'], patient_id: pD.id, status: 'paid', type: 'standard', amount_usd: 8000, currency_local: 'INR', exchange_rate: 83,
     items: [{ description: 'TEST line — retainer set', amount: 8000, quantity: 1 }], due_date: day(-5), balance_due: 0, is_locked: true, client_entity_id: entClinic.id,
   });
   await ensure(admin, counts, 'receipts', { invoice_id: invPaid.id, reference_number: 'TEST-RCPT-001' }, { amount: 8000, payment_date: day(-4), payment_method: 'bank_transfer', notes: 'TEST DATA', idempotency_key: 'zz-test-rcpt-001' });
   const est = await ensure(admin, counts, 'invoices', { patient_name: pA.patient_name, display_id: 'TEST-EST-001' }, {
-    user_id: authUsers['accounts'], patient_id: pA.id, status: 'draft', type: 'estimate', amount_usd: 45000, currency_local: 'INR',
+    user_id: authUsers['accounts'], patient_id: pA.id, status: 'draft', type: 'estimate', amount_usd: 45000, currency_local: 'INR', exchange_rate: 83,
     items: [{ description: 'TEST Clear aligner therapy', amount: 45000, quantity: 1 }], plan_id: plan.id, plan_option_id: option.id, client_entity_id: entClinic.id,
   });
-  await ensure(admin, counts, 'expenses', { description: 'TEST expense — courier to lab' }, { vendor_name: 'ZZ TEST Courier', amount: 450, currency: 'INR', category: 'logistics', is_billable: true, user_id: authUsers['accounts'], patient_id: pB.id, production_job_id: job.id, notes: 'TEST DATA' });
+  await ensure(admin, counts, 'expenses', { description: 'TEST expense — courier to lab' }, { vendor_name: 'ZZ TEST Courier', amount: 450, currency: 'INR', fx_rate: 83, category: 'logistics', is_billable: true, user_id: authUsers['accounts'], patient_id: pB.id, production_job_id: job.id, notes: 'TEST DATA' });
 
   // credit note against the settled+locked invoice, through the real path
   const { data: existingCn } = await admin.from('invoices').select('id').eq('parent_invoice_id', invPaid.id).eq('type', 'credit_note').limit(1);
