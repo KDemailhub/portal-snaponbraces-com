@@ -104,7 +104,7 @@ export function RichTextEditor({ value, onChange, className, readOnly = false }:
             <Link2 className="w-3.5 h-3.5" />
           </Btn>
           {editor.isActive('link') && (
-            {Btn({ onClick: () => editor.chain().focus().unsetLink().run(), title: "Remove link", children: <><Link2Off className="w-3.5 h-3.5" /></> })}
+            Btn({ onClick: () => editor.chain().focus().unsetLink().run(), title: "Remove link", children: <><Link2Off className="w-3.5 h-3.5" /></> })
           )}
           {Btn({ onClick: () => editor.chain().focus().unsetAllMarks().clearNodes().run(), title: "Clear formatting", children: <><Eraser className="w-3.5 h-3.5" /></> })}
           <span className="ml-auto flex items-center gap-0.5">
