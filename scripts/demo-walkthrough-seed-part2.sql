@@ -52,8 +52,11 @@ BEGIN
   VALUES (v_org, 'Demo Clinic Circle', 'Demo circle for the walkthrough project', 'custom', v_admin)
   RETURNING id INTO v_circle;
 
-  INSERT INTO circle_resources (circle_id, ref_type, ref_id, created_by)
+  INSERT INTO circle_resources (circle_id, resource_type, resource_id, added_by)
   VALUES (v_circle, 'project', v_patient, v_admin);
+
+  INSERT INTO circle_members (circle_id, member_type, member_id, added_by)
+  VALUES (v_circle, 'user', v_admin, v_admin);
 
   -- Submitted case request, already converted into the project above
   INSERT INTO case_requests (patient_name, patient_age, patient_sex, request_type, work_order_type,
