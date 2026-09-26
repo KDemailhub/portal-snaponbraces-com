@@ -45,11 +45,19 @@ export function normalizeInvoiceLine(l: any): BillingLine {
   return {
     description: String(l?.description ?? l?.name ?? ''),
     hsn: String(l?.hsn ?? ''),
-    qty: num(l?.qty, 1) || 1,
-    rate: num(l?.rate),
+    qty: legacyQty(l),
+    // Older/imported rows may carry unit_price or only a line amount; never
+    // read them as zero, or re-saving would wipe the invoice total.
+    rate: l?.rate != null ? num(l.rate)
+      : l?.unit_price != null ? num(l.unit_price)
+      : num(l?.amount ?? l?.total) / legacyQty(l),
     disc_pct: num(l?.disc_pct),
     gst_pct: num(l?.gst_pct),
   };
+}
+
+function legacyQty(l: any): number {
+  return num(l?.qty ?? l?.quantity, 1) || 1;
 }
 
 export function normalizeInvoiceLines(items: unknown): BillingLine[] {
