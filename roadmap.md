@@ -65,3 +65,12 @@
 - [ ] Make voice-note review usable on mobile
 - [ ] Group clinical notes and procedure activity into clear accordions without deleting audit history
 - [ ] Verify desktop/mobile, permissions, billing, notifications, and error-free rendering
+
+## 9. Full-application production readiness pass (Sep 2026)
+- [ ] Re-seed the demo project spine and KEEP it live for the user to inspect
+- [ ] Walk every module with real data: catalogues, presets, knowledge base, aligners, appointments, inventory, kanban, tools, inbox/messages/notifications, estimates, billing (all sections), shop, workspace setup, signups, archives, backup/restore, activity logs, health, critical transitions, templates, consents, placeholders, orders, vendors, assets, network, command centre
+- [ ] Mobile walk (384px) of the same surfaces — no overflow, buttons reachable
+- [ ] Live-search consistency check on every picker touched
+- [ ] Fix every error/gap found, one at a time, no regressions
+- [ ] Gates: typecheck, vitest, all 9 lints, build clean
+- [ ] Sender/email domain configuration stays with the user (deferred by request)
