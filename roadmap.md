@@ -74,3 +74,11 @@
 - [ ] Fix every error/gap found, one at a time, no regressions
 - [ ] Gates: typecheck, vitest, all 9 lints, build clean
 - [ ] Sender/email domain configuration stays with the user (deferred by request)
+
+## 10. Signed-in role walk (Sep 2026)
+- [x] 14 labelled test logins (test.<role>@inkd-test.local, "ZZ TEST" orgs/records) linked to test clinic/lab; 11 roles walked desktop + phone
+- [x] Invoices/estimates in foreign currency refuse a missing rate; rate frozen and shown with USD equivalent
+- [x] Invoice lines in older formats no longer read as zero
+- [ ] Decision: coordinator estimates (nav lists it, Grid refuses)
+- [ ] Decision: in-app "Test world" button fails at record-creation guard (needs trusted-server exception)
+- [ ] One locked test invoice (TEST-INV-PAID) keeps its pre-rule 1:1 rate
