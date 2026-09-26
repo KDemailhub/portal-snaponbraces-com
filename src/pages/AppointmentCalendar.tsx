@@ -908,10 +908,10 @@ export default function AppointmentCalendar() {
 
       {/* Check-in Dialog */}
       <Dialog open={checkInDialogOpen} onOpenChange={setCheckInDialogOpen}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden sm:max-w-sm">
           <DialogHeader><DialogTitle className="text-sm">Patient Check-In</DialogTitle></DialogHeader>
           {checkInAppt && (
-            <div className="space-y-3">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
               <div className="p-3 rounded-lg bg-muted/50 space-y-1">
                 <p className="text-sm font-medium">{getPatientName(checkInAppt.patient_id)}</p>
                 <p className="text-xs text-muted-foreground">
@@ -943,7 +943,7 @@ export default function AppointmentCalendar() {
               </div>
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="shrink-0 border-t pt-3">
             <Button variant="ghost" size="sm" onClick={() => setCheckInDialogOpen(false)}>Cancel</Button>
             <SubmitButton size="sm" busy={checkInGuard.busy || checkInSaving} stage={checkInGuard.stage} disabled={!checkInDoctorId} className="gap-1"
               onClick={() => checkInGuard.run(async (setStage) => { setStage('Confirming check-in…'); await confirmCheckIn(); })}>
@@ -956,9 +956,9 @@ export default function AppointmentCalendar() {
 
       {/* Create Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden sm:max-w-md">
           <DialogHeader><DialogTitle>New Appointment</DialogTitle></DialogHeader>
-          <div className="space-y-3">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
             <div className="space-y-1 relative">
               <Label className="text-xs">Patient</Label>
               {formPatientId ? (
@@ -1055,7 +1055,7 @@ export default function AppointmentCalendar() {
               <Textarea className="text-xs" rows={2} value={formNotes} onChange={e => setFormNotes(e.target.value)} />
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="shrink-0 border-t pt-3">
             <Button variant="ghost" size="sm" onClick={() => setDialogOpen(false)}>Cancel</Button>
             <SubmitButton size="sm" busy={createGuard.busy || saving} stage={createGuard.stage} disabled={!formPatientId}
               onClick={() => createGuard.run(async (setStage) => { setStage('Creating appointment…'); await createAppointment(); })}>
