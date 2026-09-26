@@ -870,7 +870,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                   <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Procedure' : 'Add Procedure'}</Button>
                   {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
                 </div>
-                <ColourField />
+                {ColourField()}
               </CardContent>
             </Card>
           </TabsContent>
@@ -898,7 +898,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                   <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Diagnosis' : 'Add Diagnosis'}</Button>
                   {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
                 </div>
-                <ColourField />
+                {ColourField()}
               </CardContent>
             </Card>
           </TabsContent>
@@ -1129,7 +1129,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                 <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Request Type' : 'Add Request Type'}</Button>
                 {editingPresetId && <Button variant="outline" size="sm" onClick={saveAsNew} className="text-xs">Save as new</Button>}
                 {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
-                <ColourField />
+                {ColourField()}
               </CardContent>
             </Card>
           </TabsContent>
@@ -1150,7 +1150,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                     <div className="space-y-1"><Label className="text-xs">Description</Label><Input value={newDescription} onChange={e => setNewDescription(e.target.value)} /></div>
                   </div>
                   <Button onClick={addPreset} size="sm"><Plus className="w-3 h-3 mr-1" /> Add</Button>
-                  <ColourField />
+                  {ColourField()}
                 </CardContent>
               </Card>
             </TabsContent>

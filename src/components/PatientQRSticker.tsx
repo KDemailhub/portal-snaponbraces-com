@@ -100,9 +100,9 @@ export default function PatientQRSticker({
   return (
     <div className="inline-flex flex-col items-center gap-2 p-3 border rounded-lg bg-white">
       <div className="flex items-center gap-1 p-0.5 rounded-md bg-muted print:hidden">
-        <ModeBtn value="snap" icon={Camera} label="Snap" />
-        <ModeBtn value="clinician" icon={Stethoscope} label="Clinician" />
-        {shareToken && <ModeBtn value="patient" icon={Users} label="Patient" />}
+        {ModeBtn({ value: "snap", icon: Camera, label: "Snap" })}
+        {ModeBtn({ value: "clinician", icon: Stethoscope, label: "Clinician" })}
+        {shareToken && ModeBtn({ value: "patient", icon: Users, label: "Patient" })}
       </div>
 
       <div className="relative" style={{ width: size, height: size }}>

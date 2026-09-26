@@ -1255,7 +1255,7 @@ export default function CaseSubmission() {
       >
         {!isViewMode && (
           <div className="flex items-center gap-2">
-            <SaveIndicator />
+            {SaveIndicator()}
             <DraftsTray currentId={autosaveCaseId} refreshKey={draftRefreshKey} />
           </div>
         )}

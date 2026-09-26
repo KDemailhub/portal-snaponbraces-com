@@ -125,7 +125,7 @@ export function TagManagerSheet({ allTags, assets, isDeletable, onRename, onDele
             </p>
             {partitioned.custom.length === 0
               ? <p className="text-xs text-muted-foreground px-2 py-1">No custom tags.</p>
-              : partitioned.custom.map(t => <Row key={t} tag={t} />)}
+              : partitioned.custom.map(t => <Fragment key={t}>{Row({ tag: t })}</Fragment>)}
           </div>
           <div>
             <button
@@ -138,7 +138,7 @@ export function TagManagerSheet({ allTags, assets, isDeletable, onRename, onDele
             {showSystem && (
               partitioned.sys.length === 0
                 ? <p className="text-xs text-muted-foreground px-2 py-1">None.</p>
-                : partitioned.sys.map(t => <Row key={t} tag={t} />)
+                : partitioned.sys.map(t => <Fragment key={t}>{Row({ tag: t })}</Fragment>)
             )}
             {!showSystem && (
               <p className="text-[10px] text-muted-foreground px-2">Hidden by default — these are auto-generated IDs and source markers.</p>
