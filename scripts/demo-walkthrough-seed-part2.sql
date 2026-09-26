@@ -97,7 +97,7 @@ BEGIN
                              cost_base_currency, cost_fx_rate, is_billable)
   VALUES ('device_lot', v_lot, v_patient, v_job, v_lab, 'Demo Aligner Lab', 'lab@example.test',
           'shipped_by_vendor', 'DEMOVENDOR001', 'Demo Express', CURRENT_DATE + 3, v_admin,
-          1200, 'INR', 'INR', 1, true);
+          1200, 'INR', 'USD', 83, true);
 
   -- Knowledge base: one document and two lexicon terms
   INSERT INTO kb_documents (source_type, title, status, summary, uploaded_by, module_tag, scope, processed_at)
@@ -154,14 +154,14 @@ BEGIN
   VALUES (v_phase, v_admin, v_patient, 'Arjun Sharma', 'draft', 'estimate', 'DEMO-EST-001',
           CURRENT_DATE + 14,
           jsonb_build_array(jsonb_build_object('description','Clear aligner therapy - 14 steps','qty',1,'rate',48000,'amount',48000)),
-          'INR', 0.012048, 578.31, 578.31, 578.31, v_admin, v_clinic, v_plan);
+          'INR', 83, 48000.50, 578.32, 48000.50, v_admin, v_clinic, v_plan);
 
   -- Expense against the project (lab charge)
   INSERT INTO expenses (invoice_id, vendor_name, description, amount, currency, category,
                         is_billable, user_id, patient_id, base_currency, fx_rate, amount_base,
                         production_job_id, visible_to_client)
   VALUES (v_invoice, 'Demo Aligner Lab', 'DEMO - aligner fabrication charge', 1200, 'INR', 'lab',
-          true, v_admin, v_patient, 'INR', 1, 1200, v_job, false);
+          true, v_admin, v_patient, 'USD', 83, 14.46, v_job, false);
 
   -- Stock take with a counted variance, left in draft for review
   INSERT INTO stock_takes (label, notes, status, created_by)
