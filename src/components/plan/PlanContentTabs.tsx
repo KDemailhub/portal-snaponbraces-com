@@ -349,7 +349,7 @@ export default function PlanContentTabs({
               mediaMode === 'signed'
                 ? <SignedVideo src={videoUrl} controls controlsList="nodownload" playsInline className="w-full rounded-lg" />
                 : <video src={videoUrl} controls controlsList="nodownload" playsInline className="w-full rounded-lg">Your browser does not support video playback.</video>
-            ) : {MediaMissing()}}
+            ) : MediaMissing()}
           </div>
         );
       }
@@ -361,7 +361,7 @@ export default function PlanContentTabs({
               mediaMode === 'signed'
                 ? <SignedAudio src={audioUrl} controlsList="nodownload" />
                 : <audio src={audioUrl} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>
-            ) : {MediaMissing()}}
+            ) : MediaMissing()}
             {section.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm whitespace-pre-wrap">{section.data_json.transcription}</div>}
           </div>
         );
