@@ -59,7 +59,7 @@ export default function MyOrders() {
     try {
       const { data, error } = await supabase
         .from('invoices')
-        .select('id, invoice_number, display_id, status, amount_usd, share_token, share_expires_at, created_at')
+        .select('id, invoice_number, display_id, status, amount_usd, currency_local, share_token, share_expires_at, created_at')
         .eq('type', 'estimate')
         .eq('is_deleted', false)
         .eq('primary_user_id', user.id)
@@ -125,7 +125,7 @@ export default function MyOrders() {
                   <div className="text-xs text-muted-foreground">{formatDateTime(r.created_at)}</div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-sm font-semibold tabular-nums">{formatMoney(r.amount_usd ?? 0, 'USD')}</span>
+                  <span className="text-sm font-semibold tabular-nums">{formatMoney(r.amount_usd ?? 0, r.currency_local || 'USD')}</span>
                   <Badge variant={STAGE_VARIANT[stage] ?? 'outline'} className="capitalize">{stage}</Badge>
                   {r.share_token && (
                     <Button asChild size="sm" variant="outline" className="h-7 gap-1 text-xs">
