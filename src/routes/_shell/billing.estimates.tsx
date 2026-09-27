@@ -4,7 +4,7 @@ import EstimatesList from "@/pages/EstimatesList";
 
 export const Route = createFileRoute("/_shell/billing/estimates")({
   component: () => (
-    <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
+    <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales', 'coordinator']}>
       <EstimatesList />
     </ProtectedRoute>
   ),

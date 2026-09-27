@@ -4,7 +4,7 @@ import EstimateBuilder from "@/pages/EstimateBuilder";
 
 export const Route = createFileRoute("/_shell/billing/estimate/$estimateId")({
   component: () => (
-    <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
+    <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales', 'coordinator']}>
       <EstimateBuilder />
     </ProtectedRoute>
   ),
