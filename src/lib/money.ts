@@ -57,6 +57,12 @@ export const CURRENCIES: Record<string, CurrencyMeta> = {
   AUD: { code: 'AUD', symbol: 'A$',  locale: 'en-AU', decimals: 2, name: 'Australian Dollar' },
   CAD: { code: 'CAD', symbol: 'C$',  locale: 'en-CA', decimals: 2, name: 'Canadian Dollar' },
   JPY: { code: 'JPY', symbol: '¥',   locale: 'ja-JP', decimals: 0, name: 'Japanese Yen' },
+  // East Africa
+  KES: { code: 'KES', symbol: 'KSh', locale: 'en-KE', decimals: 2, name: 'Kenyan Shilling' },
+  TZS: { code: 'TZS', symbol: 'TSh', locale: 'en-TZ', decimals: 0, name: 'Tanzanian Shilling' },
+  UGX: { code: 'UGX', symbol: 'USh', locale: 'en-UG', decimals: 0, name: 'Ugandan Shilling' },
+  RWF: { code: 'RWF', symbol: 'FRw', locale: 'en-RW', decimals: 0, name: 'Rwandan Franc' },
+  ETB: { code: 'ETB', symbol: 'Br',  locale: 'en-ET', decimals: 2, name: 'Ethiopian Birr' },
 };
 
 export const CURRENCY_LIST = Object.values(CURRENCIES);
@@ -108,9 +114,14 @@ export function convertFromBase(amountBase: number, fxRate: number): number {
 
 // ---- App-level currency settings (cached) ---------------------------------
 
-interface GlobalSettings {
+export interface GlobalSettings {
+  /** Accounting base — always USD; roll-ups are stored in it. */
   base_currency: string;
+  /** Currency new invoices/estimates start in when the organisation has none. */
+  default_currency?: string;
   default_fx: Record<string, number>;
+  /** ISO timestamp when default_fx was last refreshed from the live source. */
+  default_fx_updated_at?: string | null;
 }
 
 let cached: GlobalSettings | null = null;
@@ -119,7 +130,10 @@ let pending: Promise<GlobalSettings> | null = null;
 const FALLBACK: GlobalSettings = {
   base_currency: 'USD',
   // Stored as: 1 USD = N local currency (natural data-entry direction).
-  default_fx: { USD: 1, INR: 83, EUR: 0.92, GBP: 0.79, AED: 3.67, SGD: 1.34, AUD: 1.52, CAD: 1.36, JPY: 150 },
+  default_fx: {
+    USD: 1, INR: 83, EUR: 0.92, GBP: 0.79, AED: 3.67, SGD: 1.34, AUD: 1.52, CAD: 1.36, JPY: 150,
+    KES: 129, TZS: 2700, UGX: 3700, RWF: 1400, ETB: 120,
+  },
 };
 
 export async function getCurrencySettings(): Promise<GlobalSettings> {
