@@ -85,7 +85,11 @@ export default function ConsentGenerateDialog({
           .maybeSingle();
         if (!alive) return;
         const r = row as any;
-        setHtml(r?.editable_html || r?.generated_html || applyPlaceholders(template.body_html, ctx.values));
+        setHtml(r?.editable_html || r?.generated_html || (() => {
+          const out = applyPlaceholders(template.body_html, ctx.values);
+          const g = ctx.values.guardian_signature_block || '';
+          return g && !/guardian_signature_block/.test(template.body_html) ? out + g : out;
+        })());
         setFieldsResponse((r?.fields_response as Record<string, unknown>) || {});
         if (r?.updated_at) setSavedAt(format(new Date(r.updated_at), 'dd/MM/yyyy HH:mm'));
         if (r?.printed_at) setPrintedAt(format(new Date(r.printed_at), 'dd/MM/yyyy HH:mm'));
