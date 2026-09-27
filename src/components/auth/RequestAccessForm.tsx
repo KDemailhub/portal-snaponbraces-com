@@ -17,7 +17,9 @@ export default function RequestAccessForm() {
   const [title, setTitle] = useState('Dr.');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [dial, setDial] = useState('+91');
+  const [dialValue, setDialValue] = useState('+91|IN');
+  const dial = dialCodeOf(dialValue);
+
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
