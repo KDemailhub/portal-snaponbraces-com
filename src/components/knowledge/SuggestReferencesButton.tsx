@@ -19,13 +19,7 @@ import { useFeatureFlag } from '@/lib/feature-flags';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 
-interface Citation {
-  n: number;
-  doc_id: string;
-  chunk_id: string;
-  title: string;
-  score: number;
-}
+type Citation = KbCitation;
 
 interface Props {
   /** Topic/question to send to kb-query (e.g. section title + teeth). */
