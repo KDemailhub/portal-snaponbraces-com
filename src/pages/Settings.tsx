@@ -23,6 +23,7 @@ import BrandingCard from '@/components/admin/BrandingCard';
 import { buildAdminHandbook } from '@/lib/build-admin-handbook.functions';
 import { seedDemoUsers as seedDemoUsersFn } from '@/lib/seed-demo-users.functions';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
+import CurrencySettingsCard from '@/components/admin/CurrencySettingsCard';
 import AssetAccessPoliciesCard from '@/components/admin/AssetAccessPoliciesCard';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import EntityAvatar from '@/components/EntityAvatar';
@@ -522,6 +523,8 @@ export default function Settings() {
         {isAdmin && <FeatureFlagsCard />}
 
         {isAdmin && <OrgProfileCard />}
+
+        {isAdmin && <CurrencySettingsCard />}
 
         {isAdmin && <div id="branding" className="scroll-mt-20"><BrandingCard /></div>}
 
