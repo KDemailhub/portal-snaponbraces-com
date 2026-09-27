@@ -251,8 +251,12 @@ export default function Sidebar({ onClose }: SidebarProps) {
       { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
     ] },
     { label: 'Knowledge', links: [
+      // One governed library. The old ingestion page is retired — its URL now
+      // redirects here so existing bookmarks still work.
       { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: see('knowledge-base') && isAdmin },
-      { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
+      // Internal machinery: prompts, indexing health, retrieval diagnostics.
+      // Deliberately NOT offered to ordinary organisation administrators.
+      { to: '/admin/knowledge-ops', icon: Brain, label: 'AI & Knowledge Ops', show: isAdmin },
     ] },
     { label: 'Monitoring', links: [
       { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },

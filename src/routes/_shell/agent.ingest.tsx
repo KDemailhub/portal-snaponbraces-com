@@ -1,11 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
-import ProtectedRoute from "@/components/ProtectedRoute";
-import AgentIngest from "@/pages/AgentIngest";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/**
+ * The separate Knowledge Engine ingestion page is retired: the engine is
+ * internal machinery, not a second library. Old bookmarks land on the one
+ * governed Knowledge Base instead.
+ */
 export const Route = createFileRoute("/_shell/agent/ingest")({
-  component: () => (
-    <ProtectedRoute requirePermission={{ module: 'knowledge', action: 'administer' }}>
-      <AgentIngest />
-    </ProtectedRoute>
-  ),
+  beforeLoad: () => {
+    throw redirect({ to: '/admin/knowledge-base' });
+  },
 });
