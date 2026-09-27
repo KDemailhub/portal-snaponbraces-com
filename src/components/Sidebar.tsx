@@ -238,6 +238,9 @@ export default function Sidebar({ onClose }: SidebarProps) {
       // Team, Organisations, Roles, Settings and Identity Links keep their own
       // routes as deep links, so existing bookmarks still work.
       { to: '/workspace-setup', icon: Building2, label: 'Workspace Setup', show: isAdmin || isAnyOrgLead },
+      // Settings was reachable only through the More menu, which hid feature
+      // switches and currency defaults from administrators looking for them.
+      { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
       { to: '/admin/signup-requests', icon: UserCog, label: 'Signup Requests', show: isAdmin, badge: pendingSignupRequests, badgeTone: 'warning' as const },
       { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
     ] },
