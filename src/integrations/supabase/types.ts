@@ -8778,14 +8778,6 @@ export type Database = {
         Args: { _mode?: string; _option_id: string; _plan_id?: string }
         Returns: Json
       }
-      fx_freeze_selftest: {
-        Args: never
-        Returns: {
-          check_name: string
-          detail: string
-          passed: boolean
-        }[]
-      }
       get_asset_access_policy: {
         Args: { _user_id: string }
         Returns: {
