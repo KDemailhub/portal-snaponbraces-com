@@ -2536,11 +2536,12 @@ export default function PlanEditor() {
                           )}
                         </div>
                       </div>
-                      <PalmerToothPicker
+                      <PlanToothChartPicker
                         selected={teethSet}
                         onChange={(next) => updateToothChart(idx, { teeth: Array.from(next).sort() })}
                         readOnly={!isEditing}
                       />
+
                       <Textarea
                         value={tc.data_json?.notes || ''}
                         onChange={e => updateToothChart(idx, { notes: e.target.value })}
