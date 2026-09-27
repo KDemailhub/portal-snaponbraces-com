@@ -82,6 +82,7 @@ import { Route as ShellBillingIndexRouteImport } from './routes/_shell/billing.i
 import { Route as ShellBillingInvoiceIdRouteImport } from './routes/_shell/billing.$invoiceId'
 import { Route as ShellBillingEstimatesRouteImport } from './routes/_shell/billing.estimates'
 import { Route as ShellBillingExpensesRouteImport } from './routes/_shell/billing.expenses'
+import { Route as ShellBillingFinancialLedgerRouteImport } from './routes/_shell/billing.financial-ledger'
 import { Route as ShellBillingNewRouteImport } from './routes/_shell/billing.new'
 import { Route as ShellBillingReceiptsRouteImport } from './routes/_shell/billing.receipts'
 import { Route as ShellCaseSubmissionIndexRouteImport } from './routes/_shell/case-submission.index'
@@ -500,6 +501,12 @@ const ShellBillingExpensesRoute = ShellBillingExpensesRouteImport.update({
   path: '/billing/expenses',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellBillingFinancialLedgerRoute =
+  ShellBillingFinancialLedgerRouteImport.update({
+    id: '/billing/financial-ledger',
+    path: '/billing/financial-ledger',
+    getParentRoute: () => ShellRoute,
+  } as any)
 const ShellBillingNewRoute = ShellBillingNewRouteImport.update({
   id: '/billing/new',
   path: '/billing/new',
@@ -809,6 +816,7 @@ export interface FileRoutesByFullPath {
   '/billing/$invoiceId': typeof ShellBillingInvoiceIdRoute
   '/billing/estimates': typeof ShellBillingEstimatesRoute
   '/billing/expenses': typeof ShellBillingExpensesRoute
+  '/billing/financial-ledger': typeof ShellBillingFinancialLedgerRoute
   '/billing/new': typeof ShellBillingNewRoute
   '/billing/receipts': typeof ShellBillingReceiptsRoute
   '/case-submission/$id': typeof ShellCaseSubmissionIdRoute
@@ -929,6 +937,7 @@ export interface FileRoutesByTo {
   '/billing/$invoiceId': typeof ShellBillingInvoiceIdRoute
   '/billing/estimates': typeof ShellBillingEstimatesRoute
   '/billing/expenses': typeof ShellBillingExpensesRoute
+  '/billing/financial-ledger': typeof ShellBillingFinancialLedgerRoute
   '/billing/new': typeof ShellBillingNewRoute
   '/billing/receipts': typeof ShellBillingReceiptsRoute
   '/case-submission/$id': typeof ShellCaseSubmissionIdRoute
@@ -1051,6 +1060,7 @@ export interface FileRoutesById {
   '/_shell/billing/$invoiceId': typeof ShellBillingInvoiceIdRoute
   '/_shell/billing/estimates': typeof ShellBillingEstimatesRoute
   '/_shell/billing/expenses': typeof ShellBillingExpensesRoute
+  '/_shell/billing/financial-ledger': typeof ShellBillingFinancialLedgerRoute
   '/_shell/billing/new': typeof ShellBillingNewRoute
   '/_shell/billing/receipts': typeof ShellBillingReceiptsRoute
   '/_shell/case-submission/$id': typeof ShellCaseSubmissionIdRoute
@@ -1173,6 +1183,7 @@ export interface FileRouteTypes {
     | '/billing/$invoiceId'
     | '/billing/estimates'
     | '/billing/expenses'
+    | '/billing/financial-ledger'
     | '/billing/new'
     | '/billing/receipts'
     | '/case-submission/$id'
@@ -1293,6 +1304,7 @@ export interface FileRouteTypes {
     | '/billing/$invoiceId'
     | '/billing/estimates'
     | '/billing/expenses'
+    | '/billing/financial-ledger'
     | '/billing/new'
     | '/billing/receipts'
     | '/case-submission/$id'
@@ -1414,6 +1426,7 @@ export interface FileRouteTypes {
     | '/_shell/billing/$invoiceId'
     | '/_shell/billing/estimates'
     | '/_shell/billing/expenses'
+    | '/_shell/billing/financial-ledger'
     | '/_shell/billing/new'
     | '/_shell/billing/receipts'
     | '/_shell/case-submission/$id'
@@ -2011,6 +2024,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellBillingExpensesRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/billing/financial-ledger': {
+      id: '/_shell/billing/financial-ledger'
+      path: '/billing/financial-ledger'
+      fullPath: '/billing/financial-ledger'
+      preLoaderRoute: typeof ShellBillingFinancialLedgerRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/billing/new': {
       id: '/_shell/billing/new'
       path: '/billing/new'
@@ -2384,6 +2404,7 @@ interface ShellRouteChildren {
   ShellBillingInvoiceIdRoute: typeof ShellBillingInvoiceIdRoute
   ShellBillingEstimatesRoute: typeof ShellBillingEstimatesRoute
   ShellBillingExpensesRoute: typeof ShellBillingExpensesRoute
+  ShellBillingFinancialLedgerRoute: typeof ShellBillingFinancialLedgerRoute
   ShellBillingNewRoute: typeof ShellBillingNewRoute
   ShellBillingReceiptsRoute: typeof ShellBillingReceiptsRoute
   ShellCaseSubmissionIdRoute: typeof ShellCaseSubmissionIdRoute
@@ -2475,6 +2496,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellBillingInvoiceIdRoute: ShellBillingInvoiceIdRoute,
   ShellBillingEstimatesRoute: ShellBillingEstimatesRoute,
   ShellBillingExpensesRoute: ShellBillingExpensesRoute,
+  ShellBillingFinancialLedgerRoute: ShellBillingFinancialLedgerRoute,
   ShellBillingNewRoute: ShellBillingNewRoute,
   ShellBillingReceiptsRoute: ShellBillingReceiptsRoute,
   ShellCaseSubmissionIdRoute: ShellCaseSubmissionIdRoute,
