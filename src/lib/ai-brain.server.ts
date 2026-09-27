@@ -110,35 +110,36 @@ export function lexiconToPrompt(entries: LexiconEntry[]): string {
 }
 
 /**
- * Knowledge marked `prompt_context`. Global-scope material is included but
- * never attributed — callers must not surface these snippets as citations.
+ * Internal AI guidance — prompt, extraction, classification, transcript-repair
+ * and safety instructions. This is NOT reference material: it lives in its own
+ * restricted table, is never listed to ordinary users, and can never be
+ * returned as a citation. Only active, production-environment entries apply.
  */
-export async function getPromptContext(moduleTag?: string): Promise<string> {
-  const q = supabaseAdmin
-    .from('kb_documents')
-    .select('id, module_tag, scope, purposes')
-    .eq('status', 'ready')
-    .contains('purposes', ['prompt_context'])
+export async function getInternalGuidance(
+  moduleTag?: string,
+  kinds?: string[],
+): Promise<string> {
+  let q = supabaseAdmin
+    .from('kb_internal_guidance')
+    .select('id, title, body, module_tag, guidance_kind')
+    .eq('status', 'active')
+    .eq('environment', 'production')
+    .order('updated_at', { ascending: false })
     .limit(60);
-  const { data: docs } = await q;
-  let list = (docs ?? []) as Array<{ id: string; module_tag: string | null }>;
+  if (kinds?.length) q = q.in('guidance_kind', kinds);
+  const { data } = await q;
+
+  let list = (data ?? []) as Array<{ body: string; module_tag: string | null }>;
   if (moduleTag) {
-    const preferred = list.filter((d) => d.module_tag === moduleTag || d.module_tag === 'general');
+    const preferred = list.filter((g) => g.module_tag === moduleTag || g.module_tag === 'general');
     if (preferred.length) list = preferred;
   }
   if (!list.length) return '';
 
-  const { data: chunks } = await supabaseAdmin
-    .from('kb_chunks')
-    .select('content')
-    .in('doc_id', list.map((d) => d.id))
-    .order('chunk_index', { ascending: true })
-    .limit(40);
-
   let text = '';
-  for (const c of chunks ?? []) {
-    if (text.length + c.content.length > MAX_CONTEXT_CHARS) break;
-    text += `${c.content}\n`;
+  for (const g of list) {
+    if (text.length + g.body.length > MAX_CONTEXT_CHARS) break;
+    text += `${g.body}\n`;
   }
   return text.trim();
 }
@@ -151,7 +152,8 @@ export interface BrainContext {
 export async function buildBrainContext(opts: { patientId?: string | null; moduleTag?: string } = {}): Promise<BrainContext> {
   const [entries, promptContext] = await Promise.all([
     buildLexicon({ patientId: opts.patientId }).catch(() => [] as LexiconEntry[]),
-    getPromptContext(opts.moduleTag).catch(() => ''),
+    getInternalGuidance(opts.moduleTag, ['prompt', 'transcript_repair', 'extraction', 'safety', 'classification'])
+      .catch(() => ''),
   ]);
   return { lexiconPrompt: lexiconToPrompt(entries), promptContext };
 }
