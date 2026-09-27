@@ -1,32 +1,27 @@
+/**
+ * kb-ingest.server — indexing (the Knowledge Engine's mechanical work).
+ *
+ * Indexing NEVER publishes. A document becomes answerable only when someone
+ * with approval rights publishes it (see kb-admin.server). Every call proves
+ * the caller holds a knowledge write right before privileged access is used.
+ */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
 import { embedTexts } from '@/lib/kb-embeddings.server';
+import { KB_SOURCE_BUCKET } from '@/lib/kb-governance';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+type Sb = SupabaseClient<any, any, any>;
 
 export interface KbIngestInput {
-  doc_id?: string;
-  file_url?: string;
-  title?: string;
-  source_type?: 'upload' | 'manual' | 'note';
+  doc_id: string;
   raw_text?: string;
-  mime_type?: string;
-  scope?: 'global' | 'role' | 'org' | 'public';
-  purposes?: string[];
-  visible_roles?: string[];
 }
 
 export function validateKbIngest(data: unknown): KbIngestInput {
-  const d = (data ?? {}) as KbIngestInput;
-  return {
-    doc_id: d.doc_id,
-    file_url: d.file_url,
-    title: d.title,
-    source_type: d.source_type,
-    raw_text: d.raw_text,
-    mime_type: d.mime_type,
-    scope: d.scope,
-    purposes: Array.isArray(d.purposes) ? d.purposes : undefined,
-    visible_roles: Array.isArray(d.visible_roles) ? d.visible_roles : undefined,
-  };
+  const d = (data ?? {}) as Partial<KbIngestInput>;
+  if (!d.doc_id) throw new Error('Save the content first, then index it.');
+  return { doc_id: d.doc_id, raw_text: d.raw_text ?? undefined };
 }
 
 function chunkText(text: string, size = 800): string[] {
@@ -39,7 +34,10 @@ function chunkText(text: string, size = 800): string[] {
 
 const KB_MODEL = pickModel('kb_ingest');
 
-async function callLovableAI(messages: Array<{ role: string; content: string }>, userId: string): Promise<{ extracted_text?: string; summary?: string; tags?: string[] }> {
+async function callLovableAI(
+  messages: Array<{ role: string; content: string }>,
+  userId: string,
+): Promise<{ extracted_text?: string; summary?: string; tags?: string[] }> {
   const LOVABLE_API_KEY = process.env['LOVABLE_API_KEY'];
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
   const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
@@ -61,76 +59,84 @@ async function callLovableAI(messages: Array<{ role: string; content: string }>,
   }
 }
 
-export async function handleKbIngest(body: KbIngestInput, userId: string) {
+/** Read a private source object without ever exposing a public URL. */
+async function readSource(doc: {
+  storage_bucket: string | null;
+  storage_path: string | null;
+  mime_type: string | null;
+  file_url: string | null;
+}): Promise<{ text?: string; signedUrl?: string }> {
+  if (!doc.storage_path) return doc.file_url ? { signedUrl: doc.file_url } : {};
+  const bucket = doc.storage_bucket || KB_SOURCE_BUCKET;
+  const isTextish = !doc.mime_type
+    || doc.mime_type.startsWith('text/')
+    || doc.mime_type.includes('markdown')
+    || doc.mime_type.includes('json');
+  if (isTextish) {
+    const { data, error } = await supabaseAdmin.storage.from(bucket).download(doc.storage_path);
+    if (!error && data) return { text: await data.text() };
+  }
+  // Long-lived enough for one read, short enough not to become a shared link.
+  const { data: signed } = await supabaseAdmin.storage.from(bucket).createSignedUrl(doc.storage_path, 600);
+  return signed?.signedUrl ? { signedUrl: signed.signedUrl } : {};
+}
+
+export async function handleKbIngest(body: KbIngestInput, userId: string, supabase: Sb) {
+  // The caller's own client decides whether they may touch this document.
+  const { data: doc, error: readErr } = await supabase
+    .from('kb_documents')
+    .select('id, org_id, title, publication_state, storage_bucket, storage_path, mime_type, file_url, purposes')
+    .eq('id', body.doc_id)
+    .maybeSingle();
+  if (readErr || !doc) throw new Error('That document is no longer available to you.');
+
+  const rights = await Promise.all(
+    (['create', 'edit', 'administer'] as const).map(async (action) => {
+      const { data } = await supabase.rpc('has_permission', {
+        _user: userId, _module: 'knowledge', _action: action, _resource: null, _org: doc.org_id,
+      } as never);
+      return data === true;
+    }),
+  );
+  if (!rights.some(Boolean)) throw new Error('You do not have permission to index knowledge content here.');
+
   await preCheckCapOrThrow(supabaseAdmin, userId);
 
-  let docId = body.doc_id;
-  if (!docId) {
-    const { data: doc, error } = await supabaseAdmin
-      .from('kb_documents')
-      .insert({
-        title: body.title ?? 'Untitled',
-        source_type: body.source_type ?? 'upload',
-        file_url: body.file_url ?? null,
-        mime_type: body.mime_type ?? null,
-        status: 'processing',
-        uploaded_by: userId,
-        scope: body.scope ?? 'role',
-        purposes: body.purposes ?? ['kb_answer'],
-        ...(body.visible_roles ? { visible_roles: body.visible_roles } : {}),
-      })
-      .select('id')
-      .single();
-    if (error) throw error;
-    docId = doc!.id;
-  } else {
-    await supabaseAdmin
-      .from('kb_documents')
-      .update({
-        status: 'processing',
-        ...(body.scope ? { scope: body.scope } : {}),
-        ...(body.purposes ? { purposes: body.purposes } : {}),
-        ...(body.visible_roles ? { visible_roles: body.visible_roles } : {}),
-      })
-      .eq('id', docId);
-  }
+  await supabaseAdmin.from('kb_documents').update({ status: 'processing' }).eq('id', doc.id);
 
   let rawText = body.raw_text ?? '';
-  if (!rawText && body.file_url) {
-    const aiOut = await callLovableAI([
-      { role: 'system', content: 'You are a careful document reader. Output JSON: {"extracted_text": string, "summary": string, "tags": string[]}. Tags must be lowercase, max 8.' },
-      { role: 'user', content: `Read this asset and extract its text faithfully. URL: ${body.file_url}` },
-    ], userId);
-    rawText = aiOut.extracted_text || '';
-    await supabaseAdmin.from('kb_documents').update({ summary: aiOut.summary ?? null }).eq('id', docId);
-    if (Array.isArray(aiOut.tags)) {
-      const rows = aiOut.tags.slice(0, 10).map((t: string) => ({ doc_id: docId, tag: String(t).toLowerCase().slice(0, 40), confidence: 0.7 }));
-      if (rows.length) await supabaseAdmin.from('kb_tags').insert(rows);
+  if (!rawText) {
+    const src = await readSource(doc);
+    if (src.text) rawText = src.text;
+    else if (src.signedUrl) {
+      const aiOut = await callLovableAI([
+        { role: 'system', content: 'You are a careful document reader. Output JSON: {"extracted_text": string, "summary": string, "tags": string[]}. Tags must be lowercase, max 8.' },
+        { role: 'user', content: `Read this document and extract its text faithfully. URL: ${src.signedUrl}` },
+      ], userId);
+      rawText = aiOut.extracted_text || '';
+      await supabaseAdmin.from('kb_documents').update({ summary: aiOut.summary ?? null }).eq('id', doc.id);
+      if (Array.isArray(aiOut.tags)) await saveTags(doc.id, aiOut.tags);
     }
-  } else if (rawText) {
+  }
+
+  if (rawText) {
     const aiOut = await callLovableAI([
       { role: 'system', content: 'Output JSON: {"summary": string, "tags": string[]}. Tags lowercase, max 8.' },
       { role: 'user', content: rawText.slice(0, 12000) },
-    ], userId);
-    await supabaseAdmin.from('kb_documents').update({ summary: aiOut.summary ?? null }).eq('id', docId);
-    if (Array.isArray(aiOut.tags)) {
-      const rows = aiOut.tags.slice(0, 10).map((t: string) => ({ doc_id: docId, tag: String(t).toLowerCase().slice(0, 40), confidence: 0.7 }));
-      if (rows.length) await supabaseAdmin.from('kb_tags').insert(rows);
-    }
+    ], userId).catch(() => ({ summary: undefined, tags: [] as string[] }));
+    if (aiOut.summary) await supabaseAdmin.from('kb_documents').update({ summary: aiOut.summary }).eq('id', doc.id);
+    if (Array.isArray(aiOut.tags)) await saveTags(doc.id, aiOut.tags);
   }
 
   const chunks = chunkText(rawText);
   if (chunks.length) {
-    // Replace any previous chunks so a re-index never duplicates context.
-    await supabaseAdmin.from('kb_chunks').delete().eq('doc_id', docId);
+    // Replace previous chunks so re-indexing never duplicates context.
+    await supabaseAdmin.from('kb_chunks').delete().eq('doc_id', doc.id);
     // Semantic vectors power meaning-based retrieval; keyword scoring still
-    // works if embedding fails, so this never blocks ingestion.
+    // works if embedding fails, so this never blocks indexing.
     const vectors = await embedTexts(chunks).catch(() => chunks.map(() => null));
     const rows = chunks.map((content, idx) => ({
-      doc_id: docId,
-      content,
-      chunk_index: idx,
-      embedding: vectors[idx] ?? null,
+      doc_id: doc.id, content, chunk_index: idx, embedding: vectors[idx] ?? null,
     }));
     for (let i = 0; i < rows.length; i += 100) {
       await supabaseAdmin.from('kb_chunks').insert(rows.slice(i, i + 100));
@@ -140,7 +146,21 @@ export async function handleKbIngest(body: KbIngestInput, userId: string) {
   await supabaseAdmin
     .from('kb_documents')
     .update({ status: chunks.length ? 'ready' : 'empty', processed_at: new Date().toISOString() })
-    .eq('id', docId);
+    .eq('id', doc.id);
 
-  return { ok: true, doc_id: docId, chunks: chunks.length };
+  await supabaseAdmin.from('kb_history').insert({
+    doc_id: doc.id, action: 'indexed', actor_id: userId,
+    detail: { chunks: chunks.length, vectors: chunks.length ? 'attempted' : 'none' },
+  });
+
+  return { ok: true, doc_id: doc.id, chunks: chunks.length };
+}
+
+async function saveTags(docId: string, tags: string[]) {
+  const rows = tags.slice(0, 10).map((t) => ({
+    doc_id: docId, tag: String(t).toLowerCase().slice(0, 40), confidence: 0.7,
+  }));
+  if (!rows.length) return;
+  await supabaseAdmin.from('kb_tags').delete().eq('doc_id', docId);
+  await supabaseAdmin.from('kb_tags').insert(rows);
 }
