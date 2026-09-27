@@ -434,7 +434,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
             </div>
           </div>
         )}
-        <p className="mb-2 text-[10px] text-muted-foreground bg-muted/40 rounded px-2 py-1">💡 To update statuses by voice, use the Voice-to-Clinical recorder at the top of this panel — say e.g. "16 composite done" or "28 extracted today".</p>
+        {/* The voice hint now lives with the voice transcripts section. */}
+
 
         {/* Ad-hoc procedure entry — for follow-ups / standalone visits.
             Adds a completed + unbilled procedure that can be forwarded to invoicing. */}
