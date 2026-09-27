@@ -94,12 +94,14 @@ export default function RequestAccessForm() {
       <div className="grid grid-cols-3 gap-2">
         <div className="space-y-1.5 col-span-1">
           <Label className="text-xs">Code *</Label>
-          <Select value={dial} onValueChange={setDial}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent className="max-h-72">
-              {DIAL_CODES.map(d => <SelectItem key={d.code} value={d.code}>{d.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={dialValue}
+            onValueChange={setDialValue}
+            options={DIAL_CODE_OPTIONS}
+            placeholder="Country code"
+            searchPlaceholder="Search country or code…"
+          />
+
         </div>
         <div className="space-y-1.5 col-span-2">
           <Label className="text-xs">Contact Number *</Label>
