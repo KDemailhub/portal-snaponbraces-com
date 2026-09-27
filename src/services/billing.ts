@@ -62,7 +62,7 @@ export async function createInvoice(
     typeof payload.fx_source === 'string' ? payload.fx_source : '',
     getLiveFxRates,
   );
-  const frozenPayload = {
+  const frozenPayload: Record<string, unknown> = {
     ...payload,
     currency_local: currency,
     exchange_rate: resolvedFx.rate,

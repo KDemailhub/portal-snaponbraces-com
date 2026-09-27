@@ -413,7 +413,6 @@ export async function convertCaseToProject(
       display_id: invoiceNumber,
       case_request_id: caseReq.id,
       balance_due: totalAmount,
-      currency_local: 'USD',
       currency_local: 'INR',
       exchange_rate: invoiceFx.rate,
       fx_source: invoiceFx.source,
