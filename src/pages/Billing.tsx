@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
-import { safeNum, round2, CURRENCY_LIST, getCurrencySettings, getDefaultFx, getPreferredCurrency, PAYMENT_METHODS, paymentMethodLabel, resolveFxAtSave, round6 } from '@/lib/money';
+import { safeNum, round2, CURRENCY_LIST, formatMoney, getCurrencySettings, getDefaultFx, getPreferredCurrency, PAYMENT_METHODS, paymentMethodLabel, resolveFxAtSave, round6 } from '@/lib/money';
 import { getLiveFxRates } from '@/lib/fx-rates.functions';
 import { useServerFn } from '@tanstack/react-start';
 import { usePermissions } from '@/hooks/usePermissions';
