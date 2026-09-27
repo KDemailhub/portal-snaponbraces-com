@@ -8,10 +8,10 @@
  *     clinical codes, and the doctor/clinic/lab/company + patient names in
  *     scope. This is what makes voice transcripts come back with real names.
  *
- *  2. PROMPT CONTEXT — knowledge documents flagged `prompt_context`. Documents
- *     with scope `global` are ADMIN-ONLY: they never appear in any UI or
- *     citation list, they are read here through the trusted server client and
- *     used only to steer the model.
+ *  2. INTERNAL GUIDANCE — active entries from `kb_internal_guidance`. This is
+ *     NOT reference material: it is platform-controlled instruction, read here
+ *     through the trusted server client, never shown in any UI, never listed as
+ *     a citation, and never mixed into the citable Knowledge Base.
  *
  * Everything is size-capped and cheap: plain text, no extra model calls.
  */

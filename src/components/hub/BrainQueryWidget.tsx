@@ -48,7 +48,8 @@ export default function BrainQueryWidget({ entities }: WidgetProps) {
       // Run RAG + local nav matcher in parallel
       const navPromise = Promise.resolve(matchCatalogue(q, 5));
       const ragPromise = callKbQuery({
-        data: { question: q, module_tag: moduleTagForRoute(location.pathname) },
+        // General questions may only search content approved for answering.
+        data: { question: q, module_tag: moduleTagForRoute(location.pathname), use: 'reference_answer' },
       });
       const [data, hits] = await Promise.all([ragPromise, navPromise]);
       setNavHits(hits);

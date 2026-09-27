@@ -1,31 +1,27 @@
 /**
- * SuggestReferencesButton — Plan Editor / Case Submission AI surface.
- * Calls the kb-query edge function with a contextual prompt and presents
- * grounded answers + citations from the Knowledge Engine.
+ * SuggestReferencesButton — Plan Editor / Case Submission reference help.
+ *
+ * Asks ONLY for content approved as a clinical reference, so general guides
+ * and policies can never masquerade as clinical guidance. Inserted references
+ * are structured and traceable (title, version, section, effective date).
  *
  * RBAC: gated by the `knowledge_engine` feature flag. Patients are excluded
  * by their parent route guards. Admins bypass the flag.
  */
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Sparkles, Loader2, BookOpen, X } from 'lucide-react';
+import { Sparkles, Loader2, BookOpen, X, AlertTriangle } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { kbQuery } from '@/lib/kb-query.functions';
 import { useFeatureFlag } from '@/lib/feature-flags';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
+import type { KbCitation } from '@/lib/kb-governance';
 
-interface Citation {
-  n: number;
-  doc_id: string;
-  chunk_id: string;
-  title: string;
-  score: number;
-}
+type Citation = KbCitation;
 
 interface Props {
   /** Topic/question to send to kb-query (e.g. section title + teeth). */
@@ -60,7 +56,7 @@ export default function SuggestReferencesButton({ context, compact, onInsertCita
     setEmpty(false);
     try {
       const data = await callKbQuery({
-        data: { question: context, limit: 3 },
+        data: { question: context, limit: 3, use: 'clinical_reference' },
       });
       if (data?.empty) {
         setEmpty(true);
@@ -108,20 +104,32 @@ export default function SuggestReferencesButton({ context, compact, onInsertCita
           )}
           {!loading && empty && (
             <p className="text-xs text-muted-foreground">
-              No matching references found. Upload material in <strong>/agent/ingest</strong>.
+              No approved clinical reference covers this yet. Ask your workspace administrator to publish one.
             </p>
           )}
           {!loading && answer && (
             <div className="space-y-3">
               <p className="text-xs leading-relaxed whitespace-pre-wrap">{answer}</p>
+              <p className="text-[10px] text-muted-foreground">Suggestion only — verify before saving.</p>
               {citations.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Sources</div>
                   {citations.map((c) => (
                     <div key={c.chunk_id} className="flex items-center justify-between gap-2 rounded border bg-muted/30 px-2 py-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Badge variant="outline" className="text-[10px] h-4">[{c.n}]</Badge>
-                        <span className="truncate text-xs">{c.title}</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Badge variant="outline" className="text-[10px] h-4">[{c.n}]</Badge>
+                          <span className="truncate text-xs">{c.title}</span>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          v{c.version} · section {c.section ?? '—'}
+                          {c.effective_from ? ` · effective ${c.effective_from}` : ''}
+                        </div>
+                        {c.review_warning && (
+                          <div className="text-[10px] text-amber-600 flex items-center gap-1">
+                            <AlertTriangle className="h-2.5 w-2.5" /> {c.review_warning}
+                          </div>
+                        )}
                       </div>
                       {onInsertCitation && (
                         <Button
@@ -129,7 +137,10 @@ export default function SuggestReferencesButton({ context, compact, onInsertCita
                           size="sm"
                           className="h-6 text-[10px]"
                           onClick={() => {
-                            onInsertCitation(`[Reference ${c.n}: ${c.title}]`);
+                            // Durable, traceable reference — not a bare label.
+                            onInsertCitation(
+                              `[Ref ${c.n}: ${c.title} v${c.version}${c.section ? `, section ${c.section}` : ''}${c.effective_from ? `, effective ${c.effective_from}` : ''}]`,
+                            );
                             toast.success('Reference inserted');
                           }}
                         >

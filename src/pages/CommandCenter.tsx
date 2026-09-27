@@ -74,7 +74,7 @@ export default function CommandCenter() {
     setAsking(true);
     setAnswer(null);
     try {
-      const data = await callKbQuery({ data: { question: q } });
+      const data = await callKbQuery({ data: { question: q, use: 'reference_answer' } });
       setAnswer(data);
     } catch (error) {
       setAnswer({ empty: true, message: error instanceof Error ? error.message : 'Query failed' });

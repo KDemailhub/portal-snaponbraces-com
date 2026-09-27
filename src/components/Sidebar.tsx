@@ -238,6 +238,9 @@ export default function Sidebar({ onClose }: SidebarProps) {
       // Team, Organisations, Roles, Settings and Identity Links keep their own
       // routes as deep links, so existing bookmarks still work.
       { to: '/workspace-setup', icon: Building2, label: 'Workspace Setup', show: isAdmin || isAnyOrgLead },
+      // Settings was reachable only through the More menu, which hid feature
+      // switches and currency defaults from administrators looking for them.
+      { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
       { to: '/admin/signup-requests', icon: UserCog, label: 'Signup Requests', show: isAdmin, badge: pendingSignupRequests, badgeTone: 'warning' as const },
       { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
     ] },
@@ -251,8 +254,12 @@ export default function Sidebar({ onClose }: SidebarProps) {
       { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
     ] },
     { label: 'Knowledge', links: [
+      // One governed library. The old ingestion page is retired — its URL now
+      // redirects here so existing bookmarks still work.
       { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: see('knowledge-base') && isAdmin },
-      { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
+      // Internal machinery: prompts, indexing health, retrieval diagnostics.
+      // Deliberately NOT offered to ordinary organisation administrators.
+      { to: '/admin/knowledge-ops', icon: Brain, label: 'AI & Knowledge Ops', show: isAdmin },
     ] },
     { label: 'Monitoring', links: [
       { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },

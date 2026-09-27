@@ -70,7 +70,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         { route: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
         { route: '/dashboard', icon: Users, label: 'Patients', show: true },
         { route: '/command', icon: Sparkles, label: 'Command Center', show: true },
-        { route: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
+        { route: '/admin/knowledge-base', icon: Brain, label: 'Knowledge Base', show: isAdmin },
         { route: '/kanban', icon: Columns3, label: 'Kanban Board', show: gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
         { route: '/inbox', icon: Inbox, label: 'Quick Capture Inbox', show: true, badge: captureCount },
         { route: '/inbox/all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin },
