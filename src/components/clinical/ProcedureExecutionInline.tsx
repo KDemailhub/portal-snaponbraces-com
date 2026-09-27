@@ -24,6 +24,7 @@ import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
 import { guardedTransition } from '@/lib/guarded-transition';
 import ProcedureTaskButton from './ProcedureTaskButton';
+import { ensurePerformer } from '@/lib/performer';
 // ProcedureExecutionVoice was removed in favor of the unified Voice-to-Clinical
 // recorder at the top of the Clinical Workflow panel — one mic, three intents.
 
@@ -43,6 +44,7 @@ interface ProcedureRecord {
   notes: string | null;
   created_at: string | null;
   invoice_id: string | null;
+  performed_by_entity_id?: string | null;
   preset_id: string | null;
   provider_name?: string;
   plan_name?: string | null;
@@ -119,6 +121,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     const qty = Math.max(1, Number(adHoc.qty) || 1);
     const fee = Number(adHoc.fee) || 0;
     const nowIso = new Date().toISOString();
+    const performer = await ensurePerformer(providerId, null, adHoc.name.trim());
+    if (!performer) { toast.error('Pick who performed it to mark the procedure done.'); return; }
     // A silent refusal used to look like success here. We ask for the new row
     // back and only report success when a row actually exists.
     const { data: inserted, error } = await supabase.from('procedure_records').insert({
@@ -131,6 +135,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       provider_id: providerId,
       completed_by: providerId,
       completed_at: nowIso,
+      performed_by_entity_id: performer,
       fee: fee * qty,
       preset_id: adHoc.presetId || null,
       notes: adHoc.note ? `${adHoc.note}${qty > 1 ? ` · qty ${qty}` : ''}` : (qty > 1 ? `Qty ${qty}` : null),
@@ -282,6 +287,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     const providerId = effectiveUserId || user.id;
     const notes = completionNotes[id]?.trim() || null;
     const proc = procedures.find(p => p.id === id);
+    const performer = await ensurePerformer(providerId, proc?.performed_by_entity_id, proc?.procedure_name);
+    if (!performer) { toast.error('Pick who performed it to complete the procedure.'); return; }
     const moved = await guardedTransition({
       table: 'procedure_records',
       id,
@@ -292,6 +299,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
         completed_by: providerId,
         completed_at: new Date().toISOString(),
         billing_status: 'unbilled',
+        performed_by_entity_id: performer,
         ...(notes ? { notes } : {}),
       },
     });
