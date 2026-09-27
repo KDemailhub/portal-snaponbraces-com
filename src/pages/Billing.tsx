@@ -128,7 +128,6 @@ export default function Billing() {
   const [forceView, setForceView] = useState(viewOnly);
   // Recording a payment is NOT editing the invoice: it is allowed on a
   // read-only / locked / non-draft document, and is gated by role only.
-  const canOverrideFx = isAdmin || canPerm('finance', 'edit') || canPerm('invoicing', 'approve');
   const mayRecordPayment = !isNew && (isAdmin || canRecordPayment(role));
   const { busy: savingReceipt, stage: receiptStage, run: runReceipt } = useSubmitGuard();
   const { key: receiptIdemKey, rotate: rotateReceiptKey } = useIdempotencyKey(invoiceId);
@@ -154,6 +153,20 @@ export default function Billing() {
   const fetchLiveFx = useServerFn(getLiveFxRates);
   const { can: canPerm } = usePermissions();
   const { memberships } = useOrgRole();
+  const canOverrideFx = isAdmin || canPerm('finance', 'edit') || canPerm('invoicing', 'approve');
+  // New invoice: start in the organisation's / workspace's billing currency.
+  const orgKey = memberships.map(m => m.org_id).join(',');
+  useEffect(() => {
+    if (!isNew) return;
+    let alive = true;
+    getPreferredCurrency(memberships.map(m => m.org_id)).then((cur) => {
+      if (!alive) return;
+      setCurrency(cur);
+      void proposeRate(cur);
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew, orgKey]);
   const proposeRate = async (cur: string) => {
     if (cur === 'USD') { setExchangeRate(1); setFxSource(''); return; }
     try {
