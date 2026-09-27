@@ -113,42 +113,50 @@ export default function ProceduresAndLedgerPanel({ patientId, patientName, onPro
         </p>
       )}
 
-      <Section k="procedures">
-        <div className="-mx-3 -my-3">
-          <ProcedureExecutionInline
-            patientId={patientId}
-            patientName={patientName}
-            embedded
-            onBillingUpdate={() => { onProcedureChange?.(); }}
-            reloadSignal={reloadSignal}
-          />
-        </div>
-      </Section>
+      {isOn('procedures') && (
+        <Section k="procedures">
+          <div className="-mx-3 -my-3">
+            <ProcedureExecutionInline
+              patientId={patientId}
+              patientName={patientName}
+              embedded
+              onBillingUpdate={() => { onProcedureChange?.(); }}
+              reloadSignal={reloadSignal}
+            />
+          </div>
+        </Section>
+      )}
 
-      <Section k="billing">
-        {/* Billing stays deliberate — completed work is never charged automatically. */}
-        <UnbilledRegister patientId={patientId} onBilled={() => { onProcedureChange?.(); }} />
-      </Section>
+      {isOn('billing') && (
+        <Section k="billing">
+          {/* Billing stays deliberate — completed work is never charged automatically. */}
+          <UnbilledRegister patientId={patientId} onBilled={() => { onProcedureChange?.(); }} />
+        </Section>
+      )}
 
-      <Section k="notes">
-        {/* The voice hint belongs here, with the transcripts it relates to. */}
-        <p className="mb-2 flex items-start gap-1.5 text-[10px] text-muted-foreground bg-muted/40 rounded px-2 py-1">
-          <Mic className="w-3 h-3 mt-[1px] shrink-0" />
-          <span>
-            To update statuses by voice, use the Voice-to-Clinical recorder at the top of this page —
-            say e.g. &ldquo;16 composite done&rdquo; or &ldquo;28 extracted today&rdquo;.
-          </span>
-        </p>
-        <Suspense fallback={<Skeleton className="h-32 w-full" />}>
-          <PatientNotesLedger patientId={patientId} embedded onlyPeopleWritten />
-        </Suspense>
-      </Section>
+      {isOn('notes') && (
+        <Section k="notes">
+          {/* The voice hint belongs here, with the transcripts it relates to. */}
+          <p className="mb-2 flex items-start gap-1.5 text-[10px] text-muted-foreground bg-muted/40 rounded px-2 py-1">
+            <Mic className="w-3 h-3 mt-[1px] shrink-0" />
+            <span>
+              To update statuses by voice, use the Voice-to-Clinical recorder at the top of this page —
+              say e.g. &ldquo;16 composite done&rdquo; or &ldquo;28 extracted today&rdquo;.
+            </span>
+          </p>
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <PatientNotesLedger patientId={patientId} embedded onlyPeopleWritten />
+          </Suspense>
+        </Section>
+      )}
 
-      <Section k="activity">
-        <Suspense fallback={<Skeleton className="h-32 w-full" />}>
-          <PatientNotesLedger patientId={patientId} embedded onlyAutomatic />
-        </Suspense>
-      </Section>
+      {isOn('activity') && (
+        <Section k="activity">
+          <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+            <PatientNotesLedger patientId={patientId} embedded onlyAutomatic />
+          </Suspense>
+        </Section>
+      )}
     </div>
   );
 }
