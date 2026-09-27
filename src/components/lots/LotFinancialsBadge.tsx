@@ -10,7 +10,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Wallet, IndianRupee } from 'lucide-react';
+import { Wallet } from 'lucide-react';
+import { currencySymbol as curSym } from '@/lib/money';
 import { toast } from '@/hooks/use-toast';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
@@ -177,7 +178,7 @@ function FinancialsDrawerBody({
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <Badge variant="outline" className="text-[10px]">
-                    <IndianRupee className="h-3 w-3 mr-0.5" />{fmt((o as any).cost_amount ?? 0)}
+                    {curSym((o as any).cost_currency || 'INR')}{fmt((o as any).cost_amount ?? 0)}
                   </Badge>
                   {(o as any).is_billable && <Badge className="text-[10px]" variant="secondary">Billable</Badge>}
                   {(o as any).client_visible && <Badge className="text-[10px]" variant="outline">Visible</Badge>}
