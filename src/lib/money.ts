@@ -177,7 +177,8 @@ export async function getPreferredCurrency(orgIds: string[]): Promise<string> {
     const { data } = await supabase
       .from('organisations')
       .select('id, default_currency')
-      .in('id', orgIds);
+      .in('id', orgIds)
+      .limit(50);
     const hit = (data || []).find((o: any) => o.default_currency && CURRENCIES[o.default_currency]);
     if (hit) return (hit as any).default_currency as string;
   }
