@@ -4259,54 +4259,120 @@ export type Database = {
       }
       kb_documents: {
         Row: {
+          approved_at: string | null
+          approved_by: string | null
+          archived_at: string | null
+          archived_by: string | null
+          content_type: string
           created_at: string
+          decision_reason: string | null
+          effective_from: string | null
           file_url: string | null
           id: string
           mime_type: string | null
           module_tag: string
           org_id: string | null
+          owner_user_id: string | null
           processed_at: string | null
+          publication_state: string
+          published_at: string | null
+          published_by: string | null
           purposes: string[]
+          region: string
+          review_due: string | null
+          reviewer_user_id: string | null
           scope: string
           source_type: string
           status: string
+          storage_bucket: string | null
+          storage_path: string | null
+          submitted_at: string | null
+          submitted_by: string | null
           summary: string | null
+          superseded_by: string | null
           title: string | null
+          updated_at: string
           uploaded_by: string | null
+          uses: string[]
+          version: string
           visible_roles: string[]
         }
         Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          content_type?: string
           created_at?: string
+          decision_reason?: string | null
+          effective_from?: string | null
           file_url?: string | null
           id?: string
           mime_type?: string | null
           module_tag?: string
           org_id?: string | null
+          owner_user_id?: string | null
           processed_at?: string | null
+          publication_state?: string
+          published_at?: string | null
+          published_by?: string | null
           purposes?: string[]
+          region?: string
+          review_due?: string | null
+          reviewer_user_id?: string | null
           scope?: string
           source_type?: string
           status?: string
+          storage_bucket?: string | null
+          storage_path?: string | null
+          submitted_at?: string | null
+          submitted_by?: string | null
           summary?: string | null
+          superseded_by?: string | null
           title?: string | null
+          updated_at?: string
           uploaded_by?: string | null
+          uses?: string[]
+          version?: string
           visible_roles?: string[]
         }
         Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
+          content_type?: string
           created_at?: string
+          decision_reason?: string | null
+          effective_from?: string | null
           file_url?: string | null
           id?: string
           mime_type?: string | null
           module_tag?: string
           org_id?: string | null
+          owner_user_id?: string | null
           processed_at?: string | null
+          publication_state?: string
+          published_at?: string | null
+          published_by?: string | null
           purposes?: string[]
+          region?: string
+          review_due?: string | null
+          reviewer_user_id?: string | null
           scope?: string
           source_type?: string
           status?: string
+          storage_bucket?: string | null
+          storage_path?: string | null
+          submitted_at?: string | null
+          submitted_by?: string | null
           summary?: string | null
+          superseded_by?: string | null
           title?: string | null
+          updated_at?: string
           uploaded_by?: string | null
+          uses?: string[]
+          version?: string
           visible_roles?: string[]
         }
         Relationships: [
@@ -4317,7 +4383,128 @@ export type Database = {
             referencedRelation: "organisations"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "kb_documents_superseded_by_fkey"
+            columns: ["superseded_by"]
+            isOneToOne: false
+            referencedRelation: "kb_documents"
+            referencedColumns: ["id"]
+          },
         ]
+      }
+      kb_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          detail: Json
+          doc_id: string | null
+          from_state: string | null
+          guidance_id: string | null
+          id: string
+          to_state: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          detail?: Json
+          doc_id?: string | null
+          from_state?: string | null
+          guidance_id?: string | null
+          id?: string
+          to_state?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          detail?: Json
+          doc_id?: string | null
+          from_state?: string | null
+          guidance_id?: string | null
+          id?: string
+          to_state?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kb_history_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "kb_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kb_history_guidance_id_fkey"
+            columns: ["guidance_id"]
+            isOneToOne: false
+            referencedRelation: "kb_internal_guidance"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kb_internal_guidance: {
+        Row: {
+          activated_at: string | null
+          activated_by: string | null
+          body: string
+          created_at: string
+          created_by: string | null
+          environment: string
+          guidance_kind: string
+          id: string
+          module_tag: string
+          owner_user_id: string | null
+          region: string
+          retired_at: string | null
+          retired_by: string | null
+          reviewer_user_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          activated_at?: string | null
+          activated_by?: string | null
+          body: string
+          created_at?: string
+          created_by?: string | null
+          environment?: string
+          guidance_kind?: string
+          id?: string
+          module_tag?: string
+          owner_user_id?: string | null
+          region?: string
+          retired_at?: string | null
+          retired_by?: string | null
+          reviewer_user_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          activated_at?: string | null
+          activated_by?: string | null
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          environment?: string
+          guidance_kind?: string
+          id?: string
+          module_tag?: string
+          owner_user_id?: string | null
+          region?: string
+          retired_at?: string | null
+          retired_by?: string | null
+          reviewer_user_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
       }
       kb_lexicon: {
         Row: {
@@ -8350,12 +8537,17 @@ export type Database = {
         Args: { _path: string; _user_id: string }
         Returns: boolean
       }
+      can_admin_internal_ai: { Args: { _user: string }; Returns: boolean }
       can_asset_action: {
         Args: { _action: string; _is_owner: boolean; _user_id: string }
         Returns: boolean
       }
       can_invite_to_org: {
         Args: { _org: string; _user: string }
+        Returns: boolean
+      }
+      can_manage_knowledge: {
+        Args: { _org?: string; _user: string }
         Returns: boolean
       }
       can_manage_stock_takes: { Args: { _user: string }; Returns: boolean }
@@ -8735,6 +8927,10 @@ export type Database = {
           _reason?: string
         }
         Returns: Json
+      }
+      kb_doc_is_live: {
+        Args: { _doc: Database["public"]["Tables"]["kb_documents"]["Row"] }
+        Returns: boolean
       }
       ledger_can_manage: { Args: { _org: string }; Returns: boolean }
       ledger_can_read: { Args: never; Returns: boolean }
