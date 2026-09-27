@@ -30,6 +30,8 @@ interface Row {
   display_id: string | null;
   status: string;
   amount_usd: number | null;
+  currency_local: string | null;
+
   share_token: string | null;
   share_expires_at: string | null;
   created_at: string;
