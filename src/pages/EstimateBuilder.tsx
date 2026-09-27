@@ -34,6 +34,7 @@ import { useFxProposal } from '@/hooks/useFxProposal';
 import { useRouteAccess } from '@/hooks/useRouteAccess';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useOrgRole } from '@/hooks/useOrgRole';
+import { useRole } from '@/hooks/useRole';
 import CancelExitButton from '@/components/CancelExitButton';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 
@@ -52,8 +53,9 @@ export default function EstimateBuilder() {
   const canEditEstimates = canOpen('/billing/estimate/new');
   const statusLocked = isEstimateLocked(status);
   const locked = statusLocked || !canEditEstimates;
-  const { can: canPerm, isAdmin: permAdmin } = usePermissions() as any;
-  const canOverrideFx = !!permAdmin || canPerm('finance', 'edit') || canPerm('invoicing', 'approve');
+  const { can: canPerm } = usePermissions();
+  const { role: myRole } = useRole();
+  const canOverrideFx = myRole === 'admin' || canPerm('finance', 'edit') || canPerm('invoicing', 'approve');
   const { memberships } = useOrgRole();
   const fx = useFxProposal(1);
   const [patientId, setPatientId] = useState<string | null>(null);
