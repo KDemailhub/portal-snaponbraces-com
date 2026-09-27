@@ -518,6 +518,7 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
           templateName={selectedRenderTemplate.name}
           renderedHtml={renderedHtml}
           defaultSignerName={selectedPatient.patient_name}
+          patientAge={selectedPatient.patient_age}
           onSigned={() => toast.success('Signed consent is ready for verification and printing')}
         />
       )}
