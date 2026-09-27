@@ -158,7 +158,7 @@ export default function BrainQueryWidget({ entities }: WidgetProps) {
           </p>
           {isAdmin && (
             <Button asChild size="sm" variant="outline">
-              <Link to="/agent/ingest">Open Knowledge Engine →</Link>
+              <Link to="/admin/knowledge-base">Open Knowledge Base →</Link>
             </Button>
           )}
         </div>
