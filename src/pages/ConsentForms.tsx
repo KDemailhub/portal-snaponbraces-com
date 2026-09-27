@@ -27,7 +27,7 @@ import PlaceholderPicker from '@/components/consent/PlaceholderPicker';
 import ConsentGenerateDialog from '@/components/consent/ConsentGenerateDialog';
 import FormBuilder from '@/components/preset/FormBuilder';
 import type { BuilderSection } from '@/lib/form-builder';
-import { CONSENT_PLACEHOLDERS, applyPlaceholders } from '@/lib/consent-placeholders';
+import { CONSENT_PLACEHOLDERS, applyPlaceholders, guardianSignatureBlock } from '@/lib/consent-placeholders';
 import BuilderForm from '@/components/form/BuilderForm';
 import { buildStandaloneHtml } from '@/lib/render-form-html';
 import { Download } from 'lucide-react';
@@ -274,7 +274,12 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
       .replace(/\{\{treatment_plan\}\}/g, treatmentPlanStr)
       .replace(/\{\{finding_keywords\}\}/g, findingKeywords)
       .replace(/\{\{icd10_codes\}\}/g, icd10);
-    setRenderedHtml(html);
+    // Minors: always leave printed space for a parent / guardian to sign.
+    const gBlock = guardianSignatureBlock(patient.patient_age);
+    const withGuardian = /\{\{\s*guardian_signature_block\s*\}\}/.test(html)
+      ? html.replace(/\{\{\s*guardian_signature_block\s*\}\}/g, gBlock)
+      : html + gBlock;
+    setRenderedHtml(withGuardian);
   };
 
   const printRendered = () => {
