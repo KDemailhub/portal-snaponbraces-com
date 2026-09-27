@@ -7,45 +7,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { CheckCircle2 } from 'lucide-react';
+import { SearchableSelect } from '@/components/ui/searchable-select';
+import { DIAL_CODE_OPTIONS, dialCodeOf } from '@/lib/dial-codes';
 
-// Curated dial-code list. Keeps the form lean — applicants type their
-// own number; we only need the dial-code prefix from a picker.
-const DIAL_CODES: { code: string; label: string }[] = [
-  { code: '+91', label: '🇮🇳 +91 India' },
-  { code: '+254', label: '🇰🇪 +254 Kenya' },
-  { code: '+255', label: '🇹🇿 +255 Tanzania' },
-  { code: '+256', label: '🇺🇬 +256 Uganda' },
-  { code: '+250', label: '🇷🇼 +250 Rwanda' },
-  { code: '+251', label: '🇪🇹 +251 Ethiopia' },
-  { code: '+257', label: '🇧🇮 +257 Burundi' },
-  { code: '+211', label: '🇸🇸 +211 South Sudan' },
-  { code: '+1', label: '🇺🇸 +1 USA/Canada' },
-  { code: '+44', label: '🇬🇧 +44 United Kingdom' },
-  { code: '+971', label: '🇦🇪 +971 UAE' },
-  { code: '+966', label: '🇸🇦 +966 Saudi Arabia' },
-  { code: '+65', label: '🇸🇬 +65 Singapore' },
-  { code: '+61', label: '🇦🇺 +61 Australia' },
-  { code: '+49', label: '🇩🇪 +49 Germany' },
-  { code: '+33', label: '🇫🇷 +33 France' },
-  { code: '+39', label: '🇮🇹 +39 Italy' },
-  { code: '+34', label: '🇪🇸 +34 Spain' },
-  { code: '+31', label: '🇳🇱 +31 Netherlands' },
-  { code: '+81', label: '🇯🇵 +81 Japan' },
-  { code: '+82', label: '🇰🇷 +82 South Korea' },
-  { code: '+86', label: '🇨🇳 +86 China' },
-  { code: '+852', label: '🇭🇰 +852 Hong Kong' },
-  { code: '+60', label: '🇲🇾 +60 Malaysia' },
-  { code: '+62', label: '🇮🇩 +62 Indonesia' },
-  { code: '+63', label: '🇵🇭 +63 Philippines' },
-  { code: '+92', label: '🇵🇰 +92 Pakistan' },
-  { code: '+880', label: '🇧🇩 +880 Bangladesh' },
-  { code: '+94', label: '🇱🇰 +94 Sri Lanka' },
-  { code: '+27', label: '🇿🇦 +27 South Africa' },
-  { code: '+20', label: '🇪🇬 +20 Egypt' },
-  { code: '+90', label: '🇹🇷 +90 Turkey' },
-  { code: '+55', label: '🇧🇷 +55 Brazil' },
-  { code: '+52', label: '🇲🇽 +52 Mexico' },
-];
 
 const TITLES = ['Dr.', 'Prof.', 'Mr.', 'Ms.', 'Mrs.', 'Other'];
 
