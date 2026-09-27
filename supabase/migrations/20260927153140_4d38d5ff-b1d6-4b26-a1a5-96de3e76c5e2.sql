@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.fx_freeze_selftest() TO service_role;

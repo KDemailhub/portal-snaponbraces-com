@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatMoney, formatBase, safeNum } from '@/lib/money';
+import { BASE_CURRENCY, CURRENCY_LIST, formatMoney, formatBase, getPreferredCurrency, resolveFxAtSave, safeNum } from '@/lib/money';
+import { getLiveFxRates } from '@/lib/fx-rates.functions';
+import { useServerFn } from '@tanstack/react-start';
+import { useOrgRole } from '@/hooks/useOrgRole';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
@@ -46,6 +49,8 @@ interface ExpenseRow {
   currency: string;        // local currency code
   base_currency: string;
   fx_rate: number;
+  fx_source: string | null;
+  fx_captured_at: string | null;
   category: string;
   is_billable: boolean;
   notes: string | null;
@@ -72,6 +77,8 @@ export default function ExpensesList() {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
+  const { memberships } = useOrgRole();
+  const fetchLiveFx = useServerFn(getLiveFxRates);
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
   const [searchParams] = useSearchParams();
@@ -102,9 +109,23 @@ export default function ExpensesList() {
   // Multi-line items (JSONB) + currency / FX
   type LineItem = { name: string; qty: number; unit_price: number; preset_id?: string | null };
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
-  const [currency, setCurrency] = useState('USD');
-  const [baseCurrency, setBaseCurrency] = useState('USD');
+  const [currency, setCurrency] = useState(BASE_CURRENCY);
+  const [defaultCurrency, setDefaultCurrency] = useState(BASE_CURRENCY);
+  const [baseCurrency] = useState(BASE_CURRENCY);
   const [fxRate, setFxRate] = useState<string>('1');
+  const [fxSource, setFxSource] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    getPreferredCurrency(memberships.map((m) => m.org_id)).then((preferred) => {
+      if (!alive) return;
+      setDefaultCurrency(preferred);
+      setCurrency(preferred);
+      setFxRate(preferred === BASE_CURRENCY ? '1' : '0');
+      setFxSource('');
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [memberships]);
 
   // Client search
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
@@ -223,13 +244,26 @@ export default function ExpensesList() {
     const finalAmount = computedAmount;
     if (!desc || (!finalAmount && lineItems.length === 0)) { toast.error('Description and amount (or line items) required'); return; }
     setSaving(true);
+    let resolvedFx;
+    try {
+      resolvedFx = await resolveFxAtSave(currency, Number(fxRate), fxSource, fetchLiveFx);
+      setFxRate(String(resolvedFx.rate));
+      setFxSource(resolvedFx.source);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not resolve the exchange rate');
+      setSaving(false);
+      return;
+    }
     const payload: any = {
       vendor_name: vendor, description: desc,
       // Store the LOCAL-currency amount; DB trigger freezes amount_base = amount / fx_rate (1 base = N local).
       amount: computedAmount,
       currency: currency,
       base_currency: baseCurrency,
-      fx_rate: currency !== baseCurrency ? fx : 1,
+      fx_rate: resolvedFx.rate,
+      fx_source: resolvedFx.source,
+      fx_captured_at: resolvedFx.capturedAt,
+      amount_base: currency === baseCurrency ? computedAmount : computedAmount / resolvedFx.rate,
       category, is_billable: billable, notes: notes || null,
       user_id: user!.id,
       assigned_user_id: assignedUserId,
@@ -244,7 +278,7 @@ export default function ExpensesList() {
     }
     setDialogOpen(false);
     setVendor(''); setDesc(''); setAmount(''); setNotes(''); setAssignedUserId(null); setSelectedClientName('');
-    setVisibleToClient(false); setBillable(false); setLineItems([]); setCurrency('USD'); setFxRate('1');
+    setVisibleToClient(false); setBillable(false); setLineItems([]); setCurrency(defaultCurrency); setFxRate(defaultCurrency === BASE_CURRENCY ? '1' : '0'); setFxSource('');
     setSaving(false);
     toast.success('Expense added');
     if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${currency} ${safeNum(computedAmount).toFixed(2)} (≈ ${baseCurrency} ${safeNum(baseAmount).toFixed(2)})` });
@@ -371,14 +405,13 @@ export default function ExpensesList() {
                   </div>
                   <div className="col-span-1">
                     <Label className="text-xs">Currency</Label>
-                    <Select value={currency} onValueChange={setCurrency}>
-                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD', 'JPY'].map(c =>
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
+                    <SearchableSelect
+                      value={currency}
+                      onValueChange={(value) => { setCurrency(value); setFxRate(value === BASE_CURRENCY ? '1' : '0'); setFxSource(''); }}
+                      options={CURRENCY_LIST.map((item) => ({ value: item.code, label: `${item.symbol} ${item.code} — ${item.name}`, keywords: item.name }))}
+                      searchPlaceholder="Search currencies…"
+                      className="h-9 text-xs"
+                    />
                   </div>
                   <div className="col-span-1">
                     <Label className="text-xs">Category</Label>
@@ -393,21 +426,20 @@ export default function ExpensesList() {
                   <div className="grid grid-cols-2 gap-2 p-2 rounded border border-warning/30 bg-warning/10">
                     <div>
                       <Label className="text-[10px]">Base currency</Label>
-                      <Select value={baseCurrency} onValueChange={setBaseCurrency}>
-                        <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {['INR', 'USD', 'EUR', 'GBP'].map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
+                      <div className="h-8 flex items-center text-xs font-medium">{formatMoney(1, baseCurrency)} · {baseCurrency}</div>
                     </div>
                     <div>
                       <Label className="text-[10px]">FX rate (1 {baseCurrency} = ? {currency})</Label>
                       <Input type="number" step="0.0001" className="h-8 text-xs" value={fxRate}
-                        onChange={e => setFxRate(e.target.value)} />
+                        onChange={e => { setFxRate(e.target.value); setFxSource('entered manually'); }} />
                     </div>
-                    <div className="col-span-2 text-[10px] text-muted-foreground">
-                      Stored as <span className="font-mono font-semibold">{formatMoney(safeNum(baseAmount), baseCurrency)}</span>
-                    </div>
+                    {currency !== defaultCurrency && <p className="col-span-2 text-[10px] text-muted-foreground">Enter custom FX rate or click Save with live rate fetch</p>}
+                    {fxSource && <p className="col-span-2 text-[10px] text-muted-foreground">Source: {fxSource}</p>}
+                    {currency === baseCurrency || Number(fxRate) > 0 ? (
+                      <div className="col-span-2 text-[10px] text-muted-foreground">
+                        Stored as <span className="font-mono font-semibold">{formatMoney(safeNum(baseAmount), baseCurrency)}</span>
+                      </div>
+                    ) : null}
                   </div>
                 )}
 
@@ -477,6 +509,7 @@ export default function ExpensesList() {
                     <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">
                       {exp.vendor_name && <span>{exp.vendor_name} •</span>}
                       <span>{formatDate(exp.created_at)}</span>
+                      {exp.currency !== BASE_CURRENCY && exp.fx_rate && <span>• 1 USD = {safeNum(exp.fx_rate).toFixed(6)} {exp.currency}{exp.fx_source ? ` · ${exp.fx_source}` : ''}</span>}
                       {exp.invoice_id && (
                         <RelationalChip
                           type="invoice"

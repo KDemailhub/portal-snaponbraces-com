@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
-import { safeNum, round2, CURRENCY_LIST, getCurrencySettings, getDefaultFx, getPreferredCurrency, PAYMENT_METHODS, paymentMethodLabel, round6 } from '@/lib/money';
+import { safeNum, round2, CURRENCY_LIST, formatMoney, getCurrencySettings, getDefaultFx, getPreferredCurrency, PAYMENT_METHODS, paymentMethodLabel, resolveFxAtSave, round6 } from '@/lib/money';
 import { getLiveFxRates } from '@/lib/fx-rates.functions';
 import { useServerFn } from '@tanstack/react-start';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -77,6 +77,8 @@ interface Expense {
   is_billable: boolean;
   notes: string;
   created_at: string;
+  fx_rate?: number | null;
+  fx_source?: string | null;
 }
 
 const emptyItem = (): LineItem => ({ description: '', hsn: '9993', qty: 1, rate: 0, disc_pct: 0, gst_pct: 18 });
@@ -147,6 +149,7 @@ export default function Billing() {
   const [placeOfSupply, setPlaceOfSupply] = useState('');
   const [gstNumber, setGstNumber] = useState('');
   const [currency, setCurrency] = useState('USD');
+  const [defaultCurrency, setDefaultCurrency] = useState('USD');
   const [exchangeRate, setExchangeRate] = useState<number>(1);
   // Where the frozen rate came from — stored on the invoice for audit.
   const [fxSource, setFxSource] = useState<string>('');
@@ -161,6 +164,7 @@ export default function Billing() {
     let alive = true;
     getPreferredCurrency(memberships.map(m => m.org_id)).then((cur) => {
       if (!alive) return;
+      setDefaultCurrency(cur);
       setCurrency(cur);
       void proposeRate(cur);
     }).catch(() => {});
@@ -655,19 +659,15 @@ export default function Billing() {
     // Place of Supply is optional — some clients (export invoices, DTC receipts)
     // do not need it. Persist when provided, skip validation otherwise.
     if (isLocked) { toast.error('This invoice is locked (paid). Cannot edit.'); return; }
-    // A non-base currency invoice must carry a real exchange rate: the frozen
-    // rate is what every dashboard total is rebuilt from later.
-    if (currency !== 'USD') {
-      const r = Number(exchangeRate);
-      if (!Number.isFinite(r) || r <= 0 || r === 1) {
-        toast.error(`Enter today's exchange rate for ${currency} (1 USD = ? ${currency}) before saving.`);
-        return;
-      }
-    }
-
     setSaving(true);
-    const finalStatus = newStatus || status;
-    const payload = {
+    try {
+      const resolvedFx = isNew
+        ? await resolveFxAtSave(currency, exchangeRate, fxSource, fetchLiveFx)
+        : { rate: currency === 'USD' ? 1 : Number(exchangeRate), source: fxSource || 'historical stored rate', capturedAt: new Date().toISOString() };
+      setExchangeRate(resolvedFx.rate);
+      setFxSource(resolvedFx.source);
+      const finalStatus = newStatus || status;
+      const payload = {
       patient_name: patientName,
       patient_id: patientId,
       phase_id: phaseId,
@@ -686,16 +686,14 @@ export default function Billing() {
       case_request_id: caseRequestId,
       balance_due: balanceDue,
       currency_local: currency,
-      exchange_rate: currency === 'USD' ? 1 : (Number(exchangeRate) || 1),
-      fx_source: currency === 'USD' ? null : (fxSource || 'entered manually'),
-      fx_captured_at: new Date().toISOString(),
+      exchange_rate: resolvedFx.rate,
+      fx_source: currency === 'USD' ? null : resolvedFx.source,
+      fx_captured_at: resolvedFx.capturedAt,
       primary_user_id: primaryUserId,
       secondary_user_ids: secondaryUserIds.length > 0 ? secondaryUserIds : null,
       appointment_id: appointmentId,
       awaiting_reception: searchParams.get('awaitingReception') === '1' && finalStatus === 'draft',
-    };
-
-    try {
+      };
       // Get linked procedure IDs from URL params
       const linkedProcIds = searchParams.get('procedureIds')?.split(',').filter(Boolean) || [];
 
@@ -821,6 +819,10 @@ export default function Billing() {
       description: expDesc,
       amount: parseFloat(expAmount) || 0,
       currency,
+      baseCurrency: 'USD',
+      fxRate: currency === 'USD' ? 1 : exchangeRate,
+      fxSource: currency === 'USD' ? 'base currency' : fxSource,
+      fxCapturedAt: new Date().toISOString(),
       category: expCategory,
       isBillable: expBillable,
       notes: expNotes || null,
@@ -1097,7 +1099,7 @@ export default function Billing() {
                   <Label className="text-xs">Currency</Label>
                   <SearchableSelect
                     value={currency}
-                    onValueChange={(v) => { setCurrency(v); void proposeRate(v); }}
+                    onValueChange={(v) => { setCurrency(v); setExchangeRate(v === 'USD' ? 1 : 0); setFxSource(''); }}
                     disabled={!isEditable}
                     className="h-10 text-sm"
                     options={CURRENCIES.map(c => ({ value: c.code, label: `${c.code} (${c.symbol})` }))}
@@ -1109,6 +1111,9 @@ export default function Billing() {
                     <Label className="text-xs">Exchange Rate (1 USD = ? {currency})</Label>
                     <Input type="number" step="0.0001" min="0" value={exchangeRate} onChange={e => { setExchangeRate(parseFloat(e.target.value) || 0); setFxSource('entered manually'); }} disabled={!isEditable || !canOverrideFx} title={canOverrideFx ? undefined : 'Only accounts / finance roles can change the rate'} />
                     {fxSource && <p className="text-[10px] text-muted-foreground mt-0.5">Source: {fxSource}</p>}
+                    {isNew && currency !== defaultCurrency && (
+                      <p className="text-[10px] text-muted-foreground mt-0.5">Enter custom FX rate or click Save with live rate fetch</p>
+                    )}
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       {totals.grandTotal > 0 && exchangeRate > 0
                         ? `${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)} ≈ $${(totals.grandTotal / exchangeRate).toFixed(2)} USD`
@@ -1312,12 +1317,15 @@ export default function Billing() {
                         <div key={e.id} className="border rounded-md p-2 text-sm space-y-0.5">
                           <div className="flex items-center justify-between">
                             <span className="font-medium">{e.description}</span>
-                            <span className="font-bold">{currencySymbol}{safeNum(e.amount).toFixed(2)}</span>
+                            <span className="font-bold">{formatMoney(e.amount, e.currency || currency)}</span>
                           </div>
                           <div className="text-[10px] text-muted-foreground flex items-center gap-2">
                             {e.vendor_name && <span>{e.vendor_name}</span>}
                             <Badge variant={e.is_billable ? 'default' : 'secondary'} className="text-[9px] h-4">{e.is_billable ? 'Billable' : 'Non-billable'}</Badge>
                             <span>{e.category}</span>
+                            {e.currency && e.currency !== 'USD' && e.fx_rate && (
+                              <span>1 USD = {safeNum(e.fx_rate).toFixed(6)} {e.currency}{e.fx_source ? ` · ${e.fx_source}` : ''}</span>
+                            )}
                           </div>
                         </div>
                       ))}

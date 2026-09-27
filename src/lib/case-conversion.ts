@@ -6,6 +6,8 @@ import { getItemSpec } from '@/lib/item-spec';
 import { logAction } from '@/lib/audit';
 import { sendPlanToProduction } from '@/lib/production-jobs';
 import { sendNotification } from '@/lib/notifications';
+import { getLiveFxRates } from '@/lib/fx-rates.functions';
+import { resolveFxAtSave } from '@/lib/money';
 
 export interface ConversionResult {
   patientId: string;
@@ -352,6 +354,7 @@ export async function convertCaseToProject(
   // ── 8. Single draft invoice with one line per item ───────────────────────
   let invoiceId: string | undefined;
   if (workItems.some(w => w.rate > 0 || w.qty > 0)) {
+    const invoiceFx = await resolveFxAtSave('INR', 0, '', getLiveFxRates);
     const billingOverrides = (dyn.billing_overrides) as { discount_pct?: number; tax_pct?: number } | undefined;
     const orderDiscountPct = Math.max(0, Math.min(100, Number(billingOverrides?.discount_pct ?? 0)));
     const fallbackTaxPct = Math.max(0, Math.min(100, Number(billingOverrides?.tax_pct ?? 18)));
@@ -411,7 +414,9 @@ export async function convertCaseToProject(
       case_request_id: caseReq.id,
       balance_due: totalAmount,
       currency_local: 'INR',
-      exchange_rate: 1,
+      exchange_rate: invoiceFx.rate,
+      fx_source: invoiceFx.source,
+      fx_captured_at: invoiceFx.capturedAt,
       gst_number: crm.client?.gstNumber || null,
       place_of_supply: crm.client?.state || null,
       hsn_code: '9993',

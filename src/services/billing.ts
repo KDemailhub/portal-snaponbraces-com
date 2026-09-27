@@ -10,6 +10,8 @@
 import { supabase } from '@/integrations/supabase/client';
 import { checkDuplicateInvoiceForPlan, type ConflictResult } from '@/lib/conflict-resolver';
 import { friendlyDuplicateError } from '@/lib/submit-guard';
+import { getLiveFxRates } from '@/lib/fx-rates.functions';
+import { BASE_CURRENCY, resolveFxAtSave } from '@/lib/money';
 
 type EmitOpts = {
   eventType: string;
@@ -53,9 +55,24 @@ export async function createInvoice(
     return { saved: false as const, conflicts: result.conflicts };
   }
 
+  const currency = typeof payload.currency_local === 'string' ? payload.currency_local : BASE_CURRENCY;
+  const resolvedFx = await resolveFxAtSave(
+    currency,
+    Number(payload.exchange_rate) || 0,
+    typeof payload.fx_source === 'string' ? payload.fx_source : '',
+    getLiveFxRates,
+  );
+  const frozenPayload: Record<string, unknown> = {
+    ...payload,
+    currency_local: currency,
+    exchange_rate: resolvedFx.rate,
+    fx_source: currency === BASE_CURRENCY ? null : resolvedFx.source,
+    fx_captured_at: resolvedFx.capturedAt,
+  };
+
   const { data, error } = await supabase
     .from('invoices')
-    .insert(payload as never)
+    .insert(frozenPayload as never)
     .select()
     .single();
 
@@ -64,12 +81,12 @@ export async function createInvoice(
   await emit({
     eventType: 'invoice.created',
     aggregateId: (data as { id: string }).id,
-    patientId: (payload.patient_id as string | null) ?? null,
+    patientId: (frozenPayload.patient_id as string | null) ?? null,
     payload: {
-      invoice_number: payload.invoice_number,
-      status: payload.status,
-      total: payload.total,
-      currency_local: payload.currency_local,
+      invoice_number: frozenPayload.invoice_number,
+      status: frozenPayload.status,
+      total: frozenPayload.total,
+      currency_local: frozenPayload.currency_local,
     },
   });
 
@@ -210,6 +227,10 @@ export async function addExpense(input: {
   description: string;
   amount: number;
   currency: string;
+  baseCurrency?: string;
+  fxRate?: number;
+  fxSource?: string | null;
+  fxCapturedAt?: string | null;
   category: string;
   isBillable: boolean;
   notes?: string | null;
@@ -224,6 +245,10 @@ export async function addExpense(input: {
       description: input.description,
       amount: input.amount,
       currency: input.currency,
+      base_currency: input.baseCurrency ?? 'USD',
+      fx_rate: input.fxRate ?? 1,
+      fx_source: input.fxSource ?? null,
+      fx_captured_at: input.fxCapturedAt ?? null,
       category: input.category,
       is_billable: input.isBillable,
       notes: input.notes ?? null,

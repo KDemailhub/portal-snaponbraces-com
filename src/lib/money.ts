@@ -162,6 +162,50 @@ export function getDefaultFx(currency: string, settings?: GlobalSettings | null)
   return fx[currency] ?? 1;
 }
 
+export type LiveFxSnapshot = {
+  rates: Record<string, number>;
+  rate_date: string;
+  source: string;
+};
+
+/** Resolve the rate that will be frozen when a money record is saved. */
+export async function resolveFxAtSave(
+  currency: string,
+  currentRate: number,
+  currentSource: string,
+  fetchLive: () => Promise<LiveFxSnapshot | null>,
+): Promise<{ rate: number; source: string; capturedAt: string }> {
+  const capturedAt = new Date().toISOString();
+  if (currency === BASE_CURRENCY) return { rate: 1, source: 'base currency', capturedAt };
+
+  if (currentSource === 'entered manually' && Number.isFinite(currentRate) && currentRate > 0 && currentRate !== 1) {
+    return { rate: round6(currentRate), source: currentSource, capturedAt };
+  }
+
+  try {
+    const live = await fetchLive();
+    const rate = live?.rates?.[currency];
+    if (rate && rate > 0 && rate !== 1) {
+      return {
+        rate: round6(rate),
+        source: `live market rate ${live.rate_date} (${live.source})`,
+        capturedAt,
+      };
+    }
+  } catch { /* use the saved workspace fallback */ }
+
+  const settings = await getCurrencySettings();
+  const fallback = round6(getDefaultFx(currency, settings));
+  if (!Number.isFinite(fallback) || fallback <= 0 || fallback === 1) {
+    throw new Error(`No valid exchange rate is available for ${currency}. Enter a custom FX rate.`);
+  }
+  return {
+    rate: fallback,
+    source: `workspace default rate${settings.default_fx_updated_at ? ` (updated ${settings.default_fx_updated_at.slice(0, 10)})` : ''}`,
+    capturedAt,
+  };
+}
+
 export function invalidateCurrencySettings() {
   cached = null;
   pending = null;

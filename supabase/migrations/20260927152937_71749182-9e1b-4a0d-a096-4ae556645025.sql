@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.expenses IS 'Expense records with local currency amounts and frozen base-currency conversion metadata.';
