@@ -5,7 +5,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
-import { safeNum, round2 } from '@/lib/money';
+import { safeNum, round2, CURRENCY_LIST, getCurrencySettings, getDefaultFx, getPreferredCurrency, PAYMENT_METHODS, round6 } from '@/lib/money';
+import { getLiveFxRates } from '@/lib/fx-rates.functions';
+import { useServerFn } from '@tanstack/react-start';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useOrgRole } from '@/hooks/useOrgRole';
 import { formatDate } from '@/lib/utils';
 import { useParams, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
@@ -52,15 +56,7 @@ import { canRecordPayment } from '@/lib/billing-permissions';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard, useIdempotencyKey } from '@/lib/submit-guard';
 
-const CURRENCIES = [
-  { code: 'INR', symbol: '₹', name: 'Indian Rupee' },
-  { code: 'USD', symbol: '$', name: 'US Dollar' },
-  { code: 'EUR', symbol: '€', name: 'Euro' },
-  { code: 'GBP', symbol: '£', name: 'British Pound' },
-  { code: 'AED', symbol: 'د.إ', name: 'UAE Dirham' },
-  { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar' },
-  { code: 'AUD', symbol: 'A$', name: 'Australian Dollar' },
-];
+const CURRENCIES = CURRENCY_LIST;
 
 interface LineItem {
   description: string;
@@ -132,6 +128,7 @@ export default function Billing() {
   const [forceView, setForceView] = useState(viewOnly);
   // Recording a payment is NOT editing the invoice: it is allowed on a
   // read-only / locked / non-draft document, and is gated by role only.
+  const canOverrideFx = isAdmin || canPerm('finance', 'edit') || canPerm('invoicing', 'approve');
   const mayRecordPayment = !isNew && (isAdmin || canRecordPayment(role));
   const { busy: savingReceipt, stage: receiptStage, run: runReceipt } = useSubmitGuard();
   const { key: receiptIdemKey, rotate: rotateReceiptKey } = useIdempotencyKey(invoiceId);
@@ -152,6 +149,22 @@ export default function Billing() {
   const [gstNumber, setGstNumber] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [exchangeRate, setExchangeRate] = useState<number>(1);
+  // Where the frozen rate came from — stored on the invoice for audit.
+  const [fxSource, setFxSource] = useState<string>('');
+  const fetchLiveFx = useServerFn(getLiveFxRates);
+  const { can: canPerm } = usePermissions();
+  const { memberships } = useOrgRole();
+  const proposeRate = async (cur: string) => {
+    if (cur === 'USD') { setExchangeRate(1); setFxSource(''); return; }
+    try {
+      const live = await fetchLiveFx();
+      const r = live?.rates?.[cur];
+      if (r && r > 0) { setExchangeRate(round6(r)); setFxSource(`live market rate ${live!.rate_date} (${live!.source})`); return; }
+    } catch { /* fall back to workspace default */ }
+    const s = await getCurrencySettings();
+    setExchangeRate(round6(getDefaultFx(cur, s)));
+    setFxSource(`workspace default rate${s.default_fx_updated_at ? ` (updated ${s.default_fx_updated_at.slice(0, 10)})` : ''}`);
+  };
   const [merchantDetails, setMerchantDetails] = useState({ name: '', email: '', address: '', bank_details: '' });
   const [clientDetails, setClientDetails] = useState({ name: '', email: '', address: '' });
   const [items, setItems] = useState<LineItem[]>([emptyItem()]);
@@ -379,6 +392,7 @@ export default function Billing() {
           setGstNumber(inv.gst_number || '');
           setCurrency((inv as any).currency || inv.currency_local || 'USD');
           setExchangeRate(Number((inv as any).exchange_rate ?? 1) || 1);
+          setFxSource((inv as any).fx_source || '');
           setMerchantDetails((inv.merchant_details as any) || { name: '', email: '', address: '', bank_details: '' });
           setClientDetails((inv.client_details as any) || { name: '', email: '', address: '' });
           {
@@ -650,6 +664,8 @@ export default function Billing() {
       balance_due: balanceDue,
       currency_local: currency,
       exchange_rate: currency === 'USD' ? 1 : (Number(exchangeRate) || 1),
+      fx_source: currency === 'USD' ? null : (fxSource || 'entered manually'),
+      fx_captured_at: new Date().toISOString(),
       primary_user_id: primaryUserId,
       secondary_user_ids: secondaryUserIds.length > 0 ? secondaryUserIds : null,
       appointment_id: appointmentId,
@@ -716,6 +732,7 @@ export default function Billing() {
     if (!mayRecordPayment) { toast.error('You do not have permission to record payments'); return; }
     const amount = round2(receiptAmount);
     if (amount <= 0) { toast.error('Amount must be greater than 0'); return; }
+    if (PAYMENT_METHODS.find(m => m.value === receiptMethod)?.refRequired && !receiptRef.trim()) { toast.error('Enter the transaction code for this payment'); return; }
     await runReceipt(async () => {
     const newTotalPaid = totalPaid + amount;
     const newBalance = totals.grandTotal - newTotalPaid;
@@ -1057,7 +1074,7 @@ export default function Billing() {
                   <Label className="text-xs">Currency</Label>
                   <SearchableSelect
                     value={currency}
-                    onValueChange={(v) => { setCurrency(v); if (v === 'USD') setExchangeRate(1); }}
+                    onValueChange={(v) => { setCurrency(v); void proposeRate(v); }}
                     disabled={!isEditable}
                     className="h-10 text-sm"
                     options={CURRENCIES.map(c => ({ value: c.code, label: `${c.code} (${c.symbol})` }))}
@@ -1067,7 +1084,8 @@ export default function Billing() {
                 {currency !== 'USD' && (
                   <div>
                     <Label className="text-xs">Exchange Rate (1 USD = ? {currency})</Label>
-                    <Input type="number" step="0.0001" min="0" value={exchangeRate} onChange={e => setExchangeRate(parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                    <Input type="number" step="0.0001" min="0" value={exchangeRate} onChange={e => { setExchangeRate(parseFloat(e.target.value) || 0); setFxSource('entered manually'); }} disabled={!isEditable || !canOverrideFx} title={canOverrideFx ? undefined : 'Only accounts / finance roles can change the rate'} />
+                    {fxSource && <p className="text-[10px] text-muted-foreground mt-0.5">Source: {fxSource}</p>}
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       {totals.grandTotal > 0 && exchangeRate > 0
                         ? `${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)} ≈ $${(totals.grandTotal / exchangeRate).toFixed(2)} USD`
@@ -1242,16 +1260,11 @@ export default function Billing() {
                           <Select value={receiptMethod} onValueChange={setReceiptMethod}>
                             <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="cash">Cash</SelectItem>
-                              <SelectItem value="upi">UPI</SelectItem>
-                              <SelectItem value="neft">NEFT/RTGS</SelectItem>
-                              <SelectItem value="cheque">Cheque</SelectItem>
-                              <SelectItem value="card">Card</SelectItem>
-                              <SelectItem value="wire">Wire Transfer</SelectItem>
+                              {PAYMENT_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
                             </SelectContent>
                           </Select>
                         </div>
-                        <div><Label className="text-xs">Reference #</Label><Input value={receiptRef} onChange={e => setReceiptRef(e.target.value)} placeholder="Txn ID / Cheque #" /></div>
+                        <div><Label className="text-xs">Reference #</Label><Input value={receiptRef} onChange={e => setReceiptRef(e.target.value)} placeholder={PAYMENT_METHODS.find(m => m.value === receiptMethod)?.refHint || 'Txn ID / Cheque #'} /></div>
                         <div><Label className="text-xs">Notes</Label><Textarea rows={2} value={receiptNotes} onChange={e => setReceiptNotes(e.target.value)} /></div>
                         <div className="flex gap-2">
                           <SubmitButton size="sm" className="text-xs" busy={savingReceipt} stage={receiptStage} onClick={recordReceipt} disabled={!receiptAmount}>Save Receipt</SubmitButton>
