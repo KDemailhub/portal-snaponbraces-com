@@ -200,6 +200,8 @@ export const PAYMENT_METHODS: { value: string; label: string; refHint: string; r
 
 export function paymentMethodLabel(value?: string | null): string {
   if (!value) return '—';
-  const v = value.toLowerCase();
+  const aliases: Record<string, string> = { bank_transfer: 'neft', 'bank transfer': 'neft', mpesa: 'mobile_money', 'm-pesa': 'mobile_money' };
+  const raw = value.toLowerCase();
+  const v = aliases[raw] || raw;
   return PAYMENT_METHODS.find((m) => m.value === v || m.label.toLowerCase() === v)?.label || value;
 }
