@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
-import { safeNum, round2, CURRENCY_LIST, getCurrencySettings, getDefaultFx, getPreferredCurrency, PAYMENT_METHODS, round6 } from '@/lib/money';
+import { safeNum, round2, CURRENCY_LIST, getCurrencySettings, getDefaultFx, getPreferredCurrency, PAYMENT_METHODS, paymentMethodLabel, round6 } from '@/lib/money';
 import { getLiveFxRates } from '@/lib/fx-rates.functions';
 import { useServerFn } from '@tanstack/react-start';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -1247,7 +1247,7 @@ export default function Billing() {
                       <div key={r.id} className="flex items-center justify-between text-sm border rounded-md p-2">
                         <div>
                           <p className="font-medium">{currencySymbol}{safeNum(r.amount).toFixed(2)}</p>
-                          <p className="text-[10px] text-muted-foreground">{formatDate(r.payment_date)} • {r.payment_method}</p>
+                          <p className="text-[10px] text-muted-foreground">{formatDate(r.payment_date)} • {paymentMethodLabel(r.payment_method)}</p>
                         </div>
                         {r.reference_number && <span className="text-[10px] text-muted-foreground font-mono">{r.reference_number}</span>}
                       </div>
@@ -1488,7 +1488,7 @@ export default function Billing() {
                 {receipts.map(r => (
                   <tr key={r.id} className="border-b border-muted">
                     <td className="py-1">{formatDate(r.payment_date)}</td>
-                    <td className="py-1">{r.payment_method}</td>
+                    <td className="py-1">{paymentMethodLabel(r.payment_method)}</td>
                     <td className="py-1">{r.reference_number || '—'}</td>
                     <td className="py-1 text-right">{currencySymbol}{safeNum(r.amount).toFixed(2)}</td>
                   </tr>
