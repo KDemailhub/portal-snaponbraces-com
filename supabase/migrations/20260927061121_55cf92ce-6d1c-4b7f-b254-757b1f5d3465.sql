@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.signed_consents_guardian_guard() FROM PUBLIC, anon, authenticated;
