@@ -16,7 +16,7 @@ interface Props {
 export default function UnpublishedNotice({
   title = 'This treatment report is not currently shared',
   message = 'The link you opened has been retired or has not been published yet. Please contact your clinician for the latest version.',
-  contactEmail = 'support@snaponbraces.in',
+  contactEmail = 'info@portal.snaponbraces.com',
 }: Props) {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-muted/20">
