@@ -92,3 +92,14 @@
 - [x] East African dial codes and countries
 - [x] Parent/guardian signing for under-18 (enforced in database), printed guardian signing space
 - [x] Coordinators: estimates view-only by default; "New estimate" grid switch = create/edit
+
+## 12. Governed Knowledge Base and internal Knowledge Engine
+- [ ] Separate citable references, terminology, and internal AI guidance
+- [ ] Add approval/version/review/supersede/archive lifecycle with immutable history
+- [ ] Enforce Knowledge permissions and organisation/Circle scope on UI, server functions, and data rules
+- [ ] Consolidate the Knowledge Base; retire the old user-facing Engine ingestion page
+- [ ] Add private durable source handling and traceable citations
+- [ ] Wire explicit purposes across Resources, Command Center, plans, voice, extraction, and Quick Capture
+- [ ] Restore visible admin Settings and seed disabled Knowledge/Command Center flags
+- [ ] Complete two-organisation, per-role, desktop/mobile, refusal, isolation, and production-readiness proof
+
