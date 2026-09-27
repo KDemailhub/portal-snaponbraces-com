@@ -43,6 +43,22 @@ const SECTIONS: { key: SectionKey; label: string; icon: typeof Syringe }[] = [
 
 const ALL: SectionKey[] = SECTIONS.map((s) => s.key);
 
+/** Defined at module scope on purpose: a component declared inside the parent
+ *  is a new type on every render, which remounts its children endlessly. */
+function Section({ k, children }: { k: SectionKey; children: React.ReactNode }) {
+  const meta = SECTIONS.find((s) => s.key === k)!;
+  const Icon = meta.icon;
+  return (
+    <section className="border rounded-lg bg-card overflow-hidden">
+      <header className="flex items-center gap-1.5 px-3 py-2 border-b bg-muted/30">
+        <Icon className="w-3.5 h-3.5 text-muted-foreground" />
+        <h3 className="text-xs font-semibold tracking-tight">{meta.label}</h3>
+      </header>
+      <div className="p-3">{children}</div>
+    </section>
+  );
+}
+
 export default function ProceduresAndLedgerPanel({ patientId, patientName, onProcedureChange, reloadSignal }: Props) {
   // Everything shows by default — the clinician sees the whole picture and
   // unchecks what they don't want rather than hunting through collapsed panels.
@@ -51,20 +67,6 @@ export default function ProceduresAndLedgerPanel({ patientId, patientName, onPro
   const toggle = (k: SectionKey) =>
     setShown((prev) => (prev.includes(k) ? prev.filter((x) => x !== k) : [...prev, k]));
 
-  const Section = ({ k, children }: { k: SectionKey; children: React.ReactNode }) => {
-    if (!isOn(k)) return null;
-    const meta = SECTIONS.find((s) => s.key === k)!;
-    const Icon = meta.icon;
-    return (
-      <section className="border rounded-lg bg-card overflow-hidden">
-        <header className="flex items-center gap-1.5 px-3 py-2 border-b bg-muted/30">
-          <Icon className="w-3.5 h-3.5 text-muted-foreground" />
-          <h3 className="text-xs font-semibold tracking-tight">{meta.label}</h3>
-        </header>
-        <div className="p-3">{children}</div>
-      </section>
-    );
-  };
 
   return (
     <div className="space-y-3">
