@@ -655,6 +655,16 @@ export default function Billing() {
     // Place of Supply is optional — some clients (export invoices, DTC receipts)
     // do not need it. Persist when provided, skip validation otherwise.
     if (isLocked) { toast.error('This invoice is locked (paid). Cannot edit.'); return; }
+    // A non-base currency invoice must carry a real exchange rate: the frozen
+    // rate is what every dashboard total is rebuilt from later.
+    if (currency !== 'USD') {
+      const r = Number(exchangeRate);
+      if (!Number.isFinite(r) || r <= 0 || r === 1) {
+        toast.error(`Enter today's exchange rate for ${currency} (1 USD = ? ${currency}) before saving.`);
+        return;
+      }
+    }
+
     setSaving(true);
     const finalStatus = newStatus || status;
     const payload = {
