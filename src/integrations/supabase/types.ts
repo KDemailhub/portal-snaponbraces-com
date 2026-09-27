@@ -3380,7 +3380,9 @@ export type Database = {
           created_at: string
           currency: string | null
           description: string | null
+          fx_captured_at: string | null
           fx_rate: number | null
+          fx_source: string | null
           id: string
           invoice_id: string | null
           is_billable: boolean | null
@@ -3402,7 +3404,9 @@ export type Database = {
           created_at?: string
           currency?: string | null
           description?: string | null
+          fx_captured_at?: string | null
           fx_rate?: number | null
+          fx_source?: string | null
           id?: string
           invoice_id?: string | null
           is_billable?: boolean | null
@@ -3424,7 +3428,9 @@ export type Database = {
           created_at?: string
           currency?: string | null
           description?: string | null
+          fx_captured_at?: string | null
           fx_rate?: number | null
+          fx_source?: string | null
           id?: string
           invoice_id?: string | null
           is_billable?: boolean | null
