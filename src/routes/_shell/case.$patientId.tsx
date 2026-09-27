@@ -11,7 +11,7 @@ function CaseRoute() {
   const { patientId } = Route.useParams();
   return (
     <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user']}>
-      <InvalidLinkGuard id={patientId} backTo="/patients" backLabel="Back to projects">
+      <InvalidLinkGuard id={patientId} backTo="/" backLabel="Back to home">
         <CaseGraph />
       </InvalidLinkGuard>
     </ProtectedRoute>
