@@ -94,9 +94,9 @@
 - [x] Coordinators: estimates view-only by default; "New estimate" grid switch = create/edit
 
 ## 12. Governed Knowledge Base and internal Knowledge Engine
-- [ ] Separate citable references, terminology, and internal AI guidance
-- [ ] Add approval/version/review/supersede/archive lifecycle with immutable history
-- [ ] Enforce Knowledge permissions and organisation/Circle scope on UI, server functions, and data rules
+- [x] Separate citable references, terminology, and internal AI guidance (kb_internal_guidance, restricted store)
+- [x] Add approval/version/review/supersede/archive lifecycle with append-only kb_history
+- [x] Enforce Knowledge permissions (view/create/edit/review/approve/administer + internal_ai) on UI, server functions and data rules
 - [x] Consolidate the Knowledge Base; retire the old user-facing Engine ingestion page (/agent/ingest redirects)
 - [x] Add private durable source handling (kb-assets path + short signed links) and traceable citations (title, version, section, effective date, review warning)
 - [x] Wire explicit purposes: Resources + Command Center = reference_answer; plan references = clinical_reference; voice/extraction = internal guidance only
