@@ -6099,6 +6099,7 @@ export type Database = {
           surface: string | null
           tooth_numbers: string[] | null
           treatment_option_id: string | null
+          updated_at: string
           visit_id: string | null
         }
         Insert: {
@@ -6132,6 +6133,7 @@ export type Database = {
           surface?: string | null
           tooth_numbers?: string[] | null
           treatment_option_id?: string | null
+          updated_at?: string
           visit_id?: string | null
         }
         Update: {
@@ -6165,6 +6167,7 @@ export type Database = {
           surface?: string | null
           tooth_numbers?: string[] | null
           treatment_option_id?: string | null
+          updated_at?: string
           visit_id?: string | null
         }
         Relationships: [

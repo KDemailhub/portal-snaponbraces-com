@@ -21,7 +21,7 @@ export const SITE_NAME = env('EMAIL_SITE_NAME', 'Snapon Braces')
  * Verified sender subdomain delegated for email (used for API lookup).
  * This must match the delegated subdomain in Lovable Cloud → Emails.
  */
-export const SENDER_DOMAIN = env('EMAIL_SENDER_DOMAIN', 'secure.snaponbraces.com')
+export const SENDER_DOMAIN = env('EMAIL_SENDER_DOMAIN', 'portal.snaponbraces.com')
 
 /** Domain shown in the From: header. */
 export const FROM_DOMAIN = env('EMAIL_FROM_DOMAIN', SENDER_DOMAIN)
@@ -30,7 +30,7 @@ export const FROM_DOMAIN = env('EMAIL_FROM_DOMAIN', SENDER_DOMAIN)
 export const FROM_MAILBOX = env('EMAIL_FROM_MAILBOX', 'info')
 
 /** Public site the emails link back to. */
-export const SITE_URL = env('EMAIL_SITE_URL', 'https://secure.snaponbraces.com')
+export const SITE_URL = env('EMAIL_SITE_URL', 'https://portal.snaponbraces.com')
 
 /** Address recipients can reply to for help. */
 export const SUPPORT_EMAIL = env('EMAIL_SUPPORT_ADDRESS', `${FROM_MAILBOX}@${FROM_DOMAIN}`)

@@ -70,7 +70,7 @@ export default function PublicConsentVerify() {
           <h1 className="text-xl font-bold">Signature verified</h1>
           <p className="text-xs text-muted-foreground">
             This consent was electronically signed and stored as a tamper-evident record on
-            <span className="font-medium text-foreground"> secure.snaponbraces.com</span>.
+            <span className="font-medium text-foreground"> portal.snaponbraces.com</span>.
           </p>
         </header>
 
@@ -86,7 +86,7 @@ export default function PublicConsentVerify() {
         </dl>
 
         <p className="text-[11px] text-muted-foreground text-center">
-          Snap-on Braces · secure.snaponbraces.com · ID {data.id}
+          Snap-on Braces · portal.snaponbraces.com · ID {data.id}
         </p>
       </Card>
     </main>

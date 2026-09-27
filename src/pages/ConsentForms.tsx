@@ -286,7 +286,7 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
     if (!renderedHtml) return;
     const w = window.open('', '_blank');
     if (!w) return;
-    w.document.write(`<html><head><title>Snap-on Braces Consent</title><style>body{font-family:Arial,sans-serif;padding:40px;max-width:800px;margin:0 auto;color:#111}p{line-height:1.6}.brand{font-size:12px;color:#667;margin-bottom:24px}</style></head><body><div class="brand">Snap-on Braces Portal · secure.snaponbraces.com</div>${sanitizeHtml(renderedHtml)}</body></html>`);
+    w.document.write(`<html><head><title>Snap-on Braces Consent</title><style>body{font-family:Arial,sans-serif;padding:40px;max-width:800px;margin:0 auto;color:#111}p{line-height:1.6}.brand{font-size:12px;color:#667;margin-bottom:24px}</style></head><body><div class="brand">Snap-on Braces Portal · portal.snaponbraces.com</div>${sanitizeHtml(renderedHtml)}</body></html>`);
     w.document.close();
     w.print();
   };
@@ -299,7 +299,7 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
       title: name || 'Consent template',
       bodyHtml: applyPlaceholders(bodyHtml || '', SAMPLE_VALUES),
       sections: fields,
-      brandLine: 'Snap-on Braces · secure.snaponbraces.com',
+      brandLine: 'Snap-on Braces · portal.snaponbraces.com',
     });
     const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
     const a = document.createElement('a');

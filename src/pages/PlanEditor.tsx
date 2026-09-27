@@ -2536,11 +2536,12 @@ export default function PlanEditor() {
                           )}
                         </div>
                       </div>
-                      <PalmerToothPicker
+                      <PlanToothChartPicker
                         selected={teethSet}
                         onChange={(next) => updateToothChart(idx, { teeth: Array.from(next).sort() })}
                         readOnly={!isEditing}
                       />
+
                       <Textarea
                         value={tc.data_json?.notes || ''}
                         onChange={e => updateToothChart(idx, { notes: e.target.value })}
@@ -2998,5 +2999,26 @@ export default function PlanEditor() {
         />
       )}
     </div>
+  );
+}
+
+/** Tooth chart picker for plan sections — same chart as the clinical module,
+ *  including the deciduous (baby teeth) arch toggle. */
+function PlanToothChartPicker({
+  selected, onChange, readOnly,
+}: { selected: Set<string>; onChange: (next: Set<string>) => void; readOnly?: boolean }) {
+  // Baby teeth show automatically when the saved selection already has some.
+  const [showDeciduous, setShowDeciduous] = useState(
+    () => Array.from(selected).some(t => /^[5-8][1-5]$/.test(t)),
+  );
+  return (
+    <PalmerToothPicker
+      selected={selected}
+      onChange={onChange}
+      readOnly={readOnly}
+      showDeciduous={showDeciduous}
+      onShowDeciduousChange={setShowDeciduous}
+      showArchActions={!readOnly}
+    />
   );
 }

@@ -62,7 +62,11 @@ export default function CommandCenter() {
       const ids = Array.from(tally.keys());
       const names = new Map<string, string>();
       if (ids.length) {
-        const { data: profs } = await supabase.from('profiles').select('*').in('user_id', ids);
+        const { data: profs } = await supabase
+          .from('profiles')
+          .select('user_id, display_name')
+          .in('user_id', ids)
+          .limit(200);
         for (const p of (profs ?? []) as any[]) {
           const n = p.full_name || p.display_name || p.email;
           if (n) names.set(p.user_id, n);
