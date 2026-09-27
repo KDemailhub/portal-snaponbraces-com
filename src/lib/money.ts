@@ -148,7 +148,9 @@ export async function getCurrencySettings(): Promise<GlobalSettings> {
     const value = (data?.value || {}) as Partial<GlobalSettings>;
     cached = {
       base_currency: value.base_currency || FALLBACK.base_currency,
+      default_currency: value.default_currency || value.base_currency || FALLBACK.base_currency,
       default_fx: { ...FALLBACK.default_fx, ...(value.default_fx || {}) },
+      default_fx_updated_at: value.default_fx_updated_at ?? null,
     };
     return cached;
   })();
@@ -163,4 +165,41 @@ export function getDefaultFx(currency: string, settings?: GlobalSettings | null)
 export function invalidateCurrencySettings() {
   cached = null;
   pending = null;
+}
+
+/**
+ * Default billing currency for the signed-in person: the first organisation
+ * they belong to that has one set, else the workspace default.
+ */
+export async function getPreferredCurrency(orgIds: string[]): Promise<string> {
+  const settings = await getCurrencySettings();
+  if (orgIds.length) {
+    const { data } = await supabase
+      .from('organisations')
+      .select('id, default_currency')
+      .in('id', orgIds);
+    const hit = (data || []).find((o: any) => o.default_currency && CURRENCIES[o.default_currency]);
+    if (hit) return (hit as any).default_currency as string;
+  }
+  return settings.default_currency && CURRENCIES[settings.default_currency]
+    ? settings.default_currency
+    : BASE_CURRENCY;
+}
+
+/** Payment methods offered when recording a receipt. `value` is what is stored. */
+export const PAYMENT_METHODS: { value: string; label: string; refHint: string; refRequired?: boolean }[] = [
+  { value: 'cash', label: 'Cash', refHint: 'Optional' },
+  { value: 'upi', label: 'UPI', refHint: 'UPI transaction ID' },
+  { value: 'mobile_money', label: 'M-Pesa / Mobile Money', refHint: 'Transaction code, e.g. QHD45RT89X', refRequired: true },
+  { value: 'card', label: 'Card', refHint: 'Last 4 digits / approval code' },
+  { value: 'neft', label: 'Bank transfer (NEFT/RTGS/EFT)', refHint: 'Bank reference' },
+  { value: 'wire', label: 'Wire transfer', refHint: 'SWIFT reference' },
+  { value: 'cheque', label: 'Cheque', refHint: 'Cheque number' },
+  { value: 'other', label: 'Other', refHint: 'Reference' },
+];
+
+export function paymentMethodLabel(value?: string | null): string {
+  if (!value) return '—';
+  const v = value.toLowerCase();
+  return PAYMENT_METHODS.find((m) => m.value === v || m.label.toLowerCase() === v)?.label || value;
 }
