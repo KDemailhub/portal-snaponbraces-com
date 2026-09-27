@@ -48,7 +48,7 @@ const FROM_ADDRESS = `${SITE_NAME} <${FROM_MAILBOX}@${SENDER_DOMAIN}>`
 // The sample email uses a fixed placeholder (RFC 6761 .test TLD) so the Go backend
 // can always find-and-replace it with the actual recipient when sending test emails,
 // even if the project's domain has changed since the template was scaffolded.
-const SAMPLE_PROJECT_URL = "https://secure.snaponbraces.com"
+const SAMPLE_PROJECT_URL = "https://portal.snaponbraces.com"
 const SAMPLE_EMAIL = "user@example.test"
 const SAMPLE_DATA: Record<string, object> = {
   signup: {
