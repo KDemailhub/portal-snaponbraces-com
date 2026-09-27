@@ -1,23 +1,25 @@
 /**
- * SuggestReferencesButton — Plan Editor / Case Submission AI surface.
- * Calls the kb-query edge function with a contextual prompt and presents
- * grounded answers + citations from the Knowledge Engine.
+ * SuggestReferencesButton — Plan Editor / Case Submission reference help.
+ *
+ * Asks ONLY for content approved as a clinical reference, so general guides
+ * and policies can never masquerade as clinical guidance. Inserted references
+ * are structured and traceable (title, version, section, effective date).
  *
  * RBAC: gated by the `knowledge_engine` feature flag. Patients are excluded
  * by their parent route guards. Admins bypass the flag.
  */
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Sparkles, Loader2, BookOpen, X } from 'lucide-react';
+import { Sparkles, Loader2, BookOpen, X, AlertTriangle } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { kbQuery } from '@/lib/kb-query.functions';
 import { useFeatureFlag } from '@/lib/feature-flags';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
+import type { KbCitation } from '@/lib/kb-governance';
 
 type Citation = KbCitation;
 
