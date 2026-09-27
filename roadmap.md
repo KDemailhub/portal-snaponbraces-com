@@ -103,6 +103,7 @@
 - [ ] Quick Capture knowledge candidates still to wire (no surface requests knowledge there yet)
 - [x] Restore visible admin Settings entry; both feature flags created and left OFF
 - [x] Role walk (coordinator/doctor/production/accounts): grid now truly decides; drafts unanswerable; self-publish refused; internal guidance invisible
-- [ ] Mobile walk of the new Knowledge Base screens, and org-owner/Circle answer test, still outstanding
+- [x] Mobile walk of both Knowledge screens (390px, no overflow, no errors)
+- [ ] Org-owner and Circle-shared answer test still outstanding
 - [ ] Archive the two demo knowledge documents before production activation
 
