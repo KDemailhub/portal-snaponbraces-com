@@ -210,6 +210,10 @@ export async function addExpense(input: {
   description: string;
   amount: number;
   currency: string;
+  baseCurrency?: string;
+  fxRate?: number;
+  fxSource?: string | null;
+  fxCapturedAt?: string | null;
   category: string;
   isBillable: boolean;
   notes?: string | null;
@@ -224,6 +228,10 @@ export async function addExpense(input: {
       description: input.description,
       amount: input.amount,
       currency: input.currency,
+      base_currency: input.baseCurrency ?? 'USD',
+      fx_rate: input.fxRate ?? 1,
+      fx_source: input.fxSource ?? null,
+      fx_captured_at: input.fxCapturedAt ?? null,
       category: input.category,
       is_billable: input.isBillable,
       notes: input.notes ?? null,

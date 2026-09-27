@@ -73,6 +73,7 @@ export default function EstimateBuilder() {
   const [clientDetails, setClientDetails] = useState<ClientDetails>({ name: '', email: '', phone: '', address: '', doctor_name: '', clinic_name: '', company_name: '', gst_number: '', contact_person: '', entity_type: '', entity_id: '' });
   const [merchantDetails, setMerchantDetails] = useState<MerchantDetails>({ name: '', email: '', phone: '', address: '', gst_number: '', bank_details: '', terms_conditions: '' });
   const [currency, setCurrency] = useState(BASE_CURRENCY);
+  const [defaultCurrency, setDefaultCurrency] = useState(BASE_CURRENCY);
   const [dueDate, setDueDate] = useState<string>('');
 
   // New estimate — default to the organisation's / workspace's billing currency.
@@ -81,7 +82,7 @@ export default function EstimateBuilder() {
     if (estimateId) return;
     let alive = true;
     getPreferredCurrency(memberships.map(m => m.org_id))
-      .then((c) => { if (alive) { setCurrency(c); void fx.propose(c); } })
+      .then((c) => { if (alive) { setDefaultCurrency(c); setCurrency(c); void fx.propose(c); } })
       .catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,17 +249,19 @@ export default function EstimateBuilder() {
     if (lines.length === 0) { toast.error('Add at least one line'); return; }
     if (!canEditEstimates) { toast.error('You can view estimates but not change them'); return; }
     if (statusLocked) { toast.error('This estimate is locked — duplicate it to make changes'); return; }
-    if (currency !== 'USD' && !(Number(fx.rate) > 0 && Number(fx.rate) !== 1)) { toast.error(`Enter the exchange rate for ${currency}`); return; }
     setBusy(true);
     try {
+      const resolvedFx = isEdit
+        ? { rate: currency === BASE_CURRENCY ? 1 : Number(fx.rate), source: fx.source || 'historical stored rate' }
+        : await fx.resolveForSave(currency);
       const payload = {
         patient_id: patientId,
         patient_name: patientName,
         is_dynamic: isDynamic,
         lines,
         currency_local: currency,
-        exchange_rate: currency === 'USD' ? 1 : (Number(fx.rate) || 0),
-        fx_source: currency === 'USD' ? null : (fx.source || 'entered manually'),
+        exchange_rate: resolvedFx.rate,
+        fx_source: currency === 'USD' ? null : resolvedFx.source,
         due_date: dueDate || null,
         client_details: { ...clientDetails, name: clientDetails.name || patientName, internal_notes: internalNotes } as Record<string, unknown>,
         merchant_details: { ...merchantDetails } as Record<string, unknown>,
@@ -425,7 +428,7 @@ export default function EstimateBuilder() {
             <Label className="text-xs">Currency</Label>
             <SearchableSelect
               value={currency}
-              onValueChange={(v) => { setCurrency(v); void fx.propose(v); }}
+              onValueChange={(v) => { setCurrency(v); fx.setRate(v === BASE_CURRENCY ? 1 : 0); fx.setSource(''); }}
               options={CURRENCY_LIST.map(c => ({ value: c.code, label: `${c.symbol} ${c.code} — ${c.name}`, keywords: c.name }))}
               placeholder="Currency"
               searchPlaceholder="Search currencies…"
@@ -444,6 +447,9 @@ export default function EstimateBuilder() {
               <p className="text-[10px] text-muted-foreground mt-0.5">
                 {fx.source ? `Source: ${fx.source}. ` : ''}Frozen when saved; carried to the invoice.{!canOverrideFx ? ' Only accounts / finance roles can change it.' : ''}
               </p>
+              {!isEdit && currency !== defaultCurrency && (
+                <p className="text-[10px] text-muted-foreground mt-0.5">Enter custom FX rate or click Save with live rate fetch</p>
+              )}
             </div>
           )}
         </div>
