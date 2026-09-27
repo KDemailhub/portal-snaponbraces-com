@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Layout from "@/components/Layout";
 import { useOfflineWarmup } from "@/hooks/useOfflineWarmup";
+import { PerformerPickerHost } from "@/lib/performer";
 
 export const Route = createFileRoute("/_shell")({
   component: ShellLayout,
@@ -15,6 +16,7 @@ function ShellLayout() {
   return (
     <ProtectedRoute>
       <Layout />
+      <PerformerPickerHost />
     </ProtectedRoute>
   );
 }

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CheckCircle, Receipt, Loader2 } from 'lucide-react';
+import { ensurePerformer } from '@/lib/performer';
 import { toast } from 'sonner';
 import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
@@ -93,6 +94,8 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
     const q = Math.max(1, Number(qty) || 1);
     const lineFee = Number(fee) || 0;
     const nowIso = new Date().toISOString();
+    const performer = await ensurePerformer(providerId, null, name.trim());
+    if (!performer) { toast.error('Pick who performed it to mark the procedure done.'); return; }
     setSaving(true);
     try {
       const { data, error } = await supabase
@@ -108,6 +111,7 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
           provider_id: providerId,
           completed_by: providerId,
           completed_at: nowIso,
+          performed_by_entity_id: performer,
           fee: lineFee * q,
           preset_id: presetId || null,
           notes: note ? `${note}${q > 1 ? ` · qty ${q}` : ''}` : (q > 1 ? `Qty ${q}` : null),

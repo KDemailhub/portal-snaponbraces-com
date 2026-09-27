@@ -366,13 +366,20 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                   } else if (payload.kind === 'advance_procedure') {
                     const current = procedures.find(p => p.id === payload.procedureId)?.status
                       ?? (payload.nextStatus === 'completed' ? 'in_progress' : 'planned');
+                    let performer: string | null = null;
+                    if (payload.nextStatus === 'completed') {
+                      const { ensurePerformer } = await import('@/lib/performer');
+                      const cur = procedures.find(p => p.id === payload.procedureId) as any;
+                      performer = await ensurePerformer(providerId, cur?.performed_by_entity_id, cur?.procedure_name);
+                      if (!performer) { toast.error('Pick who performed it to complete the procedure.'); return; }
+                    }
                     const moved = await guardedTransition({
                       table: 'procedure_records',
                       id: payload.procedureId,
                       from: current,
                       to: payload.nextStatus,
                       patch: payload.nextStatus === 'completed'
-                        ? { completed_at: new Date().toISOString(), completed_by: providerId, end_time: new Date().toISOString(), billing_status: 'unbilled' }
+                        ? { completed_at: new Date().toISOString(), completed_by: providerId, end_time: new Date().toISOString(), billing_status: 'unbilled', performed_by_entity_id: performer }
                         : { start_time: new Date().toISOString(), provider_id: providerId },
                     });
                     if (!moved.ok) {

@@ -171,6 +171,11 @@ export async function applyClinicalProposal(
         patch.completed_by = ctx.providerId;
         patch.completed_at = new Date().toISOString();
         patch.billing_status = 'unbilled';
+        const { data: cur } = await supabase.from('procedure_records').select('performed_by_entity_id, procedure_name').eq('id', u.procedure_id).maybeSingle();
+        const { ensurePerformer } = await import('@/lib/performer');
+        const performer = await ensurePerformer(ctx.providerId as string, (cur as any)?.performed_by_entity_id, (cur as any)?.procedure_name);
+        if (!performer) { blockErrors.push('Execution: pick who performed the procedure to complete it.'); continue; }
+        patch.performed_by_entity_id = performer;
         if (u.notes) patch.notes = u.notes;
       }
       const { error } = await supabase.from('procedure_records').update(patch as never).eq('id', u.procedure_id);
