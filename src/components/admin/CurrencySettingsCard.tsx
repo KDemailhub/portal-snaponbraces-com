@@ -85,7 +85,7 @@ export default function CurrencySettingsCard() {
     const { error } = await supabase.from('organisations').update({ default_currency: value } as any).eq('id', org.id);
     if (error) { toast.error(error.message); return; }
     setOrgs(list => list.map(o => o.id === org.id ? { ...o, default_currency: value } : o));
-    await logAction({ action: 'Organisation currency set', target_type: 'organisation', target_id: org.id, target_name: org.name, user_id: user?.id || '', user_name: user?.email || '', new_value: value || 'workspace default' });
+    await logAction({ action: 'Organisation currency set', target_type: 'organisation', target_id: org.id, target_name: org.name, user_id: user?.id || '', user_name: user?.email || '', new_value: value || 'workspace default', details: `Billing currency set to ${value || 'workspace default'}` });
     toast.success(`${org.name} now bills in ${value || 'the workspace default'}`);
   };
 
