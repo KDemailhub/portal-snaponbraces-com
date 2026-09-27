@@ -85,3 +85,10 @@
 - [x] ~235 protected routines closed to not-signed-in visitors; public link routines kept
 - [x] 11 role presets (Preset · …) added on top of base roles
 - [ ] Decision: coordinator estimates (view-only recommended)
+
+## 11. East Africa, guardian consent, coordinator estimates (done)
+- [x] KES/TZS/UGX/RWF/ETB currencies; M-Pesa / Mobile Money payment (transaction code required)
+- [x] Live market FX proposal, frozen on invoice/estimate with source; admin currency card in Settings (workspace + per-organisation currency)
+- [x] East African dial codes and countries
+- [x] Parent/guardian signing for under-18 (enforced in database), printed guardian signing space
+- [x] Coordinators: estimates view-only by default; "New estimate" grid switch = create/edit
