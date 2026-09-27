@@ -22,7 +22,8 @@ import { setVendorOrderCost, cancelVendorOrder } from '@/services/lot-financials
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Switch } from '@/components/ui/switch';
-import { IndianRupee, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { currencySymbol } from '@/lib/money';
 import { BASE_CURRENCY, formatBase, getCurrencySettings, getDefaultFx } from '@/lib/money';
 
 interface Props {
@@ -223,7 +224,7 @@ function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => voi
       <div className="min-w-[110px]">
         <Label className="text-[10px] text-muted-foreground">Vendor cost ({currency})</Label>
         <div className="relative">
-          <IndianRupee className="h-3 w-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <span className="text-[10px] absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol(currency)}</span>
           <Input
             value={amount} onChange={(e) => setAmount(e.target.value)}
             className="h-8 text-xs pl-6" inputMode="decimal"

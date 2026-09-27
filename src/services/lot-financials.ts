@@ -55,9 +55,10 @@ export async function setVendorOrderCost(
   const base = BASE_CURRENCY;
   let fx = cost_currency === base ? 1 : round6(cost_fx_rate ?? 0);
   if (cost_currency !== base && (!fx || fx <= 0 || fx === 1)) {
-    // No rate given: freeze the app's configured rate now, at save time.
-    const settings = await getCurrencySettings();
-    fx = round6(getDefaultFx(cost_currency, settings));
+    // No rate given: live rate now, then the workspace fallback — frozen at save.
+    const { resolveFxAtSave } = await import('@/lib/money');
+    const { getLiveFxRates } = await import('@/lib/fx-rates.functions');
+    fx = (await resolveFxAtSave(cost_currency, 0, '', getLiveFxRates)).rate;
   }
   if (cost_currency !== base && (!fx || fx <= 0 || fx === 1)) {
     throw new Error(`No exchange rate available for ${cost_currency} — enter one before saving this cost.`);

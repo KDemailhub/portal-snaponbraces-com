@@ -100,9 +100,12 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
     const cur = newShipment.cost_currency || BASE_CURRENCY;
     let fx = 1;
     if (cost > 0 && cur !== BASE_CURRENCY) {
-      fx = round6(getDefaultFx(cur, await getCurrencySettings()));
-      if (!fx || fx <= 0 || fx === 1) {
-        toast.error(`No exchange rate available for ${cur} — set one in currency settings before recording this cost.`);
+      try {
+        const { resolveFxAtSave } = await import('@/lib/money');
+        const { getLiveFxRates } = await import('@/lib/fx-rates.functions');
+        fx = (await resolveFxAtSave(cur, 0, '', getLiveFxRates)).rate;
+      } catch (e: any) {
+        toast.error(e?.message || `No exchange rate available for ${cur}.`);
         return;
       }
     }
