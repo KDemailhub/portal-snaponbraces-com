@@ -3899,6 +3899,8 @@ export type Database = {
           display_id: string | null
           due_date: string | null
           exchange_rate: number | null
+          fx_captured_at: string | null
+          fx_source: string | null
           gst_number: string | null
           hsn_code: string | null
           id: string
@@ -3948,6 +3950,8 @@ export type Database = {
           display_id?: string | null
           due_date?: string | null
           exchange_rate?: number | null
+          fx_captured_at?: string | null
+          fx_source?: string | null
           gst_number?: string | null
           hsn_code?: string | null
           id?: string
@@ -3997,6 +4001,8 @@ export type Database = {
           display_id?: string | null
           due_date?: string | null
           exchange_rate?: number | null
+          fx_captured_at?: string | null
+          fx_source?: string | null
           gst_number?: string | null
           hsn_code?: string | null
           id?: string
@@ -4819,6 +4825,7 @@ export type Database = {
           archived_by: string | null
           created_at: string
           credit_expiry_months: number
+          default_currency: string | null
           id: string
           is_default: boolean
           kind: string
@@ -4833,6 +4840,7 @@ export type Database = {
           archived_by?: string | null
           created_at?: string
           credit_expiry_months?: number
+          default_currency?: string | null
           id?: string
           is_default?: boolean
           kind?: string
@@ -4847,6 +4855,7 @@ export type Database = {
           archived_by?: string | null
           created_at?: string
           credit_expiry_months?: number
+          default_currency?: string | null
           id?: string
           is_default?: boolean
           kind?: string
@@ -7048,14 +7057,20 @@ export type Database = {
           asp_reference: string | null
           content_hash: string
           created_at: string
+          guardian_id_proof: string | null
+          guardian_name: string | null
+          guardian_phone: string | null
+          guardian_relationship: string | null
           id: string
           otp_method: string | null
           otp_verified_at: string | null
           patient_id: string
+          patient_is_minor: boolean
           rendered_html: string
           signature_image_url: string | null
           signed_at: string
           signed_by: string | null
+          signed_by_guardian: boolean
           signed_ip: string | null
           signed_ua: string | null
           signer_email: string | null
@@ -7070,14 +7085,20 @@ export type Database = {
           asp_reference?: string | null
           content_hash: string
           created_at?: string
+          guardian_id_proof?: string | null
+          guardian_name?: string | null
+          guardian_phone?: string | null
+          guardian_relationship?: string | null
           id?: string
           otp_method?: string | null
           otp_verified_at?: string | null
           patient_id: string
+          patient_is_minor?: boolean
           rendered_html: string
           signature_image_url?: string | null
           signed_at?: string
           signed_by?: string | null
+          signed_by_guardian?: boolean
           signed_ip?: string | null
           signed_ua?: string | null
           signer_email?: string | null
@@ -7092,14 +7113,20 @@ export type Database = {
           asp_reference?: string | null
           content_hash?: string
           created_at?: string
+          guardian_id_proof?: string | null
+          guardian_name?: string | null
+          guardian_phone?: string | null
+          guardian_relationship?: string | null
           id?: string
           otp_method?: string | null
           otp_verified_at?: string | null
           patient_id?: string
+          patient_is_minor?: boolean
           rendered_html?: string
           signature_image_url?: string | null
           signed_at?: string
           signed_by?: string | null
+          signed_by_guardian?: boolean
           signed_ip?: string | null
           signed_ua?: string | null
           signer_email?: string | null
@@ -8455,6 +8482,7 @@ export type Database = {
           archived_by: string | null
           created_at: string
           credit_expiry_months: number
+          default_currency: string | null
           id: string
           is_default: boolean
           kind: string
@@ -9230,6 +9258,7 @@ export type Database = {
           archived_by: string | null
           created_at: string
           credit_expiry_months: number
+          default_currency: string | null
           id: string
           is_default: boolean
           kind: string
