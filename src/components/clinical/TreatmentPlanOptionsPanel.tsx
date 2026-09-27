@@ -324,8 +324,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
           return;
         }
       }
-      onPlanFinalized?.(finalizedOpt);
     }
+    // Always tell the parent, even when this screen no longer holds the option
+    // locally — otherwise the procedures list below would stay stale until a
+    // manual refresh.
+    onPlanFinalized?.(finalizedOpt as PlanOption);
+
 
     toast.success('Treatment plan finalized — procedures created');
     sendNotification({
