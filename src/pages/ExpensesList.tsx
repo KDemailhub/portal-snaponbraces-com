@@ -435,9 +435,11 @@ export default function ExpensesList() {
                     </div>
                     {currency !== defaultCurrency && <p className="col-span-2 text-[10px] text-muted-foreground">Enter custom FX rate or click Save with live rate fetch</p>}
                     {fxSource && <p className="col-span-2 text-[10px] text-muted-foreground">Source: {fxSource}</p>}
-                    <div className="col-span-2 text-[10px] text-muted-foreground">
-                      Stored as <span className="font-mono font-semibold">{formatMoney(safeNum(baseAmount), baseCurrency)}</span>
-                    </div>
+                    {currency === baseCurrency || Number(fxRate) > 0 ? (
+                      <div className="col-span-2 text-[10px] text-muted-foreground">
+                        Stored as <span className="font-mono font-semibold">{formatMoney(safeNum(baseAmount), baseCurrency)}</span>
+                      </div>
+                    ) : null}
                   </div>
                 )}
 

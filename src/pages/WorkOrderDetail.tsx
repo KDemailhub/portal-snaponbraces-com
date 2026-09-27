@@ -77,7 +77,7 @@ export default function WorkOrderDetail() {
     const { createInvoice } = await import('@/services/billing');
     const res = await createInvoice({
       user_id: user.id, patient_name: caseData.patient_name, patient_id: caseData.patient_id || null,
-      case_request_id: id, status: 'draft', amount_usd: 0, currency_local: 'USD', exchange_rate: 1,
+      case_request_id: id, status: 'draft', amount_usd: 0, currency_local: 'INR',
     }, { force: true });
     if (res.saved && res.data) { navigate(`/billing/${(res.data as { id: string }).id}`); }
   };
