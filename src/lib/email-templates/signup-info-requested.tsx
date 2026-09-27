@@ -27,7 +27,7 @@ export const template = {
   component: Email,
   subject: 'A quick follow-up on your access request',
   displayName: 'Signup info requested',
-  previewData: { applicant_name: 'Priya', admin_name: 'Ravi', admin_email: 'ravi@secure.snaponbraces.com', message: 'Could you share your clinic registration number?' },
+  previewData: { applicant_name: 'Priya', admin_name: 'Ravi', admin_email: 'ravi@portal.snaponbraces.com', message: 'Could you share your clinic registration number?' },
 } satisfies TemplateEntry
 
 const main = { backgroundColor: '#ffffff', fontFamily: "'DM Sans', Arial, sans-serif" }

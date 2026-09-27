@@ -39,7 +39,7 @@ export default function UnpublishedNotice({
           </a>
         </CardContent>
       </Card>
-      <p className="mt-6 text-xs text-muted-foreground">© Snap-on Braces · secure.snaponbraces.com</p>
+      <p className="mt-6 text-xs text-muted-foreground">© Snap-on Braces · portal.snaponbraces.com</p>
     </div>
   );
 }

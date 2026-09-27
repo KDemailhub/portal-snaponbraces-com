@@ -145,7 +145,7 @@ const MERGE_VARIABLES = {
   ],
   'System': [
     { key: '{{app_name}}', example: 'Snap-on Braces' },
-    { key: '{{app_link}}', example: 'https://secure.snaponbraces.com' },
+    { key: '{{app_link}}', example: 'https://portal.snaponbraces.com' },
     { key: '{{current_date}}', example: '24 Mar 2025' },
   ],
 };
