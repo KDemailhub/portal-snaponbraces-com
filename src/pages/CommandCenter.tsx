@@ -56,10 +56,19 @@ export default function CommandCenter() {
       for (const j of data ?? []) {
         for (const k of [j.assigned_designer, j.assigned_technician]) {
           if (!k) continue;
-          tally.set(String(k).slice(0, 6), (tally.get(String(k).slice(0, 6)) ?? 0) + 1);
+          tally.set(String(k), (tally.get(String(k)) ?? 0) + 1);
         }
       }
-      return Array.from(tally).map(([label, count]) => ({ label, count, capacity: 8 }));
+      const ids = Array.from(tally.keys());
+      const names = new Map<string, string>();
+      if (ids.length) {
+        const { data: profs } = await supabase.from('profiles').select('*').in('user_id', ids);
+        for (const p of (profs ?? []) as any[]) {
+          const n = p.full_name || p.display_name || p.email;
+          if (n) names.set(p.user_id, n);
+        }
+      }
+      return ids.map((id) => ({ label: names.get(id) ?? 'Unnamed staff member', count: tally.get(id) ?? 0, capacity: 8 }));
     },
     staleTime: 60_000,
   });
@@ -90,8 +99,8 @@ export default function CommandCenter() {
     if ((p.overdue_invoices ?? 0) > 0) return { title: `Chase ${p.overdue_invoices} overdue invoice(s)`, to: '/billing' };
     if ((p.overdue_jobs ?? 0) > 0) return { title: `${p.overdue_jobs} production job(s) past ETA`, to: '/production?view=kanban' };
     if ((p.upcoming_appointments_24h ?? 0) > 0) return { title: `${p.upcoming_appointments_24h} appointment(s) in next 24h`, to: '/appointments' };
-    if ((p.pending_findings ?? 0) > 0) return { title: 'Review pending clinical findings', to: '/' };
-    return { title: 'All clear — open the dashboard', to: '/' };
+    if ((p.pending_findings ?? 0) > 0) return { title: 'Review pending clinical findings', to: '/clinical-notes' };
+    return { title: 'All clear — open the work board', to: '/kanban' };
   }, [projection.data]);
 
   if (enabled === false) {
@@ -129,7 +138,7 @@ export default function CommandCenter() {
       {/* Projection grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {projection.data?.pending_findings !== undefined && (
-          <Stat title="Active findings" value={projection.data.pending_findings} to="/" />
+          <Stat title="Active findings" value={projection.data.pending_findings} to="/clinical-notes" />
         )}
         {projection.data?.upcoming_appointments_24h !== undefined && (
           <Stat title="Appointments next 24h" value={projection.data.upcoming_appointments_24h} to="/appointments" />
@@ -173,7 +182,7 @@ export default function CommandCenter() {
               </Button>
             </div>
             {answer?.empty && (
-              <p className="text-sm text-muted-foreground">{answer.message ?? 'No matching content yet.'} <Link to="/agent/ingest" className="underline">Add knowledge</Link></p>
+              <p className="text-sm text-muted-foreground">{answer.message ?? 'No matching content yet.'} <Link to="/admin/knowledge-base" className="underline">Add knowledge</Link></p>
             )}
             {answer && !answer.empty && (
               <div className="space-y-2">

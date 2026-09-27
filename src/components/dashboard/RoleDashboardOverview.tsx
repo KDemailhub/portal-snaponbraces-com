@@ -72,7 +72,7 @@ export default function RoleDashboardOverview() {
       push('drafts', <KpiTile label="Draft invoices" value={p.drafts} icon={FileText} to="/billing?filter=draft" />);
     }
     if (p.monthly_revenue != null) {
-      push('rev', <KpiTile label="Revenue (MTD)" value={formatBase(p.monthly_revenue)} icon={Wallet} tone="good" to="/billing/financial-ledger" />);
+      push('rev', <KpiTile label="Revenue (MTD)" value={formatBase(p.monthly_revenue)} icon={Wallet} tone="good" to="/finance" />);
     }
     push('inbox', <KpiTile label="Inbox items" value={p.inbox_items ?? 0} icon={InboxIcon} to="/inbox" />);
     return rows;
