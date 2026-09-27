@@ -177,7 +177,8 @@ export async function getPreferredCurrency(orgIds: string[]): Promise<string> {
     const { data } = await supabase
       .from('organisations')
       .select('id, default_currency')
-      .in('id', orgIds);
+      .in('id', orgIds)
+      .limit(50);
     const hit = (data || []).find((o: any) => o.default_currency && CURRENCIES[o.default_currency]);
     if (hit) return (hit as any).default_currency as string;
   }
@@ -200,6 +201,8 @@ export const PAYMENT_METHODS: { value: string; label: string; refHint: string; r
 
 export function paymentMethodLabel(value?: string | null): string {
   if (!value) return '—';
-  const v = value.toLowerCase();
+  const aliases: Record<string, string> = { bank_transfer: 'neft', 'bank transfer': 'neft', mpesa: 'mobile_money', 'm-pesa': 'mobile_money' };
+  const raw = value.toLowerCase();
+  const v = aliases[raw] || raw;
   return PAYMENT_METHODS.find((m) => m.value === v || m.label.toLowerCase() === v)?.label || value;
 }

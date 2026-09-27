@@ -12,6 +12,13 @@ import { CheckCircle2 } from 'lucide-react';
 // own number; we only need the dial-code prefix from a picker.
 const DIAL_CODES: { code: string; label: string }[] = [
   { code: '+91', label: '🇮🇳 +91 India' },
+  { code: '+254', label: '🇰🇪 +254 Kenya' },
+  { code: '+255', label: '🇹🇿 +255 Tanzania' },
+  { code: '+256', label: '🇺🇬 +256 Uganda' },
+  { code: '+250', label: '🇷🇼 +250 Rwanda' },
+  { code: '+251', label: '🇪🇹 +251 Ethiopia' },
+  { code: '+257', label: '🇧🇮 +257 Burundi' },
+  { code: '+211', label: '🇸🇸 +211 South Sudan' },
   { code: '+1', label: '🇺🇸 +1 USA/Canada' },
   { code: '+44', label: '🇬🇧 +44 United Kingdom' },
   { code: '+971', label: '🇦🇪 +971 UAE' },

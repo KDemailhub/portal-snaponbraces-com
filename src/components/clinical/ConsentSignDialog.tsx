@@ -19,6 +19,8 @@ import { verifyConsentOtp } from '@/lib/verify-consent-otp.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { toast } from 'sonner';
@@ -35,6 +37,8 @@ interface Props {
   renderedHtml: string;
   defaultSignerName?: string;
   defaultEmail?: string;
+  /** Patient age in years; under 18 forces parent/guardian signing. */
+  patientAge?: number | null;
   onSigned?: (signedConsentId: string) => void;
 }
 
@@ -47,7 +51,7 @@ async function sha256Hex(s: string) {
 
 export default function ConsentSignDialog({
   open, onOpenChange, patientId, templateId, templateName,
-  renderedHtml, defaultSignerName = '', defaultEmail = '', onSigned,
+  renderedHtml, defaultSignerName = '', defaultEmail = '', patientAge = null, onSigned,
 }: Props) {
   const sigRef = useRef<SignatureCanvas | null>(null);
   const sendConsentOtpFn = useServerFn(sendConsentOtp);
@@ -60,20 +64,30 @@ export default function ConsentSignDialog({
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [signedId, setSignedId] = useState<string | null>(null);
+  const isMinor = patientAge != null && Number(patientAge) < 18;
+  const [byGuardian, setByGuardian] = useState(isMinor);
+  const guardianOn = isMinor || byGuardian;
+  const [gName, setGName] = useState('');
+  const [gRel, setGRel] = useState('');
+  const [gPhone, setGPhone] = useState('');
+  const [gId, setGId] = useState('');
+  const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
   const reset = () => {
     sigRef.current?.clear(); setStep('sign'); setOtpId(null);
+    setGName(''); setGRel(''); setGPhone(''); setGId(''); setByGuardian(isMinor);
     setCode(''); setSignedId(null); setBusy(false);
   };
 
   const handleSendOtp = async () => {
-    if (!signerName.trim()) { toast.error('Enter signer name'); return; }
+    if (guardianOn && (!gName.trim() || !gRel)) { toast.error('Enter the parent / guardian name and relationship'); return; }
+    if (!guardianOn && !signerName.trim()) { toast.error('Enter signer name'); return; }
     if (sigRef.current?.isEmpty()) { toast.error('Please sign first'); return; }
     if (channel !== 'none' && !destination.trim()) { toast.error('Enter contact for OTP'); return; }
     setBusy(true);
     if (channel === 'none') { setStep('otp'); setBusy(false); return; }
     try {
-      const data = await sendConsentOtpFn({ data: { patientId, channel: channel as 'email' | 'sms', destination: destination.trim(), signerName: signerName.trim() } });
+      const data = await sendConsentOtpFn({ data: { patientId, channel: channel as 'email' | 'sms', destination: destination.trim(), signerName: (guardianOn ? gName : signerName).trim() } });
       setBusy(false);
       setOtpId((data as any).otpId);
       setStep('otp');
@@ -97,15 +111,26 @@ export default function ConsentSignDialog({
     }
 
     const sigDataUrl = sigRef.current?.getCanvas().toDataURL('image/png') || '';
-    const contentHash = await sha256Hex(renderedHtml + '\n--SIG--\n' + sigDataUrl + '\n' + signerName.trim() + '\n' + Date.now());
+    const finalSigner = guardianOn ? gName.trim() : signerName.trim();
+    const guardianBlock = guardianOn
+      ? `<div class="guardian-block" style="margin-top:24px;border-top:1px solid #ccc;padding-top:12px"><p><strong>Signed by parent / guardian on behalf of ${escapeHtml(defaultSignerName || 'the patient')}${isMinor ? ' (a minor)' : ''}</strong></p><p>Name: ${escapeHtml(gName.trim())}<br/>Relationship: ${escapeHtml(gRel)}${gPhone.trim() ? `<br/>Phone: ${escapeHtml(gPhone.trim())}` : ''}${gId.trim() ? `<br/>ID: ${escapeHtml(gId.trim())}` : ''}</p></div>`
+      : '';
+    const finalHtml = renderedHtml + guardianBlock;
+    const contentHash = await sha256Hex(finalHtml + '\n--SIG--\n' + sigDataUrl + '\n' + finalSigner + '\n' + Date.now());
 
     const { data: ins, error: insErr } = await supabase.from('signed_consents').insert({
       patient_id: patientId,
       template_id: templateId,
       template_name: templateName,
-      rendered_html: renderedHtml,
+      rendered_html: finalHtml,
       signature_image_url: sigDataUrl,
-      signer_name: signerName.trim(),
+      signer_name: finalSigner,
+      signed_by_guardian: guardianOn,
+      patient_is_minor: isMinor,
+      guardian_name: guardianOn ? gName.trim() : null,
+      guardian_relationship: guardianOn ? gRel : null,
+      guardian_phone: guardianOn ? (gPhone.trim() || null) : null,
+      guardian_id_proof: guardianOn ? (gId.trim() || null) : null,
       signer_email: channel === 'email' ? destination.trim() : null,
       signer_phone: channel === 'sms' ? destination.trim() : null,
       otp_method: channel,
@@ -116,7 +141,7 @@ export default function ConsentSignDialog({
     }).select('id').single();
 
     setBusy(false);
-    if (insErr || !ins) { toast.error('Could not save signature.'); return; }
+    if (insErr || !ins) { toast.error(insErr?.message?.includes('guardian') ? insErr.message : 'Could not save signature.'); return; }
     setSignedId(ins.id);
     setStep('done');
     onSigned?.(ins.id);
@@ -128,7 +153,7 @@ export default function ConsentSignDialog({
         entity_id: ins.id,
         patient_id: patientId,
         action: 'consent.signed',
-        reason: `${templateName} signed by ${signerName.trim()}`,
+        reason: `${templateName} signed by ${finalSigner}${guardianOn ? ` (${gRel}, on behalf of patient)` : ''}`,
         new_value: 'signed',
         link: `/patient/${patientId}?tab=consents`,
       });
@@ -149,10 +174,45 @@ export default function ConsentSignDialog({
 
         {step === 'sign' && (
           <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs">Signer name</Label>
-              <Input value={signerName} onChange={(e) => setSignerName(e.target.value)} className="text-base" />
-            </div>
+            {isMinor && (
+              <p className="text-xs rounded-md border border-warning/40 bg-warning/10 p-2">
+                This patient is under 18. A parent or legal guardian must sign.
+              </p>
+            )}
+            <label className="flex items-center gap-2 text-xs">
+              <Checkbox checked={guardianOn} disabled={isMinor} onCheckedChange={(v) => setByGuardian(!!v)} />
+              Signed by parent / guardian on the patient's behalf
+            </label>
+            {guardianOn ? (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-xs">Parent / guardian full name</Label>
+                  <Input value={gName} onChange={(e) => setGName(e.target.value)} className="text-base" maxLength={120} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Relationship</Label>
+                  <Select value={gRel} onValueChange={setGRel}>
+                    <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Choose" /></SelectTrigger>
+                    <SelectContent>
+                      {['Mother', 'Father', 'Legal guardian', 'Grandparent', 'Other relative'].map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Phone (optional)</Label>
+                  <Input value={gPhone} onChange={(e) => setGPhone(e.target.value)} placeholder="+254 / +91 …" maxLength={30} />
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-xs">ID document (optional)</Label>
+                  <Input value={gId} onChange={(e) => setGId(e.target.value)} placeholder="e.g. National ID / Aadhaar last 4 digits" maxLength={60} />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <Label className="text-xs">Signer name</Label>
+                <Input value={signerName} onChange={(e) => setSignerName(e.target.value)} className="text-base" />
+              </div>
+            )}
             <div className="space-y-1">
               <Label className="text-xs">Sign below</Label>
               <div className="border rounded-md bg-background touch-none">
@@ -175,7 +235,7 @@ export default function ConsentSignDialog({
               </RadioGroup>
               {channel !== 'none' && (
                 <Input
-                  placeholder={channel === 'email' ? 'patient@example.com' : '+91…'}
+                  placeholder={channel === 'email' ? 'patient@example.com' : 'With country code, e.g. +254 …'}
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
                   className="text-base"

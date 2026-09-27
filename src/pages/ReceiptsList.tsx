@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatMoney, formatBase } from '@/lib/money';
+import { formatMoney, formatBase, PAYMENT_METHODS, paymentMethodLabel } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 import { ReadFailure } from '@/components/ui/read-failure';
@@ -125,7 +125,7 @@ export default function ReceiptsList() {
       ].filter(Boolean).join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
-    if (filterMethod !== 'all' && r.payment_method !== filterMethod) return false;
+    if (filterMethod !== 'all' && paymentMethodLabel(r.payment_method) !== paymentMethodLabel(filterMethod)) return false;
     return true;
   });
 
@@ -167,11 +167,7 @@ export default function ReceiptsList() {
             <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Methods</SelectItem>
-              <SelectItem value="cash">Cash</SelectItem>
-              <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-              <SelectItem value="upi">UPI</SelectItem>
-              <SelectItem value="card">Card</SelectItem>
-              <SelectItem value="cheque">Cheque</SelectItem>
+              {PAYMENT_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
             </SelectContent>
           </Select>
           <ExportMenu title="Receipts" rows={filtered} columns={[
@@ -194,7 +190,7 @@ export default function ReceiptsList() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-sm">{rec.patient_name}</span>
                       <span className="text-[10px] font-mono text-muted-foreground">{rec.invoice_number}</span>
-                      <Badge variant="outline" className="text-[10px]">{rec.payment_method.replace('_', ' ')}</Badge>
+                      <Badge variant="outline" className="text-[10px]">{paymentMethodLabel(rec.payment_method)}</Badge>
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">
                       <span>{formatDate(rec.payment_date)}</span>

@@ -1,3 +1,4 @@
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 /**
  * EstimatesList — the staff-side register of estimates (`invoices.type = 'estimate'`).
  *
@@ -41,6 +42,8 @@ const STAGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline' | 'destr
 };
 
 export default function EstimatesList() {
+  const { canOpen } = useRouteAccess();
+  const canEditEstimates = canOpen('/billing/estimate/new');
   const navigate = useNavigate();
   const [rows, setRows] = useState<EstimateRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,9 +108,11 @@ export default function EstimatesList() {
             <h1 className="text-xl font-semibold">Estimates</h1>
             <p className="text-xs text-muted-foreground">Quotes shared with clients. Approved estimates convert into unpaid invoices automatically.</p>
           </div>
-          <Button size="sm" className="gap-1" onClick={() => navigate('/billing/estimate/new')}>
-            <Plus className="h-4 w-4" /> New estimate
-          </Button>
+          {canEditEstimates && (
+            <Button size="sm" className="gap-1" onClick={() => navigate('/billing/estimate/new')}>
+              <Plus className="h-4 w-4" /> New estimate
+            </Button>
+          )}
         </div>
 
         {/* Planned but never quoted — the mirror of the unbilled register. */}
@@ -187,12 +192,14 @@ export default function EstimatesList() {
                           </>
                         )}
                         <Button size="sm" variant="outline" className="gap-1" onClick={() => navigate(`/billing/estimate/${r.id}`)}>
-                          {locked ? <><Eye className="h-3.5 w-3.5" /> View</> : <><Pencil className="h-3.5 w-3.5" /> Edit</>}
+                          {locked || !canEditEstimates ? <><Eye className="h-3.5 w-3.5" /> View</> : <><Pencil className="h-3.5 w-3.5" /> Edit</>}
                         </Button>
-                        <Button size="sm" variant="ghost" title="Duplicate" onClick={() => onDuplicate(r)}>
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                        {!locked && (
+                        {canEditEstimates && (
+                          <Button size="sm" variant="ghost" title="Duplicate" onClick={() => onDuplicate(r)}>
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {!locked && canEditEstimates && (
                           <Button size="sm" variant="ghost" title="Delete" onClick={() => setPendingDelete(r)}>
                             <Trash2 className="h-3.5 w-3.5 text-destructive" />
                           </Button>

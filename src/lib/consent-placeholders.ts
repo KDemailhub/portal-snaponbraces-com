@@ -22,6 +22,7 @@ export const CONSENT_PLACEHOLDERS: PlaceholderDef[] = [
   { key: 'patient_id',    label: 'Project ID',    group: 'Patient' },
   { key: 'phone',         label: 'Phone',         group: 'Patient' },
   { key: 'email',         label: 'Email',         group: 'Patient' },
+  { key: 'guardian_signature_block', label: 'Parent / guardian signing space', group: 'Patient', description: 'Name, relationship, signature and date lines — filled in only when the patient is under 18' },
   // Provider
   { key: 'doctor_name',   label: 'Doctor name',   group: 'Provider' },
   // Clinic / Org
@@ -160,9 +161,22 @@ export async function resolveConsentContext(opts: {
     today_time: timeStr,
     printed_by: opts.printedByName || '',
     printed_at: `${dateStr} ${timeStr}`,
+    guardian_signature_block: guardianSignatureBlock(patient?.patient_age),
   };
 
   return { values };
+}
+
+/** Printable blank lines for a parent / guardian to sign on paper. */
+export function guardianSignatureBlock(patientAge: number | string | null | undefined, force = false): string {
+  const age = patientAge == null || patientAge === '' ? null : Number(patientAge);
+  if (!force && !(age != null && Number.isFinite(age) && age < 18)) return '';
+  return '<div class="guardian-block" style="margin-top:28px;border-top:1px solid #ccc;padding-top:12px">'
+    + '<p><strong>Parent / guardian consent (patient is under 18)</strong></p>'
+    + '<p>Name of parent / guardian: ______________________________</p>'
+    + '<p>Relationship to patient: ______________________ Phone: ____________________</p>'
+    + '<p>Signature: ______________________________ Date: ____ / ____ / ________</p>'
+    + '</div>';
 }
 
 /** Replace every {{key}} in html with the resolved value (empty string if missing). */

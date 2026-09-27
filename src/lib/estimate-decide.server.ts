@@ -113,7 +113,9 @@ export async function handleEstimateDecide(body: EstimateDecideInput) {
     place_of_supply: est.place_of_supply,
     due_date: est.due_date,
     share_token: childToken,
-    amount_usd: Number((totals.grand_total / rate).toFixed(2)) || 0,
+    amount_usd: Number(totals.grand_total.toFixed(2)) || 0,
+    fx_source: est.fx_source ?? 'carried from estimate',
+    fx_captured_at: new Date().toISOString(),
     balance_due: totals.grand_total,
   }).select().single();
   if (pe) throw new Error(`invoice_failed: ${pe.message}`);

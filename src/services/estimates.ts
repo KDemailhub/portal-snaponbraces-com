@@ -89,6 +89,7 @@ export interface CreateEstimateInput {
   primary_user_id?: string | null;
   currency_local?: string;
   exchange_rate?: number;
+  fx_source?: string | null;
   is_dynamic: boolean;
   lines: EstimateLine[];
   client_details?: Record<string, unknown>;
@@ -116,7 +117,9 @@ export async function createEstimate(input: CreateEstimateInput) {
     items: input.lines,
     client_details: input.client_details ?? {},
     merchant_details: input.merchant_details ?? {},
-    amount_usd: Number((totals.grand_total / (input.exchange_rate || 1)).toFixed(2)) || 0,
+    amount_usd: Number(totals.grand_total.toFixed(2)) || 0,
+    fx_source: input.fx_source ?? null,
+    fx_captured_at: new Date().toISOString(),
     balance_due: totals.grand_total,
     due_date: input.due_date ?? null,
   };
@@ -259,7 +262,8 @@ export async function updateEstimate(id: string, input: UpdateEstimateInput) {
     items: input.lines,
     client_details: input.client_details ?? {},
     merchant_details: input.merchant_details ?? {},
-    amount_usd: Number((totals.grand_total / rate).toFixed(2)) || 0,
+    amount_usd: Number(totals.grand_total.toFixed(2)) || 0,
+    fx_source: input.fx_source ?? null,
     balance_due: totals.grand_total,
     due_date: input.due_date ?? null,
   }).eq('id', id).select().single();
@@ -292,7 +296,8 @@ export async function duplicateEstimate(id: string) {
     items: (src.items || []).map(l => ({ ...l, selected: true })),
     client_details,
     merchant_details: src.merchant_details ?? {},
-    amount_usd: Number((totals.grand_total / rate).toFixed(2)) || 0,
+    amount_usd: Number(totals.grand_total.toFixed(2)) || 0,
+    fx_source: (src as any).fx_source ?? null,
     balance_due: totals.grand_total,
     due_date: null,
   }).select().single();

@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { recordReceipt } from '@/services/billing';
-import { formatMoney, safeNum, round2 } from '@/lib/money';
+import { formatMoney, safeNum, round2, PAYMENT_METHODS } from '@/lib/money';
 import { useRole } from '@/hooks/useRole';
 import { canRecordPayment } from '@/lib/billing-permissions';
 import { SubmitButton } from '@/components/ui/submit-button';
@@ -40,14 +40,13 @@ interface Props {
   onRecorded?: () => void;
 }
 
-const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer', 'Cheque', 'Other'];
 
 export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRecorded }: Props) {
   const { role } = useRole();
   const allowed = canRecordPayment(role);
   const [amount, setAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(format(new Date(), 'yyyy-MM-dd'));
-  const [method, setMethod] = useState('Cash');
+  const [method, setMethod] = useState('cash');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
   // Money write: synchronous in-flight guard + a per-attempt idempotency key the
@@ -60,7 +59,7 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
       const due = Math.max(0, safeNum(invoice.balance_due));
       setAmount(due ? String(due) : '');
       setPaymentDate(format(new Date(), 'yyyy-MM-dd'));
-      setMethod('Cash');
+      setMethod('cash');
       setReference('');
       setNotes('');
     }
@@ -78,6 +77,7 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
     // the recorded receipt and the resulting balance agree to the paisa.
     const amt = round2(amount);
     if (amt <= 0) { toast.error('Enter a payment amount'); return; }
+    if (PAYMENT_METHODS.find(m => m.value === method)?.refRequired && !reference.trim()) { toast.error('Enter the transaction code for this payment'); return; }
     await run(async () => {
       const newBalance = Math.max(0, round2(balance - amt));
       const overpaid = round2(balance - amt); // negative means credit
@@ -132,12 +132,12 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
               <Label className="text-xs">Method</Label>
               <Select value={method} onValueChange={setMethod}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Reference (optional)</Label>
-              <Input className="h-8 text-sm text-foreground bg-background" placeholder="Txn / cheque #" value={reference} onChange={e => setReference(e.target.value)} />
+              <Label className="text-xs">Reference{PAYMENT_METHODS.find(m => m.value === method)?.refRequired ? ' (required)' : ' (optional)'}</Label>
+              <Input className="h-8 text-sm text-foreground bg-background" placeholder={PAYMENT_METHODS.find(m => m.value === method)?.refHint || 'Txn / cheque #'} value={reference} onChange={e => setReference(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1">

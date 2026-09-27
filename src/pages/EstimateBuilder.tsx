@@ -29,7 +29,12 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SearchableSelect } from '@/components/ui/searchable-select';
-import { BASE_CURRENCY, CURRENCY_LIST, formatMoney, getCurrencySettings } from '@/lib/money';
+import { BASE_CURRENCY, CURRENCY_LIST, formatMoney, getPreferredCurrency } from '@/lib/money';
+import { useFxProposal } from '@/hooks/useFxProposal';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useOrgRole } from '@/hooks/useOrgRole';
+import { useRole } from '@/hooks/useRole';
 import CancelExitButton from '@/components/CancelExitButton';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 
@@ -41,7 +46,18 @@ export default function EstimateBuilder() {
   const [status, setStatus] = useState<string>('draft');
   const [shareToken, setShareToken] = useState<string | null>(null);
   const [internalNotes, setInternalNotes] = useState<any[]>([]);
-  const locked = isEstimateLocked(status);
+  // "New estimate" in the Roles grid is the switch for creating/changing
+  // estimates. Roles that can open estimates without it (coordinators by
+  // default) get a read-only view.
+  const { canOpen } = useRouteAccess();
+  const canEditEstimates = canOpen('/billing/estimate/new');
+  const statusLocked = isEstimateLocked(status);
+  const locked = statusLocked || !canEditEstimates;
+  const { can: canPerm } = usePermissions();
+  const { role: myRole } = useRole();
+  const canOverrideFx = myRole === 'admin' || canPerm('finance', 'edit') || canPerm('invoicing', 'approve');
+  const { memberships } = useOrgRole();
+  const fx = useFxProposal(1);
   const [patientId, setPatientId] = useState<string | null>(null);
   const [patientName, setPatientName] = useState('');
   const [patientQuery, setPatientQuery] = useState('');
@@ -59,15 +75,17 @@ export default function EstimateBuilder() {
   const [currency, setCurrency] = useState(BASE_CURRENCY);
   const [dueDate, setDueDate] = useState<string>('');
 
-  // New estimate — default to the workspace's configured base currency.
+  // New estimate — default to the organisation's / workspace's billing currency.
+  const orgKey = memberships.map(m => m.org_id).join(',');
   useEffect(() => {
     if (estimateId) return;
     let alive = true;
-    getCurrencySettings()
-      .then((s) => { if (alive && s.base_currency) setCurrency(s.base_currency); })
+    getPreferredCurrency(memberships.map(m => m.org_id))
+      .then((c) => { if (alive) { setCurrency(c); void fx.propose(c); } })
       .catch(() => {});
     return () => { alive = false; };
-  }, [estimateId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estimateId, orgKey]);
 
   // Edit mode — hydrate from the existing estimate row.
   useEffect(() => {
@@ -97,6 +115,8 @@ export default function EstimateBuilder() {
           selected: l?.selected !== false,
         })) as EstimateLine[]);
         setCurrency(row.currency_local || 'USD');
+        fx.setRate(Number((row as any).exchange_rate) || 1);
+        fx.setSource((row as any).fx_source || '');
         setDueDate(row.due_date ? String(row.due_date).slice(0, 10) : '');
         const cd: any = row.client_details || {};
         setInternalNotes(Array.isArray(cd.internal_notes) ? cd.internal_notes : []);
@@ -226,7 +246,9 @@ export default function EstimateBuilder() {
   const save = async (andSend: boolean) => {
     if (!patientName.trim()) { toast.error('Pick a client / project'); return; }
     if (lines.length === 0) { toast.error('Add at least one line'); return; }
-    if (locked) { toast.error('This estimate is locked — duplicate it to make changes'); return; }
+    if (!canEditEstimates) { toast.error('You can view estimates but not change them'); return; }
+    if (statusLocked) { toast.error('This estimate is locked — duplicate it to make changes'); return; }
+    if (currency !== 'USD' && !(Number(fx.rate) > 0 && Number(fx.rate) !== 1)) { toast.error(`Enter the exchange rate for ${currency}`); return; }
     setBusy(true);
     try {
       const payload = {
@@ -235,6 +257,8 @@ export default function EstimateBuilder() {
         is_dynamic: isDynamic,
         lines,
         currency_local: currency,
+        exchange_rate: currency === 'USD' ? 1 : (Number(fx.rate) || 0),
+        fx_source: currency === 'USD' ? null : (fx.source || 'entered manually'),
         due_date: dueDate || null,
         client_details: { ...clientDetails, name: clientDetails.name || patientName, internal_notes: internalNotes } as Record<string, unknown>,
         merchant_details: { ...merchantDetails } as Record<string, unknown>,
@@ -285,11 +309,17 @@ export default function EstimateBuilder() {
         </div>
       </div>
 
-      {locked && (
+      {statusLocked && (
         <Card className="p-3 text-sm bg-muted/40">
           This estimate has been {status} by the client and is read-only. Use <strong>Duplicate</strong> from the estimates list to build a revised version.
         </Card>
       )}
+      {!statusLocked && !canEditEstimates && (
+        <Card className="p-3 text-sm bg-muted/40">
+          View only — your role can read estimates but not create or change them. An administrator can switch this on in Roles &amp; Permissions.
+        </Card>
+      )}
+      <fieldset disabled={!canEditEstimates} className="contents">
 
       {internalNotes.length > 0 && (
         <Card className="p-3 space-y-1.5">
@@ -395,7 +425,7 @@ export default function EstimateBuilder() {
             <Label className="text-xs">Currency</Label>
             <SearchableSelect
               value={currency}
-              onValueChange={setCurrency}
+              onValueChange={(v) => { setCurrency(v); void fx.propose(v); }}
               options={CURRENCY_LIST.map(c => ({ value: c.code, label: `${c.symbol} ${c.code} — ${c.name}`, keywords: c.name }))}
               placeholder="Currency"
               searchPlaceholder="Search currencies…"
@@ -405,6 +435,17 @@ export default function EstimateBuilder() {
             <Label className="text-xs">Valid until</Label>
             <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
           </div>
+          {currency !== 'USD' && (
+            <div className="col-span-2">
+              <Label className="text-xs">Exchange rate (1 USD = ? {currency})</Label>
+              <Input type="number" step="0.0001" min="0" value={fx.rate}
+                onChange={e => { fx.setRate(parseFloat(e.target.value) || 0); fx.setSource('entered manually'); }}
+                disabled={!canOverrideFx} />
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {fx.source ? `Source: ${fx.source}. ` : ''}Frozen when saved; carried to the invoice.{!canOverrideFx ? ' Only accounts / finance roles can change it.' : ''}
+              </p>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -447,6 +488,8 @@ export default function EstimateBuilder() {
           <div className="font-semibold"><div className="text-[11px] text-muted-foreground">Grand total</div>{formatMoney(totals.grand_total, currency)}</div>
         </div>
       </Card>
+
+      </fieldset>
 
       {isEdit && estimateId && (
         <RecordHistoryPanel entityType="invoice" entityId={estimateId} />
