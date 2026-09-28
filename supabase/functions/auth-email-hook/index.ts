@@ -39,7 +39,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 const SITE_NAME = Deno.env.get("EMAIL_SITE_NAME") ?? "Snapon Braces"
 const ROOT_DOMAIN = Deno.env.get("EMAIL_FROM_DOMAIN") ?? "portal.snaponbraces.com"
 // Must match the delegated subdomain in Lovable Cloud → Emails.
-const SENDER_DOMAIN = Deno.env.get("EMAIL_SENDER_DOMAIN") ?? "portal.snaponbraces.com"
+const SENDER_DOMAIN = Deno.env.get("EMAIL_SENDER_DOMAIN") ?? "notify.portal.snaponbraces.com"
 const FROM_MAILBOX = Deno.env.get("EMAIL_FROM_MAILBOX") ?? "info"
 const FROM_ADDRESS = `${SITE_NAME} <${FROM_MAILBOX}@${SENDER_DOMAIN}>`
 
