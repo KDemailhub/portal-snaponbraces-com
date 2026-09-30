@@ -637,16 +637,22 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
 }
 
 function Block({
-  icon: Icon, title, picked, onToggle, children,
-}: { icon: typeof Stethoscope; title: string; picked: boolean; onToggle: () => void; children: React.ReactNode }) {
+  icon: Icon, title, picked, onToggle, applied, children,
+}: { icon: typeof Stethoscope; title: string; picked: boolean; onToggle: () => void; applied?: boolean; children: React.ReactNode }) {
   return (
-    <div className={`rounded-md border p-2 space-y-1.5 ${picked ? 'bg-primary/5 border-primary/40' : 'bg-card'}`}>
-      <label className="flex items-center gap-2 cursor-pointer">
-        <Checkbox checked={picked} onCheckedChange={onToggle} />
+    <div className={`rounded-md border p-2 space-y-1.5 ${applied ? 'bg-muted/40 border-primary/30' : picked ? 'bg-primary/5 border-primary/40' : 'bg-card'}`}>
+      <label className={`flex items-center gap-2 ${applied ? 'cursor-default' : 'cursor-pointer'}`}>
+        <Checkbox checked={applied ? true : picked} disabled={applied} onCheckedChange={onToggle} />
         <Icon className="h-3.5 w-3.5 text-primary" />
         <span className="text-xs font-medium">{title}</span>
+        {applied && (
+          <Badge variant="outline" className="text-[9px] gap-0.5">
+            <CheckCircle2 className="h-2.5 w-2.5" /> Saved
+          </Badge>
+        )}
       </label>
       <div className="pl-6">{children}</div>
     </div>
   );
 }
+
