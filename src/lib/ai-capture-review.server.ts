@@ -1,6 +1,8 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { recordUsage, pickModel } from '@/lib/ai-gateway.server';
 import { preCheckCapOrThrow } from '@/lib/ai-gateway.server';
+import { buildBrainContext, brainSystemBlock } from '@/lib/ai-brain.server';
+
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 
@@ -11,8 +13,13 @@ export function validateAiCaptureReview(data: unknown): { capture_id: string } {
 }
 
 const SYSTEM = `You are a dental clinic AI co-pilot. Convert a single capture (text + media metadata) into structured suggestions a clinician will confirm before writing.
-Be conservative: only emit a section if you have real evidence. Use FDI tooth notation when you list teeth. Currency is INR. Dates ISO 8601.
+Be conservative: only emit a section if you have real evidence. Use FDI tooth notation when you list teeth. Dates ISO 8601.
+Money: only fill "billing" when an amount is actually spoken or written. Put the ISO currency code the speaker used in billing.currency; leave it blank when no currency was named — never guess one.
+Prescriptions: only when a medicine is actually named. Never invent a drug, dose or duration.
+Follow-up: convert a spoken interval ("come back in two weeks") into followup.days.
+patient_detection: if a patient/person name is spoken as the subject of the capture, report it verbatim in spoken_name. Never guess a name that was not said, and never output an identifier.
 Do NOT invent patient identifiers. Do NOT include personal data in kb_candidate.`;
+
 
 const TOOL = {
   type: 'function',
@@ -89,6 +96,52 @@ const TOOL = {
             additionalProperties: false,
           },
         },
+        prescriptions: {
+          type: 'array',
+          description: 'Only medicines actually named in the capture.',
+          items: {
+            type: 'object',
+            properties: {
+              medication: { type: 'string' },
+              dosage: { type: 'string' },
+              frequency: { type: 'string' },
+              duration: { type: 'string' },
+              instructions: { type: 'string' },
+            },
+            required: ['medication'],
+            additionalProperties: false,
+          },
+        },
+        billing: {
+          type: 'object',
+          description: 'Only when an amount was actually stated.',
+          properties: {
+            currency: { type: 'string', description: 'ISO code the speaker used; blank if none was named' },
+            total_amount: { type: 'number' },
+            paid_amount: { type: 'number' },
+            payment_method: { type: 'string' },
+            note: { type: 'string' },
+          },
+          additionalProperties: false,
+        },
+        followup: {
+          type: 'object',
+          description: 'Only when a return interval was stated.',
+          properties: {
+            days: { type: 'integer' },
+            purpose: { type: 'string' },
+          },
+          additionalProperties: false,
+        },
+        patient_detection: {
+          type: 'object',
+          description: 'A person named as the subject of this capture, verbatim. Omit if none was spoken.',
+          properties: {
+            spoken_name: { type: 'string' },
+            confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
+          },
+          additionalProperties: false,
+        },
         kb_candidate: {
           type: 'object',
           description: 'Set only if the capture contains generic, non-PHI clinical knowledge worth indexing.',
@@ -107,6 +160,7 @@ const TOOL = {
     },
   },
 } as const;
+
 
 const MODEL = pickModel('chat');
 
@@ -191,13 +245,22 @@ export async function handleAiCaptureReview(
     'Propose destinations now.',
   ].join('\n');
 
+  // Practice vocabulary + internal-only model guidance, so spoken product,
+  // procedure and code names come back spelled the way this clinic uses them.
+  const brain = await buildBrainContext({
+    patientId: cap.suggested_patient_id ?? null,
+    moduleTag: 'clinical',
+  }).catch(() => ({ lexiconPrompt: '', promptContext: '' }));
+  const brainBlock = brainSystemBlock(brain);
+
   const proposal = await callLovable(
     [
-      { role: 'system', content: SYSTEM },
+      { role: 'system', content: brainBlock ? `${SYSTEM}\n\n${brainBlock}` : SYSTEM },
       { role: 'user', content: userPrompt },
     ],
     userId,
   );
+
 
   return { capture_id: data.capture_id, proposal };
 }

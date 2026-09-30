@@ -108,3 +108,13 @@
 - [ ] Org-owner and Circle-shared answer test still outstanding
 - [ ] Archive the two demo knowledge documents before production activation
 
+
+## 13. Ambient capture → multi-section EHR (Quick Capture upgrade)
+- [ ] Extend capture review extraction: prescriptions, billing (total/paid/method/currency), follow-up, spoken patient name
+- [ ] Real writers for prescriptions, invoice + payment (FX frozen at save), follow-up appointment
+- [ ] Ambient continuous dictation in Quick Capture
+- [ ] Suggested patient must be confirmed, or overridden to create a new project
+- [ ] Copy follow-up booking link (no WhatsApp/SMS sending — not linked)
+- [ ] No voice readback (declined)
+- [ ] Gates: typecheck, vitest, lints, build; desktop + phone walk
+- [ ] Domain reconfiguration in the other workspace stays with the user
