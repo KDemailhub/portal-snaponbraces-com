@@ -609,14 +609,31 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   );
 
   const Footer = (
-    <div className="flex items-center justify-end gap-2 pt-3 border-t mt-3">
+    <div className="flex items-center justify-end gap-2 pt-3 border-t mt-3 flex-wrap">
       <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-      <Button onClick={submit} disabled={!canSave || busy}>
+      <Button variant="outline" onClick={() => submit()} disabled={!canSave || busy}>
         {busy ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
         Save to inbox
       </Button>
+      <Button onClick={() => submit({ review: true })} disabled={!canSave || busy} title="Save and segment it now — no AI credits used">
+        {busy ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 mr-1" />}
+        Review now
+      </Button>
     </div>
   );
+
+  const ReviewPanel = reviewCapture ? (
+    <Suspense fallback={null}>
+      <AICaptureReviewDialog
+        open={!!reviewCapture}
+        onOpenChange={(v) => { if (!v) setReviewCapture(null); }}
+        capture={reviewCapture}
+        onApplied={() => setReviewCapture(null)}
+        engine="rule"
+      />
+    </Suspense>
+  ) : null;
+
 
   if (isMobile) {
     return (
