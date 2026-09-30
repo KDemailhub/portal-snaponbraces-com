@@ -1,29 +1,31 @@
 /**
  * AICaptureReviewDialog — Snap Capture AI Co-Pilot review surface.
  *
- * Calls the `ai-capture-review` edge function to get structured suggestions for
- * a single capture (findings, plan, asset tags, event note, appointment,
- * invoice draft). The clinician ticks which blocks to apply, then we hand
- * the chosen blocks off to existing writers (AttachToDialog handles the
- * deterministic DB writes per destination kind so we have one ledger entry
- * per applied write).
+ * Calls `ai-capture-review` to get structured suggestions for a single capture
+ * (findings, plan, asset tags, timeline note, prescriptions, billing,
+ * follow-up, knowledge candidate). The clinician ticks which blocks to apply,
+ * then the chosen blocks go to the shared writers in apply-clinical-proposal
+ * so there is exactly one ledger entry per applied write.
  *
  * Safety:
  *   - No DB writes happen here. Apply-on-confirm only.
- *   - "Add to Knowledge" requires explicit tick AND the model marking
+ *   - A spoken project name never auto-links: the clinician confirms the
+ *     matched project or explicitly chooses to create a new one.
+ *   - "Add to Knowledge" requires an explicit tick AND the model marking
  *     kb_candidate.is_generic=true.
+ *   - Follow-up mints a booking link; it never invents a calendar slot.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
-import { formatProjectDateTime } from '@/lib/format';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Sparkles, Stethoscope, ClipboardList, FolderOpen, CalendarPlus, Receipt, BookOpen, Activity } from 'lucide-react';
+import { Loader2, Sparkles, Stethoscope, ClipboardList, FolderOpen, Receipt, BookOpen, Activity, Pill, CalendarClock, UserCheck, Copy } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { aiCaptureReview } from '@/lib/ai-capture-review.functions';
+import { createPatient } from '@/services/patients';
 import { toast } from 'sonner';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
@@ -40,6 +42,10 @@ interface Proposal {
   event_note?: string;
   appointment?: { when?: string; duration_min?: number; reason?: string };
   invoice_lines?: { name: string; qty?: number; unit_price?: number }[];
+  prescriptions?: { medication: string; dosage?: string; frequency?: string; duration?: string; instructions?: string }[];
+  billing?: { currency?: string; total_amount?: number; paid_amount?: number; payment_method?: string; note?: string };
+  followup?: { days?: number; purpose?: string };
+  patient_detection?: { spoken_name?: string; confidence?: string };
   kb_candidate?: { is_generic: boolean; title?: string; summary?: string; tags?: string[] };
 }
 
@@ -50,7 +56,15 @@ interface Props {
   onApplied: () => void;
 }
 
-type BlockKey = 'findings' | 'plan' | 'assets' | 'event' | 'appointment' | 'invoice' | 'knowledge';
+type BlockKey =
+  | 'findings' | 'plan' | 'assets' | 'event' | 'knowledge'
+  | 'prescriptions' | 'billing' | 'followup';
+
+interface MatchRow {
+  id: string;
+  patient_name: string;
+  activeLabel?: string;
+}
 
 export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied }: Props) {
   const { user } = useAuth();
@@ -62,33 +76,100 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<BlockKey, boolean>>({
-    findings: false, plan: false, assets: false, event: false, appointment: false, invoice: false, knowledge: false,
+    findings: false, plan: false, assets: false, event: false, knowledge: false,
+    prescriptions: false, billing: false, followup: false,
   });
   const [applying, setApplying] = useState(false);
+  const [bookingUrl, setBookingUrl] = useState<string | null>(null);
+
+  // Project identity: starts from the capture's own link; a spoken name only
+  // ever *suggests* — the clinician confirms or overrides.
+  const [confirmedPatient, setConfirmedPatient] = useState<MatchRow | null>(null);
+  const [matches, setMatches] = useState<MatchRow[]>([]);
+  const [matching, setMatching] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const loadActiveLabels = useCallback(async (rows: { id: string; patient_name: string }[]): Promise<MatchRow[]> => {
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const [plans, cases] = await Promise.all([
+      supabase.from('treatment_plan_options').select('patient_id, option_name, status').in('patient_id', ids).eq('is_deleted', false),
+      supabase.from('case_requests').select('patient_id, request_type, status').in('patient_id', ids).eq('is_deleted', false),
+    ]);
+    return rows.map((r) => {
+      const plan = (plans.data ?? []).find((p) => p.patient_id === r.id && (p.status ?? '') !== 'rejected');
+      const kase = (cases.data ?? []).find((c) => c.patient_id === r.id);
+      const label = plan ? `Plan · ${plan.option_name}` : kase ? `Case · ${kase.request_type}` : undefined;
+      return { ...r, activeLabel: label };
+    });
+  }, []);
+
+  // Seed with the capture's linked project, if any.
+  useEffect(() => {
+    if (!open) return;
+    setBookingUrl(null);
+    const linked = capture.suggested_patient_id;
+    if (!linked) { setConfirmedPatient(null); return; }
+    supabase.from('patients').select('id, patient_name').eq('id', linked).maybeSingle()
+      .then(async ({ data }) => {
+        if (!data) return;
+        const [withLabel] = await loadActiveLabels([data]);
+        setConfirmedPatient(withLabel ?? null);
+      });
+  }, [open, capture.suggested_patient_id, loadActiveLabels]);
 
   useEffect(() => {
-    if (!open) { setProposal(null); setError(null); return; }
+    if (!open) { setProposal(null); setError(null); setMatches([]); return; }
     setLoading(true);
     aiCaptureReviewFn({ data: { capture_id: capture.id } })
       .then((data) => {
         setProposal((data?.proposal as unknown as Proposal) ?? null);
       })
-      .catch((error: any) => { setError(error?.message || 'Failed to load AI review'); })
+      .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Failed to load AI review'); })
       .finally(() => setLoading(false));
   }, [open, capture.id]);
+
+  // Look up a spoken name — always as a suggestion needing confirmation.
+  const spokenName = (proposal?.patient_detection?.spoken_name || '').trim();
+  useEffect(() => {
+    if (!open || !spokenName) { setMatches([]); return; }
+    let alive = true;
+    setMatching(true);
+    supabase.from('patients').select('id, patient_name').ilike('patient_name', `%${spokenName}%`).is('archived_at', null).limit(6)
+      .then(async ({ data }) => {
+        const rows = await loadActiveLabels(data ?? []);
+        if (alive) setMatches(rows);
+      })
+      .finally(() => { if (alive) setMatching(false); });
+    return () => { alive = false; };
+  }, [open, spokenName, loadActiveLabels]);
+
+  const createNewProject = async () => {
+    if (!spokenName || !user) return;
+    setCreating(true);
+    try {
+      const { data, error: cErr } = await createPatient({ patient_name: spokenName, user_id: effectiveUserId || user.id });
+      if (cErr || !data) throw new Error(cErr?.message || 'Could not create the project');
+      setConfirmedPatient({ id: data.id, patient_name: data.patient_name });
+      toast.success(`New project created · ${data.patient_name}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not create the project');
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const toggle = (k: BlockKey) => setPicks((p) => ({ ...p, [k]: !p[k] }));
 
   const apply = async () => {
     if (!proposal || !user) return;
-    const patientId = capture.suggested_patient_id;
-    if (!patientId) { toast.error('Link a patient first — the capture has no project.'); return; }
+    if (!confirmedPatient) { toast.error('Confirm which project this belongs to first.'); return; }
+    const patientId = confirmedPatient.id;
     setApplying(true);
     let writes = 0;
     const providerId = effectiveUserId || user.id;
 
     try {
-      // Route shared blocks (findings, plan, event, knowledge) through the unified writer.
       const shared: ClinicalProposal = {
         summary: proposal.summary,
         findings: proposal.findings,
@@ -96,13 +177,20 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
         procedures: proposal.plan_suggestions?.[0]?.procedures,
         event_note: proposal.event_note,
         kb_candidate: proposal.kb_candidate,
+        prescriptions: proposal.prescriptions,
+        billing: proposal.billing,
+        followup: proposal.followup,
       };
       const result = await applyClinicalProposal(
-        { patientId, providerId, source: 'ai-snap' },
+        { patientId, providerId, source: 'ai-snap', patientName: confirmedPatient.patient_name },
         shared,
-        { findings: picks.findings, plan: picks.plan, event: picks.event, knowledge: picks.knowledge },
+        {
+          findings: picks.findings, plan: picks.plan, event: picks.event, knowledge: picks.knowledge,
+          prescriptions: picks.prescriptions, billing: picks.billing, followup: picks.followup,
+        },
       );
       writes += result.writes;
+      if (result.bookingUrl) setBookingUrl(result.bookingUrl);
 
       // Snap-specific: asset tags
       if (picks.assets && (capture.quick_capture_attachments?.length ?? 0) > 0) {
@@ -117,37 +205,29 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
           tags,
         }));
         if (rows.length) {
-          const { error } = await supabase.from('assets').insert(rows as never);
-          if (!error) writes += rows.length;
+          const { error: aErr } = await supabase.from('assets').insert(rows as never);
+          if (!aErr) writes += rows.length;
         }
       }
 
-      // Mark capture attached
       await supabase.from('quick_captures').update({
         status: 'attached',
+        suggested_patient_id: patientId,
         attached_to: { type: 'ai-review', id: capture.id, label: proposal.summary } as never,
       } as never).eq('id', capture.id);
 
       toast.success(`Applied ${writes} update${writes === 1 ? '' : 's'}`);
       onApplied();
-      onOpenChange(false);
-      // Deep-link to the most relevant module based on AI's primary_intent.
-      try {
-        const intent = (proposal.primary_intent || '').toLowerCase();
-        if (/bill|invoice|receipt|payment/.test(intent)) {
-          window.location.assign(`/billing/new?patientId=${patientId}`);
-        } else if (/dispatch|courier|shipment/.test(intent)) {
-          window.location.assign(`/dispatch?patientId=${patientId}`);
-        } else if (/plan|treatment|clinical|finding/.test(intent)) {
-          window.location.assign(`/patient/${patientId}?tab=clinical`);
-        }
-      } catch {}
+      if (!result.bookingUrl) onOpenChange(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Apply failed');
     } finally {
       setApplying(false);
     }
   };
+
+  const money = (amount?: number, currency?: string) =>
+    `${(currency || '').trim().toUpperCase() || 'USD'} ${Number(amount ?? 0).toFixed(2)}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -179,6 +259,42 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                 <p className="font-medium">{proposal.summary}</p>
               </div>
 
+              {/* Project identity — always shown, never auto-applied. */}
+              <div className="rounded-md border p-2 space-y-2">
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1">
+                  <UserCheck className="h-3.5 w-3.5" /> Project
+                </p>
+                {confirmedPatient ? (
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <span className="font-medium">{confirmedPatient.patient_name}</span>
+                    {confirmedPatient.activeLabel && <Badge variant="outline" className="text-[9px]">{confirmedPatient.activeLabel}</Badge>}
+                    <Badge className="text-[9px]">Confirmed</Badge>
+                    <Button size="sm" variant="ghost" className="h-6 text-[11px]" onClick={() => setConfirmedPatient(null)}>Change</Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      {spokenName ? <>Heard “{spokenName}”. Confirm the right project or create a new one.</> : 'No project linked yet.'}
+                    </p>
+                    {matching && <p className="text-[11px] text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Searching…</p>}
+                    {matches.map((m) => (
+                      <div key={m.id} className="flex items-center justify-between gap-2 rounded border p-1.5">
+                        <span className="text-xs flex items-center gap-1.5 flex-wrap">
+                          <span className="font-medium">{m.patient_name}</span>
+                          {m.activeLabel && <Badge variant="outline" className="text-[9px]">{m.activeLabel}</Badge>}
+                        </span>
+                        <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => setConfirmedPatient(m)}>This one</Button>
+                      </div>
+                    ))}
+                    {spokenName && (
+                      <Button size="sm" variant="secondary" className="h-7 text-[11px]" onClick={createNewProject} disabled={creating}>
+                        {creating && <Loader2 className="h-3 w-3 mr-1 animate-spin" />} Create new project “{spokenName}”
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {proposal.findings?.length ? (
                 <Block icon={Stethoscope} title="Findings" picked={picks.findings} onToggle={() => toggle('findings')}>
                   <ul className="space-y-1">
@@ -201,13 +317,53 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                       <ul className="ml-3 list-disc">
                         {p.procedures.map((pr, j) => (
                           <li key={j}>
-                            {pr.procedure_name}{pr.tooth_numbers?.length ? ` (${pr.tooth_numbers.join(',')})` : ''}{pr.fee ? ` · $${pr.fee}` : ''}{pr.units ? ` × ${pr.units}` : ''}
+                            {pr.procedure_name}{pr.tooth_numbers?.length ? ` (${pr.tooth_numbers.join(',')})` : ''}{pr.fee ? ` · ${pr.fee}` : ''}{pr.units ? ` × ${pr.units}` : ''}
                           </li>
                         ))}
                       </ul>
                     </div>
                   ))}
-                  <p className="text-[10px] text-muted-foreground mt-1">Plan creation is suggested — currently logged as event note. Use Plan editor to create options.</p>
+                </Block>
+              ) : null}
+
+              {proposal.prescriptions?.length ? (
+                <Block icon={Pill} title="Prescription" picked={picks.prescriptions} onToggle={() => toggle('prescriptions')}>
+                  <ul className="text-xs space-y-0.5">
+                    {proposal.prescriptions.map((p, i) => (
+                      <li key={i}>
+                        <span className="font-medium">{p.medication}</span>
+                        {[p.dosage, p.frequency, p.duration, p.instructions].filter(Boolean).length
+                          ? <span className="text-muted-foreground"> · {[p.dosage, p.frequency, p.duration, p.instructions].filter(Boolean).join(' · ')}</span>
+                          : null}
+                      </li>
+                    ))}
+                  </ul>
+                </Block>
+              ) : null}
+
+              {Number(proposal.billing?.total_amount ?? 0) > 0 ? (
+                <Block icon={Receipt} title="Billing" picked={picks.billing} onToggle={() => toggle('billing')}>
+                  <p className="text-xs">
+                    Invoice {money(proposal.billing?.total_amount, proposal.billing?.currency)}
+                    {Number(proposal.billing?.paid_amount ?? 0) > 0
+                      ? ` · paid ${money(proposal.billing?.paid_amount, proposal.billing?.currency)} by ${proposal.billing?.payment_method || 'cash'}`
+                      : ''}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Saved as a draft invoice. The exchange rate in force at save time is stored on the invoice.
+                  </p>
+                </Block>
+              ) : null}
+
+              {Number(proposal.followup?.days ?? 0) > 0 ? (
+                <Block icon={CalendarClock} title="Follow-up" picked={picks.followup} onToggle={() => toggle('followup')}>
+                  <p className="text-xs">
+                    In {proposal.followup?.days} day{proposal.followup?.days === 1 ? '' : 's'}
+                    {proposal.followup?.purpose ? ` — ${proposal.followup.purpose}` : ''}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Creates a booking link to share, so the patient picks a free slot. No time is booked automatically.
+                  </p>
                 </Block>
               ) : null}
 
@@ -225,42 +381,37 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                 </Block>
               ) : null}
 
-              {proposal.appointment?.when || proposal.appointment?.reason ? (
-                <Block icon={CalendarPlus} title="Appointment draft" picked={picks.appointment} onToggle={() => toggle('appointment')}>
-                  <p className="text-xs">
-                    {proposal.appointment?.when ? formatProjectDateTime(proposal.appointment.when) : 'Time TBD'}
-                    {proposal.appointment?.duration_min ? ` · ${proposal.appointment.duration_min}m` : ''}
-                    {proposal.appointment?.reason ? ` — ${proposal.appointment.reason}` : ''}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground mt-1">(Appointment writer ships in next pass — for now this only logs as an event note.)</p>
-                </Block>
-              ) : null}
-
-              {proposal.invoice_lines?.length ? (
-                <Block icon={Receipt} title="Invoice draft" picked={picks.invoice} onToggle={() => toggle('invoice')}>
-                  <ul className="text-xs space-y-0.5">
-                    {proposal.invoice_lines.map((l, i) => (
-                      <li key={i}>{l.name} · qty {l.qty ?? 1}{l.unit_price ? ` × $${l.unit_price}` : ''}</li>
-                    ))}
-                  </ul>
-                  <p className="text-[10px] text-muted-foreground mt-1">(Invoice writer ships in next pass.)</p>
-                </Block>
-              ) : null}
-
               {proposal.kb_candidate?.is_generic ? (
-                <Block icon={BookOpen} title="Knowledge Engine candidate (generic, no PHI)" picked={picks.knowledge} onToggle={() => toggle('knowledge')}>
+                <Block icon={BookOpen} title="Knowledge candidate (generic, no patient data)" picked={picks.knowledge} onToggle={() => toggle('knowledge')}>
                   <p className="font-medium text-xs">{proposal.kb_candidate.title}</p>
                   <p className="text-xs text-muted-foreground">{proposal.kb_candidate.summary}</p>
                   <p className="text-[10px] text-muted-foreground mt-1">Admin approval still required before publish.</p>
                 </Block>
+              ) : null}
+
+              {bookingUrl ? (
+                <div className="rounded-md border border-primary/40 bg-primary/5 p-2 space-y-1">
+                  <p className="text-xs font-medium">Follow-up booking link</p>
+                  <p className="text-[11px] break-all text-muted-foreground">{bookingUrl}</p>
+                  <Button size="sm" variant="outline" className="h-7 text-[11px]"
+                    onClick={() => { navigator.clipboard?.writeText(bookingUrl); toast.success('Link copied'); }}>
+                    <Copy className="h-3 w-3 mr-1" /> Copy link
+                  </Button>
+                </div>
               ) : null}
             </div>
           </ScrollArea>
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={applying}>Cancel</Button>
-          <Button onClick={apply} disabled={!proposal || applying || !canApplyCapture} title={!canApplyCapture ? 'You do not have permission to apply captures' : undefined}>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={applying}>
+            {bookingUrl ? 'Close' : 'Cancel'}
+          </Button>
+          <Button
+            onClick={apply}
+            disabled={!proposal || applying || !canApplyCapture || !confirmedPatient}
+            title={!canApplyCapture ? 'You do not have permission to apply captures' : !confirmedPatient ? 'Confirm the project first' : undefined}
+          >
             {applying && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />} Apply selected
           </Button>
         </DialogFooter>
