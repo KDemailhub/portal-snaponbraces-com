@@ -94,6 +94,9 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   const [series, setSeries] = useState('');
   const [burstOpen, setBurstOpen] = useState(false);
   const committedTranscriptRef = useRef('');
+  /** Set when "Review now" is used — opens the review panel right after saving. */
+  const [reviewCapture, setReviewCapture] = useState<QuickCapture | null>(null);
+
 
   const isSnap = mode === 'snap' || !!lockedPatient;
 
