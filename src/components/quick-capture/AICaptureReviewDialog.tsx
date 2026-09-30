@@ -262,12 +262,27 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
     }
   };
 
-  const toggle = (k: BlockKey) => setPicks((p) => ({ ...p, [k]: !p[k] }));
+  const toggle = (k: BlockKey) => {
+    if (isApplied(k)) return; // already written once — never again
+    setPicks((p) => ({ ...p, [k]: !p[k] }));
+  };
 
   const apply = async () => {
     if (!proposal || !user) return;
     if (!confirmedPatient) { toast.error('Confirm which project this belongs to first.'); return; }
     const patientId = confirmedPatient.id;
+
+    // Only blocks that were never applied from THIS capture can be written.
+    const keys: BlockKey[] = ['findings', 'plan', 'assets', 'event', 'knowledge', 'prescriptions', 'billing', 'followup'];
+    const eff = {} as Record<BlockKey, boolean>;
+    keys.forEach((k) => { eff[k] = !!picks[k] && !isApplied(k); });
+    if (!keys.some((k) => eff[k])) {
+      toast.error(appliedCount
+        ? 'Everything ticked was already saved from this capture. Tick something new to add.'
+        : 'Tick at least one item to apply.');
+      return;
+    }
+
     setApplying(true);
     let writes = 0;
     const providerId = effectiveUserId || user.id;
@@ -288,15 +303,16 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
         { patientId, providerId, source: 'ai-snap', patientName: confirmedPatient.patient_name },
         shared,
         {
-          findings: picks.findings, plan: picks.plan, event: picks.event, knowledge: picks.knowledge,
-          prescriptions: picks.prescriptions, billing: picks.billing, followup: picks.followup,
+          findings: eff.findings, plan: eff.plan, event: eff.event, knowledge: eff.knowledge,
+          prescriptions: eff.prescriptions, billing: eff.billing, followup: eff.followup,
         },
       );
       writes += result.writes;
-      if (result.bookingUrl) setBookingUrl(result.bookingUrl);
+      const newBookingUrl = result.bookingUrl ?? null;
+      if (newBookingUrl) setBookingUrl(newBookingUrl);
 
       // Snap-specific: asset tags
-      if (picks.assets && (capture.quick_capture_attachments?.length ?? 0) > 0) {
+      if (eff.assets && (capture.quick_capture_attachments?.length ?? 0) > 0) {
         const tags = Array.from(new Set(['quick-capture', 'ai-review', ...(proposal.asset_tags ?? [])]));
         const rows = (capture.quick_capture_attachments ?? []).map((a) => ({
           case_id: patientId,
@@ -313,21 +329,47 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
         }
       }
 
+      // Durable receipt: which blocks are now spent, and what they produced.
+      const stamp = new Date().toISOString();
+      const nextBlocks = { ...appliedBlocks };
+      keys.forEach((k) => { if (eff[k]) nextBlocks[k] = { at: stamp, engine: mode }; });
+      const nextOutputs: Record<string, unknown> = {
+        ...((capture.applied_outputs ?? {}) as Record<string, unknown>),
+        ...(bookingUrl || newBookingUrl ? { booking_url: newBookingUrl ?? bookingUrl } : {}),
+        ...(result.planOptionId ? { plan_option_id: result.planOptionId } : {}),
+        ...(result.findingIds?.length ? { finding_ids: result.findingIds } : {}),
+        last_applied_by: providerId,
+        last_applied_at: stamp,
+        last_engine: mode,
+      };
+
       await supabase.from('quick_captures').update({
         status: 'attached',
         suggested_patient_id: patientId,
         attached_to: { type: 'ai-review', id: capture.id, label: proposal.summary } as never,
+        applied_at: appliedAt ?? stamp,
+        applied_by: providerId,
+        applied_blocks: nextBlocks as never,
+        applied_outputs: nextOutputs as never,
       } as never).eq('id', capture.id);
+
+      setAppliedBlocks(nextBlocks);
+      setAppliedAt(appliedAt ?? stamp);
+      setPicks({
+        findings: false, plan: false, assets: false, event: false, knowledge: false,
+        prescriptions: false, billing: false, followup: false,
+      });
 
       toast.success(`Applied ${writes} update${writes === 1 ? '' : 's'}`);
       onApplied();
-      if (!result.bookingUrl) onOpenChange(false);
+      if (!newBookingUrl && !bookingUrl) onOpenChange(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Apply failed');
     } finally {
       setApplying(false);
     }
   };
+
 
   const money = (amount?: number, currency?: string) =>
     `${(currency || '').trim().toUpperCase() || 'USD'} ${Number(amount ?? 0).toFixed(2)}`;
