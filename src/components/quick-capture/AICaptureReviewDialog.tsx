@@ -220,11 +220,12 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
     return () => { alive = false; clearTimeout(t); };
   }, [open, search, loadActiveLabels, scopeToEffectiveUser]);
 
-  const createNewProject = async () => {
-    if (!spokenName || !user) return;
+  const createNewProject = async (rawName: string) => {
+    const name = rawName.trim().replace(/\s+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    if (!name || !user || !canCreateProject) return;
     setCreating(true);
     try {
-      const { data, error: cErr } = await createPatient({ patient_name: spokenName, user_id: effectiveUserId || user.id });
+      const { data, error: cErr } = await createPatient({ patient_name: name, user_id: effectiveUserId || user.id });
       if (cErr || !data) throw new Error(cErr?.message || 'Could not create the project');
       setConfirmedPatient({ id: data.id, patient_name: data.patient_name });
       toast.success(`New project created · ${data.patient_name}`);
@@ -380,21 +381,29 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                 ) : (
                   <div className="space-y-2">
                     <p className="text-xs text-muted-foreground">
-                      {spokenName ? <>Heard “{spokenName}”. Confirm the right project or create a new one.</> : 'No project linked yet.'}
+                      {matches.length
+                        ? 'Projects mentioned in this capture — confirm the right one, search, or create a new one.'
+                        : spokenName ? <>Heard “{spokenName}” but no project you can open matches. Search or create a new one.</> : 'No project mentioned. Search for one below.'}
                     </p>
                     {matching && <p className="text-[11px] text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Searching…</p>}
-                    {matches.map((m) => (
+                    {[...matches, ...searchRows.filter((s) => !matches.some((m) => m.id === s.id))].map((m) => (
                       <div key={m.id} className="flex items-center justify-between gap-2 rounded border p-1.5">
-                        <span className="text-xs flex items-center gap-1.5 flex-wrap">
-                          <span className="font-medium">{m.patient_name}</span>
+                        <span className="text-xs flex items-center gap-1.5 flex-wrap min-w-0">
+                          <span className="font-medium break-words">{m.patient_name}</span>
                           {m.activeLabel && <Badge variant="outline" className="text-[9px]">{m.activeLabel}</Badge>}
                         </span>
-                        <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => setConfirmedPatient(m)}>This one</Button>
+                        <Button size="sm" variant="outline" className="h-6 text-[11px] shrink-0" onClick={() => setConfirmedPatient(m)}>This one</Button>
                       </div>
                     ))}
-                    {spokenName && (
-                      <Button size="sm" variant="secondary" className="h-7 text-[11px]" onClick={createNewProject} disabled={creating}>
-                        {creating && <Loader2 className="h-3 w-3 mr-1 animate-spin" />} Create new project “{spokenName}”
+                    <Input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search your projects…"
+                      className="h-8 text-xs"
+                    />
+                    {canCreateProject && (search.trim().length >= 2 || spokenName) && (
+                      <Button size="sm" variant="secondary" className="h-7 text-[11px]" onClick={() => createNewProject(search.trim().length >= 2 ? search.trim() : spokenName)} disabled={creating}>
+                        {creating && <Loader2 className="h-3 w-3 mr-1 animate-spin" />} Create new project “{search.trim().length >= 2 ? search.trim() : spokenName}”
                       </Button>
                     )}
                   </div>
