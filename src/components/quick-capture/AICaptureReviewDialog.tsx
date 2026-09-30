@@ -54,6 +54,8 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   capture: QuickCapture;
   onApplied: () => void;
+  /** 'rule' = free on-device lexicon parser (default). 'ai' = model call, uses credits. */
+  engine?: 'rule' | 'ai';
 }
 
 type BlockKey =
@@ -66,14 +68,16 @@ interface MatchRow {
   activeLabel?: string;
 }
 
-export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied }: Props) {
+export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied, engine = 'rule' }: Props) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { can } = usePermissions();
   const aiCaptureReviewFn = useServerFn(aiCaptureReview);
   const canApplyCapture = can('clinical', 'edit') || can('clinical', 'create') || can('tools', 'edit');
+  const [mode, setMode] = useState<'rule' | 'ai'>(engine);
   const [loading, setLoading] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [matchedTrace, setMatchedTrace] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<BlockKey, boolean>>({
     findings: false, plan: false, assets: false, event: false, knowledge: false,
@@ -81,6 +85,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   });
   const [applying, setApplying] = useState(false);
   const [bookingUrl, setBookingUrl] = useState<string | null>(null);
+
 
   // Project identity: starts from the capture's own link; a spoken name only
   // ever *suggests* — the clinician confirms or overrides.
