@@ -86,8 +86,19 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
         </div>
 
         <div className="flex items-center justify-end gap-1 pt-1 border-t flex-wrap">
-          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setReviewOpen(true)} title="AI Review — propose findings, plan, assets, event">
-            <Sparkles className="h-3 w-3" /> AI Review
+          <Button
+            size="sm" variant="outline" className="h-7 text-xs gap-1"
+            onClick={() => { setEngine('rule'); setReviewOpen(true); }}
+            title="Review — reads this capture with your practice vocabulary. No AI credits."
+          >
+            <Sparkles className="h-3 w-3" /> Review
+          </Button>
+          <Button
+            size="sm" variant="ghost" className="h-7 text-xs gap-1"
+            onClick={() => { setEngine('ai'); setReviewOpen(true); }}
+            title="Deep AI read — uses AI credits"
+          >
+            AI
           </Button>
           <Button size="sm" variant="default" className="h-7 text-xs gap-1" onClick={onAttach}>
             <LinkIcon className="h-3 w-3" /> Attach to…
@@ -102,9 +113,10 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
       </CardContent>
       {reviewOpen && (
         <Suspense fallback={null}>
-          <AICaptureReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} capture={capture} onApplied={onArchive} />
+          <AICaptureReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} capture={capture} onApplied={onArchive} engine={engine} />
         </Suspense>
       )}
+
     </Card>
   );
 }
