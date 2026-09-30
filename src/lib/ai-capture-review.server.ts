@@ -243,13 +243,22 @@ export async function handleAiCaptureReview(
     'Propose destinations now.',
   ].join('\n');
 
+  // Practice vocabulary + internal-only model guidance, so spoken product,
+  // procedure and code names come back spelled the way this clinic uses them.
+  const brain = await buildBrainContext({
+    patientId: cap.suggested_patient_id ?? null,
+    moduleTag: 'clinical',
+  }).catch(() => ({ lexiconPrompt: '', promptContext: '' }));
+  const brainBlock = brainSystemBlock(brain);
+
   const proposal = await callLovable(
     [
-      { role: 'system', content: SYSTEM },
+      { role: 'system', content: brainBlock ? `${SYSTEM}\n\n${brainBlock}` : SYSTEM },
       { role: 'user', content: userPrompt },
     ],
     userId,
   );
+
 
   return { capture_id: data.capture_id, proposal };
 }
