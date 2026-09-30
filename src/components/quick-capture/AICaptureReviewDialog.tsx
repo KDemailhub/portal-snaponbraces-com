@@ -21,7 +21,15 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Sparkles, Stethoscope, ClipboardList, FolderOpen, Receipt, BookOpen, Activity, Pill, CalendarClock, UserCheck, Copy } from 'lucide-react';
+import { Loader2, Sparkles, Stethoscope, ClipboardList, FolderOpen, Receipt, BookOpen, Activity, Pill, CalendarClock, UserCheck, Copy, CheckCircle2 } from 'lucide-react';
+
+/** Plain-language names for the blocks a capture can write. */
+const BLOCK_LABELS: Record<string, string> = {
+  findings: 'Findings', plan: 'Treatment plan', prescriptions: 'Prescription',
+  billing: 'Billing', followup: 'Follow-up link', assets: 'Attachments',
+  event: 'Timeline note', knowledge: 'Knowledge note',
+};
+
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { aiCaptureReview } from '@/lib/ai-capture-review.functions';
