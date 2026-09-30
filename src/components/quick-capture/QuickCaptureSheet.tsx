@@ -658,9 +658,11 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
             onAttached={() => setAdHocPayload(null)}
           />
         )}
+        {ReviewPanel}
       </>
     );
   }
+
 
   return (
     <>
