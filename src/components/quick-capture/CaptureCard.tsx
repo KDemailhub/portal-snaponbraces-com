@@ -4,7 +4,9 @@
  * and per-card actions (Attach, Archive, Delete).
  */
 import { useState, lazy, Suspense } from 'react';
-import { Archive, Trash2, Link as LinkIcon, Calendar, User as UserIcon, Tag, Sparkles } from 'lucide-react';
+import { Archive, Trash2, Link as LinkIcon, Calendar, User as UserIcon, Tag, Sparkles, CheckCircle2, Copy } from 'lucide-react';
+import { toast } from 'sonner';
+
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -82,6 +84,10 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
               <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDate(capture.created_at)}</span>
               {teethCount > 0 && <Badge variant="outline" className="h-4 text-[9px] px-1.5">{teethCount} teeth</Badge>}
+              {appliedKeys.length > 0 && (
+                <Badge className="h-4 text-[9px] px-1.5 gap-0.5"><CheckCircle2 className="h-2.5 w-2.5" />Applied · {appliedKeys.length}</Badge>
+              )}
+
               {capture.labels?.map((l) => (
                 <Badge key={l} variant="secondary" className="h-4 text-[9px] px-1.5 gap-0.5"><Tag className="h-2.5 w-2.5" />{l}</Badge>
               ))}
