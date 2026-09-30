@@ -135,12 +135,15 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
     if (!open || !spokenName) { setMatches([]); return; }
     let alive = true;
     setMatching(true);
-    supabase.from('patients').select('id, patient_name').ilike('patient_name', `%${spokenName}%`).is('archived_at', null).limit(6)
-      .then(async ({ data }) => {
-        const rows = await loadActiveLabels(data ?? []);
-        if (alive) setMatches(rows);
-      })
-      .finally(() => { if (alive) setMatching(false); });
+    void (async () => {
+      const { data } = await supabase.from('patients')
+        .select('id, patient_name')
+        .ilike('patient_name', `%${spokenName}%`)
+        .is('archived_at', null)
+        .limit(6);
+      const rows = await loadActiveLabels(data ?? []);
+      if (alive) { setMatches(rows); setMatching(false); }
+    })();
     return () => { alive = false; };
   }, [open, spokenName, loadActiveLabels]);
 
