@@ -114,7 +114,7 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
   const load = async () => {
     setLoading(true);
     const [permsRes, roleRes, ovRes] = await Promise.all([
-      supabase.from('permissions').select('id, module, action, resource'),
+      supabase.from('permissions').select('id, module, action, resource').limit(2000),
       supabase.from('role_permissions').select('permission_id').eq('role', userRole).eq('scope', 'global'),
       supabase.from('user_permission_overrides').select('permission_id, granted').eq('user_id', userId),
     ]);
