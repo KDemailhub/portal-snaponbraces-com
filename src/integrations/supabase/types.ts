@@ -6784,6 +6784,10 @@ export type Database = {
       }
       quick_captures: {
         Row: {
+          applied_at: string | null
+          applied_blocks: Json
+          applied_by: string | null
+          applied_outputs: Json
           attached_to: Json | null
           body_text: string | null
           captured_at: string | null
@@ -6800,6 +6804,10 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          applied_at?: string | null
+          applied_blocks?: Json
+          applied_by?: string | null
+          applied_outputs?: Json
           attached_to?: Json | null
           body_text?: string | null
           captured_at?: string | null
@@ -6816,6 +6824,10 @@ export type Database = {
           user_id: string
         }
         Update: {
+          applied_at?: string | null
+          applied_blocks?: Json
+          applied_by?: string | null
+          applied_outputs?: Json
           attached_to?: Json | null
           body_text?: string | null
           captured_at?: string | null

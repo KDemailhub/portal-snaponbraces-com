@@ -629,7 +629,9 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
         open={!!reviewCapture}
         onOpenChange={(v) => { if (!v) setReviewCapture(null); }}
         capture={reviewCapture}
-        onApplied={() => setReviewCapture(null)}
+        /* Keep the review panel open after applying so the follow-up booking link stays copyable. */
+        onApplied={() => { /* no-op: the dialog stays open until the user closes it */ }}
+
         engine="rule"
       />
     </Suspense>

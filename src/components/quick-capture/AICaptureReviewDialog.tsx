@@ -21,7 +21,15 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Sparkles, Stethoscope, ClipboardList, FolderOpen, Receipt, BookOpen, Activity, Pill, CalendarClock, UserCheck, Copy } from 'lucide-react';
+import { Loader2, Sparkles, Stethoscope, ClipboardList, FolderOpen, Receipt, BookOpen, Activity, Pill, CalendarClock, UserCheck, Copy, CheckCircle2 } from 'lucide-react';
+
+/** Plain-language names for the blocks a capture can write. */
+const BLOCK_LABELS: Record<string, string> = {
+  findings: 'Findings', plan: 'Treatment plan', prescriptions: 'Prescription',
+  billing: 'Billing', followup: 'Follow-up link', assets: 'Attachments',
+  event: 'Timeline note', knowledge: 'Knowledge note',
+};
+
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { aiCaptureReview } from '@/lib/ai-capture-review.functions';
@@ -89,6 +97,12 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   });
   const [applying, setApplying] = useState(false);
   const [bookingUrl, setBookingUrl] = useState<string | null>(null);
+  // What this capture has ALREADY written. A block listed here is never
+  // written a second time, however many times the capture is re-opened.
+  const [appliedBlocks, setAppliedBlocks] = useState<Record<string, { at?: string; engine?: string }>>({});
+  const [appliedAt, setAppliedAt] = useState<string | null>(null);
+  const appliedCount = Object.keys(appliedBlocks).length;
+  const isApplied = (k: BlockKey) => !!appliedBlocks[k];
 
 
   // Project identity: starts from the capture's own link; a spoken name only
@@ -97,6 +111,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   const [matches, setMatches] = useState<MatchRow[]>([]);
   const [matching, setMatching] = useState(false);
   const [creating, setCreating] = useState(false);
+
 
   const loadActiveLabels = useCallback(async (rows: { id: string; patient_name: string }[]): Promise<MatchRow[]> => {
     if (!rows.length) return [];
@@ -113,19 +128,38 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
     });
   }, []);
 
-  // Seed with the capture's linked project, if any.
+  // Seed with the capture's linked project and with whatever this capture has
+  // already written. Read fresh from the row so a second reviewer (or a second
+  // tab) cannot re-apply blocks that were applied a moment ago.
   useEffect(() => {
     if (!open) return;
-    setBookingUrl(null);
-    const linked = capture.suggested_patient_id;
-    if (!linked) { setConfirmedPatient(null); return; }
-    supabase.from('patients').select('id, patient_name').eq('id', linked).maybeSingle()
-      .then(async ({ data }) => {
-        if (!data) return;
-        const [withLabel] = await loadActiveLabels([data]);
-        setConfirmedPatient(withLabel ?? null);
+    let alive = true;
+    void (async () => {
+      const { data: row } = await supabase
+        .from('quick_captures')
+        .select('suggested_patient_id, applied_at, applied_blocks, applied_outputs')
+        .eq('id', capture.id)
+        .maybeSingle();
+      if (!alive) return;
+      const blocks = (row?.applied_blocks ?? {}) as Record<string, { at?: string; engine?: string }>;
+      const outputs = (row?.applied_outputs ?? {}) as { booking_url?: string };
+      setAppliedBlocks(blocks && typeof blocks === 'object' ? blocks : {});
+      setAppliedAt((row?.applied_at as string | null) ?? null);
+      setBookingUrl(outputs?.booking_url ?? null);
+      setPicks({
+        findings: false, plan: false, assets: false, event: false, knowledge: false,
+        prescriptions: false, billing: false, followup: false,
       });
-  }, [open, capture.suggested_patient_id, loadActiveLabels]);
+      const linked = (row?.suggested_patient_id as string | null) ?? capture.suggested_patient_id;
+      if (!linked) { setConfirmedPatient(null); return; }
+      const { data } = await supabase.from('patients').select('id, patient_name').eq('id', linked).maybeSingle();
+      if (!alive || !data) return;
+      const [withLabel] = await loadActiveLabels([data]);
+      if (alive) setConfirmedPatient(withLabel ?? null);
+    })();
+    return () => { alive = false; };
+  }, [open, capture.id, capture.suggested_patient_id, loadActiveLabels]);
+
 
   useEffect(() => { if (open) setMode(engine); }, [open, engine]);
 
@@ -236,12 +270,27 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
     }
   };
 
-  const toggle = (k: BlockKey) => setPicks((p) => ({ ...p, [k]: !p[k] }));
+  const toggle = (k: BlockKey) => {
+    if (isApplied(k)) return; // already written once — never again
+    setPicks((p) => ({ ...p, [k]: !p[k] }));
+  };
 
   const apply = async () => {
     if (!proposal || !user) return;
     if (!confirmedPatient) { toast.error('Confirm which project this belongs to first.'); return; }
     const patientId = confirmedPatient.id;
+
+    // Only blocks that were never applied from THIS capture can be written.
+    const keys: BlockKey[] = ['findings', 'plan', 'assets', 'event', 'knowledge', 'prescriptions', 'billing', 'followup'];
+    const eff = {} as Record<BlockKey, boolean>;
+    keys.forEach((k) => { eff[k] = !!picks[k] && !isApplied(k); });
+    if (!keys.some((k) => eff[k])) {
+      toast.error(appliedCount
+        ? 'Everything ticked was already saved from this capture. Tick something new to add.'
+        : 'Tick at least one item to apply.');
+      return;
+    }
+
     setApplying(true);
     let writes = 0;
     const providerId = effectiveUserId || user.id;
@@ -262,15 +311,16 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
         { patientId, providerId, source: 'ai-snap', patientName: confirmedPatient.patient_name },
         shared,
         {
-          findings: picks.findings, plan: picks.plan, event: picks.event, knowledge: picks.knowledge,
-          prescriptions: picks.prescriptions, billing: picks.billing, followup: picks.followup,
+          findings: eff.findings, plan: eff.plan, event: eff.event, knowledge: eff.knowledge,
+          prescriptions: eff.prescriptions, billing: eff.billing, followup: eff.followup,
         },
       );
       writes += result.writes;
-      if (result.bookingUrl) setBookingUrl(result.bookingUrl);
+      const newBookingUrl = result.bookingUrl ?? null;
+      if (newBookingUrl) setBookingUrl(newBookingUrl);
 
       // Snap-specific: asset tags
-      if (picks.assets && (capture.quick_capture_attachments?.length ?? 0) > 0) {
+      if (eff.assets && (capture.quick_capture_attachments?.length ?? 0) > 0) {
         const tags = Array.from(new Set(['quick-capture', 'ai-review', ...(proposal.asset_tags ?? [])]));
         const rows = (capture.quick_capture_attachments ?? []).map((a) => ({
           case_id: patientId,
@@ -287,21 +337,47 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
         }
       }
 
+      // Durable receipt: which blocks are now spent, and what they produced.
+      const stamp = new Date().toISOString();
+      const nextBlocks = { ...appliedBlocks };
+      keys.forEach((k) => { if (eff[k]) nextBlocks[k] = { at: stamp, engine: mode }; });
+      const nextOutputs: Record<string, unknown> = {
+        ...((capture.applied_outputs ?? {}) as Record<string, unknown>),
+        ...(bookingUrl || newBookingUrl ? { booking_url: newBookingUrl ?? bookingUrl } : {}),
+        ...(result.planOptionId ? { plan_option_id: result.planOptionId } : {}),
+        ...(result.findingIds?.length ? { finding_ids: result.findingIds } : {}),
+        last_applied_by: providerId,
+        last_applied_at: stamp,
+        last_engine: mode,
+      };
+
       await supabase.from('quick_captures').update({
         status: 'attached',
         suggested_patient_id: patientId,
         attached_to: { type: 'ai-review', id: capture.id, label: proposal.summary } as never,
+        applied_at: appliedAt ?? stamp,
+        applied_by: providerId,
+        applied_blocks: nextBlocks as never,
+        applied_outputs: nextOutputs as never,
       } as never).eq('id', capture.id);
+
+      setAppliedBlocks(nextBlocks);
+      setAppliedAt(appliedAt ?? stamp);
+      setPicks({
+        findings: false, plan: false, assets: false, event: false, knowledge: false,
+        prescriptions: false, billing: false, followup: false,
+      });
 
       toast.success(`Applied ${writes} update${writes === 1 ? '' : 's'}`);
       onApplied();
-      if (!result.bookingUrl) onOpenChange(false);
+      if (!newBookingUrl && !bookingUrl) onOpenChange(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Apply failed');
     } finally {
       setApplying(false);
     }
   };
+
 
   const money = (amount?: number, currency?: string) =>
     `${(currency || '').trim().toUpperCase() || 'USD'} ${Number(amount ?? 0).toFixed(2)}`;
@@ -356,6 +432,19 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                 )}
               </div>
 
+              {appliedCount > 0 && (
+                <div className="rounded-md border border-primary/40 bg-primary/5 p-2 text-xs space-y-1">
+                  <p className="font-medium flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-primary" /> Already saved from this capture</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {Object.keys(appliedBlocks).map((k) => BLOCK_LABELS[k] ?? k).join(' · ')}
+                    {appliedAt ? ` — ${new Date(appliedAt).toLocaleString('en-GB')}` : ''}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Saved items are locked, so reviewing again cannot create a second invoice, payment, plan or booking link. Tick only what is still unsaved to add it.
+                  </p>
+                </div>
+              )}
+
               {mode === 'rule' && !hasAnyBlock && (
                 <div className="rounded-md border border-dashed p-2 text-xs text-muted-foreground space-y-2">
                   <p>Nothing matched your vocabulary in this capture. You can still attach it to a project, or try the AI read.</p>
@@ -376,7 +465,11 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                     <span className="font-medium">{confirmedPatient.patient_name}</span>
                     {confirmedPatient.activeLabel && <Badge variant="outline" className="text-[9px]">{confirmedPatient.activeLabel}</Badge>}
                     <Badge className="text-[9px]">Confirmed</Badge>
-                    <Button size="sm" variant="ghost" className="h-6 text-[11px]" onClick={() => setConfirmedPatient(null)}>Change</Button>
+                    {appliedCount === 0 && (
+                      <Button size="sm" variant="ghost" className="h-6 text-[11px]" onClick={() => setConfirmedPatient(null)}>Change</Button>
+                    )}
+                    {appliedCount > 0 && <span className="text-[10px] text-muted-foreground">Locked — records were already saved here</span>}
+
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -411,7 +504,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               </div>
 
               {proposal.findings?.length ? (
-                <Block icon={Stethoscope} title="Findings" picked={picks.findings} onToggle={() => toggle('findings')}>
+                <Block icon={Stethoscope} title="Findings" picked={picks.findings} applied={isApplied('findings')} onToggle={() => toggle('findings')}>
                   <ul className="space-y-1">
                     {proposal.findings.map((f, i) => (
                       <li key={i} className="text-xs">
@@ -425,7 +518,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {proposal.plan_suggestions?.length ? (
-                <Block icon={ClipboardList} title="Treatment plan suggestion" picked={picks.plan} onToggle={() => toggle('plan')}>
+                <Block icon={ClipboardList} title="Treatment plan suggestion" picked={picks.plan} applied={isApplied('plan')} onToggle={() => toggle('plan')}>
                   {proposal.plan_suggestions.map((p, i) => (
                     <div key={i} className="text-xs">
                       <p className="font-medium">{p.option_name}</p>
@@ -442,7 +535,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {proposal.prescriptions?.length ? (
-                <Block icon={Pill} title="Prescription" picked={picks.prescriptions} onToggle={() => toggle('prescriptions')}>
+                <Block icon={Pill} title="Prescription" picked={picks.prescriptions} applied={isApplied('prescriptions')} onToggle={() => toggle('prescriptions')}>
                   <ul className="text-xs space-y-0.5">
                     {proposal.prescriptions.map((p, i) => (
                       <li key={i}>
@@ -457,7 +550,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {Number(proposal.billing?.total_amount ?? 0) > 0 ? (
-                <Block icon={Receipt} title="Billing" picked={picks.billing} onToggle={() => toggle('billing')}>
+                <Block icon={Receipt} title="Billing" picked={picks.billing} applied={isApplied('billing')} onToggle={() => toggle('billing')}>
                   <p className="text-xs">
                     Invoice {money(proposal.billing?.total_amount, proposal.billing?.currency)}
                     {Number(proposal.billing?.paid_amount ?? 0) > 0
@@ -471,7 +564,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {Number(proposal.followup?.days ?? 0) > 0 ? (
-                <Block icon={CalendarClock} title="Follow-up" picked={picks.followup} onToggle={() => toggle('followup')}>
+                <Block icon={CalendarClock} title="Follow-up" picked={picks.followup} applied={isApplied('followup')} onToggle={() => toggle('followup')}>
                   <p className="text-xs">
                     In {proposal.followup?.days} day{proposal.followup?.days === 1 ? '' : 's'}
                     {proposal.followup?.purpose ? ` — ${proposal.followup.purpose}` : ''}
@@ -483,7 +576,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {proposal.asset_tags?.length && (capture.quick_capture_attachments?.length ?? 0) > 0 ? (
-                <Block icon={FolderOpen} title={`Asset tags · ${capture.quick_capture_attachments?.length ?? 0} file(s)`} picked={picks.assets} onToggle={() => toggle('assets')}>
+                <Block icon={FolderOpen} title={`Asset tags · ${capture.quick_capture_attachments?.length ?? 0} file(s)`} picked={picks.assets} applied={isApplied('assets')} onToggle={() => toggle('assets')}>
                   <div className="flex flex-wrap gap-1">
                     {proposal.asset_tags.map((t) => <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>)}
                   </div>
@@ -491,13 +584,13 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {proposal.event_note ? (
-                <Block icon={Activity} title="Timeline note" picked={picks.event} onToggle={() => toggle('event')}>
+                <Block icon={Activity} title="Timeline note" picked={picks.event} applied={isApplied('event')} onToggle={() => toggle('event')}>
                   <p className="text-xs">{proposal.event_note}</p>
                 </Block>
               ) : null}
 
               {proposal.kb_candidate?.is_generic ? (
-                <Block icon={BookOpen} title="Knowledge candidate (generic, no patient data)" picked={picks.knowledge} onToggle={() => toggle('knowledge')}>
+                <Block icon={BookOpen} title="Knowledge candidate (generic, no patient data)" picked={picks.knowledge} applied={isApplied('knowledge')} onToggle={() => toggle('knowledge')}>
                   <p className="font-medium text-xs">{proposal.kb_candidate.title}</p>
                   <p className="text-xs text-muted-foreground">{proposal.kb_candidate.summary}</p>
                   <p className="text-[10px] text-muted-foreground mt-1">Admin approval still required before publish.</p>
@@ -505,15 +598,31 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {bookingUrl ? (
-                <div className="rounded-md border border-primary/40 bg-primary/5 p-2 space-y-1">
+                <div className="rounded-md border border-primary/40 bg-primary/5 p-2 space-y-1.5">
                   <p className="text-xs font-medium">Follow-up booking link</p>
                   <p className="text-[11px] break-all text-muted-foreground">{bookingUrl}</p>
-                  <Button size="sm" variant="outline" className="h-7 text-[11px]"
-                    onClick={() => { navigator.clipboard?.writeText(bookingUrl); toast.success('Link copied'); }}>
-                    <Copy className="h-3 w-3 mr-1" /> Copy link
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]"
+                      onClick={() => { navigator.clipboard?.writeText(bookingUrl); toast.success('Link copied'); }}>
+                      <Copy className="h-3 w-3 mr-1" /> Copy link
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]"
+                      onClick={() => {
+                        const days = Number(proposal?.followup?.days ?? 0);
+                        const who = confirmedPatient?.patient_name ?? 'there';
+                        const when = days > 0 ? ` in ${days} day${days === 1 ? '' : 's'}` : '';
+                        navigator.clipboard?.writeText(
+                          `Hello ${who}, a follow-up visit is recommended${when}. Please pick a time that suits you here: ${bookingUrl}`,
+                        );
+                        toast.success('Message copied');
+                      }}>
+                      <Copy className="h-3 w-3 mr-1" /> Copy message for patient
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Nothing is sent automatically — paste it wherever you message the patient. The link stays on this capture in your inbox.</p>
                 </div>
               ) : null}
+
             </div>
           </ScrollArea>
         )}
@@ -552,16 +661,22 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
 }
 
 function Block({
-  icon: Icon, title, picked, onToggle, children,
-}: { icon: typeof Stethoscope; title: string; picked: boolean; onToggle: () => void; children: React.ReactNode }) {
+  icon: Icon, title, picked, onToggle, applied, children,
+}: { icon: typeof Stethoscope; title: string; picked: boolean; onToggle: () => void; applied?: boolean; children: React.ReactNode }) {
   return (
-    <div className={`rounded-md border p-2 space-y-1.5 ${picked ? 'bg-primary/5 border-primary/40' : 'bg-card'}`}>
-      <label className="flex items-center gap-2 cursor-pointer">
-        <Checkbox checked={picked} onCheckedChange={onToggle} />
+    <div className={`rounded-md border p-2 space-y-1.5 ${applied ? 'bg-muted/40 border-primary/30' : picked ? 'bg-primary/5 border-primary/40' : 'bg-card'}`}>
+      <label className={`flex items-center gap-2 ${applied ? 'cursor-default' : 'cursor-pointer'}`}>
+        <Checkbox checked={applied ? true : picked} disabled={applied} onCheckedChange={onToggle} />
         <Icon className="h-3.5 w-3.5 text-primary" />
         <span className="text-xs font-medium">{title}</span>
+        {applied && (
+          <Badge variant="outline" className="text-[9px] gap-0.5">
+            <CheckCircle2 className="h-2.5 w-2.5" /> Saved
+          </Badge>
+        )}
       </label>
       <div className="pl-6">{children}</div>
     </div>
   );
 }
+

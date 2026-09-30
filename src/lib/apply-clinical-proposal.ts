@@ -362,7 +362,10 @@ export async function applyClinicalProposal(
       } });
       bookingUrl = getPublicUrl(`/b/${issued.token}`);
       writes += 1;
-      await ledger(ctx, `Follow-up requested · in ${days} day${days === 1 ? '' : 's'} — ${purpose}`, issued.id);
+      // Keep the raw link in the timeline: the stored token is a one-way hash,
+      // so this note is the only durable place it can be read again.
+      await ledger(ctx, `Follow-up requested · in ${days} day${days === 1 ? '' : 's'} — ${purpose}\nBooking link: ${bookingUrl}`, issued.id);
+
     } catch (e) {
       console.error('[apply-clinical] booking link failed', e);
       blockErrors.push(`Follow-up: ${e instanceof Error ? e.message : 'booking link failed'}`);
