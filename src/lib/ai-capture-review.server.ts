@@ -11,8 +11,13 @@ export function validateAiCaptureReview(data: unknown): { capture_id: string } {
 }
 
 const SYSTEM = `You are a dental clinic AI co-pilot. Convert a single capture (text + media metadata) into structured suggestions a clinician will confirm before writing.
-Be conservative: only emit a section if you have real evidence. Use FDI tooth notation when you list teeth. Currency is INR. Dates ISO 8601.
+Be conservative: only emit a section if you have real evidence. Use FDI tooth notation when you list teeth. Dates ISO 8601.
+Money: only fill "billing" when an amount is actually spoken or written. Put the ISO currency code the speaker used in billing.currency; leave it blank when no currency was named — never guess one.
+Prescriptions: only when a medicine is actually named. Never invent a drug, dose or duration.
+Follow-up: convert a spoken interval ("come back in two weeks") into followup.days.
+patient_detection: if a patient/person name is spoken as the subject of the capture, report it verbatim in spoken_name. Never guess a name that was not said, and never output an identifier.
 Do NOT invent patient identifiers. Do NOT include personal data in kb_candidate.`;
+
 
 const TOOL = {
   type: 'function',
