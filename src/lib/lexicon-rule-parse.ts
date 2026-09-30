@@ -416,8 +416,8 @@ export function ruleParseCapture(input: RuleParseInput, vocab: RuleVocab): RuleP
   /* --------------------------------------------------- spoken project name */
   let patient_detection: RuleProposal['patient_detection'] | undefined;
   const nameM =
-    raw.match(/\b(?:patient|project|case)\s+(?:is\s+|for\s+|of\s+|name\s+is\s+)?((?:mr|mrs|ms|miss|master|dr)\.?\s+)?([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?)/) ??
-    raw.match(/\b(?:mr|mrs|ms|miss|master)\.?\s+([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?)/) ??
+    raw.match(/\b(?:[Pp]atient|[Pp]roject|[Cc]ase)\s+(?:is\s+|for\s+|of\s+|name\s+is\s+)?((?:[Mm]r|[Mm]rs|[Mm]s|[Mm]iss|[Mm]aster|[Dd]r)\.?\s+)?([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?)/) ??
+    raw.match(/\b(?:[Mm]r|[Mm]rs|[Mm]s|[Mm]iss|[Mm]aster)\.?\s+([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?)/) ??
     raw.match(/^([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?)\s*[,:-]/);
   if (nameM) {
     const spoken = (nameM[2] ?? nameM[1] ?? '').trim();

@@ -32,6 +32,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { usePermissions } from '@/hooks/usePermissions';
 import { applyClinicalProposal, type ClinicalProposal } from '@/lib/apply-clinical-proposal';
+import { ruleReviewCapture } from '@/lib/lexicon-rule-parse';
+
 
 interface Proposal {
   summary: string;
@@ -54,6 +56,8 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   capture: QuickCapture;
   onApplied: () => void;
+  /** 'rule' = free on-device lexicon parser (default). 'ai' = model call, uses credits. */
+  engine?: 'rule' | 'ai';
 }
 
 type BlockKey =
@@ -66,14 +70,16 @@ interface MatchRow {
   activeLabel?: string;
 }
 
-export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied }: Props) {
+export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied, engine = 'rule' }: Props) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { can } = usePermissions();
   const aiCaptureReviewFn = useServerFn(aiCaptureReview);
   const canApplyCapture = can('clinical', 'edit') || can('clinical', 'create') || can('tools', 'edit');
+  const [mode, setMode] = useState<'rule' | 'ai'>(engine);
   const [loading, setLoading] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [matchedTrace, setMatchedTrace] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<BlockKey, boolean>>({
     findings: false, plan: false, assets: false, event: false, knowledge: false,
@@ -81,6 +87,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   });
   const [applying, setApplying] = useState(false);
   const [bookingUrl, setBookingUrl] = useState<string | null>(null);
+
 
   // Project identity: starts from the capture's own link; a spoken name only
   // ever *suggests* — the clinician confirms or overrides.
@@ -118,16 +125,34 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
       });
   }, [open, capture.suggested_patient_id, loadActiveLabels]);
 
+  useEffect(() => { if (open) setMode(engine); }, [open, engine]);
+
   useEffect(() => {
-    if (!open) { setProposal(null); setError(null); setMatches([]); return; }
+    if (!open) { setProposal(null); setError(null); setMatches([]); setMatchedTrace([]); return; }
     setLoading(true);
-    aiCaptureReviewFn({ data: { capture_id: capture.id } })
-      .then((data) => {
-        setProposal((data?.proposal as unknown as Proposal) ?? null);
-      })
-      .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Failed to load AI review'); })
+    setError(null);
+    const teethArr = Array.isArray(capture.teeth) ? (capture.teeth as { teeth?: string[] }[]) : [];
+    const run = mode === 'rule'
+      ? ruleReviewCapture({
+          text: capture.body_text ?? '',
+          teeth: teethArr.flatMap((t) => t?.teeth ?? []),
+          labels: capture.labels ?? [],
+          attachmentCount: capture.quick_capture_attachments?.length ?? 0,
+        }).then((p) => {
+          setMatchedTrace(p.matched);
+          return { proposal: p as unknown as Proposal };
+        })
+      : aiCaptureReviewFn({ data: { capture_id: capture.id } }).then((d) => {
+          setMatchedTrace([]);
+          return { proposal: (d?.proposal as unknown as Proposal) ?? null };
+        });
+    run
+      .then((data) => { setProposal(data.proposal ?? null); })
+      .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Could not read this capture'); })
       .finally(() => setLoading(false));
-  }, [open, capture.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, capture.id, mode]);
+
 
   // Look up a spoken name — always as a suggestion needing confirmation.
   const spokenName = (proposal?.patient_detection?.spoken_name || '').trim();
@@ -232,21 +257,35 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   const money = (amount?: number, currency?: string) =>
     `${(currency || '').trim().toUpperCase() || 'USD'} ${Number(amount ?? 0).toFixed(2)}`;
 
+  const hasAnyBlock = !!(
+    proposal?.findings?.length || proposal?.plan_suggestions?.length ||
+    proposal?.prescriptions?.length || Number(proposal?.billing?.total_amount ?? 0) > 0 ||
+    Number(proposal?.followup?.days ?? 0) > 0 || proposal?.event_note
+  );
+
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" /> AI Review
+            <Sparkles className="h-4 w-4 text-primary" />
+            Review capture
+            <Badge variant={mode === 'rule' ? 'secondary' : 'default'} className="text-[9px]">
+              {mode === 'rule' ? 'No AI credits used' : 'AI assisted'}
+            </Badge>
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Suggested destinations for this capture. Tick what to apply — nothing is written until you confirm.
+            {mode === 'rule'
+              ? 'Read with your practice vocabulary on this device — free. Tick what to apply; nothing is written until you confirm.'
+              : 'Read by the AI model (uses credits). Tick what to apply; nothing is written until you confirm.'}
           </DialogDescription>
         </DialogHeader>
 
         {loading && (
           <div className="py-12 flex flex-col items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" /> Reading capture & proposing destinations…
+            <Loader2 className="h-5 w-5 animate-spin" />
+            {mode === 'rule' ? 'Matching your vocabulary…' : 'Asking the AI model…'}
           </div>
         )}
 
@@ -254,13 +293,29 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
           <div className="py-6 text-center text-sm text-destructive">{error}</div>
         )}
 
+
         {proposal && !loading && (
           <ScrollArea className="max-h-[60vh] pr-2">
             <div className="space-y-3 text-sm">
               <div className="rounded-md border bg-muted/30 p-2">
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Summary · primary intent: {proposal.primary_intent}</p>
                 <p className="font-medium">{proposal.summary}</p>
+                {matchedTrace.length > 0 && (
+                  <ul className="mt-1.5 space-y-0.5 text-[10px] text-muted-foreground">
+                    {matchedTrace.slice(0, 8).map((m, i) => <li key={i}>· {m}</li>)}
+                  </ul>
+                )}
               </div>
+
+              {mode === 'rule' && !hasAnyBlock && (
+                <div className="rounded-md border border-dashed p-2 text-xs text-muted-foreground space-y-2">
+                  <p>Nothing matched your vocabulary in this capture. You can still attach it to a project, or try the AI read.</p>
+                  <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => setMode('ai')}>
+                    <Sparkles className="h-3 w-3 mr-1" /> Try AI read (uses credits)
+                  </Button>
+                </div>
+              )}
+
 
               {/* Project identity — always shown, never auto-applied. */}
               <div className="rounded-md border p-2 space-y-2">
@@ -406,10 +461,24 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
           </ScrollArea>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:justify-between">
+          <div className="flex items-center gap-2">
+            {mode === 'rule' && hasAnyBlock && !loading && (
+              <Button variant="outline" size="sm" className="h-8 text-[11px]" onClick={() => setMode('ai')} disabled={applying}>
+                <Sparkles className="h-3 w-3 mr-1" /> Deep AI read
+              </Button>
+            )}
+            {mode === 'ai' && !loading && (
+              <Button variant="outline" size="sm" className="h-8 text-[11px]" onClick={() => setMode('rule')} disabled={applying}>
+                Free read
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={applying}>
             {bookingUrl ? 'Close' : 'Cancel'}
           </Button>
+
           <Button
             onClick={apply}
             disabled={!proposal || applying || !canApplyCapture || !confirmedPatient}
@@ -417,7 +486,9 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
           >
             {applying && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />} Apply selected
           </Button>
+          </div>
         </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );

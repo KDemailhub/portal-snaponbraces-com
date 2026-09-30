@@ -10,7 +10,7 @@
  *
  * Intent chips drive labels + AI prompt bias. They never change storage shape.
  */
-import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef, lazy, Suspense } from 'react';
 import { Mic, MicOff, Plus, Trash2, Upload, X, Loader2, Search as SearchIcon, Stethoscope, Camera, FileScan, Receipt, CalendarPlus, FileText as FileTextIcon, Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from '@/components/ui/drawer';
@@ -25,7 +25,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { formatProjectDateTime } from '@/lib/format';
 import { useVoiceIntent } from '@/hooks/useVoiceIntent';
-import { useQuickCaptures } from '@/hooks/useQuickCaptures';
+import { useQuickCaptures, type QuickCapture } from '@/hooks/useQuickCaptures';
 import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
@@ -33,6 +33,9 @@ import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-naming';
 import { enqueueCapture } from '@/lib/capture-offline';
 import BurstCameraDialog from './BurstCameraDialog';
+
+const AICaptureReviewDialog = lazy(() => import('./AICaptureReviewDialog'));
+
 
 interface QuickCaptureSheetProps {
   open: boolean;
@@ -94,6 +97,9 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   const [series, setSeries] = useState('');
   const [burstOpen, setBurstOpen] = useState(false);
   const committedTranscriptRef = useRef('');
+  /** Set when "Review now" is used — opens the review panel right after saving. */
+  const [reviewCapture, setReviewCapture] = useState<QuickCapture | null>(null);
+
 
   const isSnap = mode === 'snap' || !!lockedPatient;
 
@@ -203,9 +209,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     [user, text, files, teeth],
   );
 
-  const submit = async () => {
+  const submit = async (opts: { review?: boolean } = {}) => {
     if (!user || !canSave) return;
     setBusy(true);
+
     try {
       const finalEventName = eventName.trim() || `Capture · ${formatProjectDateTime(new Date())}`;
       // Prefix + series ride along as labels so Inbox / Global Assets search finds them.
@@ -279,8 +286,19 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
         }
       }
 
-      toast.success('Captured to your inbox');
+      if (opts.review) {
+        const { data: full } = await supabase
+          .from('quick_captures')
+          .select('*, quick_capture_attachments(*)')
+          .eq('id', created.id)
+          .single();
+        setReviewCapture((full ?? created) as unknown as QuickCapture);
+        toast.success('Captured — review the segments below');
+      } else {
+        toast.success('Captured to your inbox');
+      }
       onOpenChange(false);
+
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to save';
       // Network-shaped failure → park it rather than losing the capture.
@@ -317,16 +335,17 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
           <div className="space-y-0.5">
             <p className="font-medium text-foreground">Snap session{lockedPatient ? ` · ${lockedPatient.patient_name}` : ''}</p>
             <p className="text-muted-foreground">
-              1) Pick what you're capturing · 2) Speak / type / attach · 3) Save → lands in <b>Inbox</b> · 4) Tap <b>AI Review</b> to convert into findings, plan, events or invoice.
+              1) Pick what you're capturing · 2) Speak / type / attach · 3) <b>Review now</b> to split it into findings, plan, prescription, billing and follow-up — no AI credits — or <b>Save to inbox</b> and review it later.
             </p>
           </div>
         </div>
       ) : (
         <div className="rounded-md border bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground flex items-start gap-2">
           <Sparkles className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
-          <span>Save anything fast — it lands in your <b>Inbox</b>. From there, attach to a project or run <b>AI Review</b> to auto-suggest findings/plan/events.</span>
+          <span>Save anything fast. <b>Review now</b> segments it straight away using your practice vocabulary (free), or <b>Save to inbox</b> and review whenever you like.</span>
         </div>
       )}
+
 
       {/* Intent chips — guide the user + pre-tag for AI Review */}
       <div className="space-y-1.5">
@@ -591,14 +610,31 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   );
 
   const Footer = (
-    <div className="flex items-center justify-end gap-2 pt-3 border-t mt-3">
+    <div className="flex items-center justify-end gap-2 pt-3 border-t mt-3 flex-wrap">
       <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-      <Button onClick={submit} disabled={!canSave || busy}>
+      <Button variant="outline" onClick={() => submit()} disabled={!canSave || busy}>
         {busy ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
         Save to inbox
       </Button>
+      <Button onClick={() => submit({ review: true })} disabled={!canSave || busy} title="Save and segment it now — no AI credits used">
+        {busy ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 mr-1" />}
+        Review now
+      </Button>
     </div>
   );
+
+  const ReviewPanel = reviewCapture ? (
+    <Suspense fallback={null}>
+      <AICaptureReviewDialog
+        open={!!reviewCapture}
+        onOpenChange={(v) => { if (!v) setReviewCapture(null); }}
+        capture={reviewCapture}
+        onApplied={() => setReviewCapture(null)}
+        engine="rule"
+      />
+    </Suspense>
+  ) : null;
+
 
   if (isMobile) {
     return (
@@ -623,9 +659,11 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
             onAttached={() => setAdHocPayload(null)}
           />
         )}
+        {ReviewPanel}
       </>
     );
   }
+
 
   return (
     <>
@@ -649,9 +687,11 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
           onAttached={() => setAdHocPayload(null)}
         />
       )}
+      {ReviewPanel}
     </>
   );
 }
+
 
 // Small unused-import suppressor for Trash2 (kept for future quick-actions row).
 void Trash2;
