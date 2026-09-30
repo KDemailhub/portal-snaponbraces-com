@@ -34,6 +34,9 @@ import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-namin
 import { enqueueCapture } from '@/lib/capture-offline';
 import BurstCameraDialog from './BurstCameraDialog';
 
+const AICaptureReviewDialog = lazy(() => import('./AICaptureReviewDialog'));
+
+
 interface QuickCaptureSheetProps {
   open: boolean;
   onOpenChange: (v: boolean) => void;
