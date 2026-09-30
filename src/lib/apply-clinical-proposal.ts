@@ -20,6 +20,27 @@ export interface ExecutionUpdate {
   notes?: string;
 }
 
+export interface PrescriptionLine {
+  medication: string;
+  dosage?: string;
+  frequency?: string;
+  duration?: string;
+  instructions?: string;
+}
+
+export interface BillingProposal {
+  currency?: string;
+  total_amount?: number;
+  paid_amount?: number;
+  payment_method?: string;
+  note?: string;
+}
+
+export interface FollowupProposal {
+  days?: number;
+  purpose?: string;
+}
+
 export interface ClinicalProposal {
   summary?: string;
   primary_intent?: string;
@@ -32,6 +53,9 @@ export interface ClinicalProposal {
   event_note?: string;
   kb_candidate?: { is_generic: boolean; title?: string; summary?: string; tags?: string[] };
   execution_updates?: ExecutionUpdate[];
+  prescriptions?: PrescriptionLine[];
+  billing?: BillingProposal;
+  followup?: FollowupProposal;
 }
 
 export interface PickFlags {
@@ -41,13 +65,19 @@ export interface PickFlags {
   event?: boolean;
   knowledge?: boolean;
   execution?: boolean;
+  prescriptions?: boolean;
+  billing?: boolean;
+  followup?: boolean;
 }
 
 export interface ApplyContext {
   patientId: string;
   providerId: string;
   source: 'ai-voice' | 'ai-snap';
+  /** Needed for the invoice block — invoices store the project name on the row. */
+  patientName?: string | null;
 }
+
 
 async function ledger(ctx: ApplyContext, body: string, sourceRefId?: string) {
   await supabase.from('patient_notes').insert({
