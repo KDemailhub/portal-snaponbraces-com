@@ -461,10 +461,24 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
           </ScrollArea>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:justify-between">
+          <div className="flex items-center gap-2">
+            {mode === 'rule' && hasAnyBlock && !loading && (
+              <Button variant="outline" size="sm" className="h-8 text-[11px]" onClick={() => setMode('ai')} disabled={applying}>
+                <Sparkles className="h-3 w-3 mr-1" /> Deep AI read
+              </Button>
+            )}
+            {mode === 'ai' && !loading && (
+              <Button variant="outline" size="sm" className="h-8 text-[11px]" onClick={() => setMode('rule')} disabled={applying}>
+                Free read
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={applying}>
             {bookingUrl ? 'Close' : 'Cancel'}
           </Button>
+
           <Button
             onClick={apply}
             disabled={!proposal || applying || !canApplyCapture || !confirmedPatient}
