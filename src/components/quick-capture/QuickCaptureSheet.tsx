@@ -203,9 +203,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     [user, text, files, teeth],
   );
 
-  const submit = async () => {
+  const submit = async (opts: { review?: boolean } = {}) => {
     if (!user || !canSave) return;
     setBusy(true);
+
     try {
       const finalEventName = eventName.trim() || `Capture · ${formatProjectDateTime(new Date())}`;
       // Prefix + series ride along as labels so Inbox / Global Assets search finds them.
