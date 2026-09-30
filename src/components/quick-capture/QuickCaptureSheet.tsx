@@ -280,8 +280,19 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
         }
       }
 
-      toast.success('Captured to your inbox');
+      if (opts.review) {
+        const { data: full } = await supabase
+          .from('quick_captures')
+          .select('*, quick_capture_attachments(*)')
+          .eq('id', created.id)
+          .single();
+        setReviewCapture((full ?? created) as unknown as QuickCapture);
+        toast.success('Captured — review the segments below');
+      } else {
+        toast.success('Captured to your inbox');
+      }
       onOpenChange(false);
+
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to save';
       // Network-shaped failure → park it rather than losing the capture.
