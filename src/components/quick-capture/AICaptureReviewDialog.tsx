@@ -89,6 +89,12 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   });
   const [applying, setApplying] = useState(false);
   const [bookingUrl, setBookingUrl] = useState<string | null>(null);
+  // What this capture has ALREADY written. A block listed here is never
+  // written a second time, however many times the capture is re-opened.
+  const [appliedBlocks, setAppliedBlocks] = useState<Record<string, { at?: string; engine?: string }>>({});
+  const [appliedAt, setAppliedAt] = useState<string | null>(null);
+  const appliedCount = Object.keys(appliedBlocks).length;
+  const isApplied = (k: BlockKey) => !!appliedBlocks[k];
 
 
   // Project identity: starts from the capture's own link; a spoken name only
@@ -97,6 +103,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   const [matches, setMatches] = useState<MatchRow[]>([]);
   const [matching, setMatching] = useState(false);
   const [creating, setCreating] = useState(false);
+
 
   const loadActiveLabels = useCallback(async (rows: { id: string; patient_name: string }[]): Promise<MatchRow[]> => {
     if (!rows.length) return [];
