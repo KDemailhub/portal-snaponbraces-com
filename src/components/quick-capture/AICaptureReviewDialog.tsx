@@ -120,19 +120,38 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
     });
   }, []);
 
-  // Seed with the capture's linked project, if any.
+  // Seed with the capture's linked project and with whatever this capture has
+  // already written. Read fresh from the row so a second reviewer (or a second
+  // tab) cannot re-apply blocks that were applied a moment ago.
   useEffect(() => {
     if (!open) return;
-    setBookingUrl(null);
-    const linked = capture.suggested_patient_id;
-    if (!linked) { setConfirmedPatient(null); return; }
-    supabase.from('patients').select('id, patient_name').eq('id', linked).maybeSingle()
-      .then(async ({ data }) => {
-        if (!data) return;
-        const [withLabel] = await loadActiveLabels([data]);
-        setConfirmedPatient(withLabel ?? null);
+    let alive = true;
+    void (async () => {
+      const { data: row } = await supabase
+        .from('quick_captures')
+        .select('suggested_patient_id, applied_at, applied_blocks, applied_outputs')
+        .eq('id', capture.id)
+        .maybeSingle();
+      if (!alive) return;
+      const blocks = (row?.applied_blocks ?? {}) as Record<string, { at?: string; engine?: string }>;
+      const outputs = (row?.applied_outputs ?? {}) as { booking_url?: string };
+      setAppliedBlocks(blocks && typeof blocks === 'object' ? blocks : {});
+      setAppliedAt((row?.applied_at as string | null) ?? null);
+      setBookingUrl(outputs?.booking_url ?? null);
+      setPicks({
+        findings: false, plan: false, assets: false, event: false, knowledge: false,
+        prescriptions: false, billing: false, followup: false,
       });
-  }, [open, capture.suggested_patient_id, loadActiveLabels]);
+      const linked = (row?.suggested_patient_id as string | null) ?? capture.suggested_patient_id;
+      if (!linked) { setConfirmedPatient(null); return; }
+      const { data } = await supabase.from('patients').select('id, patient_name').eq('id', linked).maybeSingle();
+      if (!alive || !data) return;
+      const [withLabel] = await loadActiveLabels([data]);
+      if (alive) setConfirmedPatient(withLabel ?? null);
+    })();
+    return () => { alive = false; };
+  }, [open, capture.id, capture.suggested_patient_id, loadActiveLabels]);
+
 
   useEffect(() => { if (open) setMode(engine); }, [open, engine]);
 
