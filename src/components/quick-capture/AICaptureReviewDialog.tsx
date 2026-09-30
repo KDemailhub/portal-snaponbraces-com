@@ -260,22 +260,30 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" /> AI Review
+            <Sparkles className="h-4 w-4 text-primary" />
+            Review capture
+            <Badge variant={mode === 'rule' ? 'secondary' : 'default'} className="text-[9px]">
+              {mode === 'rule' ? 'No AI credits used' : 'AI assisted'}
+            </Badge>
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Suggested destinations for this capture. Tick what to apply — nothing is written until you confirm.
+            {mode === 'rule'
+              ? 'Read with your practice vocabulary on this device — free. Tick what to apply; nothing is written until you confirm.'
+              : 'Read by the AI model (uses credits). Tick what to apply; nothing is written until you confirm.'}
           </DialogDescription>
         </DialogHeader>
 
         {loading && (
           <div className="py-12 flex flex-col items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" /> Reading capture & proposing destinations…
+            <Loader2 className="h-5 w-5 animate-spin" />
+            {mode === 'rule' ? 'Matching your vocabulary…' : 'Asking the AI model…'}
           </div>
         )}
 
         {error && (
           <div className="py-6 text-center text-sm text-destructive">{error}</div>
         )}
+
 
         {proposal && !loading && (
           <ScrollArea className="max-h-[60vh] pr-2">
