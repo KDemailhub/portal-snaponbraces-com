@@ -123,16 +123,34 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
       });
   }, [open, capture.suggested_patient_id, loadActiveLabels]);
 
+  useEffect(() => { if (open) setMode(engine); }, [open, engine]);
+
   useEffect(() => {
-    if (!open) { setProposal(null); setError(null); setMatches([]); return; }
+    if (!open) { setProposal(null); setError(null); setMatches([]); setMatchedTrace([]); return; }
     setLoading(true);
-    aiCaptureReviewFn({ data: { capture_id: capture.id } })
-      .then((data) => {
-        setProposal((data?.proposal as unknown as Proposal) ?? null);
-      })
-      .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Failed to load AI review'); })
+    setError(null);
+    const teethArr = Array.isArray(capture.teeth) ? (capture.teeth as { teeth?: string[] }[]) : [];
+    const run = mode === 'rule'
+      ? ruleReviewCapture({
+          text: capture.body_text ?? '',
+          teeth: teethArr.flatMap((t) => t?.teeth ?? []),
+          labels: capture.labels ?? [],
+          attachmentCount: capture.quick_capture_attachments?.length ?? 0,
+        }).then((p) => {
+          setMatchedTrace(p.matched);
+          return { proposal: p as unknown as Proposal };
+        })
+      : aiCaptureReviewFn({ data: { capture_id: capture.id } }).then((d) => {
+          setMatchedTrace([]);
+          return { proposal: (d?.proposal as unknown as Proposal) ?? null };
+        });
+    run
+      .then((data) => { setProposal(data.proposal ?? null); })
+      .catch((err: unknown) => { setError(err instanceof Error ? err.message : 'Could not read this capture'); })
       .finally(() => setLoading(false));
-  }, [open, capture.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, capture.id, mode]);
+
 
   // Look up a spoken name — always as a suggestion needing confirmation.
   const spokenName = (proposal?.patient_detection?.spoken_name || '').trim();
