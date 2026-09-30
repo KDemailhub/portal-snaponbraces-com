@@ -291,7 +291,22 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               <div className="rounded-md border bg-muted/30 p-2">
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Summary · primary intent: {proposal.primary_intent}</p>
                 <p className="font-medium">{proposal.summary}</p>
+                {matchedTrace.length > 0 && (
+                  <ul className="mt-1.5 space-y-0.5 text-[10px] text-muted-foreground">
+                    {matchedTrace.slice(0, 8).map((m, i) => <li key={i}>· {m}</li>)}
+                  </ul>
+                )}
               </div>
+
+              {mode === 'rule' && !hasAnyBlock && (
+                <div className="rounded-md border border-dashed p-2 text-xs text-muted-foreground space-y-2">
+                  <p>Nothing matched your vocabulary in this capture. You can still attach it to a project, or try the AI read.</p>
+                  <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => setMode('ai')}>
+                    <Sparkles className="h-3 w-3 mr-1" /> Try AI read (uses credits)
+                  </Button>
+                </div>
+              )}
+
 
               {/* Project identity — always shown, never auto-applied. */}
               <div className="rounded-md border p-2 space-y-2">
