@@ -457,7 +457,11 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                     <span className="font-medium">{confirmedPatient.patient_name}</span>
                     {confirmedPatient.activeLabel && <Badge variant="outline" className="text-[9px]">{confirmedPatient.activeLabel}</Badge>}
                     <Badge className="text-[9px]">Confirmed</Badge>
-                    <Button size="sm" variant="ghost" className="h-6 text-[11px]" onClick={() => setConfirmedPatient(null)}>Change</Button>
+                    {appliedCount === 0 && (
+                      <Button size="sm" variant="ghost" className="h-6 text-[11px]" onClick={() => setConfirmedPatient(null)}>Change</Button>
+                    )}
+                    {appliedCount > 0 && <span className="text-[10px] text-muted-foreground">Locked — records were already saved here</span>}
+
                   </div>
                 ) : (
                   <div className="space-y-2">
