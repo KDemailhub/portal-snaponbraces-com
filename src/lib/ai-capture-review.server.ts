@@ -1,6 +1,8 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { recordUsage, pickModel } from '@/lib/ai-gateway.server';
 import { preCheckCapOrThrow } from '@/lib/ai-gateway.server';
+import { buildBrainContext, brainSystemBlock } from '@/lib/ai-brain.server';
+
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 
