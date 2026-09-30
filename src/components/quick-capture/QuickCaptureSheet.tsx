@@ -686,9 +686,11 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
           onAttached={() => setAdHocPayload(null)}
         />
       )}
+      {ReviewPanel}
     </>
   );
 }
+
 
 // Small unused-import suppressor for Trash2 (kept for future quick-actions row).
 void Trash2;
