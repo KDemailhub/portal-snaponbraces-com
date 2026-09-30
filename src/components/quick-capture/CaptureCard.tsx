@@ -98,14 +98,28 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
           </div>
         </div>
 
+        {bookingUrl && (
+          <div className="rounded-md border border-primary/40 bg-primary/5 p-2 space-y-1">
+            <p className="text-[11px] font-medium">Follow-up booking link</p>
+            <p className="text-[10px] break-all text-muted-foreground">{bookingUrl}</p>
+            <Button
+              size="sm" variant="outline" className="h-6 text-[10px] gap-1"
+              onClick={() => { void navigator.clipboard?.writeText(bookingUrl); toast.success('Link copied'); }}
+            >
+              <Copy className="h-3 w-3" /> Copy link
+            </Button>
+          </div>
+        )}
+
         <div className="flex items-center justify-end gap-1 pt-1 border-t flex-wrap">
           <Button
             size="sm" variant="outline" className="h-7 text-xs gap-1"
             onClick={() => { setEngine('rule'); setReviewOpen(true); }}
             title="Review — reads this capture with your practice vocabulary. No AI credits."
           >
-            <Sparkles className="h-3 w-3" /> Review
+            <Sparkles className="h-3 w-3" /> {appliedKeys.length ? 'Open review' : 'Review'}
           </Button>
+
           <Button
             size="sm" variant="ghost" className="h-7 text-xs gap-1"
             onClick={() => { setEngine('ai'); setReviewOpen(true); }}
