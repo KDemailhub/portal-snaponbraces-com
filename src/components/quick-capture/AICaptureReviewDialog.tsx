@@ -255,6 +255,13 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   const money = (amount?: number, currency?: string) =>
     `${(currency || '').trim().toUpperCase() || 'USD'} ${Number(amount ?? 0).toFixed(2)}`;
 
+  const hasAnyBlock = !!(
+    proposal?.findings?.length || proposal?.plan_suggestions?.length ||
+    proposal?.prescriptions?.length || Number(proposal?.billing?.total_amount ?? 0) > 0 ||
+    Number(proposal?.followup?.days ?? 0) > 0 || proposal?.event_note
+  );
+
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
