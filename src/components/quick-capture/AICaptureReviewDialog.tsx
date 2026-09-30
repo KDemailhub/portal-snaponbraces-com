@@ -424,6 +424,19 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                 )}
               </div>
 
+              {appliedCount > 0 && (
+                <div className="rounded-md border border-primary/40 bg-primary/5 p-2 text-xs space-y-1">
+                  <p className="font-medium flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-primary" /> Already saved from this capture</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {Object.keys(appliedBlocks).map((k) => BLOCK_LABELS[k] ?? k).join(' · ')}
+                    {appliedAt ? ` — ${new Date(appliedAt).toLocaleString('en-GB')}` : ''}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Saved items are locked, so reviewing again cannot create a second invoice, payment, plan or booking link. Tick only what is still unsaved to add it.
+                  </p>
+                </div>
+              )}
+
               {mode === 'rule' && !hasAnyBlock && (
                 <div className="rounded-md border border-dashed p-2 text-xs text-muted-foreground space-y-2">
                   <p>Nothing matched your vocabulary in this capture. You can still attach it to a project, or try the AI read.</p>
