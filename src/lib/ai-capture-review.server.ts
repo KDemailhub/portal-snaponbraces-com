@@ -94,6 +94,52 @@ const TOOL = {
             additionalProperties: false,
           },
         },
+        prescriptions: {
+          type: 'array',
+          description: 'Only medicines actually named in the capture.',
+          items: {
+            type: 'object',
+            properties: {
+              medication: { type: 'string' },
+              dosage: { type: 'string' },
+              frequency: { type: 'string' },
+              duration: { type: 'string' },
+              instructions: { type: 'string' },
+            },
+            required: ['medication'],
+            additionalProperties: false,
+          },
+        },
+        billing: {
+          type: 'object',
+          description: 'Only when an amount was actually stated.',
+          properties: {
+            currency: { type: 'string', description: 'ISO code the speaker used; blank if none was named' },
+            total_amount: { type: 'number' },
+            paid_amount: { type: 'number' },
+            payment_method: { type: 'string' },
+            note: { type: 'string' },
+          },
+          additionalProperties: false,
+        },
+        followup: {
+          type: 'object',
+          description: 'Only when a return interval was stated.',
+          properties: {
+            days: { type: 'integer' },
+            purpose: { type: 'string' },
+          },
+          additionalProperties: false,
+        },
+        patient_detection: {
+          type: 'object',
+          description: 'A person named as the subject of this capture, verbatim. Omit if none was spoken.',
+          properties: {
+            spoken_name: { type: 'string' },
+            confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
+          },
+          additionalProperties: false,
+        },
         kb_candidate: {
           type: 'object',
           description: 'Set only if the capture contains generic, non-PHI clinical knowledge worth indexing.',
@@ -112,6 +158,7 @@ const TOOL = {
     },
   },
 } as const;
+
 
 const MODEL = pickModel('chat');
 
