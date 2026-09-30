@@ -28,7 +28,7 @@ export default function AllUsersCapturesView() {
   const [attachTargets, setAttachTargets] = useState<QuickCapture[]>([]);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const { captures, isLoading, archiveCapture, deleteCapture } = useQuickCaptures({
+  const { captures, isLoading, archiveCapture, deleteCapture, refetch } = useQuickCaptures({
     status: tab,
     allUsers: true,
     userIdFilter: pickedUser?.user_id ?? null,
@@ -126,6 +126,8 @@ export default function AllUsersCapturesView() {
               onAttach={() => { setAttachTargets([c]); setAttachOpen(true); }}
               onArchive={() => archiveCapture.mutate(c.id)}
               onDelete={() => setDeleteId(c.id)}
+              onApplied={() => { void refetch(); }}
+
             />
           ))}
         </TabsContent>

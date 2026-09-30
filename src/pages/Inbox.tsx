@@ -74,7 +74,7 @@ export default function Inbox() {
   const [attachOpen, setAttachOpen] = useState(false);
   const [attachTargets, setAttachTargets] = useState<QuickCapture[]>([]);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const { captures, isLoading, archiveCapture, deleteCapture, updateCapture } = useQuickCaptures({ status: tab });
+  const { captures, isLoading, archiveCapture, deleteCapture, updateCapture, refetch } = useQuickCaptures({ status: tab });
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const { data: pendingCount = 0 } = useCaptureStatusCount('pending');
@@ -337,6 +337,8 @@ export default function Inbox() {
                             onAttach={() => openAttachOne(c)}
                             onArchive={() => archiveCapture.mutate(c.id)}
                             onDelete={() => setPendingDeleteId(c.id)}
+                            onApplied={() => { void refetch(); }}
+
                           />
                         ))}
                       </div>
