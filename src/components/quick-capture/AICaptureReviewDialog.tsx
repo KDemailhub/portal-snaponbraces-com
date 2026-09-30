@@ -496,7 +496,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               </div>
 
               {proposal.findings?.length ? (
-                <Block icon={Stethoscope} title="Findings" picked={picks.findings} onToggle={() => toggle('findings')}>
+                <Block icon={Stethoscope} title="Findings" picked={picks.findings} applied={isApplied('findings')} onToggle={() => toggle('findings')}>
                   <ul className="space-y-1">
                     {proposal.findings.map((f, i) => (
                       <li key={i} className="text-xs">
@@ -510,7 +510,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {proposal.plan_suggestions?.length ? (
-                <Block icon={ClipboardList} title="Treatment plan suggestion" picked={picks.plan} onToggle={() => toggle('plan')}>
+                <Block icon={ClipboardList} title="Treatment plan suggestion" picked={picks.plan} applied={isApplied('plan')} onToggle={() => toggle('plan')}>
                   {proposal.plan_suggestions.map((p, i) => (
                     <div key={i} className="text-xs">
                       <p className="font-medium">{p.option_name}</p>
@@ -527,7 +527,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {proposal.prescriptions?.length ? (
-                <Block icon={Pill} title="Prescription" picked={picks.prescriptions} onToggle={() => toggle('prescriptions')}>
+                <Block icon={Pill} title="Prescription" picked={picks.prescriptions} applied={isApplied('prescriptions')} onToggle={() => toggle('prescriptions')}>
                   <ul className="text-xs space-y-0.5">
                     {proposal.prescriptions.map((p, i) => (
                       <li key={i}>
@@ -542,7 +542,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {Number(proposal.billing?.total_amount ?? 0) > 0 ? (
-                <Block icon={Receipt} title="Billing" picked={picks.billing} onToggle={() => toggle('billing')}>
+                <Block icon={Receipt} title="Billing" picked={picks.billing} applied={isApplied('billing')} onToggle={() => toggle('billing')}>
                   <p className="text-xs">
                     Invoice {money(proposal.billing?.total_amount, proposal.billing?.currency)}
                     {Number(proposal.billing?.paid_amount ?? 0) > 0
@@ -556,7 +556,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {Number(proposal.followup?.days ?? 0) > 0 ? (
-                <Block icon={CalendarClock} title="Follow-up" picked={picks.followup} onToggle={() => toggle('followup')}>
+                <Block icon={CalendarClock} title="Follow-up" picked={picks.followup} applied={isApplied('followup')} onToggle={() => toggle('followup')}>
                   <p className="text-xs">
                     In {proposal.followup?.days} day{proposal.followup?.days === 1 ? '' : 's'}
                     {proposal.followup?.purpose ? ` — ${proposal.followup.purpose}` : ''}
@@ -568,7 +568,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {proposal.asset_tags?.length && (capture.quick_capture_attachments?.length ?? 0) > 0 ? (
-                <Block icon={FolderOpen} title={`Asset tags · ${capture.quick_capture_attachments?.length ?? 0} file(s)`} picked={picks.assets} onToggle={() => toggle('assets')}>
+                <Block icon={FolderOpen} title={`Asset tags · ${capture.quick_capture_attachments?.length ?? 0} file(s)`} picked={picks.assets} applied={isApplied('assets')} onToggle={() => toggle('assets')}>
                   <div className="flex flex-wrap gap-1">
                     {proposal.asset_tags.map((t) => <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>)}
                   </div>
@@ -576,13 +576,13 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {proposal.event_note ? (
-                <Block icon={Activity} title="Timeline note" picked={picks.event} onToggle={() => toggle('event')}>
+                <Block icon={Activity} title="Timeline note" picked={picks.event} applied={isApplied('event')} onToggle={() => toggle('event')}>
                   <p className="text-xs">{proposal.event_note}</p>
                 </Block>
               ) : null}
 
               {proposal.kb_candidate?.is_generic ? (
-                <Block icon={BookOpen} title="Knowledge candidate (generic, no patient data)" picked={picks.knowledge} onToggle={() => toggle('knowledge')}>
+                <Block icon={BookOpen} title="Knowledge candidate (generic, no patient data)" picked={picks.knowledge} applied={isApplied('knowledge')} onToggle={() => toggle('knowledge')}>
                   <p className="font-medium text-xs">{proposal.kb_candidate.title}</p>
                   <p className="text-xs text-muted-foreground">{proposal.kb_candidate.summary}</p>
                   <p className="text-[10px] text-muted-foreground mt-1">Admin approval still required before publish.</p>
