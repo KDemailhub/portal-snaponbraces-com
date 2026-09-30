@@ -25,7 +25,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { formatProjectDateTime } from '@/lib/format';
 import { useVoiceIntent } from '@/hooks/useVoiceIntent';
-import { useQuickCaptures } from '@/hooks/useQuickCaptures';
+import { useQuickCaptures, type QuickCapture } from '@/hooks/useQuickCaptures';
 import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
