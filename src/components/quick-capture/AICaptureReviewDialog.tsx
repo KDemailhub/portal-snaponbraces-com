@@ -33,6 +33,8 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { usePermissions } from '@/hooks/usePermissions';
 import { applyClinicalProposal, type ClinicalProposal } from '@/lib/apply-clinical-proposal';
 import { ruleReviewCapture } from '@/lib/lexicon-rule-parse';
+import { matchProjectsInText } from '@/lib/project-name-match';
+import { Input } from '@/components/ui/input';
 
 
 interface Proposal {
@@ -72,7 +74,7 @@ interface MatchRow {
 
 export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied, engine = 'rule' }: Props) {
   const { user } = useAuth();
-  const { effectiveUserId } = useEffectiveUser();
+  const { effectiveUserId, isImpersonating } = useEffectiveUser();
   const { can } = usePermissions();
   const aiCaptureReviewFn = useServerFn(aiCaptureReview);
   const canApplyCapture = can('clinical', 'edit') || can('clinical', 'create') || can('tools', 'edit');
@@ -154,23 +156,69 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   }, [open, capture.id, mode]);
 
 
-  // Look up a spoken name — always as a suggestion needing confirmation.
+  // Look up projects mentioned in the transcript — always a suggestion needing
+  // confirmation. Candidates are read through the signed-in client, so row
+  // security limits them to projects this person may already open. During
+  // view-as, each hit is re-checked against the viewed person's access.
   const spokenName = (proposal?.patient_detection?.spoken_name || '').trim();
+  const [search, setSearch] = useState('');
+  const canCreateProject = can('clinical', 'create');
+
+  const scopeToEffectiveUser = useCallback(async (rows: { id: string; patient_name: string }[]) => {
+    if (!isImpersonating || !effectiveUserId) return rows;
+    const checks = await Promise.all(rows.map((r) =>
+      supabase.rpc('can_access_patient', { _user_id: effectiveUserId, _patient_id: r.id })
+        .then(({ data }) => data === true)));
+    return rows.filter((_, i) => checks[i]);
+  }, [isImpersonating, effectiveUserId]);
+
   useEffect(() => {
-    if (!open || !spokenName) { setMatches([]); return; }
+    if (!open || !proposal) { setMatches([]); return; }
+    const text = [capture.body_text ?? '', spokenName].join(' ');
     let alive = true;
     setMatching(true);
     void (async () => {
-      const { data } = await supabase.from('patients')
-        .select('id, patient_name')
-        .ilike('patient_name', `%${spokenName}%`)
-        .is('archived_at', null)
-        .limit(6);
-      const rows = await loadActiveLabels(data ?? []);
-      if (alive) { setMatches(rows); setMatching(false); }
+      try {
+        const { data, error: qErr } = await supabase.from('patients')
+          .select('id, patient_name')
+          .is('archived_at', null)
+          .order('updated_at', { ascending: false })
+          .limit(2000);
+        if (qErr) throw qErr;
+        const hits = matchProjectsInText(text, data ?? [], 8);
+        // Prefer full-name matches; fall back to partials only when none.
+        const full = hits.filter((h) => h.score === 1);
+        const picked = (full.length ? full : hits).slice(0, 5);
+        const scoped = await scopeToEffectiveUser(picked);
+        const rows = await loadActiveLabels(scoped);
+        if (alive) setMatches(rows);
+      } catch {
+        if (alive) setMatches([]);
+      } finally {
+        if (alive) setMatching(false);
+      }
     })();
     return () => { alive = false; };
-  }, [open, spokenName, loadActiveLabels]);
+  }, [open, proposal, capture.body_text, spokenName, loadActiveLabels, scopeToEffectiveUser]);
+
+  // Manual live search — same scoping as above.
+  const [searchRows, setSearchRows] = useState<MatchRow[]>([]);
+  useEffect(() => {
+    const q = search.trim();
+    if (!open || q.length < 2) { setSearchRows([]); return; }
+    let alive = true;
+    const t = setTimeout(async () => {
+      const { data } = await supabase.from('patients')
+        .select('id, patient_name')
+        .ilike('patient_name', `%${q.replace(/[%_]/g, '')}%`)
+        .is('archived_at', null)
+        .limit(8);
+      const scoped = await scopeToEffectiveUser(data ?? []);
+      const rows = await loadActiveLabels(scoped);
+      if (alive) setSearchRows(rows);
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
+  }, [open, search, loadActiveLabels, scopeToEffectiveUser]);
 
   const createNewProject = async () => {
     if (!spokenName || !user) return;
