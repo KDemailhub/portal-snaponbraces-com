@@ -35,7 +35,15 @@ export interface QuickCapture {
   event_name: string | null;
   /** Auto-generated UUID linking captures saved together. */
   event_group_id: string | null;
+  /** Set the first time a review was applied — guards against duplicate writes. */
+  applied_at?: string | null;
+  applied_by?: string | null;
+  /** Block key -> { at, engine }. A block listed here is never written again. */
+  applied_blocks?: Record<string, { at?: string; engine?: string }> | null;
+  /** Durable receipt: booking link, invoice id, plan option id, counts. */
+  applied_outputs?: Record<string, unknown> | null;
   quick_capture_attachments?: QuickCaptureAttachment[];
+
 }
 
 export interface UseQuickCapturesOpts {
