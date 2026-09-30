@@ -22,15 +22,20 @@ interface CaptureCardProps {
   onArchive: () => void;
   onDelete: () => void;
   ownerLabel?: string | null;
+  /** Called after a review was applied, so the list can refresh. */
+  onApplied?: () => void;
 }
 
-export default function CaptureCard({ capture, selected, onToggleSelect, onAttach, onArchive, onDelete, ownerLabel }: CaptureCardProps) {
+export default function CaptureCard({ capture, selected, onToggleSelect, onAttach, onArchive, onDelete, ownerLabel, onApplied }: CaptureCardProps) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [engine, setEngine] = useState<'rule' | 'ai'>('rule');
 
   const teethArr = Array.isArray(capture.teeth) ? (capture.teeth as { teeth?: string[] }[]) : [];
   const teethCount = teethArr.reduce((acc, s) => acc + (s.teeth?.length ?? 0), 0);
   const atts = capture.quick_capture_attachments ?? [];
+  const appliedKeys = Object.keys(capture.applied_blocks ?? {});
+  const bookingUrl = (capture.applied_outputs as { booking_url?: string } | null)?.booking_url;
+
 
   return (
     <Card className="border-border/60">
