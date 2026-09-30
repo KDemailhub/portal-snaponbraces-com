@@ -335,16 +335,17 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
           <div className="space-y-0.5">
             <p className="font-medium text-foreground">Snap session{lockedPatient ? ` · ${lockedPatient.patient_name}` : ''}</p>
             <p className="text-muted-foreground">
-              1) Pick what you're capturing · 2) Speak / type / attach · 3) Save → lands in <b>Inbox</b> · 4) Tap <b>AI Review</b> to convert into findings, plan, events or invoice.
+              1) Pick what you're capturing · 2) Speak / type / attach · 3) <b>Review now</b> to split it into findings, plan, prescription, billing and follow-up — no AI credits — or <b>Save to inbox</b> and review it later.
             </p>
           </div>
         </div>
       ) : (
         <div className="rounded-md border bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground flex items-start gap-2">
           <Sparkles className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
-          <span>Save anything fast — it lands in your <b>Inbox</b>. From there, attach to a project or run <b>AI Review</b> to auto-suggest findings/plan/events.</span>
+          <span>Save anything fast. <b>Review now</b> segments it straight away using your practice vocabulary (free), or <b>Save to inbox</b> and review whenever you like.</span>
         </div>
       )}
+
 
       {/* Intent chips — guide the user + pre-tag for AI Review */}
       <div className="space-y-1.5">
