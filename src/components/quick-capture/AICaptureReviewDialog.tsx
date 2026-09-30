@@ -33,6 +33,8 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { usePermissions } from '@/hooks/usePermissions';
 import { applyClinicalProposal, type ClinicalProposal } from '@/lib/apply-clinical-proposal';
 import { ruleReviewCapture } from '@/lib/lexicon-rule-parse';
+import { matchProjectsInText } from '@/lib/project-name-match';
+import { Input } from '@/components/ui/input';
 
 
 interface Proposal {
@@ -72,7 +74,7 @@ interface MatchRow {
 
 export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied, engine = 'rule' }: Props) {
   const { user } = useAuth();
-  const { effectiveUserId } = useEffectiveUser();
+  const { effectiveUserId, isImpersonating } = useEffectiveUser();
   const { can } = usePermissions();
   const aiCaptureReviewFn = useServerFn(aiCaptureReview);
   const canApplyCapture = can('clinical', 'edit') || can('clinical', 'create') || can('tools', 'edit');
@@ -154,29 +156,76 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   }, [open, capture.id, mode]);
 
 
-  // Look up a spoken name — always as a suggestion needing confirmation.
+  // Look up projects mentioned in the transcript — always a suggestion needing
+  // confirmation. Candidates are read through the signed-in client, so row
+  // security limits them to projects this person may already open. During
+  // view-as, each hit is re-checked against the viewed person's access.
   const spokenName = (proposal?.patient_detection?.spoken_name || '').trim();
+  const [search, setSearch] = useState('');
+  const canCreateProject = can('clinical', 'create');
+
+  const scopeToEffectiveUser = useCallback(async (rows: { id: string; patient_name: string }[]) => {
+    if (!isImpersonating || !effectiveUserId) return rows;
+    const checks = await Promise.all(rows.map((r) =>
+      supabase.rpc('can_access_patient', { _user_id: effectiveUserId, _patient_id: r.id })
+        .then(({ data }) => data === true)));
+    return rows.filter((_, i) => checks[i]);
+  }, [isImpersonating, effectiveUserId]);
+
   useEffect(() => {
-    if (!open || !spokenName) { setMatches([]); return; }
+    if (!open || !proposal) { setMatches([]); return; }
+    const text = [capture.body_text ?? '', spokenName].join(' ');
     let alive = true;
     setMatching(true);
     void (async () => {
-      const { data } = await supabase.from('patients')
-        .select('id, patient_name')
-        .ilike('patient_name', `%${spokenName}%`)
-        .is('archived_at', null)
-        .limit(6);
-      const rows = await loadActiveLabels(data ?? []);
-      if (alive) { setMatches(rows); setMatching(false); }
+      try {
+        const { data, error: qErr } = await supabase.from('patients')
+          .select('id, patient_name')
+          .is('archived_at', null)
+          .order('updated_at', { ascending: false })
+          .limit(2000);
+        if (qErr) throw qErr;
+        const hits = matchProjectsInText(text, data ?? [], 8);
+        // Prefer full-name matches; fall back to partials only when none.
+        const full = hits.filter((h) => h.score === 1);
+        const picked = (full.length ? full : hits).slice(0, 5);
+        const scoped = await scopeToEffectiveUser(picked);
+        const rows = await loadActiveLabels(scoped);
+        if (alive) setMatches(rows);
+      } catch {
+        if (alive) setMatches([]);
+      } finally {
+        if (alive) setMatching(false);
+      }
     })();
     return () => { alive = false; };
-  }, [open, spokenName, loadActiveLabels]);
+  }, [open, proposal, capture.body_text, spokenName, loadActiveLabels, scopeToEffectiveUser]);
 
-  const createNewProject = async () => {
-    if (!spokenName || !user) return;
+  // Manual live search — same scoping as above.
+  const [searchRows, setSearchRows] = useState<MatchRow[]>([]);
+  useEffect(() => {
+    const q = search.trim();
+    if (!open || q.length < 2) { setSearchRows([]); return; }
+    let alive = true;
+    const t = setTimeout(async () => {
+      const { data } = await supabase.from('patients')
+        .select('id, patient_name')
+        .ilike('patient_name', `%${q.replace(/[%_]/g, '')}%`)
+        .is('archived_at', null)
+        .limit(8);
+      const scoped = await scopeToEffectiveUser(data ?? []);
+      const rows = await loadActiveLabels(scoped);
+      if (alive) setSearchRows(rows);
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
+  }, [open, search, loadActiveLabels, scopeToEffectiveUser]);
+
+  const createNewProject = async (rawName: string) => {
+    const name = rawName.trim().replace(/\s+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    if (!name || !user || !canCreateProject) return;
     setCreating(true);
     try {
-      const { data, error: cErr } = await createPatient({ patient_name: spokenName, user_id: effectiveUserId || user.id });
+      const { data, error: cErr } = await createPatient({ patient_name: name, user_id: effectiveUserId || user.id });
       if (cErr || !data) throw new Error(cErr?.message || 'Could not create the project');
       setConfirmedPatient({ id: data.id, patient_name: data.patient_name });
       toast.success(`New project created · ${data.patient_name}`);
@@ -332,21 +381,29 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                 ) : (
                   <div className="space-y-2">
                     <p className="text-xs text-muted-foreground">
-                      {spokenName ? <>Heard “{spokenName}”. Confirm the right project or create a new one.</> : 'No project linked yet.'}
+                      {matches.length
+                        ? 'Projects mentioned in this capture — confirm the right one, search, or create a new one.'
+                        : spokenName ? <>Heard “{spokenName}” but no project you can open matches. Search or create a new one.</> : 'No project mentioned. Search for one below.'}
                     </p>
                     {matching && <p className="text-[11px] text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Searching…</p>}
-                    {matches.map((m) => (
+                    {[...matches, ...searchRows.filter((s) => !matches.some((m) => m.id === s.id))].map((m) => (
                       <div key={m.id} className="flex items-center justify-between gap-2 rounded border p-1.5">
-                        <span className="text-xs flex items-center gap-1.5 flex-wrap">
-                          <span className="font-medium">{m.patient_name}</span>
+                        <span className="text-xs flex items-center gap-1.5 flex-wrap min-w-0">
+                          <span className="font-medium break-words">{m.patient_name}</span>
                           {m.activeLabel && <Badge variant="outline" className="text-[9px]">{m.activeLabel}</Badge>}
                         </span>
-                        <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => setConfirmedPatient(m)}>This one</Button>
+                        <Button size="sm" variant="outline" className="h-6 text-[11px] shrink-0" onClick={() => setConfirmedPatient(m)}>This one</Button>
                       </div>
                     ))}
-                    {spokenName && (
-                      <Button size="sm" variant="secondary" className="h-7 text-[11px]" onClick={createNewProject} disabled={creating}>
-                        {creating && <Loader2 className="h-3 w-3 mr-1 animate-spin" />} Create new project “{spokenName}”
+                    <Input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search your projects…"
+                      className="h-8 text-xs"
+                    />
+                    {canCreateProject && (search.trim().length >= 2 || spokenName) && (
+                      <Button size="sm" variant="secondary" className="h-7 text-[11px]" onClick={() => createNewProject(search.trim().length >= 2 ? search.trim() : spokenName)} disabled={creating}>
+                        {creating && <Loader2 className="h-3 w-3 mr-1 animate-spin" />} Create new project “{search.trim().length >= 2 ? search.trim() : spokenName}”
                       </Button>
                     )}
                   </div>
