@@ -140,7 +140,7 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
       </CardContent>
       {reviewOpen && (
         <Suspense fallback={null}>
-          <AICaptureReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} capture={capture} onApplied={onArchive} engine={engine} />
+          <AICaptureReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} capture={capture} onApplied={() => onApplied?.()} engine={engine} />
         </Suspense>
       )}
 
