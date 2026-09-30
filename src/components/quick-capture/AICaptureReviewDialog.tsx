@@ -486,7 +486,9 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
           >
             {applying && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />} Apply selected
           </Button>
+          </div>
         </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );
