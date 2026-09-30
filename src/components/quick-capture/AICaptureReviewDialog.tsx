@@ -590,15 +590,31 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               ) : null}
 
               {bookingUrl ? (
-                <div className="rounded-md border border-primary/40 bg-primary/5 p-2 space-y-1">
+                <div className="rounded-md border border-primary/40 bg-primary/5 p-2 space-y-1.5">
                   <p className="text-xs font-medium">Follow-up booking link</p>
                   <p className="text-[11px] break-all text-muted-foreground">{bookingUrl}</p>
-                  <Button size="sm" variant="outline" className="h-7 text-[11px]"
-                    onClick={() => { navigator.clipboard?.writeText(bookingUrl); toast.success('Link copied'); }}>
-                    <Copy className="h-3 w-3 mr-1" /> Copy link
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]"
+                      onClick={() => { navigator.clipboard?.writeText(bookingUrl); toast.success('Link copied'); }}>
+                      <Copy className="h-3 w-3 mr-1" /> Copy link
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]"
+                      onClick={() => {
+                        const days = Number(proposal?.followup?.days ?? 0);
+                        const who = confirmedPatient?.patient_name ?? 'there';
+                        const when = days > 0 ? ` in ${days} day${days === 1 ? '' : 's'}` : '';
+                        navigator.clipboard?.writeText(
+                          `Hello ${who}, a follow-up visit is recommended${when}. Please pick a time that suits you here: ${bookingUrl}`,
+                        );
+                        toast.success('Message copied');
+                      }}>
+                      <Copy className="h-3 w-3 mr-1" /> Copy message for patient
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Nothing is sent automatically — paste it wherever you message the patient. The link stays on this capture in your inbox.</p>
                 </div>
               ) : null}
+
             </div>
           </ScrollArea>
         )}
