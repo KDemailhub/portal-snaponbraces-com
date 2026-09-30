@@ -9,6 +9,10 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { kbIngest } from '@/lib/kb-ingest.functions';
+import { createInvoice, recordReceipt } from '@/services/billing';
+import { BASE_CURRENCY, round2 } from '@/lib/money';
+import { bookingLinkGenerate } from '@/lib/booking-link-generate.functions';
+import { getPublicUrl } from '@/lib/share-utils';
 
 export interface ExecutionUpdate {
   procedure_id: string;
@@ -94,11 +98,12 @@ export async function applyClinicalProposal(
   ctx: ApplyContext,
   proposal: ClinicalProposal,
   picks: PickFlags,
-): Promise<{ writes: number; planOptionId?: string; findingIds: string[] }> {
+): Promise<{ writes: number; planOptionId?: string; findingIds: string[]; bookingUrl?: string }> {
   let writes = 0;
   let planOptionId: string | undefined;
   const findingIds: string[] = [];
   const blockErrors: string[] = [];
+  let bookingUrl: string | undefined;
 
   // 1) Findings
   if (picks.findings && proposal.findings?.length) {
@@ -300,24 +305,35 @@ export async function applyClinicalProposal(
           }] as never,
         }, { force: true });
         if (!res.saved) throw new Error(res.error || 'Invoice could not be saved');
-        const invoiceId = (res.data as { id: string }).id;
+        const invoice = res.data as { id: string; exchange_rate?: number | null; currency_local?: string | null; invoice_number?: string | null };
+        const invoiceId = invoice.id;
         writes += 1;
         await ledger(ctx, `Invoice raised · ${currency} ${total}`, invoiceId);
 
         if (paid > 0) {
-          const { error: rErr } = await supabase.from('receipts').insert({
-            invoice_id: invoiceId,
+          const receipt = await recordReceipt({
+            invoiceId,
+            patientId: ctx.patientId,
             amount: paid,
-            payment_date: new Date().toISOString().slice(0, 10),
-            payment_method: (bill.payment_method || 'cash').toLowerCase(),
+            paymentDate: new Date().toISOString().slice(0, 10),
+            paymentMethod: (bill.payment_method || 'cash').toLowerCase(),
             notes: bill.note ?? null,
-          } as never);
-          if (!rErr) {
+            currencyLocal: invoice.currency_local || currency,
+            fxRate: Number(invoice.exchange_rate) || 1,
+            invoiceUpdate: {
+              status: paid >= total ? 'paid' : 'draft',
+              balance_due: round2(total - paid),
+              is_locked: paid >= total,
+            },
+            previousStatus: 'draft',
+            invoiceNumber: invoice.invoice_number ?? undefined,
+          });
+          if (receipt.saved) {
             writes += 1;
             await ledger(ctx, `Payment received · ${currency} ${paid}`, invoiceId);
           } else {
-            console.error('[apply-clinical] receipt insert failed', rErr);
-            blockErrors.push(`Payment: ${rErr.message}`);
+            console.error('[apply-clinical] receipt insert failed', receipt.error);
+            blockErrors.push(`Payment: ${receipt.error}`);
           }
         }
       } catch (e) {
@@ -327,29 +343,27 @@ export async function applyClinicalProposal(
     }
   }
 
-  // 9) Follow-up — a scheduled appointment the clinician can move later.
+  // 9) Follow-up — create a patient-bound booking link. A spoken interval is
+  // guidance, not consent to invent an appointment time on the calendar.
   if (picks.followup && Number(proposal.followup?.days ?? 0) > 0) {
     const days = Math.max(1, Math.round(Number(proposal.followup!.days)));
-    const when = new Date();
-    when.setDate(when.getDate() + days);
     const purpose = (proposal.followup!.purpose || 'Follow-up').trim();
-    const { data, error } = await supabase.from('appointments').insert({
-      patient_id: ctx.patientId,
-      provider_id: ctx.providerId,
-      appointment_date: when.toISOString().slice(0, 10),
-      start_time: '10:00:00',
-      duration_minutes: 30,
-      type: 'follow-up',
-      status: 'scheduled',
-      notes: purpose,
-      created_by: ctx.providerId,
-    } as never).select('id').single();
-    if (!error) {
+    try {
+      const issued = await bookingLinkGenerate({ data: {
+        provider_user_id: ctx.providerId,
+        scope: 'patient_companion',
+        patient_id: ctx.patientId,
+        purpose: `${purpose} · recommended in ${days} day${days === 1 ? '' : 's'}`,
+        ttl_minutes: 60 * 24 * 30,
+        max_uses: 10,
+        pin: null,
+      } });
+      bookingUrl = getPublicUrl(`/b/${issued.token}`);
       writes += 1;
-      await ledger(ctx, `Follow-up booked · ${when.toISOString().slice(0, 10)} — ${purpose}`, (data as { id: string } | null)?.id);
-    } else {
-      console.error('[apply-clinical] follow-up insert failed', error);
-      blockErrors.push(`Follow-up: ${error.message}`);
+      await ledger(ctx, `Follow-up requested · in ${days} day${days === 1 ? '' : 's'} — ${purpose}`, issued.id);
+    } catch (e) {
+      console.error('[apply-clinical] booking link failed', e);
+      blockErrors.push(`Follow-up: ${e instanceof Error ? e.message : 'booking link failed'}`);
     }
   }
 
@@ -357,6 +371,6 @@ export async function applyClinicalProposal(
     throw new Error(blockErrors.join('\n'));
   }
 
-  return { writes, planOptionId, findingIds };
+  return { writes, planOptionId, findingIds, bookingUrl };
 
 }
