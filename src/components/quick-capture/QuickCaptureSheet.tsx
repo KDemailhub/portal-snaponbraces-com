@@ -93,12 +93,18 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   const [prefixTouched, setPrefixTouched] = useState(false);
   const [series, setSeries] = useState('');
   const [burstOpen, setBurstOpen] = useState(false);
+  const committedTranscriptRef = useRef('');
 
   const isSnap = mode === 'snap' || !!lockedPatient;
 
   const onTranscript = useCallback((t: string, isFinal: boolean) => {
-    if (isFinal) setText((prev) => (prev ? prev + ' ' : '') + t);
-    else setText(t);
+    if (isFinal) {
+      const next = [committedTranscriptRef.current, t].filter(Boolean).join(' ').trim();
+      committedTranscriptRef.current = next;
+      setText(next);
+    } else {
+      setText([committedTranscriptRef.current, t].filter(Boolean).join(' ').trim());
+    }
   }, []);
   const voice = useVoiceIntent(onTranscript);
 
@@ -109,6 +115,7 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       setLabels([]); setLabelDraft(''); setPatientQuery('');
       setPrefix(''); setPrefixTouched(false); setSeries('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
+      committedTranscriptRef.current = '';
       setIntent(null);
       setPrefix(''); setPrefixTouched(false); setSeries('');
       voice.stop();
@@ -367,14 +374,14 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
               className={voice.listening ? 'animate-pulse h-7 px-2' : 'h-7 px-2'}
             >
               {voice.listening ? <MicOff className="h-3.5 w-3.5 mr-1" /> : <Mic className="h-3.5 w-3.5 mr-1" />}
-              {voice.listening ? 'Stop' : 'Dictate'}
+              {voice.listening ? 'Stop ambient capture' : 'Ambient capture'}
             </Button>
           )}
         </div>
         <Textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Type or dictate. e.g. 11 mesial caries, take BW…"
+          onChange={(e) => { setText(e.target.value); committedTranscriptRef.current = e.target.value; }}
+          placeholder="Speak naturally or type. Include the project name, findings, work done, payment and follow-up only when relevant."
           rows={3}
           className="resize-none"
         />

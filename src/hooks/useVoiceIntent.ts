@@ -16,18 +16,25 @@ export interface UseVoiceIntent {
 
 export function useVoiceIntent(onTranscript: (text: string, isFinal: boolean) => void): UseVoiceIntent {
   const recRef = useRef<any>(null);
+  const keepListeningRef = useRef(false);
+  const callbackRef = useRef(onTranscript);
   const [listening, setListening] = useState(false);
   const supported =
     typeof window !== 'undefined' &&
     !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
-  useEffect(() => () => { try { recRef.current?.stop(); } catch { /* noop */ } }, []);
+  useEffect(() => { callbackRef.current = onTranscript; }, [onTranscript]);
+  useEffect(() => () => {
+    keepListeningRef.current = false;
+    try { recRef.current?.stop(); } catch { /* noop */ }
+  }, []);
 
   const start = useCallback(() => {
     if (!supported) return;
     const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const rec = new Ctor();
-    rec.continuous = false;
+    keepListeningRef.current = true;
+    rec.continuous = true;
     rec.interimResults = true;
     rec.lang = 'en-US';
     rec.onresult = (e: any) => {
@@ -38,11 +45,21 @@ export function useVoiceIntent(onTranscript: (text: string, isFinal: boolean) =>
         if (e.results[i].isFinal) final += t;
         else interim += t;
       }
-      if (final) onTranscript(final.trim(), true);
-      else if (interim) onTranscript(interim.trim(), false);
+      if (final) callbackRef.current(final.trim(), true);
+      else if (interim) callbackRef.current(interim.trim(), false);
     };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
+    rec.onerror = (event: { error?: string }) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        keepListeningRef.current = false;
+        setListening(false);
+      }
+    };
+    rec.onend = () => {
+      if (keepListeningRef.current) {
+        try { rec.start(); return; } catch { /* browser ended the session */ }
+      }
+      setListening(false);
+    };
     recRef.current = rec;
     try {
       rec.start();
@@ -50,9 +67,10 @@ export function useVoiceIntent(onTranscript: (text: string, isFinal: boolean) =>
     } catch {
       setListening(false);
     }
-  }, [onTranscript, supported]);
+  }, [supported]);
 
   const stop = useCallback(() => {
+    keepListeningRef.current = false;
     try { recRef.current?.stop(); } catch { /* noop */ }
     setListening(false);
   }, []);

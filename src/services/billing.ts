@@ -155,6 +155,8 @@ export async function recordReceipt(input: {
   paymentMethod: string;
   referenceNumber?: string | null;
   notes?: string | null;
+  currencyLocal?: string | null;
+  fxRate?: number | null;
   /** Money write — the DB refuses a second receipt carrying the same key. */
   idempotencyKey?: string | null;
   // Caller computes the new invoice state because it has the totals locally.
@@ -171,6 +173,8 @@ export async function recordReceipt(input: {
       payment_method: input.paymentMethod,
       reference_number: input.referenceNumber ?? null,
       notes: input.notes ?? null,
+      currency_local: input.currencyLocal ?? null,
+      fx_rate: input.fxRate ?? null,
       idempotency_key: input.idempotencyKey ?? null,
     } as never)
     .select()
