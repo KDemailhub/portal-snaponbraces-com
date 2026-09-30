@@ -110,11 +110,12 @@
 
 
 ## 13. Ambient capture → multi-section EHR (Quick Capture upgrade)
-- [ ] Extend capture review extraction: prescriptions, billing (total/paid/method/currency), follow-up, spoken patient name
-- [ ] Real writers for prescriptions, invoice + payment (FX frozen at save), follow-up appointment
-- [ ] Ambient continuous dictation in Quick Capture
-- [ ] Suggested patient must be confirmed, or overridden to create a new project
-- [ ] Copy follow-up booking link (no WhatsApp/SMS sending — not linked)
-- [ ] No voice readback (declined)
-- [ ] Gates: typecheck, vitest, lints, build; desktop + phone walk
+- [x] Extend capture review extraction: prescriptions, billing (total/paid/method/currency), follow-up, spoken patient name
+- [x] Real writers for prescriptions, invoice + payment (FX frozen at save via services/billing), follow-up booking link
+- [x] Ambient continuous dictation in Quick Capture (auto-restart, transcript accumulates)
+- [x] Suggested patient must be confirmed, or overridden to create a new project (active plan/case badge shown)
+- [x] Copy follow-up booking link (no WhatsApp/SMS sending — not linked)
+- [x] No voice readback (declined)
+- [x] Gates: typecheck clean, 101 tests pass, build OK
+- [ ] Desktop + phone walk of the ambient review flow (needs a signed-in session)
 - [ ] Domain reconfiguration in the other workspace stays with the user

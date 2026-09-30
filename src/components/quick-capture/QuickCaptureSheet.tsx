@@ -10,7 +10,7 @@
  *
  * Intent chips drive labels + AI prompt bias. They never change storage shape.
  */
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { Mic, MicOff, Plus, Trash2, Upload, X, Loader2, Search as SearchIcon, Stethoscope, Camera, FileScan, Receipt, CalendarPlus, FileText as FileTextIcon, Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from '@/components/ui/drawer';

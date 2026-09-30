@@ -304,7 +304,9 @@ export async function applyClinicalProposal(
             hsn: '9993', qty: 1, rate: total, disc_pct: 0, gst_pct: 0,
           }] as never,
         }, { force: true });
-        if (!res.saved) throw new Error(res.error || 'Invoice could not be saved');
+        if (!res.saved) {
+          throw new Error(('error' in res && res.error) || 'Invoice could not be saved');
+        }
         const invoice = res.data as { id: string; exchange_rate?: number | null; currency_local?: string | null; invoice_number?: string | null };
         const invoiceId = invoice.id;
         writes += 1;
