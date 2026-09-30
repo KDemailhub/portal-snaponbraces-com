@@ -245,9 +245,118 @@ export async function applyClinicalProposal(
     }
   }
 
+  // 7) Prescriptions — one clinical note carrying the medicines, plus a ledger line.
+  if (picks.prescriptions && proposal.prescriptions?.length) {
+    const lines = proposal.prescriptions
+      .filter((p) => (p.medication || '').trim())
+      .map((p) => [
+        p.medication.trim(),
+        p.dosage?.trim(),
+        p.frequency?.trim(),
+        p.duration?.trim(),
+        p.instructions?.trim(),
+      ].filter(Boolean).join(' · '));
+    if (lines.length) {
+      const { error } = await supabase.from('clinical_notes').insert({
+        patient_id: ctx.patientId,
+        provider_id: ctx.providerId,
+        note_type: 'prescription',
+        plan_text: lines.join('\n'),
+        ai_generated: true,
+      } as never);
+      if (!error) {
+        writes += 1;
+        await ledger(ctx, `Prescription · ${lines.join(' | ')}`);
+      } else {
+        console.error('[apply-clinical] prescription insert failed', error);
+        blockErrors.push(`Prescription: ${error.message}`);
+      }
+    }
+  }
+
+  // 8) Billing — a draft invoice (FX resolved and frozen by services/billing)
+  //    plus a receipt when money actually changed hands.
+  if (picks.billing && Number(proposal.billing?.total_amount ?? 0) > 0) {
+    const bill = proposal.billing!;
+    const total = round2(bill.total_amount);
+    const paid = round2(bill.paid_amount ?? 0);
+    const name = (ctx.patientName || '').trim();
+    if (!name) {
+      blockErrors.push('Billing: the project name is needed before an invoice can be raised.');
+    } else {
+      try {
+        const currency = (bill.currency || '').trim().toUpperCase() || BASE_CURRENCY;
+        const res = await createInvoice({
+          user_id: ctx.providerId,
+          patient_id: ctx.patientId,
+          patient_name: name,
+          status: 'draft',
+          amount_usd: total,
+          currency_local: currency,
+          balance_due: round2(total - paid),
+          items: [{
+            description: (proposal.summary || bill.note || 'Treatment').slice(0, 120),
+            hsn: '9993', qty: 1, rate: total, disc_pct: 0, gst_pct: 0,
+          }] as never,
+        }, { force: true });
+        if (!res.saved) throw new Error(res.error || 'Invoice could not be saved');
+        const invoiceId = (res.data as { id: string }).id;
+        writes += 1;
+        await ledger(ctx, `Invoice raised · ${currency} ${total}`, invoiceId);
+
+        if (paid > 0) {
+          const { error: rErr } = await supabase.from('receipts').insert({
+            invoice_id: invoiceId,
+            amount: paid,
+            payment_date: new Date().toISOString().slice(0, 10),
+            payment_method: (bill.payment_method || 'cash').toLowerCase(),
+            notes: bill.note ?? null,
+          } as never);
+          if (!rErr) {
+            writes += 1;
+            await ledger(ctx, `Payment received · ${currency} ${paid}`, invoiceId);
+          } else {
+            console.error('[apply-clinical] receipt insert failed', rErr);
+            blockErrors.push(`Payment: ${rErr.message}`);
+          }
+        }
+      } catch (e) {
+        console.error('[apply-clinical] billing failed', e);
+        blockErrors.push(`Billing: ${e instanceof Error ? e.message : 'invoice failed'}`);
+      }
+    }
+  }
+
+  // 9) Follow-up — a scheduled appointment the clinician can move later.
+  if (picks.followup && Number(proposal.followup?.days ?? 0) > 0) {
+    const days = Math.max(1, Math.round(Number(proposal.followup!.days)));
+    const when = new Date();
+    when.setDate(when.getDate() + days);
+    const purpose = (proposal.followup!.purpose || 'Follow-up').trim();
+    const { data, error } = await supabase.from('appointments').insert({
+      patient_id: ctx.patientId,
+      provider_id: ctx.providerId,
+      appointment_date: when.toISOString().slice(0, 10),
+      start_time: '10:00:00',
+      duration_minutes: 30,
+      type: 'follow-up',
+      status: 'scheduled',
+      notes: purpose,
+      created_by: ctx.providerId,
+    } as never).select('id').single();
+    if (!error) {
+      writes += 1;
+      await ledger(ctx, `Follow-up booked · ${when.toISOString().slice(0, 10)} — ${purpose}`, (data as { id: string } | null)?.id);
+    } else {
+      console.error('[apply-clinical] follow-up insert failed', error);
+      blockErrors.push(`Follow-up: ${error.message}`);
+    }
+  }
+
   if (blockErrors.length) {
     throw new Error(blockErrors.join('\n'));
   }
 
   return { writes, planOptionId, findingIds };
+
 }
