@@ -57,15 +57,17 @@ const MODULE_ROLES = {
   finance:    { full: ['accounts'], view: ['coordinator'], extra: ['administer', 'export'] },
   crm:        { full: ['sales', 'customer_agent', 'coordinator'], view: [], extra: ['delete'] },
   communications: { full: [...ALL_STAFF, ...CLIENTS], view: [] },
-  assets:     { full: ['coordinator', 'production', 'designer', 'customer_agent', 'doctor'], view: CLIENTS, extra: ['download'] },
+  assets:     { full: ['coordinator', 'production', 'designer', 'customer_agent', 'doctor', 'receptionist'], view: CLIENTS, extra: ['download'] },
   kanban:     { full: ['coordinator', 'customer_agent', 'sales'], view: ['doctor', 'receptionist', 'accounts'] },
   audit:      { full: [], view: ['coordinator', 'production', 'designer', 'dispatch', 'accounts', 'customer_agent'] },
   settings:   { full: [], view: [] },
   presets:    { full: ['coordinator'], view: ['accounts', 'doctor'] },
   kiosk:      { full: ['receptionist'], view: [] },
-  inventory:  { full: ['production', 'coordinator'], view: ['dispatch', 'accounts'] },
+  inventory:  { full: ['production', 'coordinator', 'receptionist'], view: ['dispatch', 'accounts'], only: undefined },
+  // Clinic doctors raise purchase requests (approval-gated) but do not edit stock.
+  
   knowledge:  { full: ['coordinator'], view: ['doctor', 'customer_agent', 'production'] },
-  vendor:     { full: ['accounts'], view: ['coordinator'] },
+  vendor:     { full: ['accounts', 'doctor', 'receptionist'], view: ['coordinator'] },
   analytics:  { full: [], view: ['accounts', 'coordinator'] },
   appointments: { full: ['receptionist', 'coordinator', 'doctor'], view: [] },
   delegation: { full: [], view: [], only: { assign: ['coordinator', 'doctor', 'receptionist', 'production'] } },
@@ -77,6 +79,9 @@ const MODULE_ROLES = {
 };
 
 /** Resource-level rows the code checks; created so they are editable, not granted. */
+/** Extra single grants beyond the module tiers. */
+const EXTRA_GRANTS = [['doctor','invoicing','create'],['doctor','inventory','view'],['doctor','inventory','create']];
+
 const RESOURCE_ROWS = [
   ['clinical', 'edit', 'findings'], ['clinical', 'delete', 'findings'],
   ['clinical', 'edit', 'procedures'], ['clinical', 'edit', 'consents'],
@@ -104,6 +109,7 @@ function rowsToSeed() {
     for (const action of ['create', 'edit']) perms.push({ module: mod, action, resource: null, roles: full });
     for (const action of def.extra || []) perms.push({ module: mod, action, resource: null, roles: full });
   }
+  for (const [role, module, action] of EXTRA_GRANTS) perms.push({ module, action, resource: null, roles: [role] });
   for (const [module, action, resource, roles = []] of RESOURCE_ROWS) perms.push({ module, action, resource, roles });
   return perms;
 }
