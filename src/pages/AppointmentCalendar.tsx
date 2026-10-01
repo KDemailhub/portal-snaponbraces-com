@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useOrgRole } from '@/hooks/useOrgRole';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { useSearchParams } from '@/lib/router-compat';
@@ -499,7 +500,9 @@ export default function AppointmentCalendar() {
   const patientIdParam = searchParams.get('patientId');
   // Doctor scoping: a doctor (non-admin) sees only their own calendar;
   // reception and admins see every calendar and may narrow to one doctor.
-  const doctorOnly = isDoctor && !isAdmin;
+  // Clinic owners/admins (org leads) are doctors too but see every clinic calendar.
+  const { isAnyOrgLead } = useOrgRole();
+  const doctorOnly = isDoctor && !isAdmin && !isAnyOrgLead;
   const effectiveProviderFilter = doctorOnly ? (effectiveUserId || user?.id || '') : providerFilter;
   const scopedAppointments = appointments.filter(a =>
     (!patientIdParam || a.patient_id === patientIdParam) &&
@@ -569,7 +572,7 @@ export default function AppointmentCalendar() {
             )}
             </>
           )}
-          {!(isDoctor && !isAdmin) && doctors.length > 0 && (
+          {!doctorOnly && doctors.length > 0 && (
             <select
               aria-label="Doctor calendar"
               className="h-8 rounded-md border border-input bg-background px-2 text-xs"
