@@ -123,7 +123,7 @@
 ## 14. The Esthetic Zone clinical workflow
 - [x] Separate patient lab work (pre-approved, immediate vendor dispatch) from materials/consumables/other purchases (HoD/admin approval)
 - [x] Purchase requests: draft, submit, approve/reject/request changes, order, receive into stock, notifications and audit trail
-- [ ] Configure The Esthetic Zone and its four named team members after their login emails are supplied
+- [x] Configure The Esthetic Zone and its four named team members (Kartik + Vasudha owners)
 - [x] Reception invoice-edit reason and confidential audit diff
 - [x] Doctor-own calendar default; reception/admin all calendars
 - [ ] Procedure consent and BOM state indicators
