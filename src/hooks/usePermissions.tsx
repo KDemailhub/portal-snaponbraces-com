@@ -40,7 +40,9 @@ export type PermModule =
 export type PermAction =
   | 'view' | 'create' | 'edit' | 'approve' | 'delete' | 'export' | 'administer'
   // 'review' separates checking content from publishing it (Knowledge Base).
-  | 'review' | 'manage' | 'open' | 'download' | 'assign';
+  | 'review' | 'manage' | 'open' | 'download' | 'assign'
+  // 'receive' separates booking goods into stock from approving the spend.
+  | 'receive';
 
 interface PermissionsState {
   loading: boolean;
