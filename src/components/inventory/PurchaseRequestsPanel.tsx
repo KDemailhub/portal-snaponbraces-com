@@ -211,7 +211,7 @@ export default function PurchaseRequestsPanel({ items, onReceived }: { items: It
             <div><Label>Internal note</Label><Textarea value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Why this is needed or any supplier instructions" /></div>
             <div className="flex justify-between border-t pt-3 text-sm"><span>Estimated total</span><strong>{formatMoney(total, form.currency)}</strong></div>
           </div>
-          <DialogFooter className="gap-2"><SubmitButton variant="outline" guard={createGuard} onClick={() => createGuard.run(() => save(false))}>Save draft</SubmitButton><SubmitButton guard={createGuard} onClick={() => createGuard.run(() => save(true))}><Send className="mr-1 h-4 w-4" />Send for approval</SubmitButton></DialogFooter>
+          <DialogFooter className="gap-2"><SubmitButton variant="outline" busy={createGuard.busy} stage={createGuard.stage} onClick={() => createGuard.run(() => save(false))}>Save draft</SubmitButton><SubmitButton busy={createGuard.busy} stage={createGuard.stage} onClick={() => createGuard.run(() => save(true))}><Send className="mr-1 h-4 w-4" />Send for approval</SubmitButton></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -227,14 +227,14 @@ export default function PurchaseRequestsPanel({ items, onReceived }: { items: It
               {detail.fx_rate && detail.currency !== 'USD' && <p className="text-xs text-muted-foreground">Saved FX rate: {Number(detail.fx_rate).toFixed(6)} {detail.currency} per USD</p>}
               {detail.requester_note && <div><p className="text-xs text-muted-foreground">Request note</p><p className="text-sm">{detail.requester_note}</p></div>}
               {detail.decision_note && <div className="border-l-2 border-muted-foreground/40 pl-3"><p className="text-xs text-muted-foreground">Internal decision note</p><p className="text-sm">{detail.decision_note}</p></div>}
-              {decision && <div className="space-y-2"><Label>{decision === 'approved' ? 'Approval note (optional)' : 'Internal reason'}</Label><Textarea value={decisionNote} onChange={e => setDecisionNote(e.target.value)} placeholder={decision === 'changes_requested' ? 'What should be changed?' : decision === 'rejected' ? 'Why is this declined?' : 'Optional purchase instructions'} /><SubmitButton guard={actionGuard} onClick={() => actionGuard.run(runDecision)}>{decision === 'approved' ? 'Confirm approval' : decision === 'rejected' ? 'Confirm rejection' : 'Send back'}</SubmitButton></div>}
+              {decision && <div className="space-y-2"><Label>{decision === 'approved' ? 'Approval note (optional)' : 'Internal reason'}</Label><Textarea value={decisionNote} onChange={e => setDecisionNote(e.target.value)} placeholder={decision === 'changes_requested' ? 'What should be changed?' : decision === 'rejected' ? 'Why is this declined?' : 'Optional purchase instructions'} /><SubmitButton busy={actionGuard.busy} stage={actionGuard.stage} onClick={() => actionGuard.run(runDecision)}>{decision === 'approved' ? 'Confirm approval' : decision === 'rejected' ? 'Confirm rejection' : 'Send back'}</SubmitButton></div>}
               {(detail.status === 'approved' || detail.status === 'ordered') && canReceive && <div className="space-y-2 border-t pt-3"><Label>Receiving note (optional)</Label><Textarea value={receiveNote} onChange={e => setReceiveNote(e.target.value)} placeholder="Delivery reference, damaged items, or quantity note" /></div>}
             </div>
             <DialogFooter className="flex-wrap gap-2">
-              {(detail.status === 'draft' || detail.status === 'changes_requested') && detail.requested_by === user?.id && <SubmitButton guard={actionGuard} onClick={() => actionGuard.run(submitDraft)}><Send className="mr-1 h-4 w-4" />Send for approval</SubmitButton>}
+              {(detail.status === 'draft' || detail.status === 'changes_requested') && detail.requested_by === user?.id && <SubmitButton busy={actionGuard.busy} stage={actionGuard.stage} onClick={() => actionGuard.run(submitDraft)}><Send className="mr-1 h-4 w-4" />Send for approval</SubmitButton>}
               {detail.status === 'pending_approval' && canApprove && !decision && <><Button variant="outline" onClick={() => setDecision('changes_requested')}>Request changes</Button><Button variant="destructive" onClick={() => setDecision('rejected')}>Reject</Button><Button onClick={() => setDecision('approved')}><CheckCircle2 className="mr-1 h-4 w-4" />Approve</Button></>}
-              {detail.status === 'approved' && canApprove && <SubmitButton variant="outline" guard={actionGuard} onClick={() => actionGuard.run(order)}><ShoppingCart className="mr-1 h-4 w-4" />Mark ordered</SubmitButton>}
-              {(detail.status === 'approved' || detail.status === 'ordered') && canReceive && <SubmitButton guard={actionGuard} onClick={() => actionGuard.run(receive)}><PackageCheck className="mr-1 h-4 w-4" />Receive into stock</SubmitButton>}
+              {detail.status === 'approved' && canApprove && <SubmitButton variant="outline" busy={actionGuard.busy} stage={actionGuard.stage} onClick={() => actionGuard.run(order)}><ShoppingCart className="mr-1 h-4 w-4" />Mark ordered</SubmitButton>}
+              {(detail.status === 'approved' || detail.status === 'ordered') && canReceive && <SubmitButton busy={actionGuard.busy} stage={actionGuard.stage} onClick={() => actionGuard.run(receive)}><PackageCheck className="mr-1 h-4 w-4" />Receive into stock</SubmitButton>}
             </DialogFooter>
           </>}
         </DialogContent>

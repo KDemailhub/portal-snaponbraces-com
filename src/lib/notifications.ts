@@ -99,6 +99,12 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   // Inventory
   low_stock_alert: 'low-stock-alert',
   'inventory.low_stock': 'low-stock-alert',
+  // Purchase requests (materials/consumables — approval gated)
+  'purchase_request.submitted': 'event-update',
+  'purchase_request.approved': 'event-update',
+  'purchase_request.rejected': 'event-update',
+  'purchase_request.changes_requested': 'event-update',
+  'purchase_request.received': 'event-update',
   // Universal lot lifecycle
   'aligner_lot.production_due': 'lot-status-update',
   'aligner_lot.production_started': 'lot-status-update',
