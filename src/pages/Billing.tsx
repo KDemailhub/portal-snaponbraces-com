@@ -127,6 +127,10 @@ export default function Billing() {
   const [isLocked, setIsLocked] = useState(false);
   const [rightTab, setRightTab] = useState('payments');
   const viewOnly = !isNew && searchParams.get('edit') !== 'true';
+  // Staff-only reason for changing an existing invoice's amount. Saved to the
+  // audit trail only — never printed or shown on patient-facing outputs.
+  const originalTotalRef = useRef<number | null>(null);
+  const [editReason, setEditReason] = useState('');
   const [forceView, setForceView] = useState(viewOnly);
   // Recording a payment is NOT editing the invoice: it is allowed on a
   // read-only / locked / non-draft document, and is gated by role only.
@@ -415,6 +419,7 @@ export default function Billing() {
           {
             const normalized = normalizeInvoiceLines(inv.items);
             setItems(normalized.length ? normalized : [emptyItem()]);
+            originalTotalRef.current = Number((inv as any).amount_usd ?? 0) || 0;
           }
           setCaseRequestId(inv.case_request_id);
           setPrimaryUserId(inv.primary_user_id);
@@ -659,6 +664,12 @@ export default function Billing() {
     // Place of Supply is optional — some clients (export invoices, DTC receipts)
     // do not need it. Persist when provided, skip validation otherwise.
     if (isLocked) { toast.error('This invoice is locked (paid). Cannot edit.'); return; }
+    const amountChanged = !isNew && originalTotalRef.current !== null
+      && Math.abs(round2(totals.grandTotal) - round2(originalTotalRef.current)) >= 0.01;
+    if (amountChanged && !editReason.trim()) {
+      toast.error('Enter an internal reason for changing the invoice amount');
+      return;
+    }
     setSaving(true);
     try {
       const resolvedFx = isNew
@@ -726,7 +737,13 @@ export default function Billing() {
         });
         if (!res.saved) throw new Error(res.error || 'Failed to update');
         setStatus(finalStatus);
-        await logAction({ action: 'Invoice Updated', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Updated invoice status to ${finalStatus}`, old_value: status, new_value: finalStatus, severity: (finalStatus === 'draft' && status !== 'draft') ? 'critical' : 'normal' });
+        const prevTotal = originalTotalRef.current;
+        void prevTotal;
+        await logAction({ action: 'Invoice Updated', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: amountChanged
+          ? `Amount changed ${currencySymbol}${safeNum(originalTotalRef.current).toFixed(2)} → ${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)} · status ${finalStatus} · Internal reason: ${editReason.trim()}`
+          : `Updated invoice status to ${finalStatus}${editReason.trim() ? ` · Internal reason: ${editReason.trim()}` : ''}`,
+          old_value: amountChanged ? String(round2(originalTotalRef.current ?? 0)) : status,
+          new_value: amountChanged ? String(round2(totals.grandTotal)) : finalStatus, severity: (finalStatus === 'draft' && status !== 'draft') ? 'critical' : 'normal' });
         // Notify on status change to 'sent'
         if (finalStatus === 'sent' && status !== 'sent' && primaryUserId && user && primaryUserId !== user.id) {
           sendNotification({
@@ -737,6 +754,8 @@ export default function Billing() {
           });
         }
         toast.success(finalStatus === 'sent' ? 'Invoice updated & published' : 'Invoice saved');
+        originalTotalRef.current = round2(totals.grandTotal);
+        setEditReason('');
         // Exit edit mode after a successful save so the screen returns to the
         // read-only view (consistent with PatientDetail's Edit Case Info).
         if (searchParams.get('edit') === 'true') {
@@ -934,6 +953,15 @@ export default function Billing() {
           <div className="flex flex-wrap gap-2">
             {isEditable && (
               <>
+                {!isNew && (
+                  <Input
+                    aria-label="Internal reason for change"
+                    placeholder="Internal reason (staff only)"
+                    className="h-8 w-56 text-xs print:hidden"
+                    value={editReason}
+                    onChange={e => setEditReason(e.target.value)}
+                  />
+                )}
                 <CancelExitButton to="/billing" />
                 <Button variant="outline" size="sm" onClick={() => saveInvoice()} disabled={saving}>
                   {saving ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Save className="w-3 h-3 mr-1" />} Save Draft
