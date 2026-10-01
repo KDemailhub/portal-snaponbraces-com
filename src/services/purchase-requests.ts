@@ -75,6 +75,24 @@ export function requestTotal(lines: Pick<PurchaseLine, 'qty' | 'unit_cost'>[]) {
   return round2(lines.reduce((sum, l) => sum + lineTotal(l), 0));
 }
 
+function audit(
+  action: string,
+  req: Pick<PurchaseRequest, 'id' | 'request_no'>,
+  userId: string,
+  userName: string,
+  details: Record<string, unknown>,
+) {
+  return logAction({
+    action,
+    target_type: 'purchase_request',
+    target_id: req.id,
+    target_name: req.request_no || `PR-${req.id.slice(0, 8)}`,
+    user_id: userId,
+    user_name: userName,
+    details: JSON.stringify(details),
+  });
+}
+
 function summaryOf(req: Pick<PurchaseRequest, 'request_no' | 'id'>, lines: PurchaseLine[]) {
   const head = lines[0]?.item_name || 'purchase';
   const rest = lines.length > 1 ? ` +${lines.length - 1} more` : '';
@@ -165,12 +183,13 @@ export async function createRequest(input: {
   const { error: lineErr } = await supabase.from('purchase_request_lines').insert(payload as never);
   if (lineErr) throw lineErr;
 
-  await logAction({
-    action: input.submit ? 'purchase_request.submitted' : 'purchase_request.drafted',
-    entityType: 'purchase_request',
-    entityId: req.id,
-    details: { total, currency: input.currency, fx_rate: fx.rate, fx_source: fx.source, lines: payload.length },
-  } as never);
+  await audit(
+    input.submit ? 'purchase_request.submitted' : 'purchase_request.drafted',
+    req,
+    input.userId,
+    input.requesterName || 'Team member',
+    { total, currency: input.currency, fx_rate: fx.rate, fx_source: fx.source, lines: payload.length },
+  );
 
   if (input.submit) {
     // Template routes this to admins / heads of department.
@@ -198,12 +217,10 @@ export async function submitForApproval(req: PurchaseRequest, actorUserId: strin
   if (error) throw error;
 
   const lines = await listLines(req.id);
-  await logAction({
-    action: 'purchase_request.submitted',
-    entityType: 'purchase_request',
-    entityId: req.id,
-    details: { from: req.status, total: req.estimated_total, currency: req.currency },
-  } as never);
+  await audit(
+    'purchase_request.submitted', req, actorUserId, requesterName || 'Team member',
+    { from: req.status, total: req.estimated_total, currency: req.currency },
+  );
   await sendNotification({
     eventType: 'purchase_request.submitted',
     placeholders: {
@@ -237,18 +254,16 @@ export async function decideRequest(
   if (error) throw error;
 
   const lines = await listLines(req.id);
-  await logAction({
-    action: `purchase_request.${decision}`,
-    entityType: 'purchase_request',
-    entityId: req.id,
-    details: {
+  await audit(
+    `purchase_request.${decision}`, req, actorUserId, deciderName || 'Head of department',
+    {
       previous_status: req.status,
       new_status: decision,
       internal_reason: note.trim() || null,
       total: req.estimated_total,
       currency: req.currency,
     },
-  } as never);
+  );
   if (req.requested_by) {
     await sendNotification({
       userId: req.requested_by,
@@ -265,22 +280,20 @@ export async function decideRequest(
 }
 
 /** Approved purchase placed with the supplier. */
-export async function markOrdered(req: PurchaseRequest) {
+export async function markOrdered(req: PurchaseRequest, actorUserId: string, actorName?: string | null) {
   const { error } = await supabase
     .from('purchase_requests')
     .update({ status: 'ordered' } as never)
     .eq('id', req.id);
   if (error) throw error;
-  await logAction({
-    action: 'purchase_request.ordered',
-    entityType: 'purchase_request',
-    entityId: req.id,
-    details: { supplier: req.supplier, total: req.estimated_total, currency: req.currency },
-  } as never);
+  await audit(
+    'purchase_request.ordered', req, actorUserId, actorName || 'Team member',
+    { supplier: req.supplier, total: req.estimated_total, currency: req.currency },
+  );
 }
 
 /** Goods arrived: stock goes up for every linked item, with a movement record. */
-export async function receiveRequest(req: PurchaseRequest, notes: string | undefined, actorUserId: string) {
+export async function receiveRequest(req: PurchaseRequest, notes: string | undefined, actorUserId: string, actorName?: string | null) {
   const { data, error } = await supabase.rpc('receive_purchase_request' as never, {
     _request_id: req.id,
     _notes: notes || null,
@@ -288,12 +301,10 @@ export async function receiveRequest(req: PurchaseRequest, notes: string | undef
   if (error) throw error;
 
   const lines = await listLines(req.id);
-  await logAction({
-    action: 'purchase_request.received',
-    entityType: 'purchase_request',
-    entityId: req.id,
-    details: { notes: notes || null, result: data },
-  } as never);
+  await audit(
+    'purchase_request.received', req, actorUserId, actorName || 'Team member',
+    { notes: notes || null, result: data },
+  );
   await sendNotification({
     eventType: 'purchase_request.received',
     placeholders: { summary: summaryOf(req, lines) },
@@ -303,16 +314,14 @@ export async function receiveRequest(req: PurchaseRequest, notes: string | undef
   return data as unknown as { ok: boolean; lines_stocked: number };
 }
 
-export async function cancelRequest(req: PurchaseRequest, reason: string) {
+export async function cancelRequest(req: PurchaseRequest, reason: string, actorUserId: string, actorName?: string | null) {
   const { error } = await supabase
     .from('purchase_requests')
     .update({ status: 'cancelled', decision_note: reason || null } as never)
     .eq('id', req.id);
   if (error) throw error;
-  await logAction({
-    action: 'purchase_request.cancelled',
-    entityType: 'purchase_request',
-    entityId: req.id,
-    details: { previous_status: req.status, internal_reason: reason || null },
-  } as never);
+  await audit(
+    'purchase_request.cancelled', req, actorUserId, actorName || 'Team member',
+    { previous_status: req.status, internal_reason: reason || null },
+  );
 }
