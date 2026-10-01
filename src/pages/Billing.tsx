@@ -1,7 +1,7 @@
 import BackButton from '@/components/BackButton';
 import EntityRail from '@/components/EntityRail';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
@@ -737,8 +737,6 @@ export default function Billing() {
         });
         if (!res.saved) throw new Error(res.error || 'Failed to update');
         setStatus(finalStatus);
-        const prevTotal = originalTotalRef.current;
-        void prevTotal;
         await logAction({ action: 'Invoice Updated', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: amountChanged
           ? `Amount changed ${currencySymbol}${safeNum(originalTotalRef.current).toFixed(2)} → ${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)} · status ${finalStatus} · Internal reason: ${editReason.trim()}`
           : `Updated invoice status to ${finalStatus}${editReason.trim() ? ` · Internal reason: ${editReason.trim()}` : ''}`,
