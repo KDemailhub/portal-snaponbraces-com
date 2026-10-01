@@ -6744,6 +6744,152 @@ export type Database = {
         }
         Relationships: []
       }
+      purchase_request_lines: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          item_id: string | null
+          item_name: string
+          line_total: number
+          notes: string | null
+          qty: number
+          request_id: string
+          unit: string
+          unit_cost: number
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          id?: string
+          item_id?: string | null
+          item_name: string
+          line_total?: number
+          notes?: string | null
+          qty?: number
+          request_id: string
+          unit?: string
+          unit_cost?: number
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          item_id?: string | null
+          item_name?: string
+          line_total?: number
+          notes?: string | null
+          qty?: number
+          request_id?: string
+          unit?: string
+          unit_cost?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_request_lines_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_request_lines_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_requests: {
+        Row: {
+          created_at: string
+          currency: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          estimated_total: number
+          estimated_total_usd: number | null
+          fx_rate: number | null
+          id: string
+          is_deleted: boolean
+          ordered_at: string | null
+          ordered_by: string | null
+          org_id: string | null
+          purpose: string | null
+          received_at: string | null
+          received_by: string | null
+          request_no: string | null
+          requested_by: string | null
+          requester_note: string | null
+          status: string
+          submitted_at: string | null
+          supplier: string | null
+          updated_at: string
+          urgency: string
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          estimated_total?: number
+          estimated_total_usd?: number | null
+          fx_rate?: number | null
+          id?: string
+          is_deleted?: boolean
+          ordered_at?: string | null
+          ordered_by?: string | null
+          org_id?: string | null
+          purpose?: string | null
+          received_at?: string | null
+          received_by?: string | null
+          request_no?: string | null
+          requested_by?: string | null
+          requester_note?: string | null
+          status?: string
+          submitted_at?: string | null
+          supplier?: string | null
+          updated_at?: string
+          urgency?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          estimated_total?: number
+          estimated_total_usd?: number | null
+          fx_rate?: number | null
+          id?: string
+          is_deleted?: boolean
+          ordered_at?: string | null
+          ordered_by?: string | null
+          org_id?: string | null
+          purpose?: string | null
+          received_at?: string | null
+          received_by?: string | null
+          request_no?: string | null
+          requested_by?: string | null
+          requester_note?: string | null
+          status?: string
+          submitted_at?: string | null
+          supplier?: string | null
+          updated_at?: string
+          urgency?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_requests_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quick_capture_attachments: {
         Row: {
           capture_id: string
@@ -8559,6 +8705,7 @@ export type Database = {
         Returns: boolean
       }
       can_admin_internal_ai: { Args: { _user: string }; Returns: boolean }
+      can_approve_purchase: { Args: { _user: string }; Returns: boolean }
       can_asset_action: {
         Args: { _action: string; _is_owner: boolean; _user_id: string }
         Returns: boolean
@@ -9277,6 +9424,10 @@ export type Database = {
       reachable_admin_count: { Args: never; Returns: number }
       realtime_can_read_topic: { Args: { _topic: string }; Returns: boolean }
       receipt_duplicate_selftest: { Args: never; Returns: Json }
+      receive_purchase_request: {
+        Args: { _notes?: string; _request_id: string }
+        Returns: Json
+      }
       record_ai_usage: {
         Args: {
           _cost_cents?: number
