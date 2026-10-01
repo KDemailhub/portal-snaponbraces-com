@@ -46,7 +46,7 @@ export const ROUTE_ROLES: Record<string, AppRole[]> = {
   '/finance': ['admin', 'accounts', 'coordinator'],
   '/finance/ledger': ['admin', 'accounts'],
   '/finance/rate-cards': ['admin', 'accounts', 'clinic', 'lab'],
-  '/inventory': ['admin', 'production', 'coordinator', 'dispatch', 'accounts'],
+  '/inventory': ['admin', 'production', 'coordinator', 'dispatch', 'accounts', 'doctor', 'receptionist'],
   '/kanban': ['admin', 'coordinator', 'customer_agent', 'sales', 'doctor', 'receptionist', 'accounts'],
   '/kanban/board': ['admin', 'coordinator', 'customer_agent', 'sales'],
   '/messages': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user'],
