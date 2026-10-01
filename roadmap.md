@@ -119,3 +119,11 @@
 - [x] Gates: typecheck clean, 101 tests pass, build OK
 - [ ] Desktop + phone walk of the ambient review flow (needs a signed-in session)
 - [ ] Domain reconfiguration in the other workspace stays with the user
+
+## 14. The Esthetic Zone clinical workflow
+- [x] Separate patient lab work (pre-approved, immediate vendor dispatch) from materials/consumables/other purchases (HoD/admin approval)
+- [x] Purchase requests: draft, submit, approve/reject/request changes, order, receive into stock, notifications and audit trail
+- [ ] Configure The Esthetic Zone and its four named team members after their login emails are supplied
+- [ ] Reception invoice-edit reason and confidential audit diff
+- [ ] Doctor-own calendar default; reception/admin all calendars
+- [ ] Procedure consent and BOM state indicators
