@@ -9412,6 +9412,10 @@ export type Database = {
         Returns: undefined
       }
       prune_ai_cache: { Args: never; Returns: number }
+      purchase_request_approvers: {
+        Args: { _request: string }
+        Returns: string[]
+      }
       purge_expired_voice_notes: { Args: never; Returns: number }
       purge_old_ai_cache: { Args: never; Returns: number }
       queue_identity_review: {

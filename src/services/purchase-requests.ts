@@ -203,9 +203,29 @@ export async function createRequest(input: {
       link: '/inventory?tab=purchases',
       actorUserId: input.userId,
     } as never);
+    await notifyClinicApprovers(req.id, {
+      eventType: 'purchase_request.submitted',
+      placeholders: {
+        requester: input.requesterName || 'A team member',
+        summary: summaryOf(req, input.lines),
+        amount: `${input.currency} ${total.toFixed(2)}`,
+      },
+      link: '/inventory?tab=purchases',
+      actorUserId: input.userId,
+    });
   }
 
   return req;
+}
+
+
+/** Also alert the owners of the requester's clinic (they may not be app admins). */
+async function notifyClinicApprovers(requestId: string, payload: Record<string, unknown>) {
+  const { data } = await supabase.rpc('purchase_request_approvers' as never, { _request: requestId } as never);
+  const ids = ((data as unknown as string[] | null) ?? []).filter((id) => id && id !== payload.actorUserId);
+  for (const userId of ids) {
+    await sendNotification({ ...payload, userId } as never);
+  }
 }
 
 /** Requester submits a draft (or a returned request) for approval. */
@@ -231,6 +251,16 @@ export async function submitForApproval(req: PurchaseRequest, actorUserId: strin
     link: '/inventory?tab=purchases',
     actorUserId,
   } as never);
+  await notifyClinicApprovers(req.id, {
+    eventType: 'purchase_request.submitted',
+    placeholders: {
+      requester: requesterName || 'A team member',
+      summary: summaryOf(req, lines),
+      amount: `${req.currency} ${Number(req.estimated_total).toFixed(2)}`,
+    },
+    link: '/inventory?tab=purchases',
+    actorUserId,
+  });
 }
 
 /**
