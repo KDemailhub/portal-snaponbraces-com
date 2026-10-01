@@ -29,6 +29,7 @@ import PageHeader from '@/components/layout/PageHeader';
 import PageQuickFab from '@/components/PageQuickFab';
 import InventoryImportDialog from '@/components/inventory/InventoryImportDialog';
 import StockTakePanel from '@/components/inventory/StockTakePanel';
+import PurchaseRequestsPanel from '@/components/inventory/PurchaseRequestsPanel';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
@@ -310,11 +311,12 @@ export default function Inventory() {
         )}
       </div>
 
-      <Tabs defaultValue="catalog">
+      <Tabs defaultValue={searchParams.get('tab') || 'catalog'}>
         <TabsList>
           <TabsTrigger value="catalog">Catalog ({items.length})</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
           <TabsTrigger value="stocktake">Stock takes</TabsTrigger>
+          <TabsTrigger value="purchases">Purchases</TabsTrigger>
         </TabsList>
 
         <TabsContent value="catalog">
@@ -467,6 +469,10 @@ export default function Inventory() {
             ))}
           </div>
           <StockTakePanel items={items as any} canManage={canTransact} onApplied={fetchData} />
+        </TabsContent>
+
+        <TabsContent value="purchases" className="space-y-4">
+          <PurchaseRequestsPanel items={items} onReceived={fetchData} />
         </TabsContent>
       </Tabs>
 

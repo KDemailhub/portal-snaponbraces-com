@@ -6,3 +6,4 @@
 - Every knowledge read must pass an explicit `use` (e.g. `reference_answer`, `clinical_reference`) and only `kb_doc_is_live` rows may answer — an unfiltered read lets draft, archived or off-purpose content answer users.
 - Knowledge writes live in `src/lib/kb-admin.server.ts` / `kb-ingest.server.ts` and must prove the caller's permission with `has_permission` before touching the privileged client, because those modules bypass RLS.
 - Knowledge source files stay in the private `kb-assets` bucket; store the object path and mint short-lived signed links on demand, so links cannot leak or expire mid-reindex.
+- Patient lab work uses the pre-approved `vendor_orders` path; materials, consumables, equipment, and other clinic purchases use approval-gated `purchase_requests`, because patient care must not wait while general clinic spending needs HoD oversight.

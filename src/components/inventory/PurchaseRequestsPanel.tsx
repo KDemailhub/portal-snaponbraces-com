@@ -82,7 +82,7 @@ export default function PurchaseRequestsPanel({ items, onReceived }: { items: It
     if (!item) return;
     setLines(prev => prev.map((line, i) => i === index ? {
       ...line, item_id: item.id, item_name: item.name, category: item.category,
-      unit: item.unit, unit_cost: Number(item.cost_per_unit || 0), supplier: undefined,
+      unit: item.unit, unit_cost: Number(item.cost_per_unit || 0),
       line_total: lineTotal({ qty: line.qty, unit_cost: Number(item.cost_per_unit || 0) }),
     } : line));
     if (!form.supplier && item.supplier) setForm(f => ({ ...f, supplier: item.supplier || '' }));
