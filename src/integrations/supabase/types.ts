@@ -8706,6 +8706,10 @@ export type Database = {
       }
       can_admin_internal_ai: { Args: { _user: string }; Returns: boolean }
       can_approve_purchase: { Args: { _user: string }; Returns: boolean }
+      can_approve_purchase_for: {
+        Args: { _org: string; _user: string }
+        Returns: boolean
+      }
       can_asset_action: {
         Args: { _action: string; _is_owner: boolean; _user_id: string }
         Returns: boolean
