@@ -124,6 +124,6 @@
 - [x] Separate patient lab work (pre-approved, immediate vendor dispatch) from materials/consumables/other purchases (HoD/admin approval)
 - [x] Purchase requests: draft, submit, approve/reject/request changes, order, receive into stock, notifications and audit trail
 - [ ] Configure The Esthetic Zone and its four named team members after their login emails are supplied
-- [ ] Reception invoice-edit reason and confidential audit diff
-- [ ] Doctor-own calendar default; reception/admin all calendars
+- [x] Reception invoice-edit reason and confidential audit diff
+- [x] Doctor-own calendar default; reception/admin all calendars
 - [ ] Procedure consent and BOM state indicators
