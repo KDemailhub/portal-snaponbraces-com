@@ -107,6 +107,7 @@ export default function AppointmentCalendar() {
 
   // Doctors list for check-in assignment
   const [doctors, setDoctors] = useState<{ user_id: string; display_name: string }[]>([]);
+  const [providerFilter, setProviderFilter] = useState<string>(searchParams.get('provider') || 'all');
 
   // Offline read snapshot for the plain week view (allow-listed kind).
   const [usingOfflineCopy, setUsingOfflineCopy] = useState(false);
@@ -496,9 +497,14 @@ export default function AppointmentCalendar() {
   // Deep links from a project (ledger / relational chips) pass ?patientId= so
   // the calendar opens scoped to that project's visits.
   const patientIdParam = searchParams.get('patientId');
-  const scopedAppointments = patientIdParam
-    ? appointments.filter(a => a.patient_id === patientIdParam)
-    : appointments;
+  // Doctor scoping: a doctor (non-admin) sees only their own calendar;
+  // reception and admins see every calendar and may narrow to one doctor.
+  const doctorOnly = isDoctor && !isAdmin;
+  const effectiveProviderFilter = doctorOnly ? (effectiveUserId || user?.id || '') : providerFilter;
+  const scopedAppointments = appointments.filter(a =>
+    (!patientIdParam || a.patient_id === patientIdParam) &&
+    (effectiveProviderFilter === 'all' || !effectiveProviderFilter || a.provider_id === effectiveProviderFilter)
+  );
   const filteredAppointments = search
     ? scopedAppointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
     : scopedAppointments;
@@ -562,6 +568,17 @@ export default function AppointmentCalendar() {
               </div>
             )}
             </>
+          )}
+          {!(isDoctor && !isAdmin) && doctors.length > 0 && (
+            <select
+              aria-label="Doctor calendar"
+              className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+              value={providerFilter}
+              onChange={e => setProviderFilter(e.target.value)}
+            >
+              <option value="all">All doctors</option>
+              {doctors.map(d => <option key={d.user_id} value={d.user_id}>{d.display_name}</option>)}
+            </select>
           )}
           <ExportMenu
             title="Appointments"
