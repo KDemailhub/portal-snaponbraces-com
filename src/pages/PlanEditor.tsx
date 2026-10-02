@@ -120,13 +120,17 @@ export default function PlanEditor() {
   const canPublishPlan = isAdmin || can('clinical', 'edit') || can('clinical', 'approve');
   // Layer 3: share-link creation/management switch from the grid.
   const canManageShareLinks = isAdmin || can('sharing', 'manage');
+  // Mirrors the database rule (can_author_plans): only the main admin or
+  // someone granted plan-design rights may create or edit a plan.
+  const canAuthorPlan = isAdmin || can('design', 'edit');
   const navigate = useNavigate();
 
   const [saving, setSaving] = useState(false);
   const [planId, setPlanId] = useState<string | null>(isNew ? null : id || null);
   const [phaseId, setPhaseId] = useState<string | null>(phaseIdParam);
   const [uploadingPdf, setUploadingPdf] = useState(false);
-  const [isEditing, setIsEditing] = useState(isNew || searchParams.get('edit') === '1');
+  const [isEditingRaw, setIsEditing] = useState(isNew || searchParams.get('edit') === '1');
+  const isEditing = isEditingRaw && canAuthorPlan;
   const [planStatus, setPlanStatus] = useState<string>('draft');
   const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
   const saveGuard = useSubmitGuard();
@@ -1716,7 +1720,7 @@ export default function PlanEditor() {
             {ownerPatientId && <EntityRail patientId={ownerPatientId} />}
           </div>
           <div className="flex items-center gap-2">
-            {!isEditing && !isNew && (
+            {!isEditing && !isNew && canAuthorPlan && (
               <Button variant="outline" size="sm" onClick={() => { setIsEditing(true); if (id) navigate(`/plan/${id}?edit=1`, { replace: true }); }}>
                 <Pencil className="w-3 h-3 mr-1" /> Edit
               </Button>
