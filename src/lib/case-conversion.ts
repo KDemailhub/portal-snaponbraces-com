@@ -507,7 +507,7 @@ export async function convertCaseToProject(
   // plan so the floor can track them separately. Idempotent per plan.
   for (const ip of itemPlans) {
     const ap = ((ip.wi.preset as any)?.applies_to || {}) as Record<string, unknown>;
-    if (ap.production_link !== true || ip.planId === firstPlanId) continue;
+    if (ap.production_link !== true) continue;
     try {
       await sendPlanToProduction({
         planId: ip.planId,
