@@ -1024,6 +1024,11 @@ export default function PatientDetail() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            {canSubmitCaseHere && (
+              <Button size="sm" title="Submit a new case request for this project" onClick={() => navigate(`/case-submission?project=${id}`)}>
+                <ImagePlus className="w-3 h-3 mr-1" /> New case request
+              </Button>
+            )}
             <Button variant="outline" size="sm" title="Show printable Snap QR sticker for this project" onClick={() => setQrOpen(true)}>
               <QrCode className="w-3 h-3 mr-1" /> Snap QR
             </Button>
@@ -1052,6 +1057,11 @@ export default function PatientDetail() {
                   <Share2 className="w-3 h-3 mr-1" /> Companion
                 </Button>
               </>}
+              {canSubmitCaseHere && (
+                <Button size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/case-submission?project=${id}`)}>
+                  <ImagePlus className="w-3 h-3 mr-1" /> New request
+                </Button>
+              )}
               <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => setQrOpen(true)}>
                 <QrCode className="w-3 h-3 mr-1" /> Snap QR
               </Button>
