@@ -709,6 +709,7 @@ export default function CaseSubmission() {
       toast.error('Please fill the project name and select at least one service');
       return;
     }
+    cancelAutosave();
     setIsSubmitting(true);
     setFileErrors({});
     try {
