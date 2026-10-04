@@ -8714,6 +8714,7 @@ export type Database = {
         Args: { _action: string; _is_owner: boolean; _user_id: string }
         Returns: boolean
       }
+      can_author_plans: { Args: { _user: string }; Returns: boolean }
       can_invite_to_org: {
         Args: { _org: string; _user: string }
         Returns: boolean
@@ -8723,6 +8724,7 @@ export type Database = {
         Returns: boolean
       }
       can_manage_stock_takes: { Args: { _user: string }; Returns: boolean }
+      can_progress_plans: { Args: { _user: string }; Returns: boolean }
       can_read_entity: {
         Args: { _entity: string; _user: string }
         Returns: boolean
