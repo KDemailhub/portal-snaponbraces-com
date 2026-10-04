@@ -143,7 +143,7 @@ export async function handleShopOrder(
         user_id,
         title: `New shop order ${estimate.invoice_number ?? ''}`.trim(),
         body: `${shopperName} ordered ${lines.length} item(s) — USD ${grandTotal.toFixed(2)}.`,
-        link: `/invoices/${estimate.id}`,
+        link: `/billing?invoice=${estimate.id}`,
       })));
     }
   } catch (e) {
