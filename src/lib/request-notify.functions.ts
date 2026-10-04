@@ -27,7 +27,7 @@ export const notifyCaseSubmitted = createServerFn({ method: 'POST' })
       kind: 'case', creatorId: context.userId, aggregateId: cr.id,
       projectName: projectName || undefined,
       isExistingProject: !!(cr as any).patient_id,
-      requestName: requestName || (cr as any).patient_id ? (requestName || 'Work request') : (projectName || 'Case request'),
+      requestName: requestName || ((cr as any).patient_id ? 'Work request' : 'Case request'),
       reference: (cr as any).display_id ?? null,
       summary: `${items?.length ?? 0} service(s) — USD ${total.toFixed(2)}`,
       creatorLink: '/submitted-cases',
