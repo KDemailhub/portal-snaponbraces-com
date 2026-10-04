@@ -520,8 +520,11 @@ export default function CaseSubmission() {
     if (id || typeof window === 'undefined') return null;
     // window.location.search is always live; location.search is the reactive
     // dependency that re-runs this memo on same-route navigation.
-    return new URLSearchParams(window.location.search).get('project');
+    const v = new URLSearchParams(window.location.search).get('project');
+    console.log('[prefill-debug] memo', { winSearch: window.location.search, locSearch: location.search, v });
+    return v;
   }, [id, location.search]);
+  useEffect(() => { console.log('[prefill-debug] mount/effect, prefillProjectId =', prefillProjectId); }, [prefillProjectId]);
   const prefilledRef = useRef<string | null>(null);
   useEffect(() => {
     if (prefilledRef.current === prefillProjectId) return;
