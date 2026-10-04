@@ -6,6 +6,8 @@ import { SITE_NAME } from './brand'
 interface Props {
   audience?: 'creator' | 'owner' | 'admin'
   kind?: 'case' | 'order'
+  project_name?: string
+  existing_project?: boolean
   request_name?: string
   reference?: string
   submitted_by?: string
@@ -14,8 +16,10 @@ interface Props {
   link?: string
 }
 
+const whatOf = (p: Props) => p.kind === 'order' ? 'order' : (p.existing_project ? 'work request' : 'case request')
+const labelOf = (p: Props) => [p.project_name, p.request_name].filter(Boolean).join(' — ')
 const headline = (p: Props) => {
-  const what = p.kind === 'order' ? 'order' : 'case request'
+  const what = whatOf(p)
   if (p.audience === 'creator') return `We've received your ${what}`
   if (p.audience === 'owner') return `Your team submitted a ${what}`
   return `New ${what} received`
@@ -24,7 +28,7 @@ const headline = (p: Props) => {
 const RequestUpdateEmail = (p: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>{headline(p)} — {p.request_name || ''}</Preview>
+    <Preview>{headline(p)} — {labelOf(p)}</Preview>
     <Body style={main}>
       <Container style={container}>
         <Heading style={h1}>{headline(p)}</Heading>
@@ -33,7 +37,8 @@ const RequestUpdateEmail = (p: Props) => (
             ? 'Thank you. Your submission is recorded and our team will review it. You can follow it in the app at any time.'
             : `${p.submitted_by || 'A user'}${p.organisation ? ` (${p.organisation})` : ''} has submitted this.`}
         </Text>
-        <Text style={detail}><strong>Name:</strong> {p.request_name || 'N/A'}</Text>
+        {p.project_name && <Text style={detail}><strong>Project:</strong> {p.project_name}</Text>}
+        <Text style={detail}><strong>{p.kind === 'order' ? 'Order' : 'Request'}:</strong> {p.request_name || 'N/A'}</Text>
         {p.reference && <Text style={detail}><strong>Reference:</strong> {p.reference}</Text>}
         {p.summary && <Text style={detail}><strong>Details:</strong> {p.summary}</Text>}
         {p.link && <Button style={button} href={p.link}>Open in app</Button>}
@@ -47,12 +52,13 @@ const RequestUpdateEmail = (p: Props) => (
 export const template = {
   component: RequestUpdateEmail,
   subject: (d: Record<string, any>) => {
-    const what = d.kind === 'order' ? 'Order' : 'Case request'
-    const lead = d.audience === 'creator' ? `${what} received` : `New ${what.toLowerCase()}`
-    return `${lead} — ${d.request_name || d.reference || ''}`.trim()
+    const w = whatOf(d as Props)
+    const what = w.charAt(0).toUpperCase() + w.slice(1)
+    const lead = d.audience === 'creator' ? `${what} received` : `New ${w}`
+    return `${lead} — ${labelOf(d as Props) || d.reference || ''}`.trim()
   },
   displayName: 'Case request / order notice',
-  previewData: { audience: 'admin', kind: 'case', request_name: 'Rahul Sharma — Both Arches', reference: 'CR-0042', submitted_by: 'Joan', organisation: 'Pandental Surgery', summary: '2 services — USD 165.00' },
+  previewData: { audience: 'admin', kind: 'case', project_name: 'Rahul Sharma', existing_project: true, request_name: 'Refinement', reference: 'CR-0042', submitted_by: 'Joan', organisation: 'Pandental Surgery', summary: '2 services — USD 165.00' },
 } satisfies TemplateEntry
 
 const main = { backgroundColor: '#ffffff', fontFamily: "'DM Sans', Arial, sans-serif" }
