@@ -251,14 +251,11 @@ export default function CaseSubmission() {
     if (scopeLoading || isAdmin || !allowedClinics || allowedClinics.length === 0) { setPracticeDoctors([]); return; }
     let cancelled = false;
     (async () => {
-      const { data } = await supabase
-        .from('entity_affiliations')
-        .select('ended_on, doctor:settings_entities!entity_affiliations_doctor_id_fkey(entity_name), clinic:settings_entities!entity_affiliations_clinic_id_fkey(entity_name)')
-        .is('ended_on', null);
+      const { data } = await (supabase as any).rpc('my_practice_doctors');
       if (cancelled) return;
       const names = ((data as any[]) || [])
-        .filter(r => r.clinic?.entity_name && allowedClinics.includes(r.clinic.entity_name) && r.doctor?.entity_name)
-        .map(r => r.doctor.entity_name as string);
+        .filter(r => r.doctor_name && allowedClinics.includes(r.clinic_name))
+        .map(r => r.doctor_name as string);
       setPracticeDoctors(Array.from(new Set(names)));
     })();
     return () => { cancelled = true; };
