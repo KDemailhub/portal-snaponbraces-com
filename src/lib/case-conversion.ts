@@ -478,7 +478,10 @@ export async function convertCaseToProject(
   // Use the unified helper so jobs share the locked 6-stage Kanban schema
   // and benefit from idempotency (no duplicate jobs per plan).
   let newJob: { id: string } | null = null;
-  if (firstPlanId) {
+  // When the request carries manufacturing services, step 10b gives each its
+  // own job — a catch-all job here would duplicate them on the floor.
+  const hasManufacturing = itemPlans.some(ip => ((ip.wi.preset as any)?.applies_to || {}).production_link === true);
+  if (firstPlanId && !hasManufacturing) {
     try {
       const result = await sendPlanToProduction({
         planId: firstPlanId,
@@ -504,7 +507,7 @@ export async function convertCaseToProject(
   // plan so the floor can track them separately. Idempotent per plan.
   for (const ip of itemPlans) {
     const ap = ((ip.wi.preset as any)?.applies_to || {}) as Record<string, unknown>;
-    if (ap.production_link !== true || ip.planId === firstPlanId) continue;
+    if (ap.production_link !== true) continue;
     try {
       await sendPlanToProduction({
         planId: ip.planId,
