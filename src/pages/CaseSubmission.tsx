@@ -588,7 +588,7 @@ export default function CaseSubmission() {
   const handleVoiceExtracted = (data: ExtractedCase) => {
     setFormData(prev => ({
       ...prev,
-      patient_name: data.patient_name || prev.patient_name,
+      patient_name: selectedPatientId ? prev.patient_name : (data.patient_name || prev.patient_name),
       patient_age: data.patient_age ? String(data.patient_age) : prev.patient_age,
       patient_sex: data.patient_sex || prev.patient_sex,
       request_type: data.request_type || prev.request_type,
