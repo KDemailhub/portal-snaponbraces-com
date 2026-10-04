@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { formatDateTime } from '@/lib/utils';
-import { useNavigate, useParams } from '@/lib/router-compat';
+import { useNavigate, useParams, useLocation } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -512,14 +512,25 @@ export default function CaseSubmission() {
 
   // Started from a project page: link the new request to that project.
   // Visibility is enforced by RLS — a project the user can't read returns nothing.
+  // Reactive to the URL: navigating to a plain /case-submission (e.g. the
+  // sidebar "New Case Request" link) while this form is mounted must un-pin
+  // the project — same-route navigation does not remount the component.
+  const location = useLocation();
   const prefillProjectId = useMemo(() => {
-    if (id || typeof window === 'undefined') return null;
-    return new URLSearchParams(window.location.search).get('project');
-  }, [id]);
-  const prefilledRef = useRef(false);
+    if (id) return null;
+    return new URLSearchParams(location.search).get('project');
+  }, [id, location.search]);
+  const prefilledRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!prefillProjectId || prefilledRef.current) return;
-    prefilledRef.current = true;
+    if (prefilledRef.current === prefillProjectId) return;
+    prefilledRef.current = prefillProjectId;
+    if (!prefillProjectId) {
+      // Param removed (or never present): drop any pinned project so the
+      // form is a fresh, editable new case request.
+      setSelectedPatientId(null);
+      setFormData(prev => ({ ...prev, patient_name: '', patient_age: '', patient_sex: '' }));
+      return;
+    }
     (async () => {
       const { data } = await supabase.from('patients')
         .select('id, patient_name, patient_id_label, doctor_name, clinic_name, lab_name, company_name')
