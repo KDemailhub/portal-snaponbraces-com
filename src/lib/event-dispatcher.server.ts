@@ -445,12 +445,12 @@ async function scopeToTenant(sb: Sb, ev: DomainEvent, userIds: string[], anchorU
     orgsOf.get(r.user_id)!.add(r.org_id);
   });
   if (!orgsOf.size) return ids;
-  const { data: admins } = await sb.from("user_roles").select("user_id").eq("role", "admin").in("user_id", ids);
+  const { data: admins } = await sb.from("user_roles").select("user_id").eq("role", "admin").in("user_id", ids).limit(5000);
   const adminSet = new Set((admins ?? []).map((r: { user_id: string }) => r.user_id));
   const anchors = Array.from(new Set([ev.actor_id, ...anchorUserIds].filter(Boolean) as string[]));
   const anchorOrgs = new Set<string>();
   if (anchors.length) {
-    const { data: am } = await sb.from("entity_users").select("org_id").in("user_id", anchors).is("removed_at", null).not("org_id", "is", null);
+    const { data: am } = await sb.from("entity_users").select("org_id").in("user_id", anchors).is("removed_at", null).not("org_id", "is", null).limit(500);
     (am ?? []).forEach((r: { org_id: string }) => anchorOrgs.add(r.org_id));
   }
   const out: string[] = [];
@@ -476,7 +476,7 @@ function defaultRolesForEvent(eventType: string): string[] {
 async function filterUsersWithPermission(sb: Sb, userIds: string[], module: string, action: string): Promise<string[]> {
   const unique = Array.from(new Set(userIds.filter(Boolean)));
   if (!unique.length) return [];
-  const { data: profiles } = await sb.from("profiles").select("user_id").in("user_id", unique);
+  const { data: profiles } = await sb.from("profiles").select("user_id").in("user_id", unique).limit(5000);
   const active = new Set((profiles ?? []).map((p: { user_id: string }) => p.user_id));
   const checks = await Promise.all(unique.filter((uid) => active.has(uid)).map(async (uid) => {
     const { data, error } = await sb.rpc("has_permission", {
