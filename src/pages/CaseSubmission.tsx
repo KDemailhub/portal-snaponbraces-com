@@ -1125,8 +1125,8 @@ export default function CaseSubmission() {
                 <div><span className="text-muted-foreground text-xs block">Type</span><span>{caseData.request_type}</span></div>
                 {caseData.doctor_name && <div><span className="text-muted-foreground text-xs block">Doctor</span><span>{caseData.doctor_name}</span></div>}
                 {caseData.clinic_name && <div><span className="text-muted-foreground text-xs block">Clinic</span><span>{caseData.clinic_name}</span></div>}
-                {caseData.lab_name && <div><span className="text-muted-foreground text-xs block">Lab</span><span>{caseData.lab_name}</span></div>}
-                  {((caseData.dynamic_data as any)?.company_name) && <div><span className="text-muted-foreground text-xs block">Company</span><span>{(caseData.dynamic_data as any).company_name}</span></div>}
+                {isAdmin && caseData.lab_name && <div><span className="text-muted-foreground text-xs block">Lab</span><span>{caseData.lab_name}</span></div>}
+                  {isAdmin && ((caseData.dynamic_data as any)?.company_name) && <div><span className="text-muted-foreground text-xs block">Company</span><span>{(caseData.dynamic_data as any).company_name}</span></div>}
                 {assignedPrimaryUserId && <div><span className="text-muted-foreground text-xs block">Primary User</span><span>{allProfiles.find(p => p.user_id === assignedPrimaryUserId)?.display_name || allProfiles.find(p => p.user_id === assignedPrimaryUserId)?.email || assignedPrimaryUserId}</span></div>}
               </div>
               {assignedSecondaryUserIds.length > 0 && (
