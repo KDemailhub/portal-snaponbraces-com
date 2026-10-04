@@ -9175,6 +9175,13 @@ export type Database = {
           role: string
         }[]
       }
+      my_practice_doctors: {
+        Args: never
+        Returns: {
+          clinic_name: string
+          doctor_name: string
+        }[]
+      }
       next_document_number: {
         Args: { _prefix: string; _year?: number }
         Returns: string
