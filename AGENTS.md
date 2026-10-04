@@ -9,3 +9,5 @@
 - Patient lab work uses the pre-approved `vendor_orders` path; materials, consumables, equipment, and other clinic purchases use approval-gated `purchase_requests`, because patient care must not wait while general clinic spending needs HoD oversight.
 - Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); status moves by can_progress_plans; the plan screen mirrors it — so customers can view but never write plans.
 - Case requests and shop orders use one server-side recipient resolver for creator acknowledgement plus organisation-owner and app-admin alerts, so UI paths cannot omit required recipients.
+- The case request form shows clients only their own practice and doctors; lab, company and assignments are admin-only but still auto-filled and saved, so access and billing wiring never depend on what clients pick.
+- Draft autosave may only update rows that are still drafts, so a late save can never pull a submitted request back to draft.
