@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { ReadFailureChip } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate, useLocation } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { manageUser } from '@/lib/manage-user.functions';
 import { seedDemoUsers } from '@/lib/seed-demo-users.functions';
