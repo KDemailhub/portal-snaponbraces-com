@@ -499,6 +499,32 @@ export async function convertCaseToProject(
     }
   }
 
+  // ── 10b. One production job per manufacturing service ─────────────────
+  // Manufacturing fees (production_link) each get their own job on their own
+  // plan so the floor can track them separately. Idempotent per plan.
+  for (const ip of itemPlans) {
+    const ap = ((ip.wi.preset as any)?.applies_to || {}) as Record<string, unknown>;
+    if (ap.production_link !== true || ip.planId === firstPlanId) continue;
+    try {
+      await sendPlanToProduction({
+        planId: ip.planId,
+        phaseId: ip.phaseId,
+        patientId,
+        caseRequestId: caseReq.id,
+        jobType: ip.wi.name,
+        archScope: ip.wi.archScope || 'both',
+        toothSelection: ip.wi.toothSelection.length > 0 ? { teeth: ip.wi.toothSelection, arch: ip.wi.archScope || 'both' } : null,
+        clinicalNotes: `Item: ${ip.wi.name} × ${ip.wi.qty}${ip.wi.notes ? `\n${ip.wi.notes}` : ''}`,
+        dueDate: null,
+        inheritedFromEventId: null,
+        createdBy: currentUserId,
+      });
+    } catch (e) {
+      console.warn('manufacturing job failed in case conversion', ip.wi.name, e);
+    }
+  }
+
+
   // ── 11. Audit: case → project conversion (single summary entry) ──────────
   try {
     await logAction({
