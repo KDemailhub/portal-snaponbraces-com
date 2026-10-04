@@ -1,7 +1,7 @@
 import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { formatDateTime } from '@/lib/utils';
