@@ -517,14 +517,12 @@ export default function CaseSubmission() {
   // the project — same-route navigation does not remount the component.
   const location = useLocation();
   const prefillProjectId = useMemo(() => {
-    if (id || typeof window === 'undefined') return null;
-    // window.location.search is always live; location.search is the reactive
-    // dependency that re-runs this memo on same-route navigation.
-    const v = new URLSearchParams(window.location.search).get('project');
-    console.log('[prefill-debug] memo', { winSearch: window.location.search, locSearch: location.search, v });
-    return v;
+    if (id) return null;
+    // Read the router's location, not window.location: on same-route
+    // navigation window.location is still stale during render. Strip leading
+    // "?" — the router's searchStr may already carry one.
+    return new URLSearchParams(location.search.replace(/^\?+/, '')).get('project');
   }, [id, location.search]);
-  useEffect(() => { console.log('[prefill-debug] mount/effect, prefillProjectId =', prefillProjectId); }, [prefillProjectId]);
   const prefilledRef = useRef<string | null>(null);
   useEffect(() => {
     if (prefilledRef.current === prefillProjectId) return;
