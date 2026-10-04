@@ -14,6 +14,9 @@ export interface RequestNotice {
   /** Project (= patient) name; shown before the request name. */
   projectName?: string;
   isExistingProject?: boolean;
+  /** Project (= patient) name; shown before the request name. */
+  projectName?: string;
+  isExistingProject?: boolean;
   reference?: string | null;
   summary?: string;
   creatorLink: string;
