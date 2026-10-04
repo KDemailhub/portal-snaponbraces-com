@@ -126,6 +126,30 @@ export async function handleShopOrder(
     }
   }
 
+  // Tell the shopper's organisation owner(s) and every app admin.
+  try {
+    const { data: mine } = await admin
+      .from('entity_users').select('org_id').eq('user_id', ctx.userId).is('removed_at', null);
+    const orgIds = [...new Set((mine ?? []).map((r) => r.org_id).filter(Boolean))] as string[];
+    const owners = orgIds.length
+      ? (await admin.from('entity_users').select('user_id').in('org_id', orgIds)
+          .eq('role', 'owner').is('removed_at', null)).data ?? []
+      : [];
+    const admins = (await admin.from('user_roles').select('user_id').eq('role', 'admin')).data ?? [];
+    const recipients = [...new Set([...owners, ...admins].map((r) => r.user_id as string))]
+      .filter((id) => id && id !== ctx.userId);
+    if (recipients.length) {
+      await admin.from('notifications').insert(recipients.map((user_id) => ({
+        user_id,
+        title: `New shop order ${estimate.invoice_number ?? ''}`.trim(),
+        body: `${shopperName} ordered ${lines.length} item(s) — USD ${grandTotal.toFixed(2)}.`,
+        link: `/billing?invoice=${estimate.id}`,
+      })));
+    }
+  } catch (e) {
+    console.warn('[shop-order.notify]', e);
+  }
+
   return {
     ok: true as const,
     estimate_id: estimate.id as string,
