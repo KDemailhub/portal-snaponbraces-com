@@ -29,6 +29,14 @@ export async function notifyRequestParties(n: RequestNotice) {
   const owners = orgIds.length
     ? ((await admin.from('entity_users').select('user_id').in('org_id', orgIds).eq('role', 'owner').is('removed_at', null)).data ?? []).map((r) => r.user_id as string)
     : [];
+  // Coordinators are alerted only within the creator's own organisation(s) — never cross-tenant.
+  let coordinators: string[] = [];
+  if (orgIds.length) {
+    const members = ((await admin.from('entity_users').select('user_id').in('org_id', orgIds).is('removed_at', null)).data ?? []).map((r) => r.user_id as string);
+    if (members.length) {
+      coordinators = ((await admin.from('user_roles').select('user_id').eq('role', 'coordinator').in('user_id', members)).data ?? []).map((r) => r.user_id as string);
+    }
+  }
   const admins = ((await admin.from('user_roles').select('user_id').eq('role', 'admin')).data ?? []).map((r) => r.user_id as string);
   let orgName = '';
   if (orgIds.length) {
@@ -39,6 +47,7 @@ export async function notifyRequestParties(n: RequestNotice) {
   const audience = new Map<string, 'creator' | 'owner' | 'admin'>();
   audience.set(n.creatorId, 'creator');
   owners.forEach((u) => { if (u && !audience.has(u)) audience.set(u, 'owner'); });
+  coordinators.forEach((u) => { if (u && !audience.has(u)) audience.set(u, 'owner'); });
   admins.forEach((u) => { if (u && !audience.has(u)) audience.set(u, 'admin'); });
 
   const ids = [...audience.keys()];
