@@ -182,7 +182,7 @@ const handlers: Record<
       ? null
       : (ev.actor_id || (typeof (ev.payload || {}).user_id === "string" ? ((ev.payload as Record<string, string>).user_id) : null));
 
-    const others = new Set<string>([...roleUsers, ...assigned]);
+    const others = new Set<string>(await scopeToTenant(sb, ev, [...roleUsers, ...assigned], [submitter]));
     if (submitter) others.delete(submitter);
 
     const { title, body, link } = renderTitleBody(ev, cfg);
@@ -249,7 +249,8 @@ const handlers: Record<
       (assigns ?? []).forEach((r: { user_id: string }) => recipients.add(r.user_id));
     }
 
-    const allowed = await filterUsersWithPermission(sb, Array.from(recipients), "invoicing", "view");
+    const scoped = await scopeToTenant(sb, ev, Array.from(recipients), [inv?.user_id, inv?.primary_user_id]);
+    const allowed = await filterUsersWithPermission(sb, scoped, "invoicing", "view");
     // No permitted staff must NOT skip the email leg: the client/doctor on an
     // estimate typically has no login at all (same shape as booking.approved).
     if (allowed.length) {
@@ -406,6 +407,8 @@ const handlers: Record<
       (assigns ?? []).forEach((r: { user_id: string }) => recipients.add(r.user_id));
     }
 
+    const scopedLot = await scopeToTenant(sb, ev, Array.from(recipients));
+    recipients.clear(); scopedLot.forEach((u) => recipients.add(u));
     if (recipients.size === 0) return { ok: true, result: { skipped: "no_recipients" } };
 
     const p = (ev.payload || {}) as Record<string, unknown>;
@@ -424,6 +427,45 @@ const handlers: Record<
 };
 
 // ---------- Notification helpers -------------------------------------------
+/**
+ * Tenant guard for role-based fan-out. A global role (coordinator, accounts,
+ * receptionist...) held by a member of a CLIENT organisation must never pull in
+ * another organisation's events. Platform admins and internal staff (no
+ * organisation membership) pass through; organisation members are kept only
+ * when they can access the event's project, or share an organisation with the
+ * person/record behind the event.
+ */
+async function scopeToTenant(sb: Sb, ev: DomainEvent, userIds: string[], anchorUserIds: Array<string | null | undefined> = []): Promise<string[]> {
+  const ids = Array.from(new Set(userIds.filter(Boolean)));
+  if (!ids.length) return ids;
+  const { data: mem } = await sb.from("entity_users").select("user_id, org_id").in("user_id", ids).is("removed_at", null).not("org_id", "is", null);
+  const orgsOf = new Map<string, Set<string>>();
+  (mem ?? []).forEach((r: { user_id: string; org_id: string }) => {
+    if (!orgsOf.has(r.user_id)) orgsOf.set(r.user_id, new Set());
+    orgsOf.get(r.user_id)!.add(r.org_id);
+  });
+  if (!orgsOf.size) return ids;
+  const { data: admins } = await sb.from("user_roles").select("user_id").eq("role", "admin").in("user_id", ids);
+  const adminSet = new Set((admins ?? []).map((r: { user_id: string }) => r.user_id));
+  const anchors = Array.from(new Set([ev.actor_id, ...anchorUserIds].filter(Boolean) as string[]));
+  const anchorOrgs = new Set<string>();
+  if (anchors.length) {
+    const { data: am } = await sb.from("entity_users").select("org_id").in("user_id", anchors).is("removed_at", null).not("org_id", "is", null);
+    (am ?? []).forEach((r: { org_id: string }) => anchorOrgs.add(r.org_id));
+  }
+  const out: string[] = [];
+  for (const uid of ids) {
+    const orgs = orgsOf.get(uid);
+    if (!orgs || adminSet.has(uid) || anchors.includes(uid)) { out.push(uid); continue; }
+    if ([...orgs].some((o) => anchorOrgs.has(o))) { out.push(uid); continue; }
+    if (ev.patient_id) {
+      const { data: ok } = await sb.rpc("can_access_patient" as never, { _user_id: uid, _patient_id: ev.patient_id } as never);
+      if (ok === true) { out.push(uid); continue; }
+    }
+  }
+  return out;
+}
+
 function defaultRolesForEvent(eventType: string): string[] {
   if (eventType.startsWith("inventory.")) return ["admin", "production"];
   if (eventType.startsWith("invoice.")) return ["admin", "accounts"];
