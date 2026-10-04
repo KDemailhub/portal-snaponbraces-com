@@ -25,7 +25,8 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
-import { FileUp, X, Loader2, ArrowLeft, FileText, Image, Film, Music, Box, CheckCircle2, XCircle, Play, Pause, CircleCheck, Ban, ExternalLink, Download, UserPlus, Trash2, Plus, Hash, Library, Pencil } from 'lucide-react';
+import { FileUp, X, Loader2, ArrowLeft, FileText, Image, Film, Music, Box, CheckCircle2, XCircle, Play, Pause, CircleCheck, Ban, ExternalLink, Download, UserPlus, Trash2, Plus, Hash, Library, Pencil, Lock } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import { FileAttachment, Preset, CaseRequest } from '@/types';
@@ -125,6 +126,7 @@ export default function CaseSubmission() {
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [patientSearchFocused, setPatientSearchFocused] = useState(false);
   const [patientSearching, setPatientSearching] = useState(false);
+  const [confirmUnlinkOpen, setConfirmUnlinkOpen] = useState(false);
 
   // Settings entities for dropdowns
   const [settingsEntities, setSettingsEntities] = useState<{ entity_name: string; entity_type: string }[]>([]);
@@ -586,7 +588,7 @@ export default function CaseSubmission() {
   const handleVoiceExtracted = (data: ExtractedCase) => {
     setFormData(prev => ({
       ...prev,
-      patient_name: data.patient_name || prev.patient_name,
+      patient_name: selectedPatientId ? prev.patient_name : (data.patient_name || prev.patient_name),
       patient_age: data.patient_age ? String(data.patient_age) : prev.patient_age,
       patient_sex: data.patient_sex || prev.patient_sex,
       request_type: data.request_type || prev.request_type,
@@ -1278,7 +1280,7 @@ export default function CaseSubmission() {
     <div className="min-h-screen bg-background">
       <PageDropZone onFilesDropped={handlePageDrop} disabled={isViewMode} />
       <Header
-        title={id ? 'Edit Case Request' : 'New Case Request'}
+        title={selectedPatientId ? (id ? 'Edit Work Request' : 'New Work Request') : (id ? 'Edit Case Request' : 'New Case Request')}
         leftActions={
           <BackButton fallback="/submitted-cases" />
         }
@@ -1294,14 +1296,30 @@ export default function CaseSubmission() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] gap-4">
           <Card>
           <CardHeader>
-            <CardTitle>{id ? 'Edit Case Request' : 'Submit New Case Request'}</CardTitle>
+            <CardTitle>{selectedPatientId ? (id ? 'Edit Work Request' : 'New Work Request') : (id ? 'Edit Case Request' : 'Submit New Case Request')}</CardTitle>
             <CardDescription>Fill in project details — drop files anywhere to attach</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!isViewMode && (
               <VoiceCaseCapture onExtracted={handleVoiceExtracted} knownRequestTypes={knownRequestTypes} />
             )}
-              {/* Link to existing project */}
+              {/* Link to existing project — frozen once linked; changing needs confirmation */}
+            {selectedPatientId ? (
+              <div className="rounded-md border border-primary/30 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                    <Lock className="w-3 h-3" /> Work request for existing project
+                  </p>
+                  <p className="text-sm font-medium truncate">{formData.patient_name || 'Linked project'}</p>
+                  <p className="text-xs text-muted-foreground">This request will be added to this project. No new project is created.</p>
+                </div>
+                {!isViewMode && (
+                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => setConfirmUnlinkOpen(true)}>
+                    Change project
+                  </Button>
+                )}
+              </div>
+            ) : (
             <div className="space-y-2">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Link to Existing Project (Optional)</Label>
               <div className="relative">
@@ -1329,26 +1347,47 @@ export default function CaseSubmission() {
                   </div>
                 )}
               </div>
-              {selectedPatientId && (
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="text-xs">
-                    <UserPlus className="w-3 h-3 mr-1" /> Linked project: {formData.patient_name}
-                  </Badge>
-                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => setSelectedPatientId(null)}><X className="w-3 h-3" /></Button>
-                </div>
-              )}
+              <p className="text-xs text-muted-foreground">Leave empty to request a new project. It is created only when the request is accepted.</p>
             </div>
+            )}
+
+            <AlertDialog open={confirmUnlinkOpen} onOpenChange={setConfirmUnlinkOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Change the linked project?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This request was started for "{formData.patient_name}". If you continue, it will no longer be added to that project. You can then pick another project or request a new one.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep this project</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => {
+                    setSelectedPatientId(null);
+                    setFormData(p => ({ ...p, patient_name: '' }));
+                    setConfirmUnlinkOpen(false);
+                  }}>Yes, change project</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
 
             <Separator />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Request Name</Label>
-                <Input value={formData.request_name} onChange={e => setFormData(p => ({ ...p, request_name: e.target.value }))} placeholder="e.g. Upper Arch Aligners" />
+                <Label>Project Name *</Label>
+                <Input
+                  value={formData.patient_name}
+                  readOnly={!!selectedPatientId}
+                  aria-readonly={!!selectedPatientId}
+                  className={selectedPatientId ? 'bg-muted cursor-not-allowed' : undefined}
+                  onChange={e => { if (!selectedPatientId) setFormData(p => ({ ...p, patient_name: e.target.value })); }}
+                  placeholder="Patient / project name"
+                />
+                {selectedPatientId && <p className="text-xs text-muted-foreground">Fixed to the linked project.</p>}
               </div>
               <div className="space-y-2">
-                <Label>Project Name *</Label>
-                <Input value={formData.patient_name} onChange={e => setFormData(p => ({ ...p, patient_name: e.target.value }))} placeholder="Project name" />
+                <Label>Request Name</Label>
+                <Input value={formData.request_name} onChange={e => setFormData(p => ({ ...p, request_name: e.target.value }))} placeholder="e.g. Refinement, Upper Arch Aligners" />
               </div>
               {/* Request Type dropdown removed — services are picked from the
                   Service grid below; this avoided two redundant entry points. */}

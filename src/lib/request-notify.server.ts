@@ -11,6 +11,9 @@ export interface RequestNotice {
   creatorId: string;
   aggregateId: string;
   requestName: string;
+  /** Project (= patient) name; shown before the request name. */
+  projectName?: string;
+  isExistingProject?: boolean;
   reference?: string | null;
   summary?: string;
   creatorLink: string;
@@ -42,13 +45,14 @@ export async function notifyRequestParties(n: RequestNotice) {
   const { data: profs } = await admin.from('profiles').select('user_id, email, display_name').in('user_id', ids);
   const byId = new Map((profs ?? []).map((p: any) => [p.user_id as string, p]));
   const creatorName = byId.get(n.creatorId)?.display_name || byId.get(n.creatorId)?.email || 'A user';
-  const what = n.kind === 'order' ? 'order' : 'case request';
+  const what = n.kind === 'order' ? 'order' : (n.isExistingProject ? 'work request' : 'case request');
+  const label = n.projectName ? `${n.projectName} — ${n.requestName}` : n.requestName;
 
   const rows = ids.map((user_id) => {
     const a = audience.get(user_id)!;
     return {
       user_id,
-      title: a === 'creator' ? `Your ${what} was received — ${n.requestName}` : `New ${what} — ${n.requestName}`,
+      title: a === 'creator' ? `Your ${what} was received — ${label}` : `New ${what} — ${label}`,
       body: a === 'creator'
         ? `${n.reference ? `${n.reference}: ` : ''}we'll review it shortly.${n.summary ? ` ${n.summary}` : ''}`
         : `${creatorName}${orgName ? ` (${orgName})` : ''} submitted ${n.reference ?? 'it'}.${n.summary ? ` ${n.summary}` : ''}`,
@@ -67,7 +71,7 @@ export async function notifyRequestParties(n: RequestNotice) {
         recipientEmail: email,
         idempotencyKey: `request-update-${n.kind}-${n.aggregateId}-${user_id}`,
         templateData: {
-          audience: a, kind: n.kind, request_name: n.requestName, reference: n.reference ?? undefined,
+          audience: a, kind: n.kind, project_name: n.projectName, existing_project: !!n.isExistingProject, request_name: n.requestName, reference: n.reference ?? undefined,
           submitted_by: creatorName, organisation: orgName, summary: n.summary,
           link: `${ORIGIN}${a === 'creator' ? n.creatorLink : n.staffLink}`,
         },
