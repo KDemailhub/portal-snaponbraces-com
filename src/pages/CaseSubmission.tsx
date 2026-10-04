@@ -245,6 +245,22 @@ export default function CaseSubmission() {
     });
   }, [scopeLoading, isAdmin, id, allowedClinics, allowedDoctors, allowedLabs, allowedCompanies]);
 
+  // Clinic staff (e.g. reception) may pick any doctor affiliated with their practice.
+  const [practiceDoctors, setPracticeDoctors] = useState<string[]>([]);
+  useEffect(() => {
+    if (scopeLoading || isAdmin || !allowedClinics || allowedClinics.length === 0) { setPracticeDoctors([]); return; }
+    let cancelled = false;
+    (async () => {
+      const { data } = await (supabase as any).rpc('my_practice_doctors');
+      if (cancelled) return;
+      const names = ((data as any[]) || [])
+        .filter(r => r.doctor_name && allowedClinics.includes(r.clinic_name))
+        .map(r => r.doctor_name as string);
+      setPracticeDoctors(Array.from(new Set(names)));
+    })();
+    return () => { cancelled = true; };
+  }, [scopeLoading, isAdmin, allowedClinics]);
+
   // Effect 3: Load existing case data (run once per case ID)
   useEffect(() => {
     if (!id || id === loadedCaseId.current) return;
@@ -991,7 +1007,7 @@ export default function CaseSubmission() {
     return allowed.map(name => ({ entity_name: name, entity_type: type }));
   };
 
-  const doctorEntities = getScopedEntities('doctor', allowedDoctors);
+  const doctorEntities = getScopedEntities('doctor', isAdmin ? allowedDoctors : Array.from(new Set([...(allowedDoctors || []), ...practiceDoctors])));
   const clinicEntities = getScopedEntities('clinic', allowedClinics);
   const labEntities = getScopedEntities('lab', allowedLabs);
   const companyEntities = getScopedEntities('company', allowedCompanies);
