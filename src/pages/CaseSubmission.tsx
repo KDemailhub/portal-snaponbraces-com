@@ -57,6 +57,7 @@ import { undoToast } from '@/lib/undo-toast';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import CancelExitButton from '@/components/CancelExitButton';
 import DownloadAllButton from '@/components/case-submission/DownloadAllButton';
+import { notifyCaseSubmitted } from '@/lib/request-notify.functions';
 
 const normalizePresetForCaseRequest = (preset: any): Preset => ({
   ...preset,
@@ -67,6 +68,7 @@ const normalizePresetForCaseRequest = (preset: any): Preset => ({
 
 export default function CaseSubmission() {
   const autoTagImageFn = useServerFn(autoTagImageServerFn);
+  const notifyCaseSubmittedFn = useServerFn(notifyCaseSubmitted);
   const { id } = useParams();
   const { user } = useAuth();
   const { isAdmin, loading: roleLoading } = useRole();
@@ -844,6 +846,14 @@ export default function CaseSubmission() {
           user_id: user.id, user_name: user.email || '',
           details: 'Case request submitted for review.',
         });
+        if (savedCaseId) {
+          try {
+            await notifyCaseSubmittedFn({ data: { caseId: savedCaseId } });
+          } catch (notificationError) {
+            console.warn('Case request saved, but notifications could not be completed', notificationError);
+            toast.warning('Case submitted. Some notifications may be delayed.');
+          }
+        }
       }
 
       toast.success(isSubmitted ? 'Case submitted!' : 'Draft saved!');

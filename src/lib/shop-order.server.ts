@@ -14,6 +14,7 @@ import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { priceBasket } from '@/lib/shop-pricing.server';
+import { notifyRequestParties } from '@/lib/request-notify.server';
 
 export interface ShopOrderItem {
   product_id: string;
@@ -126,26 +127,18 @@ export async function handleShopOrder(
     }
   }
 
-  // Tell the shopper's organisation owner(s) and every app admin.
+  // Acknowledge the shopper and alert their organisation owner(s) + admins.
   try {
-    const { data: mine } = await admin
-      .from('entity_users').select('org_id').eq('user_id', ctx.userId).is('removed_at', null);
-    const orgIds = [...new Set((mine ?? []).map((r) => r.org_id).filter(Boolean))] as string[];
-    const owners = orgIds.length
-      ? (await admin.from('entity_users').select('user_id').in('org_id', orgIds)
-          .eq('role', 'owner').is('removed_at', null)).data ?? []
-      : [];
-    const admins = (await admin.from('user_roles').select('user_id').eq('role', 'admin')).data ?? [];
-    const recipients = [...new Set([...owners, ...admins].map((r) => r.user_id as string))]
-      .filter((id) => id && id !== ctx.userId);
-    if (recipients.length) {
-      await admin.from('notifications').insert(recipients.map((user_id) => ({
-        user_id,
-        title: `New shop order ${estimate.invoice_number ?? ''}`.trim(),
-        body: `${shopperName} ordered ${lines.length} item(s) — USD ${grandTotal.toFixed(2)}.`,
-        link: `/billing?invoice=${estimate.id}`,
-      })));
-    }
+    await notifyRequestParties({
+      kind: 'order',
+      creatorId: ctx.userId,
+      aggregateId: estimate.id,
+      requestName: estimate.invoice_number || 'Shop order',
+      reference: estimate.invoice_number,
+      summary: `${lines.length} item(s) — USD ${grandTotal.toFixed(2)}`,
+      creatorLink: '/my-orders',
+      staffLink: `/billing?invoice=${estimate.id}`,
+    });
   } catch (e) {
     console.warn('[shop-order.notify]', e);
   }
