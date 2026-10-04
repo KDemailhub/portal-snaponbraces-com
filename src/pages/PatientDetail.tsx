@@ -275,6 +275,8 @@ export default function PatientDetail() {
   const isNew = id === 'new';
   const { user } = useAuth();
   const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, isProduction, isDispatch, isUser, isClinic, isLab, role, loading: roleLoading } = useRole();
+  // Mirrors the roles allowed on the case-submission page.
+  const canSubmitCaseHere = !!role && ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'].includes(role);
   // Layer 3: "Create and manage share links" is a switch in the Roles &
   // Permissions grid (sharing.manage). Viewing a shared page in-app is not
   // gated here — only copying links and opening link settings.
