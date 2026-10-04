@@ -196,6 +196,7 @@ export async function convertCaseToProject(
   const planIds: string[] = [];
   const phaseIds: string[] = [];
   const itemLinkUpdates: Array<{ rowId: string; phaseId: string }> = [];
+  const itemPlans: Array<{ wi: WorkItem; planId: string; phaseId: string }> = [];
 
   for (const wi of workItems) {
     const spec = wi.preset ? getItemSpec(wi.preset) : null;
@@ -237,7 +238,11 @@ export async function convertCaseToProject(
     if (wi.rowId) itemLinkUpdates.push({ rowId: wi.rowId, phaseId: newPhase.id });
 
     // Hydrate plan from plan_preset_id (spec) if present, else from preset.description
-    const planPresetId = spec?.plan_preset_id || (wi.preset?.description as string | undefined) || null;
+    // Legacy presets stored a plan-preset id in `description`; service fees now
+    // keep readable text there, so only accept a real id.
+    const legacyDesc = (wi.preset?.description as string | undefined) || '';
+    const planPresetId = spec?.plan_preset_id
+      || (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(legacyDesc) ? legacyDesc : null);
     const planPreset = planPresetId ? presetById.get(planPresetId) : null;
     const planName = planPreset?.name || wi.name || 'Treatment Plan';
 
@@ -256,6 +261,7 @@ export async function convertCaseToProject(
     } as any).select('id').single();
     if (plan) {
       planIds.push(plan.id);
+      itemPlans.push({ wi, planId: plan.id, phaseId: newPhase.id });
 
       // ── Auto-copy tooth tags into IPR / restorative / movement sections of the plan preset ──
       if (planPreset && wi.toothSelection.length > 0) {
