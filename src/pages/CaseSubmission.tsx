@@ -517,8 +517,10 @@ export default function CaseSubmission() {
   // the project — same-route navigation does not remount the component.
   const location = useLocation();
   const prefillProjectId = useMemo(() => {
-    if (id) return null;
-    return new URLSearchParams(location.search).get('project');
+    if (id || typeof window === 'undefined') return null;
+    // window.location.search is always live; location.search is the reactive
+    // dependency that re-runs this memo on same-route navigation.
+    return new URLSearchParams(window.location.search).get('project');
   }, [id, location.search]);
   const prefilledRef = useRef<string | null>(null);
   useEffect(() => {
