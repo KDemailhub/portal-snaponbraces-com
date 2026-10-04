@@ -134,11 +134,16 @@ export default function Shop() {
             Choose items and quantities. Sending the basket creates an estimate you can approve or reject.
           </p>
         </div>
-        {can('storefront', 'manage') && (
-          <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)}>
-            <Share2 className="h-3.5 w-3.5" /> Share price list
+        <div className="flex items-center gap-2">
+          <Button asChild size="sm" variant="outline" className="gap-1">
+            <Link to="/my-orders"><Receipt className="h-3.5 w-3.5" /> My orders</Link>
           </Button>
-        )}
+          {can('storefront', 'manage') && (
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)}>
+              <Share2 className="h-3.5 w-3.5" /> Share price list
+            </Button>
+          )}
+        </div>
       </div>
       <ShareShopLinkDialog open={shareOpen} onOpenChange={setShareOpen} />
 
