@@ -24,20 +24,20 @@ const ORIGIN = 'https://portal.snaponbraces.com';
 
 export async function notifyRequestParties(n: RequestNotice) {
   const admin = supabaseAdmin;
-  const { data: mine } = await admin.from('entity_users').select('org_id').eq('user_id', n.creatorId).is('removed_at', null);
+  const { data: mine } = await admin.from('entity_users').select('org_id').eq('user_id', n.creatorId).is('removed_at', null).limit(200);
   const orgIds = [...new Set((mine ?? []).map((r) => r.org_id).filter(Boolean))] as string[];
   const owners = orgIds.length
-    ? ((await admin.from('entity_users').select('user_id').in('org_id', orgIds).eq('role', 'owner').is('removed_at', null)).data ?? []).map((r) => r.user_id as string)
+    ? ((await admin.from('entity_users').select('user_id').in('org_id', orgIds).eq('role', 'owner').is('removed_at', null).limit(500)).data ?? []).map((r) => r.user_id as string)
     : [];
   // Coordinators are alerted only within the creator's own organisation(s) — never cross-tenant.
   let coordinators: string[] = [];
   if (orgIds.length) {
-    const members = ((await admin.from('entity_users').select('user_id').in('org_id', orgIds).is('removed_at', null)).data ?? []).map((r) => r.user_id as string);
+    const members = ((await admin.from('entity_users').select('user_id').in('org_id', orgIds).is('removed_at', null).limit(2000)).data ?? []).map((r) => r.user_id as string);
     if (members.length) {
-      coordinators = ((await admin.from('user_roles').select('user_id').eq('role', 'coordinator').in('user_id', members)).data ?? []).map((r) => r.user_id as string);
+      coordinators = ((await admin.from('user_roles').select('user_id').eq('role', 'coordinator').in('user_id', members).limit(2000)).data ?? []).map((r) => r.user_id as string);
     }
   }
-  const admins = ((await admin.from('user_roles').select('user_id').eq('role', 'admin')).data ?? []).map((r) => r.user_id as string);
+  const admins = ((await admin.from('user_roles').select('user_id').eq('role', 'admin').limit(500)).data ?? []).map((r) => r.user_id as string);
   let orgName = '';
   if (orgIds.length) {
     const { data: org } = await admin.from('organisations').select('name').eq('id', orgIds[0]).maybeSingle();
@@ -51,7 +51,7 @@ export async function notifyRequestParties(n: RequestNotice) {
   admins.forEach((u) => { if (u && !audience.has(u)) audience.set(u, 'admin'); });
 
   const ids = [...audience.keys()];
-  const { data: profs } = await admin.from('profiles').select('user_id, email, display_name').in('user_id', ids);
+  const { data: profs } = await admin.from('profiles').select('user_id, email, display_name').in('user_id', ids).limit(5000);
   const byId = new Map((profs ?? []).map((p: any) => [p.user_id as string, p]));
   const creatorName = byId.get(n.creatorId)?.display_name || byId.get(n.creatorId)?.email || 'A user';
   const what = n.kind === 'order' ? 'order' : (n.isExistingProject ? 'work request' : 'case request');

@@ -13,7 +13,7 @@ export const notifyCaseSubmitted = createServerFn({ method: 'POST' })
       .eq('id', data.caseId).maybeSingle();
     if (!cr || cr.user_id !== context.userId || !cr.is_submitted) return { ok: false };
     const { data: items } = await context.supabase
-      .from('case_request_items').select('qty, rate').eq('case_request_id', cr.id);
+      .from('case_request_items').select('qty, rate').eq('case_request_id', cr.id).limit(500);
     const total = (items ?? []).reduce((s, i: any) => s + Number(i.qty || 0) * Number(i.rate || 0), 0);
     // Linked project: its own name is authoritative (project = patient name).
     let projectName = cr.patient_name || '';
