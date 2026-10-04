@@ -151,7 +151,7 @@ if (count > baseline) {
     `\n[lint-uncapped-queries] ${count} unbounded .select() calls — baseline allows ${baseline}.` +
       `\nNew unbounded queries were added. Bound them before merging.\n`,
   );
-  for (const v of violations.slice(0, 40)) {
+  for (const v of violations.slice(0, 100000)) {
     console.error(`  ${v.file}:${v.line}  ${v.snippet}…`);
   }
   if (count > 40) console.error(`  …and ${count - 40} more`);
