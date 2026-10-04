@@ -1,7 +1,7 @@
 import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { formatDateTime } from '@/lib/utils';
@@ -507,6 +507,26 @@ export default function CaseSubmission() {
   // Track current draft id (URL param or newly-created by autosave)
   const [autosaveCaseId, setAutosaveCaseId] = useState<string | null>(id || null);
   useEffect(() => { setAutosaveCaseId(id || null); }, [id]);
+
+  // Started from a project page: link the new request to that project.
+  // Visibility is enforced by RLS — a project the user can't read returns nothing.
+  const prefillProjectId = useMemo(() => {
+    if (id || typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('project');
+  }, [id]);
+  const prefilledRef = useRef(false);
+  useEffect(() => {
+    if (!prefillProjectId || prefilledRef.current) return;
+    prefilledRef.current = true;
+    (async () => {
+      const { data } = await supabase.from('patients')
+        .select('id, patient_name, patient_id_label, doctor_name, clinic_name, lab_name, company_name')
+        .eq('id', prefillProjectId).maybeSingle();
+      if (data) await selectExistingPatient(data as any);
+      else toast.error('That project is not available to you.');
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefillProjectId]);
   const [draftRefreshKey, setDraftRefreshKey] = useState(0);
 
   const buildDraftPayload = () => ({

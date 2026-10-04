@@ -275,6 +275,8 @@ export default function PatientDetail() {
   const isNew = id === 'new';
   const { user } = useAuth();
   const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, isProduction, isDispatch, isUser, isClinic, isLab, role, loading: roleLoading } = useRole();
+  // Mirrors the roles allowed on the case-submission page.
+  const canSubmitCaseHere = !!role && ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'].includes(role);
   // Layer 3: "Create and manage share links" is a switch in the Roles &
   // Permissions grid (sharing.manage). Viewing a shared page in-app is not
   // gated here — only copying links and opening link settings.
@@ -1024,6 +1026,11 @@ export default function PatientDetail() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            {canSubmitCaseHere && (
+              <Button size="sm" title="Submit a new case request for this project" onClick={() => navigate(`/case-submission?project=${id}`)}>
+                <ImagePlus className="w-3 h-3 mr-1" /> New case request
+              </Button>
+            )}
             <Button variant="outline" size="sm" title="Show printable Snap QR sticker for this project" onClick={() => setQrOpen(true)}>
               <QrCode className="w-3 h-3 mr-1" /> Snap QR
             </Button>
@@ -1052,6 +1059,11 @@ export default function PatientDetail() {
                   <Share2 className="w-3 h-3 mr-1" /> Companion
                 </Button>
               </>}
+              {canSubmitCaseHere && (
+                <Button size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/case-submission?project=${id}`)}>
+                  <ImagePlus className="w-3 h-3 mr-1" /> New request
+                </Button>
+              )}
               <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => setQrOpen(true)}>
                 <QrCode className="w-3 h-3 mr-1" /> Snap QR
               </Button>
