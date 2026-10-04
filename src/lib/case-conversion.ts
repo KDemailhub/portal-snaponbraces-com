@@ -196,6 +196,7 @@ export async function convertCaseToProject(
   const planIds: string[] = [];
   const phaseIds: string[] = [];
   const itemLinkUpdates: Array<{ rowId: string; phaseId: string }> = [];
+  const itemPlans: Array<{ wi: WorkItem; planId: string; phaseId: string }> = [];
 
   for (const wi of workItems) {
     const spec = wi.preset ? getItemSpec(wi.preset) : null;
@@ -237,7 +238,11 @@ export async function convertCaseToProject(
     if (wi.rowId) itemLinkUpdates.push({ rowId: wi.rowId, phaseId: newPhase.id });
 
     // Hydrate plan from plan_preset_id (spec) if present, else from preset.description
-    const planPresetId = spec?.plan_preset_id || (wi.preset?.description as string | undefined) || null;
+    // Legacy presets stored a plan-preset id in `description`; service fees now
+    // keep readable text there, so only accept a real id.
+    const legacyDesc = (wi.preset?.description as string | undefined) || '';
+    const planPresetId = spec?.plan_preset_id
+      || (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(legacyDesc) ? legacyDesc : null);
     const planPreset = planPresetId ? presetById.get(planPresetId) : null;
     const planName = planPreset?.name || wi.name || 'Treatment Plan';
 
@@ -256,6 +261,7 @@ export async function convertCaseToProject(
     } as any).select('id').single();
     if (plan) {
       planIds.push(plan.id);
+      itemPlans.push({ wi, planId: plan.id, phaseId: newPhase.id });
 
       // ── Auto-copy tooth tags into IPR / restorative / movement sections of the plan preset ──
       if (planPreset && wi.toothSelection.length > 0) {
@@ -492,6 +498,32 @@ export async function convertCaseToProject(
       console.warn('sendPlanToProduction failed in case conversion', e);
     }
   }
+
+  // ── 10b. One production job per manufacturing service ─────────────────
+  // Manufacturing fees (production_link) each get their own job on their own
+  // plan so the floor can track them separately. Idempotent per plan.
+  for (const ip of itemPlans) {
+    const ap = ((ip.wi.preset as any)?.applies_to || {}) as Record<string, unknown>;
+    if (ap.production_link !== true || ip.planId === firstPlanId) continue;
+    try {
+      await sendPlanToProduction({
+        planId: ip.planId,
+        phaseId: ip.phaseId,
+        patientId,
+        caseRequestId: caseReq.id,
+        jobType: ip.wi.name,
+        archScope: ip.wi.archScope || 'both',
+        toothSelection: ip.wi.toothSelection.length > 0 ? { teeth: ip.wi.toothSelection, arch: ip.wi.archScope || 'both' } : null,
+        clinicalNotes: `Item: ${ip.wi.name} × ${ip.wi.qty}${ip.wi.notes ? `\n${ip.wi.notes}` : ''}`,
+        dueDate: null,
+        inheritedFromEventId: null,
+        createdBy: currentUserId,
+      });
+    } catch (e) {
+      console.warn('manufacturing job failed in case conversion', ip.wi.name, e);
+    }
+  }
+
 
   // ── 11. Audit: case → project conversion (single summary entry) ──────────
   try {
