@@ -1,0 +1,65 @@
+import * as React from 'react'
+import { Body, Container, Head, Heading, Html, Preview, Text, Button, Hr } from '@react-email/components'
+import type { TemplateEntry } from './registry'
+import { SITE_NAME } from './brand'
+
+interface Props {
+  audience?: 'creator' | 'owner' | 'admin'
+  kind?: 'case' | 'order'
+  request_name?: string
+  reference?: string
+  submitted_by?: string
+  organisation?: string
+  summary?: string
+  link?: string
+}
+
+const headline = (p: Props) => {
+  const what = p.kind === 'order' ? 'order' : 'case request'
+  if (p.audience === 'creator') return `We've received your ${what}`
+  if (p.audience === 'owner') return `Your team submitted a ${what}`
+  return `New ${what} received`
+}
+
+const RequestUpdateEmail = (p: Props) => (
+  <Html lang="en" dir="ltr">
+    <Head />
+    <Preview>{headline(p)} — {p.request_name || ''}</Preview>
+    <Body style={main}>
+      <Container style={container}>
+        <Heading style={h1}>{headline(p)}</Heading>
+        <Text style={text}>
+          {p.audience === 'creator'
+            ? 'Thank you. Your submission is recorded and our team will review it. You can follow it in the app at any time.'
+            : `${p.submitted_by || 'A user'}${p.organisation ? ` (${p.organisation})` : ''} has submitted this.`}
+        </Text>
+        <Text style={detail}><strong>Name:</strong> {p.request_name || 'N/A'}</Text>
+        {p.reference && <Text style={detail}><strong>Reference:</strong> {p.reference}</Text>}
+        {p.summary && <Text style={detail}><strong>Details:</strong> {p.summary}</Text>}
+        {p.link && <Button style={button} href={p.link}>Open in app</Button>}
+        <Hr style={hr} />
+        <Text style={footer}>— {SITE_NAME}</Text>
+      </Container>
+    </Body>
+  </Html>
+)
+
+export const template = {
+  component: RequestUpdateEmail,
+  subject: (d: Record<string, any>) => {
+    const what = d.kind === 'order' ? 'Order' : 'Case request'
+    const lead = d.audience === 'creator' ? `${what} received` : `New ${what.toLowerCase()}`
+    return `${lead} — ${d.request_name || d.reference || ''}`.trim()
+  },
+  displayName: 'Case request / order notice',
+  previewData: { audience: 'admin', kind: 'case', request_name: 'Rahul Sharma — Both Arches', reference: 'CR-0042', submitted_by: 'Joan', organisation: 'Pandental Surgery', summary: '2 services — USD 165.00' },
+} satisfies TemplateEntry
+
+const main = { backgroundColor: '#ffffff', fontFamily: "'DM Sans', Arial, sans-serif" }
+const container = { padding: '24px 32px', maxWidth: '560px', margin: '0 auto' }
+const h1 = { fontSize: '22px', fontWeight: '700' as const, color: '#1a1a1a', margin: '0 0 16px' }
+const text = { fontSize: '14px', color: '#555', lineHeight: '1.6', margin: '0 0 12px' }
+const detail = { fontSize: '14px', color: '#333', lineHeight: '1.6', margin: '0 0 6px' }
+const button = { backgroundColor: '#1a1a1a', color: '#ffffff', padding: '10px 18px', borderRadius: '6px', fontSize: '14px', textDecoration: 'none', marginTop: '12px' }
+const hr = { borderColor: '#e5e7eb', margin: '24px 0' }
+const footer = { fontSize: '12px', color: '#999', margin: '0' }
