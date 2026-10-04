@@ -1420,6 +1420,42 @@ export default function CaseSubmission() {
                   </SelectContent>
                 </Select>
               </div>
+              {/* Client view (Option A): practice is fixed from the person's own
+                  links; lab, company and assignments are set by the admin later.
+                  Hidden values still save (auto-filled above), so access and
+                  billing wiring is unchanged. */}
+              {!isAdmin && (
+                <div className="space-y-2">
+                  <Label>Practice</Label>
+                  {clinicEntities.length > 1 ? (
+                    <SearchableSelect
+                      value={formData.clinic_name || '__none__'}
+                      onValueChange={v => setFormData(p => ({ ...p, clinic_name: v === '__none__' ? '' : v }))}
+                      placeholder="Select your practice..."
+                      searchPlaceholder="Search…"
+                      options={[{ value: '__none__', label: 'Select…' }, ...clinicEntities.map(e => ({ value: e.entity_name, label: e.entity_name }))]}
+                    />
+                  ) : (
+                    <div className="flex h-10 items-center gap-2 rounded-md border border-input bg-muted px-3 text-sm">
+                      <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="truncate">{formData.clinic_name || clinicEntities[0]?.entity_name || 'Set by SnapOn Braces on review'}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+              {!isAdmin && doctorEntities.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Treating doctor <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                  <SearchableSelect
+                    value={formData.doctor_name || '__none__'}
+                    onValueChange={v => setFormData(p => ({ ...p, doctor_name: v === '__none__' ? '' : v }))}
+                    placeholder="Select doctor..."
+                    searchPlaceholder="Search doctors…"
+                    options={[{ value: '__none__', label: 'Not specified' }, ...doctorEntities.map(e => ({ value: e.entity_name, label: e.entity_name }))]}
+                  />
+                </div>
+              )}
+              {isAdmin && (<>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label>Doctor</Label>
@@ -1472,9 +1508,10 @@ export default function CaseSubmission() {
                   options={[{ value: '__none__', label: 'None' }, ...companyEntities.map(e => ({ value: e.entity_name, label: e.entity_name }))]}
                 />
               </div>
+              </>)}
             </div>
 
-            {allProfiles.length > 0 && (
+            {isAdmin && allProfiles.length > 0 && (
               <Card className="border-border/50">
                 <CardContent className="p-4 space-y-3">
                   <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assignments</Label>
