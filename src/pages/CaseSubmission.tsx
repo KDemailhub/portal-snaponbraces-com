@@ -580,7 +580,7 @@ export default function CaseSubmission() {
     },
   });
 
-  const { status: autosaveStatus, savedAt, scheduleSave } = useDraftAutosave({
+  const { status: autosaveStatus, savedAt, scheduleSave, cancel: cancelAutosave } = useDraftAutosave({
     enabled: !isViewMode,
     caseId: autosaveCaseId,
     userId: user?.id || null,
