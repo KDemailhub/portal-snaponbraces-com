@@ -44,6 +44,7 @@ import { template as signupRequestReceived } from './signup-request-received'
 import { template as signupInfoRequested } from './signup-info-requested'
 import { template as signupApproved } from './signup-approved'
 import { template as signupRejected } from './signup-rejected'
+import { template as requestUpdate } from './request-update'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'case-submitted': caseSubmitted,
@@ -82,4 +83,5 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'signup-info-requested': signupInfoRequested,
   'signup-approved': signupApproved,
   'signup-rejected': signupRejected,
+  'request-update': requestUpdate,
 }
