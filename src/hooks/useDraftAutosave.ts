@@ -44,11 +44,14 @@ export function useDraftAutosave({ enabled, caseId, userId, getPayload, onCreate
       setStatus('saving');
       try {
         if (localCaseId.current) {
-          const updateRow: any = { ...payload, is_submitted: false, is_deleted: false, updated_at: new Date().toISOString() };
+          // Only ever touch rows that are still drafts — a save that lands
+          // after "Submit" must never pull a submitted request back to draft.
+          const updateRow: any = { ...payload, is_deleted: false, updated_at: new Date().toISOString() };
           const { error } = await supabase
             .from('case_requests')
             .update(updateRow)
-            .eq('id', localCaseId.current);
+            .eq('id', localCaseId.current)
+            .eq('is_submitted', false);
           if (error) throw error;
         } else {
           const insertRow: any = { ...payload, user_id: userId, status: 'draft', is_submitted: false, is_deleted: false, patient_name: payload.patient_name || 'Untitled draft' };
@@ -75,5 +78,8 @@ export function useDraftAutosave({ enabled, caseId, userId, getPayload, onCreate
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  return { status, savedAt, scheduleSave };
+  /** Drop any pending save — call before a real Save/Submit. */
+  const cancel = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
+
+  return { status, savedAt, scheduleSave, cancel };
 }
