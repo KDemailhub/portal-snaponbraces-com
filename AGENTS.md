@@ -8,3 +8,4 @@
 - Knowledge source files stay in the private `kb-assets` bucket; store the object path and mint short-lived signed links on demand, so links cannot leak or expire mid-reindex.
 - Patient lab work uses the pre-approved `vendor_orders` path; materials, consumables, equipment, and other clinic purchases use approval-gated `purchase_requests`, because patient care must not wait while general clinic spending needs HoD oversight.
 - Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); status moves by can_progress_plans; the plan screen mirrors it — so customers can view but never write plans.
+- Case requests and shop orders use one server-side recipient resolver for creator acknowledgement plus organisation-owner and app-admin alerts, so UI paths cannot omit required recipients.

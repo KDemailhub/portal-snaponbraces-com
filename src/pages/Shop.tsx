@@ -7,14 +7,14 @@
  * the catalogue — nothing here decides an amount.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { Link, useNavigate } from '@/lib/router-compat';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Loader2, Minus, Plus, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
+import { Loader2, Minus, Plus, Receipt, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
@@ -134,11 +134,16 @@ export default function Shop() {
             Choose items and quantities. Sending the basket creates an estimate you can approve or reject.
           </p>
         </div>
-        {can('storefront', 'manage') && (
-          <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)}>
-            <Share2 className="h-3.5 w-3.5" /> Share price list
+        <div className="flex items-center gap-2">
+          <Button asChild size="sm" variant="outline" className="gap-1">
+            <Link to="/my-orders"><Receipt className="h-3.5 w-3.5" /> My orders</Link>
           </Button>
-        )}
+          {can('storefront', 'manage') && (
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)}>
+              <Share2 className="h-3.5 w-3.5" /> Share price list
+            </Button>
+          )}
+        </div>
       </div>
       <ShareShopLinkDialog open={shareOpen} onOpenChange={setShareOpen} />
 

@@ -127,3 +127,9 @@
 - [x] Reception invoice-edit reason and confidential audit diff
 - [x] Doctor-own calendar default; reception/admin all calendars
 - [ ] Procedure consent and BOM state indicators
+
+## 15. Client service fees, shop ordering and alerts
+- [ ] Reconcile and seed 25 case-request services with required inputs and USD fees
+- [ ] Confirm case conversion links plans, production work and frozen-USD billing
+- [ ] Acknowledge case/order creators; alert organisation owners and admins in-app and by email
+- [ ] Verify My Orders and cross-clinic isolation as Pandental and The Esthetic Zone users

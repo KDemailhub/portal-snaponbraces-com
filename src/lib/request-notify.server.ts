@@ -39,9 +39,9 @@ export async function notifyRequestParties(n: RequestNotice) {
   admins.forEach((u) => { if (u && !audience.has(u)) audience.set(u, 'admin'); });
 
   const ids = [...audience.keys()];
-  const { data: profs } = await admin.from('profiles').select('id, email, full_name').in('id', ids);
-  const byId = new Map((profs ?? []).map((p: any) => [p.id as string, p]));
-  const creatorName = byId.get(n.creatorId)?.full_name || byId.get(n.creatorId)?.email || 'A user';
+  const { data: profs } = await admin.from('profiles').select('user_id, email, display_name').in('user_id', ids);
+  const byId = new Map((profs ?? []).map((p: any) => [p.user_id as string, p]));
+  const creatorName = byId.get(n.creatorId)?.display_name || byId.get(n.creatorId)?.email || 'A user';
   const what = n.kind === 'order' ? 'order' : 'case request';
 
   const rows = ids.map((user_id) => {
