@@ -875,6 +875,12 @@ export default function PatientDetail() {
       />
     </div>;
 
+  // One list drives both the header pill and the Billing tab: clients never see drafts.
+  const visibleInvoices = invoices.filter(inv => (isAdmin || inv.status !== 'draft') && canViewInvoice(role));
+  const unpaidBase = visibleInvoices.reduce((s, i) => {
+    if (['paid', 'void', 'cancelled'].includes(i.status)) return s;
+    return s + convertToBase(Number(i.balance_due ?? i.amount_usd ?? 0), Number(i.exchange_rate ?? 1) || 1);
+  }, 0);
 
   if (loading) return (
     <div className="min-h-screen bg-background">
