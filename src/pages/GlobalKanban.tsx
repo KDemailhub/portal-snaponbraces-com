@@ -288,7 +288,7 @@ export default function GlobalKanban() {
             user_id: user?.id || '',
             status: 'draft',
             amount_usd: fee,
-            currency_local: 'INR',
+            currency_local: 'USD',
             type: 'standard',
             merchant_details: { name: 'Admin', email: user?.email || '' },
             client_details: { name: plan.patient_name, email: '' },
