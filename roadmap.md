@@ -133,3 +133,8 @@
 - [ ] Confirm case conversion links plans, production work and frozen-USD billing
 - [x] Acknowledge case/order creators; alert organisation owners and admins in-app and by email
 - [ ] Verify My Orders and cross-clinic isolation as Pandental and The Esthetic Zone users
+
+## 16. Go-live: real logins
+- [x] Pan Dental: Joan and Dr. Tom on real emails and passwords; practice details saved; Joan manager (no invites), Tom owner; Pan Dental test cases removed
+- [ ] Shared pandental@ front-desk login: keep or switch off (waiting on user)
+- [ ] Other organisations' test projects and real emails (user will do later)
