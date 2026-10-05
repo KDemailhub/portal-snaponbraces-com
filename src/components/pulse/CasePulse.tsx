@@ -17,7 +17,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatProjectDate } from '@/lib/format';
-import { formatBase } from '@/lib/money';
+import { formatBase, convertToBase } from '@/lib/money';
 import {
   CheckSquare, FileText, Factory, Receipt as ReceiptIcon, CalendarClock, Activity,
 } from 'lucide-react';
@@ -79,6 +79,7 @@ export default function CasePulse({ patientId }: Props) {
               .eq('patient_id', patientId)
               .eq('is_deleted', false)
               .or(EXCLUDE_ESTIMATES)
+              .limit(500)
           : Promise.resolve({ data: [] as any[] }),
         showAppointments
           ? supabase.from('appointments')
@@ -102,11 +103,11 @@ export default function CasePulse({ patientId }: Props) {
 
       const invoices = ((invRes as any).data ?? []) as Array<{ balance_due: number | null; status: string | null; currency_local?: string | null; exchange_rate?: number | null }>;
       const outstanding = invoices.reduce((sum, inv) => {
-        if (inv.status === 'void' || inv.status === 'cancelled') return sum;
+        // Drafts are not yet owed; void/cancelled never are.
+        if (inv.status === 'draft' || inv.status === 'void' || inv.status === 'cancelled') return sum;
         const bal = Number(inv.balance_due ?? 0);
-        const fx = Number(inv.exchange_rate ?? 1) || 1;
-        // balance_due is in invoice's local currency; convert to base (USD).
-        return sum + bal * fx;
+        // balance_due is local currency; frozen rate is "1 USD = N local".
+        return sum + convertToBase(bal, Number(inv.exchange_rate ?? 1) || 1);
       }, 0);
 
       setData({

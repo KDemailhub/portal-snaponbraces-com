@@ -360,7 +360,8 @@ export async function convertCaseToProject(
   // ── 8. Single draft invoice with one line per item ───────────────────────
   let invoiceId: string | undefined;
   if (workItems.some(w => w.rate > 0 || w.qty > 0)) {
-    const invoiceFx = await resolveFxAtSave('INR', 0, '', getLiveFxRates);
+    // Catalogue service prices are USD, so the generated invoice is USD (rate 1).
+    const invoiceFx = await resolveFxAtSave('USD', 0, '', getLiveFxRates);
     const billingOverrides = (dyn.billing_overrides) as { discount_pct?: number; tax_pct?: number } | undefined;
     const orderDiscountPct = Math.max(0, Math.min(100, Number(billingOverrides?.discount_pct ?? 0)));
     const fallbackTaxPct = Math.max(0, Math.min(100, Number(billingOverrides?.tax_pct ?? 18)));
@@ -419,9 +420,9 @@ export async function convertCaseToProject(
       display_id: invoiceNumber,
       case_request_id: caseReq.id,
       balance_due: totalAmount,
-      currency_local: 'INR',
+      currency_local: 'USD',
       exchange_rate: invoiceFx.rate,
-      fx_source: invoiceFx.source,
+      fx_source: null,
       fx_captured_at: invoiceFx.capturedAt,
       gst_number: crm.client?.gstNumber || null,
       place_of_supply: crm.client?.state || null,
