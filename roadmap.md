@@ -136,5 +136,6 @@
 
 ## 16. Go-live: real logins
 - [x] Pan Dental: Joan and Dr. Tom on real emails and passwords; practice details saved; Joan manager (no invites), Tom owner; Pan Dental test cases removed
-- [ ] Shared pandental@ front-desk login: keep or switch off (waiting on user)
-- [ ] Other organisations' test projects and real emails (user will do later)
+- [x] Shared pandental@ front-desk login removed; all test projects across organisations deleted; Joan +Coordinator, Tom +Doctor so they can start aligner tracking
+- [ ] Real emails for other organisations (user will do later)
+- [ ] Walk aligner tracking + patient link as Joan on the first live project
