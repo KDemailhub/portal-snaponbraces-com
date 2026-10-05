@@ -9,7 +9,7 @@ import { QrCode } from 'lucide-react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
-import { formatMoney } from '@/lib/money';
+import { formatMoney, formatBase, convertToBase } from '@/lib/money';
 import { estimateStage } from '@/services/estimates';
 import { RelationalChip } from '@/components/RelationalChip';
 import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
@@ -206,6 +206,7 @@ interface InvoiceRow {
   invoice_number?: string | null;
   currency_local?: string | null;
   balance_due?: number | null;
+  exchange_rate?: number | null;
   type?: string | null;
   parent_invoice_id?: string | null;
   share_expires_at?: string | null;
@@ -522,7 +523,7 @@ export default function PatientDetail() {
       { data: caseReqData },
     ] = await Promise.all([
       fetchProjectClinicalBundle(patientId),
-      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, type, parent_invoice_id, share_expires_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, exchange_rate, type, parent_invoice_id, share_expires_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('expenses').select('id, invoice_id, patient_id, vendor_name, description, amount, currency, category, is_billable, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
@@ -1078,9 +1079,9 @@ export default function PatientDetail() {
         {/* Quick Links Row */}
         <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">
           <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('billing')}>
-            <Receipt className="w-3 h-3" /> {invoices.length} Invoice{invoices.length !== 1 ? 's' : ''}
-            {invoices.reduce((s, i) => s + (i.status !== 'paid' ? i.amount_usd : 0), 0) > 0 &&
-            <span className="text-destructive ml-1">${invoices.reduce((s, i) => s + (i.status !== 'paid' ? i.amount_usd : 0), 0).toLocaleString()}</span>
+            <Receipt className="w-3 h-3" /> {visibleInvoices.length} Invoice{visibleInvoices.length !== 1 ? 's' : ''}
+            {unpaidBase > 0 &&
+            <span className="text-destructive ml-1">{formatBase(unpaidBase)}</span>
             }
           </Badge>
           <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('assets')}>
@@ -1917,11 +1918,11 @@ export default function PatientDetail() {
                   <CardTitle className="text-base flex items-center gap-2"><CreditCard className="w-4 h-4" /> Invoices</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {invoices.length === 0 ?
+                  {visibleInvoices.length === 0 ?
                   <p className="text-sm text-muted-foreground text-center py-4">No invoices for this case.</p> :
 
                   <div className="space-y-2">
-                      {invoices.filter(inv => (isAdmin || inv.status !== 'draft') && canViewInvoice(role)).map((inv) => (
+                      {visibleInvoices.map((inv) => (
                     <div key={inv.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 text-sm">
                           <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
                             <span className="font-medium">{formatMoney(inv.amount_usd, inv.currency_local || 'USD')}</span>
