@@ -144,5 +144,13 @@
 - [x] Shoppers can ask for one or more items not in the Shop (name, category, details, qty, expected price + currency, links, photos); private to them + shop managers until approved.
 - [x] Shop managers review under Storefront → Item requests: edit name/category (or new category), set USD price, approve (adds to Shop) or decline with reason; requester notified in-app + email.
 - [x] Multi-role permission union fixed in has_permission (DB) and PersonAccess / signup approval / user archive.
-- [ ] Decide: Joan holds the internal Coordinator role, which gives her Production, Inventory, Finance, Audit logs, Analytics, CRM, Dispatch. Blocked on owner decision.
+- [x] Joan's internal Coordinator role removed; she is Clinic + Pan Dental organisation admin.
 - Note: shop_item_requests table and has_permission union were applied directly (migration journal blocked by an older pending change) — re-add if the DB is rebuilt.
+
+## Client roles + switchable service modules (Oct 2026)
+- [x] aligner_tracking permission (doctor, clinic, coordinator); aligner RLS + 4 aligner functions use it; aligner_changes policies tightened to project access.
+- [x] Pages follow org module switches (SQL route_module + client routeModule).
+- [x] Org switches: case_planning, aligner_manufacturing, aligner_tracking, storefront seeded on for both orgs (Organisation → Modules).
+- [x] Internal roles blocked for client-org members (DB trigger guard_internal_role_for_clients).
+- [ ] Changing the role of a person who holds two roles via user management still assumes one role — handle when needed.
+- Note: all of the above applied directly to the DB (journal blocked) — re-add if rebuilt.

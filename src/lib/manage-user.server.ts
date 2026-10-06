@@ -33,13 +33,15 @@ export function validateManageUser(data: unknown): ManageUserInput {
 export async function handleManageUser(data: ManageUserInput, context: { userId: string }) {
   const callerId = context.userId;
 
-  const { data: callerRole } = await supabaseAdmin
+  // A person may hold several roles; look for the admin one specifically.
+  const { data: callerAdmin } = await supabaseAdmin
     .from('user_roles')
     .select('role')
     .eq('user_id', callerId)
-    .single();
+    .eq('role', 'admin')
+    .limit(1);
 
-  if (!callerRole || callerRole.role !== 'admin') {
+  if (!callerAdmin?.length) {
     throw new Error('Only admins can manage users');
   }
 

@@ -2110,7 +2110,7 @@ export default function PatientDetail() {
               <PatientAlignersTab
                 patientId={id!}
                 patientName={patientName || patient?.patient_name || ''}
-                canManage={isAdmin || isDoctor || isCoordinator}
+                canManage={isAdmin || canPerm('aligner_tracking', 'edit')}
               />
             </Suspense>
           </TabsContent>
