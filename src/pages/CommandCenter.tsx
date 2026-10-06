@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useRole } from '@/hooks/useRole';
+import { useRouteAccess } from '@/hooks/useRouteAccess';
 import { useViewProjection } from '@/hooks/useViewProjection';
 import { PulseIndicator } from '@/components/agentic/PulseIndicator';
 import { StatusGlow } from '@/components/agentic/StatusGlow';
@@ -26,6 +27,7 @@ export default function CommandCenter() {
   const navigate = useNavigate();
   const callKbQuery = useServerFn(kbQuery);
   const { role } = useRole();
+  const { canOpen } = useRouteAccess();
   const projection = useViewProjection(role);
   const [enabled, setEnabled] = useState<boolean | null>(null);
 
@@ -99,13 +101,24 @@ export default function CommandCenter() {
   const nba = useMemo(() => {
     const p = projection.data;
     if (!p) return null;
-    if ((p.open_alerts ?? 0) > 0) return { title: 'Review open agent alerts', to: '/notifications' };
-    if ((p.overdue_invoices ?? 0) > 0) return { title: `Chase ${p.overdue_invoices} overdue invoice(s)`, to: '/billing' };
-    if ((p.overdue_jobs ?? 0) > 0) return { title: `${p.overdue_jobs} production job(s) past ETA`, to: '/production?view=kanban' };
-    if ((p.upcoming_appointments_24h ?? 0) > 0) return { title: `${p.upcoming_appointments_24h} appointment(s) in next 24h`, to: '/appointments' };
-    if ((p.pending_findings ?? 0) > 0) return { title: 'Review pending clinical findings', to: '/clinical-notes' };
-    return { title: 'All clear — open the work board', to: '/kanban' };
-  }, [projection.data]);
+    // Only ever recommend a page this person can actually open.
+    const candidates: Array<{ when: boolean; title: string; to: string }> = [
+      { when: (p.open_alerts ?? 0) > 0, title: 'Review open agent alerts', to: '/notifications' },
+      { when: (p.overdue_invoices ?? 0) > 0, title: `Chase ${p.overdue_invoices} overdue invoice(s)`, to: '/billing' },
+      { when: (p.overdue_jobs ?? 0) > 0, title: `${p.overdue_jobs} production job(s) past ETA`, to: '/production?view=kanban' },
+      { when: (p.upcoming_appointments_24h ?? 0) > 0, title: `${p.upcoming_appointments_24h} appointment(s) in next 24h`, to: '/appointments' },
+      { when: (p.pending_findings ?? 0) > 0, title: 'Review pending clinical findings', to: '/clinical-notes' },
+    ];
+    const hit = candidates.find((c) => c.when && canOpen(c.to));
+    if (hit) return { title: hit.title, to: hit.to };
+    const fallbacks = [
+      { title: 'All clear — open the work board', to: '/kanban' },
+      { title: 'All clear — view your cases', to: '/submitted-cases' },
+      { title: 'All clear — check your inbox', to: '/inbox' },
+      { title: 'All clear — open notifications', to: '/notifications' },
+    ];
+    return fallbacks.find((f) => canOpen(f.to)) ?? null;
+  }, [projection.data, canOpen]);
 
   if (enabled === false) {
     return (

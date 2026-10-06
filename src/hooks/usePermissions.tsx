@@ -95,10 +95,17 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       .select('role_key')
       .eq('user_id', effectiveUserId)
       .maybeSingle();
-    const gridRole = customRes.data?.role_key || role;
+    // Without a custom role, grants are the union of every role the person holds
+    // (mirrors SQL has_permission for multi-role accounts like coordinator + clinic).
+    let gridRoles: string[] = [customRes.data?.role_key || role];
+    if (!customRes.data?.role_key) {
+      const held = await supabase.from('user_roles').select('role').eq('user_id', effectiveUserId).limit(20);
+      const list = ((held.data as Array<{ role: string }> | null) ?? []).map((r) => r.role);
+      if (list.length) gridRoles = Array.from(new Set([role, ...list]));
+    }
     const [permsRes, roleRes, overrideRes] = await Promise.all([
       supabase.from('permissions').select('id, module, action, resource'),
-      supabase.from('role_permissions').select('permission_id').eq('role', gridRole).eq('scope', 'global'),
+      supabase.from('role_permissions').select('permission_id').in('role', gridRoles as never).eq('scope', 'global'),
       supabase
         .from('user_permission_overrides')
         .select('permission_id, granted')
