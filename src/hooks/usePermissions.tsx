@@ -11,7 +11,7 @@
  *   - `!${module}.${action}.${resource}`    — resource-specific deny
  *   - `!${module}.${action}`                — module-wide deny
  *
- * Precedence on read: resource deny > module deny > resource grant > module grant.
+ * Explicit resource override > explicit module override > union of role grants.
  * Admin always returns true (server `has_permission` mirrors this).
  */
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, ReactNode } from 'react';
@@ -21,6 +21,7 @@ import { useAuth } from './useAuth';
 import { useImpersonation } from './useImpersonation';
 import { useOrgModules } from './useOrgModules';
 import { routeModule } from '@/lib/route-access';
+import { resolvePermissionKeys } from '@/lib/permission-resolution';
 
 export type PermModule =
   | 'clinical' | 'design' | 'production' | 'dispatch'
@@ -74,17 +75,20 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const isAdmin = role === 'admin';
 
   const [set, setSet] = useState<Set<string>>(new Set());
+  const [overrides, setOverrides] = useState<Map<string, boolean>>(new Map());
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!effectiveUserId || !role) {
       setSet(new Set());
+      setOverrides(new Map());
       setLoading(false);
       return;
     }
     if (isAdmin) {
       // Admin short-circuits; `can` returns true for everything.
       setSet(new Set(['*']));
+      setOverrides(new Map());
       setLoading(false);
       return;
     }
@@ -127,9 +131,11 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       const k = idToKey.get(r.permission_id);
       if (k) next.add(k);
     }
+    const nextOverrides = new Map<string, boolean>();
     for (const o of (overrideRes.data || []) as Array<{ permission_id: string; granted: boolean }>) {
       const k = idToKey.get(o.permission_id);
       if (!k) continue;
+      nextOverrides.set(k, o.granted);
       if (o.granted) {
         next.add(k);
         next.delete(`!${k}`);
@@ -140,6 +146,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       }
     }
     setSet(next);
+    setOverrides(nextOverrides);
     setLoading(false);
   }, [effectiveUserId, role, isAdmin]);
 
@@ -187,22 +194,9 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       // A page belongs to a service module; a switched-off module hides its pages (mirrors SQL route_module).
       if (module === 'route' && resource && !isModuleEnabled(routeModule(resource))) return false;
       if (set.has('*')) return true;
-      const moduleKey = `${module}.${action}`;
-      if (resource) {
-        const resourceKey = `${moduleKey}.${resource}`;
-        // 1. resource deny
-        if (set.has(`!${resourceKey}`)) return false;
-        // 2. module deny
-        if (set.has(`!${moduleKey}`)) return false;
-        // 3. resource grant
-        if (set.has(resourceKey)) return true;
-        // 4. module grant
-        return set.has(moduleKey);
-      }
-      if (set.has(`!${moduleKey}`)) return false;
-      return set.has(moduleKey);
+      return resolvePermissionKeys(set, overrides, module, action, resource);
     },
-    [set, isModuleEnabled]
+    [set, overrides, isModuleEnabled]
   );
 
   const value = useMemo<PermissionsState>(

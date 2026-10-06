@@ -17,3 +17,4 @@
 
 - People hold several roles; role edits are additive (add/remove one role), never a whole-set overwrite, and setup templates are the default path for choosing roles — because overwriting collapsed multi-role users.
 - Administrator-only server actions must query the caller's admin role explicitly and fail closed on lookup errors; selecting a single row from all roles rejects valid multi-role administrators.
+- Client permission checks distinguish explicit user overrides from role grants and follow live has_permission precedence: resource override, module override, then role union; otherwise offered actions disagree with enforced access.
