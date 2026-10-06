@@ -7361,6 +7361,8 @@ export type Database = {
         Row: {
           admin_notes: string | null
           approved_product_id: string | null
+          archived_at: string | null
+          archived_by: string | null
           batch_id: string
           created_at: string
           currency: string
@@ -7384,6 +7386,8 @@ export type Database = {
         Insert: {
           admin_notes?: string | null
           approved_product_id?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           batch_id: string
           created_at?: string
           currency?: string
@@ -7407,6 +7411,8 @@ export type Database = {
         Update: {
           admin_notes?: string | null
           approved_product_id?: string | null
+          archived_at?: string | null
+          archived_by?: string | null
           batch_id?: string
           created_at?: string
           currency?: string
@@ -8755,6 +8761,21 @@ export type Database = {
         }
         Returns: string
       }
+      approve_shop_item_request: {
+        Args: {
+          _admin_notes: string
+          _base_price: number
+          _category_id: string
+          _description: string
+          _freight: number
+          _id: string
+          _images: string[]
+          _kind: string
+          _name: string
+          _new_category_name: string
+        }
+        Returns: string
+      }
       assignment_grant_preview: {
         Args: {
           _entity_id: string
@@ -8813,6 +8834,7 @@ export type Database = {
         Args: { _org: string; _user: string }
         Returns: boolean
       }
+      can_manage_catalogue: { Args: { _user: string }; Returns: boolean }
       can_manage_knowledge: {
         Args: { _org?: string; _user: string }
         Returns: boolean
@@ -8984,6 +9006,20 @@ export type Database = {
       decrement_inventory_stock: {
         Args: { _item_id: string; _qty: number }
         Returns: number
+      }
+      effective_module_access: {
+        Args: { _user: string }
+        Returns: {
+          can_approve: boolean
+          can_create: boolean
+          can_delete: boolean
+          can_edit: boolean
+          can_manage: boolean
+          can_view: boolean
+          module: string
+          org_enabled: boolean
+          resource_rows: number
+        }[]
       }
       effective_project_count: { Args: { _user: string }; Returns: number }
       emit_capacity_overload: {
@@ -9177,6 +9213,7 @@ export type Database = {
         }[]
       }
       invoice_transition_selftest: { Args: never; Returns: Json }
+      is_client_org_member: { Args: { _user: string }; Returns: boolean }
       is_org_primary: { Args: { _org: string }; Returns: boolean }
       is_platform_only_permission: {
         Args: { _action: string; _module: string }
