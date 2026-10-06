@@ -46,7 +46,7 @@ export const ROUTE_ROLES: Record<string, AppRole[]> = {
   '/finance': ['admin', 'accounts', 'coordinator'],
   '/finance/ledger': ['admin', 'accounts'],
   '/finance/rate-cards': ['admin', 'accounts', 'clinic', 'lab'],
-  '/inventory': ['admin', 'production', 'coordinator', 'dispatch', 'accounts', 'doctor', 'receptionist'],
+  '/inventory': ['admin', 'production', 'coordinator', 'dispatch', 'accounts'],
   '/kanban': ['admin', 'coordinator', 'customer_agent', 'sales', 'doctor', 'receptionist', 'accounts'],
   '/kanban/board': ['admin', 'coordinator', 'customer_agent', 'sales'],
   '/messages': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user'],
@@ -123,4 +123,32 @@ export function canOpenRouteWithGrants(
  */
 export function canOpenRoute(role: AppRole | null | undefined, path: string): boolean {
   return canOpenRouteWithGrants(role, path, (key) => ROUTE_ROLES[key]!.includes(role!));
+}
+
+/**
+ * The service module that owns a page (mirrors SQL public.route_module). When
+ * that module is switched off for the person's organisation the page is hidden.
+ * null = structural page, always available.
+ */
+export function routeModule(key: string | null | undefined): string | null {
+  if (!key) return null;
+  const k = key;
+  const starts = (x: string) => k === x || k.startsWith(`${x}/`);
+  if (starts('/analytics')) return 'analytics';
+  if (starts('/appointments') || k.startsWith('/visit/')) return 'appointments';
+  if (k === '/assets') return 'assets';
+  if (k === '/audit-logs') return 'audit';
+  if (starts('/billing')) return 'invoicing';
+  if (k === '/shop' || k === '/my-orders') return 'storefront';
+  if (starts('/case-submission') || k === '/submitted-cases' || k.startsWith('/case/') || k.startsWith('/plan/')) return 'case_planning';
+  if (k.startsWith('/clinical-notes/') || k.startsWith('/procedures/') || k === '/consent-forms') return 'clinical';
+  if (k === '/crm') return 'crm';
+  if (k === '/dispatch') return 'dispatch';
+  if (starts('/finance')) return 'finance';
+  if (k === '/inventory') return 'inventory';
+  if (starts('/kanban')) return 'kanban';
+  if (k === '/messages') return 'communications';
+  if (starts('/production')) return 'production';
+  if (k.startsWith('/work-order/')) return 'aligner_manufacturing';
+  return null;
 }

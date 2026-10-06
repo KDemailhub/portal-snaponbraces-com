@@ -33,6 +33,7 @@ import { notify } from '@/lib/notify';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -52,7 +53,8 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const navigate = useNavigate();
 
   // Capability matrix
-  const canManageSchedule = isAdmin || isDoctor || isCoordinator || role === 'clinical' as never;
+  const { can } = usePermissions();
+  const canManageSchedule = isAdmin || can('aligner_tracking', 'edit');
   const canManageTeam = canManageSchedule;
   const canSendMessages = true; // patients and team can both message
   const canRefine = canManageSchedule;

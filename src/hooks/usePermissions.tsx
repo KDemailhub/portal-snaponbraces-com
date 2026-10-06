@@ -20,6 +20,7 @@ import { useAuthBootstrap } from './useAuthBootstrap';
 import { useAuth } from './useAuth';
 import { useImpersonation } from './useImpersonation';
 import { useOrgModules } from './useOrgModules';
+import { routeModule } from '@/lib/route-access';
 
 export type PermModule =
   | 'clinical' | 'design' | 'production' | 'dispatch'
@@ -33,6 +34,8 @@ export type PermModule =
   // 'delegation' holds the hand-over control: delegation.assign decides who may
   // hand a task, plan or phase to another person.
   | 'delegation'
+  // Client service modules (switchable per organisation).
+  | 'aligner_tracking' | 'case_planning' | 'aligner_manufacturing'
   // 'route' holds one row per page: `route.open.<page>` decides whether that
   // page opens for a role. Seeded from the page gates, editable in the grid.
   | 'route';
@@ -181,6 +184,8 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       // 0. Tenant module enablement — denies BEFORE any grant, including the
       //    admin short-circuit. Mirrors SQL has_permission step 0.
       if (!isModuleEnabled(module)) return false;
+      // A page belongs to a service module; a switched-off module hides its pages (mirrors SQL route_module).
+      if (module === 'route' && resource && !isModuleEnabled(routeModule(resource))) return false;
       if (set.has('*')) return true;
       const moduleKey = `${module}.${action}`;
       if (resource) {

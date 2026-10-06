@@ -27,7 +27,14 @@ import { toast } from 'sonner';
 
 export type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
 
-const label = (m: string) => m.replace(/_/g, ' ');
+const FRIENDLY: Record<string, string> = {
+  case_planning: 'Case planning (send cases, view plans)',
+  aligner_manufacturing: 'Aligner manufacturing (orders, production status)',
+  aligner_tracking: 'Aligner tracking (wear schedule, patient link)',
+  storefront: 'Shop',
+  invoicing: 'Billing',
+};
+const label = (m: string) => FRIENDLY[m] ?? m.replace(/_/g, ' ');
 
 export default function OrgModulesPanel({
   orgId,

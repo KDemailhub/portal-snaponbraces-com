@@ -9631,6 +9631,7 @@ export type Database = {
       }
       revert_org_role_backfill: { Args: never; Returns: number }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
+      route_module: { Args: { _key: string }; Returns: string }
       set_org_module: {
         Args: { _enabled: boolean; _module: string; _org_id: string }
         Returns: {
