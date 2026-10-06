@@ -92,9 +92,15 @@ export default function OrgModulesPanel({
     await loadCounts();
   };
 
+  const [affected, setAffected] = useState<{ display_name: string; keeps_access: boolean }[] | null>(null);
   const request = (m: ModuleRow, next: boolean) => {
     if (next) { void apply(m, true); return; }
     setPending(m);
+    setAffected(null);
+    void (async () => {
+      const { data } = await supabase.rpc('org_module_off_preview' as never, { _org: orgId, _module: m.module } as never);
+      setAffected(((data as unknown) as { display_name: string; keeps_access: boolean }[]) ?? []);
+    })();
   };
 
   return (
@@ -171,6 +177,27 @@ export default function OrgModulesPanel({
                   Everyone in {orgName} loses access to this area immediately, including its own administrators and by direct
                   URL. Nothing is deleted, and switching it back on restores the same records.
                 </p>
+                <div className="rounded-md border p-2 text-foreground">
+                  {affected === null ? (
+                    <p className="text-xs text-muted-foreground">Checking who is affected…</p>
+                  ) : affected.length === 0 ? (
+                    <p className="text-xs">Nobody in {orgName} currently uses it.</p>
+                  ) : (
+                    <>
+                      <p className="text-xs font-medium">
+                        {affected.filter((a) => !a.keeps_access).length} of {affected.length} people lose this area:
+                      </p>
+                      <ul className="mt-1 max-h-32 overflow-y-auto text-xs">
+                        {affected.map((a) => (
+                          <li key={a.display_name}>
+                            {a.display_name}
+                            {a.keeps_access && <span className="text-muted-foreground"> — keeps it through another organisation</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
                 <p>This change is written to the activity log with your name.</p>
               </div>
             </AlertDialogDescription>
