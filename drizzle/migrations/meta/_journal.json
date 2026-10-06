@@ -57,6 +57,13 @@
       "when": 1789554986443,
       "tag": "0007_circle_member_grant_preview",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791322310905,
+      "tag": "0008_inventory_stockroom_scoping",
+      "breakpoints": true
     }
   ]
 }
