@@ -1,5 +1,4 @@
--- Emailed replies arrive from someone who never signs in. sender_id must stay
--- a real login for existing reads, so the outside person's address is recorded
--- separately and used for display.
-ALTER TABLE public.communications
-  ADD COLUMN IF NOT EXISTS external_sender_email text;
+-- Already live in the database before the migration journal recorded it.
+-- Original SQL preserved in docs/db-direct/replayed-migrations/0004_add_external_sender_email_to_communications.sql.
+-- Replaying it would overwrite newer policies/functions, so it is a no-op here.
+SELECT 1;
