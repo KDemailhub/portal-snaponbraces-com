@@ -14,3 +14,5 @@
 
 - Access = role grant AND the organisation's service-module switch; pages map to modules via route_module (SQL) / routeModule (client), and aligner tracking checks the aligner_tracking permission, never a fixed role list, so any client can mix planning, manufacturing and tracking.
 - Internal staff roles may never be held by members of client (clinic/lab) organisations — enforced by a DB trigger, because client users must not reach internal records.
+
+- People hold several roles; role edits are additive (add/remove one role), never a whole-set overwrite, and setup templates are the default path for choosing roles — because overwriting collapsed multi-role users.
