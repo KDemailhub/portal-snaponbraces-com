@@ -158,7 +158,8 @@
 ## Production-readiness corrections (Oct 6, approved)
 - [x] Multi-role administrator checks repaired in user creation, asset deduplication, legacy cleanup and clinical catalogue tools; four before-fix failures now pass, 29 focused tests pass and build OK. Access-setting fingerprint unchanged (1,164 rows); resolved-access probe unavailable to query caller.
 - [ ] Signed-in administrator write/read walkthrough: blocked because requesting account has no matching app login; requires signing in through preview. No users, roles or records changed for testing.
-- [ ] Replace browser-selected app-email sending with authorised event-specific actions.
+- [x] App-email sending now refuses anyone not signed in (was open to the internet).
+- [ ] Narrow signed-in email sending to event-specific recipients.
 - [ ] Restrict global catalogue review to authorised internal staff; keep client requests tenant-private.
 - [ ] Enforce invoice write permissions and organisation switches at the write boundary.
 - [ ] Keep pending shop-request photos private; make approval atomic.
