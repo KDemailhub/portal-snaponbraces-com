@@ -34,6 +34,11 @@ export const PROVISIONABLE_ROLE_KEYS: readonly AppRole[] = [
   'designer', 'accounts', 'sales', 'customer_agent', 'admin',
 ];
 
+/** Internal-team roles; never held by members of client (clinic/lab) organisations. */
+export const INTERNAL_ROLE_KEYS: readonly AppRole[] = [
+  'admin', 'coordinator', 'designer', 'production', 'dispatch', 'accounts', 'sales', 'customer_agent',
+];
+
 export const roleDefinition = (role: string) =>
   ROLE_DEFINITIONS.find((definition) => definition.value === role);
 
