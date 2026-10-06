@@ -29,12 +29,14 @@ function chunk<T>(arr: T[], n: number): T[][] {
 export async function handleSeedClinicalCatalog(context: { userId: string }) {
   const admin = supabaseAdmin;
 
-  const { data: roleRow } = await admin
+  const { data: roleRow, error: roleLookupError } = await admin
     .from('user_roles')
     .select('role')
     .eq('user_id', context.userId)
+    .eq('role', 'admin')
+    .limit(1)
     .maybeSingle();
-  if (roleRow?.role !== 'admin') throw new Error('forbidden');
+  if (roleLookupError || roleRow?.role !== 'admin') throw new Error('forbidden');
 
   const { error: delErr } = await admin
     .from('presets')
