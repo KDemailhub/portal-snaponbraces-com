@@ -7357,6 +7357,100 @@ export type Database = {
           },
         ]
       }
+      shop_item_requests: {
+        Row: {
+          admin_notes: string | null
+          approved_product_id: string | null
+          batch_id: string
+          created_at: string
+          currency: string
+          description: string | null
+          expected_price: number | null
+          id: string
+          images: string[]
+          item_name: string
+          note: string | null
+          org_id: string | null
+          quantity: number
+          reference_urls: string[]
+          requested_by: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          suggested_category_id: string | null
+          suggested_category_name: string | null
+          updated_at: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          approved_product_id?: string | null
+          batch_id: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          expected_price?: number | null
+          id?: string
+          images?: string[]
+          item_name: string
+          note?: string | null
+          org_id?: string | null
+          quantity?: number
+          reference_urls?: string[]
+          requested_by: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          suggested_category_id?: string | null
+          suggested_category_name?: string | null
+          updated_at?: string
+        }
+        Update: {
+          admin_notes?: string | null
+          approved_product_id?: string | null
+          batch_id?: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          expected_price?: number | null
+          id?: string
+          images?: string[]
+          item_name?: string
+          note?: string | null
+          org_id?: string | null
+          quantity?: number
+          reference_urls?: string[]
+          requested_by?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          suggested_category_id?: string | null
+          suggested_category_name?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_item_requests_approved_product_id_fkey"
+            columns: ["approved_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_item_requests_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_item_requests_suggested_category_id_fkey"
+            columns: ["suggested_category_id"]
+            isOneToOne: false
+            referencedRelation: "product_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shop_links: {
         Row: {
           created_at: string

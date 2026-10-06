@@ -7,7 +7,7 @@ import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 
 export interface RequestNotice {
-  kind: 'case' | 'order';
+  kind: 'case' | 'order' | 'item_request';
   creatorId: string;
   aggregateId: string;
   requestName: string;
@@ -54,7 +54,7 @@ export async function notifyRequestParties(n: RequestNotice) {
   const { data: profs } = await admin.from('profiles').select('user_id, email, display_name').in('user_id', ids).limit(5000);
   const byId = new Map((profs ?? []).map((p: any) => [p.user_id as string, p]));
   const creatorName = byId.get(n.creatorId)?.display_name || byId.get(n.creatorId)?.email || 'A user';
-  const what = n.kind === 'order' ? 'order' : (n.isExistingProject ? 'work request' : 'case request');
+  const what = n.kind === 'order' ? 'order' : n.kind === 'item_request' ? 'item request' : (n.isExistingProject ? 'work request' : 'case request');
   const label = n.projectName ? `${n.projectName} — ${n.requestName}` : n.requestName;
 
   const rows = ids.map((user_id) => {

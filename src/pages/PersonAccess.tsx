@@ -55,7 +55,7 @@ export default function PersonAccess() {
     setError(null);
     const [p, r, m, a, c, count, cr] = await Promise.all([
       supabase.from('profiles').select('user_id, display_name, created_at').eq('user_id', userId).maybeSingle(),
-      supabase.from('user_roles').select('role').eq('user_id', userId).maybeSingle(),
+      supabase.from('user_roles').select('role').eq('user_id', userId).limit(20),
       supabase.from('entity_users').select('org_id, role, organisations(name)').eq('user_id', userId).not('org_id', 'is', null),
       supabase.from('user_assignments').select('id, assignment_type, assignment_entity_id, assignment_value, expires_at, is_primary, settings_entities(entity_name, org_id)').eq('user_id', userId),
       supabase.from('circle_members').select('circle_id, circles(name, org_id)').eq('member_type', 'user').eq('member_id', userId),
@@ -67,7 +67,12 @@ export default function PersonAccess() {
       setError(failed?.message ?? 'Could not read this person');
     } else {
       setProfile((p.data as Profile) ?? null);
-      setRole(((r.data as { role?: AppRole } | null)?.role ?? 'user'));
+      {
+        // A person may hold several roles; show the most senior one.
+        const all = ((r.data as { role: AppRole }[] | null) ?? []).map((x) => x.role);
+        const ORDER: AppRole[] = ['admin', 'coordinator', 'doctor', 'clinic', 'lab', 'accounts', 'sales', 'customer_agent', 'designer', 'production', 'dispatch', 'receptionist', 'patient', 'user'];
+        setRole(ORDER.find((x) => all.includes(x)) ?? all[0] ?? 'user');
+      }
       const crRow = cr.data as { role_key?: string; custom_roles?: { label?: string } | null } | null;
       setCustomRoleKey(crRow?.role_key ?? null);
       setCustomRoleLabel(crRow?.custom_roles?.label ?? crRow?.role_key ?? null);

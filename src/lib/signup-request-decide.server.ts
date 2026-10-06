@@ -23,8 +23,8 @@ export async function handleSignupRequestDecide(data: SignupRequestDecideInput, 
   const admin = supabaseAdmin;
   const { id, action, role, company_id, message, admin_notes } = data;
 
-  const { data: callerRole } = await admin.from('user_roles').select('role').eq('user_id', context.userId).maybeSingle();
-  if (callerRole?.role !== 'admin') throw new Error('Admin only');
+  const { data: callerAdmin } = await admin.from('user_roles').select('role').eq('user_id', context.userId).eq('role', 'admin').limit(1);
+  if (!callerAdmin?.length) throw new Error('Admin only');
 
   const { data: reqRow } = await admin.from('signup_requests').select('*').eq('id', id).maybeSingle();
   if (!reqRow) throw new Error('Request not found');

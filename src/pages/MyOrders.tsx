@@ -22,6 +22,9 @@ import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
 import { estimateStage } from '@/services/estimates';
 import { LoadMoreBar } from '@/components/ui/load-more';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import MyItemRequests from '@/components/shop/MyItemRequests';
+import { useSearchParams } from '@/lib/router-compat';
 
 
 interface Row {
@@ -47,6 +50,8 @@ const STAGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline' | 'destr
 
 export default function MyOrders() {
   const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'requests' ? 'requests' : 'orders';
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState<string | null>(null);
@@ -91,7 +96,7 @@ export default function MyOrders() {
         <div>
           <h1 className="text-xl font-semibold">My orders</h1>
           <p className="text-xs text-muted-foreground">
-            Estimates raised for you. Open one to check the quantities and approve or decline it.
+            Estimates raised for you, and items you asked us to add to the Shop.
           </p>
         </div>
         <Button asChild size="sm" variant="outline" className="gap-1">
@@ -99,6 +104,13 @@ export default function MyOrders() {
         </Button>
       </div>
 
+      <Tabs value={tab} onValueChange={(v) => setParams(v === 'requests' ? { tab: 'requests' } : {}, { replace: true })}>
+        <TabsList>
+          <TabsTrigger value="orders">Orders</TabsTrigger>
+          <TabsTrigger value="requests">Item requests</TabsTrigger>
+        </TabsList>
+        <TabsContent value="requests"><MyItemRequests /></TabsContent>
+        <TabsContent value="orders" className="space-y-4">
       <div className="relative max-w-sm">
         <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
         <Input className="pl-8" placeholder="Search by number…" value={q} onChange={e => setQ(e.target.value)} />
@@ -143,6 +155,8 @@ export default function MyOrders() {
       {!loading && !readError && rows.length > 0 && (
         <LoadMoreBar loaded={rows.length} limit={limit} onMore={() => setLimit(l => l + 200)} label="orders" loading={loading} />
       )}
+        </TabsContent>
+      </Tabs>
 
     </div>
   );
