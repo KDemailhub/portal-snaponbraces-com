@@ -15,8 +15,9 @@ export function validateCleanupLegacyDummyUsers(data: unknown): CleanupLegacyDum
 
 export async function handleCleanupLegacyDummyUsers(data: CleanupLegacyDummyUsersInput, context: { userId: string }) {
   const callerId = context.userId;
-  const { data: callerRole } = await supabaseAdmin.from('user_roles').select('role').eq('user_id', callerId).single();
-  if (callerRole?.role !== 'admin') throw new Error('Admin only');
+  const { data: callerRole, error: roleLookupError } = await supabaseAdmin.from('user_roles')
+    .select('role').eq('user_id', callerId).eq('role', 'admin').limit(1).maybeSingle();
+  if (roleLookupError || callerRole?.role !== 'admin') throw new Error('Admin only');
 
   const dryRun = Boolean(data?.dry_run);
   const admin = supabaseAdmin;

@@ -154,3 +154,14 @@
 - [x] Internal roles blocked for client-org members (DB trigger guard_internal_role_for_clients).
 - [ ] Changing the role of a person who holds two roles via user management still assumes one role — handle when needed.
 - Note: all of the above applied directly to the DB (journal blocked) — re-add if rebuilt.
+
+## Production-readiness corrections (Oct 6, approved)
+- [x] Multi-role administrator checks repaired in user creation, asset deduplication, legacy cleanup and clinical catalogue tools; four before-fix failures now pass, 29 focused tests pass and build OK. Access-setting fingerprint unchanged (1,164 rows); resolved-access probe unavailable to query caller.
+- [ ] Signed-in administrator write/read walkthrough: blocked because requesting account has no matching app login; requires signing in through preview. No users, roles or records changed for testing.
+- [ ] Replace browser-selected app-email sending with authorised event-specific actions.
+- [ ] Restrict global catalogue review to authorised internal staff; keep client requests tenant-private.
+- [ ] Enforce invoice write permissions and organisation switches at the write boundary.
+- [ ] Keep pending shop-request photos private; make approval atomic.
+- [ ] Align permission precedence and organisation context across all access surfaces.
+- [ ] Correct setup readiness signals and verify desktop/mobile role and module combinations.
+- [ ] Verify live email delivery after the user restores the sender domain (user dependency).

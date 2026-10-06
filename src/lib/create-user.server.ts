@@ -41,13 +41,15 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
   const callerId = context.userId;
 
   // Check caller is admin
-  const { data: callerRole } = await supabaseAdmin
+  const { data: callerRole, error: roleLookupError } = await supabaseAdmin
     .from('user_roles')
     .select('role')
     .eq('user_id', callerId)
-    .single();
+    .eq('role', 'admin')
+    .limit(1)
+    .maybeSingle();
 
-  if (!callerRole || callerRole.role !== 'admin') {
+  if (roleLookupError || callerRole?.role !== 'admin') {
     throw new Error('Only admins can create users');
   }
 
@@ -57,7 +59,7 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
   const { email, password, display_name, role, assignments } = data;
 
   // Validated by the schema; no silent fallback.
-  const effectiveRole = role!;
+  const effectiveRole = role;
 
   const { data: newUser, error: createErr } = await supabaseAdmin.auth.admin.createUser({
     email,

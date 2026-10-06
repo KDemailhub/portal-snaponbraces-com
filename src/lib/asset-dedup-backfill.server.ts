@@ -29,8 +29,9 @@ export function validateAssetDedupBackfill(data: unknown): AssetDedupBackfillInp
 export async function handleAssetDedupBackfill(data: AssetDedupBackfillInput, context: { userId: string }) {
   const admin = supabaseAdmin;
 
-  const { data: roleRow } = await admin.from('user_roles').select('role').eq('user_id', context.userId).single();
-  if (roleRow?.role !== 'admin') throw new Error('Admin only');
+  const { data: roleRow, error: roleLookupError } = await admin.from('user_roles')
+    .select('role').eq('user_id', context.userId).eq('role', 'admin').limit(1).maybeSingle();
+  if (roleLookupError || roleRow?.role !== 'admin') throw new Error('Admin only');
 
   const dryRun = Boolean(data?.dry_run);
   const limit = Math.min(Math.max(Number(data?.limit) || 200, 1), 500);
