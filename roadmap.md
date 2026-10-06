@@ -159,10 +159,11 @@
 - [x] Multi-role administrator checks repaired in user creation, asset deduplication, legacy cleanup and clinical catalogue tools; four before-fix failures now pass, 29 focused tests pass and build OK. Access-setting fingerprint unchanged (1,164 rows); resolved-access probe unavailable to query caller.
 - [ ] Signed-in administrator write/read walkthrough: blocked because requesting account has no matching app login; requires signing in through preview. No users, roles or records changed for testing.
 - [x] App-email sending now refuses anyone not signed in (was open to the internet).
-- [ ] Narrow signed-in email sending to event-specific recipients.
-- [ ] Restrict global catalogue review to authorised internal staff; keep client requests tenant-private.
-- [ ] Enforce invoice write permissions and organisation switches at the write boundary.
-- [ ] Keep pending shop-request photos private; make approval atomic.
+- [x] Email recipients: administrators may email any address; everyone else only addresses tied to records they can see (profiles, entity contacts, project patient contacts), fail closed.
+- [x] Catalogue (products/categories/options/price-list links) and item-request review: admin or internal staff with Shop · manage only (can_manage_catalogue); client members always refused.
+- [x] Invoice and receipt writes require invoicing create/edit (with module switch) at the database.
+- [x] Request photos in private storage with signed links; approval atomic; archive/restore; admin photo delete and permanent purge.
+- [x] Person page: "What they can use" — every module with live enforced level and per-action detail; all roles shown; add/remove roles from the page.
 - [x] Align explicit permission-exception precedence with live enforcement: specific override, general override, then role grants; seven focused cases pass, access-setting fingerprint unchanged.
 - [ ] Align organisation context and loading/error behaviour across all access surfaces; verify signed-in write/read parity (preview sign-in needed).
 - [ ] Correct setup readiness signals and verify desktop/mobile role and module combinations.

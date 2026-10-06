@@ -18,3 +18,9 @@
 - People hold several roles; role edits are additive (add/remove one role), never a whole-set overwrite, and setup templates are the default path for choosing roles — because overwriting collapsed multi-role users.
 - Administrator-only server actions must query the caller's admin role explicitly and fail closed on lookup errors; selecting a single row from all roles rejects valid multi-role administrators.
 - Client permission checks distinguish explicit user overrides from role grants and follow live has_permission precedence: resource override, module override, then role union; otherwise offered actions disagree with enforced access.
+
+- The global Shop catalogue and item-request review are gated by SQL can_manage_catalogue (admin, or storefront.manage held by a non-client member), because role lists let client front-desk staff edit the shared catalogue.
+- Pending shop-request photos live in the private shop-request-images bucket as paths and are read through signed links; only photos chosen at approval are copied to the public catalogue, so unapproved uploads never become public.
+- Non-admin transactional email may only target addresses the caller can read via RLS (profiles, entity contacts, patient contacts); administrators may email anyone, so the app cannot be used as an open mail relay.
+- Effective access shown in setup screens comes from SQL effective_module_access (has_permission + org switch), never from browser re-derivation, so the display cannot disagree with enforcement.
+- Some backend changes were applied directly because the migration journal replays an already-applied old migration; their SQL lives in docs/db-direct/.
