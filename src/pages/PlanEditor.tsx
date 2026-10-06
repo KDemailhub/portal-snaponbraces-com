@@ -838,6 +838,23 @@ export default function PlanEditor() {
       navigator.clipboard.writeText(url);
       toast.success('Published! Share link copied.');
       await logAction({ action: 'Publish Plan', target_type: 'plan', target_id: currentPlanId, target_name: planName, user_id: user?.id || '', user_name: user?.email || '', details: 'Plan published and share link generated' });
+      // Alert the project's clinic team and app admins (only on a real transition).
+      if (planStatus !== 'published' && phaseId) {
+        try {
+          const { data: ph } = await supabase.from('phases').select('patient_id').eq('id', phaseId).maybeSingle();
+          const pid = ph?.patient_id || null;
+          if (pid) {
+            const { sendNotification } = await import('@/lib/notifications');
+            await sendNotification({
+              eventType: 'plan_published',
+              patientId: pid,
+              placeholders: { plan_name: planName || 'Treatment plan', report_url: url },
+              link: `/patient/${pid}#plans`,
+              actorUserId: user?.id,
+            } as never);
+          }
+        } catch (e) { console.warn('plan publish notify failed', e); }
+      }
     }
   };
 

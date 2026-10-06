@@ -78,7 +78,7 @@ export function AuthBootstrapProvider({ children }: { children: ReactNode }) {
 
     // Real user: fetch role + assignments in parallel.
     const [roleRes, assignRes] = await Promise.all([
-      supabase.from('user_roles').select('role').eq('user_id', user.id).maybeSingle(),
+      supabase.from('user_roles').select('role').eq('user_id', user.id).limit(20),
       supabase
         .from('user_assignments')
         .select('id, user_id, assignment_type, assignment_value, expires_at')
@@ -86,7 +86,15 @@ export function AuthBootstrapProvider({ children }: { children: ReactNode }) {
     ]);
     if (seq !== fetchSeq.current) return;
 
-    const role = (roleRes.data?.role as AppRole) || 'user';
+    // A person may hold several roles (e.g. coordinator + clinic). Pick the
+    // most capable one as the primary role instead of failing to 'user'.
+    const held = ((roleRes.data as Array<{ role: string }> | null) ?? []).map((r) => r.role);
+    const RANK = ['admin', 'coordinator', 'designer', 'production', 'accounts', 'sales', 'customer_agent', 'dispatch', 'lab', 'doctor', 'receptionist', 'clinic', 'user'];
+    const primary = [...held].sort((a, b) => {
+      const ia = RANK.indexOf(a); const ib = RANK.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    })[0];
+    const role = (primary as AppRole) || 'user';
     const assignments = (assignRes.data as UserAssignment[]) || [];
 
     let expired = false;
