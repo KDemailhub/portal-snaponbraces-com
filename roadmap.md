@@ -139,3 +139,10 @@
 - [x] Shared pandental@ front-desk login removed; all test projects across organisations deleted; Joan +Coordinator, Tom +Doctor so they can start aligner tracking
 - [ ] Real emails for other organisations (user will do later)
 - [ ] Walk aligner tracking + patient link as Joan on the first live project
+
+## Shop item requests (Oct 2026)
+- [x] Shoppers can ask for one or more items not in the Shop (name, category, details, qty, expected price + currency, links, photos); private to them + shop managers until approved.
+- [x] Shop managers review under Storefront → Item requests: edit name/category (or new category), set USD price, approve (adds to Shop) or decline with reason; requester notified in-app + email.
+- [x] Multi-role permission union fixed in has_permission (DB) and PersonAccess / signup approval / user archive.
+- [ ] Decide: Joan holds the internal Coordinator role, which gives her Production, Inventory, Finance, Audit logs, Analytics, CRM, Dispatch. Blocked on owner decision.
+- Note: shop_item_requests table and has_permission union were applied directly (migration journal blocked by an older pending change) — re-add if the DB is rebuilt.
