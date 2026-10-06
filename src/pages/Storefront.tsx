@@ -23,7 +23,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SearchableSelect } from '@/components/ui/searchable-select';
-import { Plus, Trash2, Package, FolderTree, FileText, Upload, ImagePlus } from 'lucide-react';
+import { Plus, Trash2, Package, FolderTree, FileText, Upload, ImagePlus, PackagePlus } from 'lucide-react';
+import ItemRequestsReview from '@/components/shop/ItemRequestsReview';
+import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -34,6 +36,13 @@ import {
 } from '@/services/storefront';
 
 export default function Storefront() {
+  const [tab, setTab] = useState('products');
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('tab') === 'requests') setTab('requests'); }, []);
+  const [pending, setPending] = useState(0);
+  const countPending = () => (supabase as any).from('shop_item_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+    .then(({ count }: { count: number | null }) => setPending(count ?? 0));
+  useEffect(() => { void countPending(); }, []);
+  const [productsKey, setProductsKey] = useState(0);
   return (
     <div className="p-4 space-y-4">
       <div className="flex items-center justify-between">
@@ -45,12 +54,16 @@ export default function Storefront() {
           <Link to="/billing/estimate/new"><FileText className="h-3.5 w-3.5" /> New Estimate</Link>
         </Button>
       </div>
-      <Tabs defaultValue="products">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="products" className="gap-1"><Package className="h-3.5 w-3.5" /> Products</TabsTrigger>
           <TabsTrigger value="categories" className="gap-1"><FolderTree className="h-3.5 w-3.5" /> Categories</TabsTrigger>
+          <TabsTrigger value="requests" className="gap-1"><PackagePlus className="h-3.5 w-3.5" /> Item requests
+            {pending > 0 && <Badge variant="destructive" className="ml-1 h-4 px-1 text-[10px]">{pending}</Badge>}
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="products"><ProductsTab /></TabsContent>
+        <TabsContent value="products"><ProductsTab key={productsKey} /></TabsContent>
+        <TabsContent value="requests"><ItemRequestsReview onChanged={() => { void countPending(); setProductsKey((k) => k + 1); }} /></TabsContent>
         <TabsContent value="categories"><CategoriesTab /></TabsContent>
       </Tabs>
     </div>

@@ -124,19 +124,21 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
       if (user_id === callerId) {
         throw new Error('Cannot delete yourself');
       }
-      const [{ data: profile }, { data: role }, { data: assignments }, { data: authUser }, { data: caller }] = await Promise.all([
+      const [{ data: profile }, { data: roles }, { data: assignments }, { data: authUser }, { data: caller }] = await Promise.all([
         adminClient.from('profiles').select('*').eq('user_id', user_id!).maybeSingle(),
-        adminClient.from('user_roles').select('*').eq('user_id', user_id!).maybeSingle(),
-        adminClient.from('user_assignments').select('*').eq('user_id', user_id!),
+        adminClient.from('user_roles').select('*').eq('user_id', user_id!).limit(20),
+        adminClient.from('user_assignments').select('*').eq('user_id', user_id!).limit(1000),
         adminClient.auth.admin.getUserById(user_id!),
         adminClient.from('profiles').select('display_name').eq('user_id', callerId).maybeSingle(),
       ]);
+      // A person may hold several roles; keep all of them in the archive.
+      const role = (roles ?? [])[0] ?? null;
       await adminClient.from('user_archives').insert({
         user_id: user_id!,
         email: authUser?.user?.email ?? null,
         display_name: profile?.display_name ?? null,
         role: role?.role ?? null,
-        snapshot: { profile, role, assignments, user_metadata: authUser?.user?.user_metadata ?? {} },
+        snapshot: { profile, role, roles: roles ?? [], assignments, user_metadata: authUser?.user?.user_metadata ?? {} },
         archived_by: callerId,
         archived_by_name: caller?.display_name ?? null,
       });
@@ -163,7 +165,9 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
       } else {
         await adminClient.from('profiles').upsert({ user_id: uid, display_name: arch.display_name });
       }
-      if (snap.role) {
+      if (Array.isArray(snap.roles) && snap.roles.length) {
+        await adminClient.from('user_roles').upsert(snap.roles);
+      } else if (snap.role) {
         await adminClient.from('user_roles').upsert({ ...snap.role });
       } else if (arch.role) {
         await adminClient.from('user_roles').insert({ user_id: uid, role: arch.role });

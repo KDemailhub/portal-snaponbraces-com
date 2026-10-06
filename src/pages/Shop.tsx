@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Loader2, Minus, Plus, Receipt, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
+import { Loader2, Minus, PackagePlus, Plus, Receipt, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
@@ -22,6 +22,7 @@ import { formatMoney } from '@/lib/money';
 import { placeShopOrder } from '@/lib/shop-order.functions';
 import { usePermissions } from '@/hooks/usePermissions';
 import ShareShopLinkDialog from '@/components/shop/ShareShopLinkDialog';
+import ShopItemRequestDialog from '@/components/shop/ShopItemRequestDialog';
 import {
   listCategories, listProducts, listVariants, effectivePrice,
   type Product, type ProductCategory, type ProductVariant,
@@ -38,6 +39,7 @@ export default function Shop() {
   const navigate = useNavigate();
   const { can } = usePermissions();
   const [shareOpen, setShareOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [variantsByProduct, setVariantsByProduct] = useState<Record<string, ProductVariant[]>>({});
@@ -134,7 +136,12 @@ export default function Shop() {
             Choose items and quantities. Sending the basket creates an estimate you can approve or reject.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {can('storefront', 'create') && (
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setRequestOpen(true)}>
+              <PackagePlus className="h-3.5 w-3.5" /> Request an item
+            </Button>
+          )}
           <Button asChild size="sm" variant="outline" className="gap-1">
             <Link to="/my-orders"><Receipt className="h-3.5 w-3.5" /> My orders</Link>
           </Button>
@@ -146,6 +153,7 @@ export default function Shop() {
         </div>
       </div>
       <ShareShopLinkDialog open={shareOpen} onOpenChange={setShareOpen} />
+      <ShopItemRequestDialog open={requestOpen} onOpenChange={setRequestOpen} categories={categories} />
 
 
       <div className="flex items-center gap-2 flex-wrap">
@@ -168,7 +176,14 @@ export default function Shop() {
           ) : readError ? (
             <ReadFailure what="the shop" detail={readError} onRetry={() => { setLoading(true); load(); }} />
           ) : visible.length === 0 ? (
-            <Card className="p-10 text-center text-sm text-muted-foreground">No items match.</Card>
+            <Card className="p-10 text-center text-sm text-muted-foreground space-y-3">
+              <p>No items match.</p>
+              {can('storefront', 'create') && (
+                <Button size="sm" variant="outline" className="gap-1" onClick={() => setRequestOpen(true)}>
+                  <PackagePlus className="h-3.5 w-3.5" /> Can't find it? Request it
+                </Button>
+              )}
+            </Card>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {visible.map(p => {

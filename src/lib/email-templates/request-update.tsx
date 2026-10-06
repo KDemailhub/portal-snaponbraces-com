@@ -5,7 +5,9 @@ import { SITE_NAME } from './brand'
 
 interface Props {
   audience?: 'creator' | 'owner' | 'admin'
-  kind?: 'case' | 'order'
+  kind?: 'case' | 'order' | 'item_request'
+  decision?: 'approved' | 'rejected'
+  reason?: string
   project_name?: string
   existing_project?: boolean
   request_name?: string
@@ -16,10 +18,12 @@ interface Props {
   link?: string
 }
 
-const whatOf = (p: Props) => p.kind === 'order' ? 'order' : (p.existing_project ? 'work request' : 'case request')
+const whatOf = (p: Props) => p.kind === 'order' ? 'order' : p.kind === 'item_request' ? 'item request' : (p.existing_project ? 'work request' : 'case request')
 const labelOf = (p: Props) => [p.project_name, p.request_name].filter(Boolean).join(' — ')
 const headline = (p: Props) => {
   const what = whatOf(p)
+  if (p.decision === 'approved') return `Your ${what} was approved`
+  if (p.decision === 'rejected') return `Your ${what} was declined`
   if (p.audience === 'creator') return `We've received your ${what}`
   if (p.audience === 'owner') return `Your team submitted a ${what}`
   return `New ${what} received`
@@ -33,13 +37,18 @@ const RequestUpdateEmail = (p: Props) => (
       <Container style={container}>
         <Heading style={h1}>{headline(p)}</Heading>
         <Text style={text}>
-          {p.audience === 'creator'
+          {p.decision === 'approved'
+            ? 'Good news. The item is now in the Shop and you can order it.'
+            : p.decision === 'rejected'
+            ? 'We are unable to add this item to the Shop at the moment.'
+            : p.audience === 'creator'
             ? 'Thank you. Your submission is recorded and our team will review it. You can follow it in the app at any time.'
             : `${p.submitted_by || 'A user'}${p.organisation ? ` (${p.organisation})` : ''} has submitted this.`}
         </Text>
         {p.project_name && <Text style={detail}><strong>Project:</strong> {p.project_name}</Text>}
-        <Text style={detail}><strong>{p.kind === 'order' ? 'Order' : 'Request'}:</strong> {p.request_name || 'N/A'}</Text>
+        <Text style={detail}><strong>{p.kind === 'order' ? 'Order' : p.kind === 'item_request' ? 'Item' : 'Request'}:</strong> {p.request_name || 'N/A'}</Text>
         {p.reference && <Text style={detail}><strong>Reference:</strong> {p.reference}</Text>}
+        {p.reason && <Text style={detail}><strong>Note from our team:</strong> {p.reason}</Text>}
         {p.summary && <Text style={detail}><strong>Details:</strong> {p.summary}</Text>}
         {p.link && <Button style={button} href={p.link}>Open in app</Button>}
         <Hr style={hr} />
@@ -54,10 +63,11 @@ export const template = {
   subject: (d: Record<string, any>) => {
     const w = whatOf(d as Props)
     const what = w.charAt(0).toUpperCase() + w.slice(1)
+    if (d.decision) return `${what} ${d.decision === 'approved' ? 'approved' : 'declined'} — ${labelOf(d as Props) || d.reference || ''}`.trim()
     const lead = d.audience === 'creator' ? `${what} received` : `New ${w}`
     return `${lead} — ${labelOf(d as Props) || d.reference || ''}`.trim()
   },
-  displayName: 'Case request / order notice',
+  displayName: 'Case request / order / item request notice',
   previewData: { audience: 'admin', kind: 'case', project_name: 'Rahul Sharma', existing_project: true, request_name: 'Refinement', reference: 'CR-0042', submitted_by: 'Joan', organisation: 'Pandental Surgery', summary: '2 services — USD 165.00' },
 } satisfies TemplateEntry
 
