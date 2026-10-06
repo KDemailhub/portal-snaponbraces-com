@@ -162,6 +162,7 @@
 - [ ] Restrict global catalogue review to authorised internal staff; keep client requests tenant-private.
 - [ ] Enforce invoice write permissions and organisation switches at the write boundary.
 - [ ] Keep pending shop-request photos private; make approval atomic.
-- [ ] Align permission precedence and organisation context across all access surfaces.
+- [x] Align explicit permission-exception precedence with live enforcement: specific override, general override, then role grants; seven focused cases pass, access-setting fingerprint unchanged.
+- [ ] Align organisation context and loading/error behaviour across all access surfaces; verify signed-in write/read parity (preview sign-in needed).
 - [ ] Correct setup readiness signals and verify desktop/mobile role and module combinations.
 - [ ] Verify live email delivery after the user restores the sender domain (user dependency).
