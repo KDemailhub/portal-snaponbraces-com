@@ -9340,6 +9340,14 @@ export type Database = {
         Args: { _module: string; _org: string }
         Returns: number
       }
+      org_module_off_preview: {
+        Args: { _module: string; _org: string }
+        Returns: {
+          display_name: string
+          keeps_access: boolean
+          user_id: string
+        }[]
+      }
       org_people_overview: {
         Args: { _org: string }
         Returns: {
