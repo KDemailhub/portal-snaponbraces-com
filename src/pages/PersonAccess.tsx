@@ -17,6 +17,8 @@ import OrgRoleDialog, { type OrgRoleTarget } from '@/components/organisations/Or
 import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
 import RolePermissionSummary from '@/components/RolePermissionSummary';
 import CustomRoleDialog from '@/components/access/CustomRoleDialog';
+import EffectiveAccessCard from '@/components/access/EffectiveAccessCard';
+import RolesEditorDialog from '@/components/team/RolesEditorDialog';
 
 type Profile = { user_id: string; display_name: string | null; created_at: string };
 type Membership = { org_id: string; role: string; organisations: { name: string } | null };
@@ -33,6 +35,8 @@ export default function PersonAccess() {
   const { isAdmin } = useRole();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [role, setRole] = useState<AppRole>('user');
+  const [allRoles, setAllRoles] = useState<AppRole[]>([]);
+  const [rolesOpen, setRolesOpen] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [circles, setCircles] = useState<CircleMembership[]>([]);
@@ -72,6 +76,7 @@ export default function PersonAccess() {
         const all = ((r.data as { role: AppRole }[] | null) ?? []).map((x) => x.role);
         const ORDER: AppRole[] = ['admin', 'coordinator', 'doctor', 'clinic', 'lab', 'accounts', 'sales', 'customer_agent', 'designer', 'production', 'dispatch', 'receptionist', 'patient', 'user'];
         setRole(ORDER.find((x) => all.includes(x)) ?? all[0] ?? 'user');
+        setAllRoles(all);
       }
       const crRow = cr.data as { role_key?: string; custom_roles?: { label?: string } | null } | null;
       setCustomRoleKey(crRow?.role_key ?? null);
@@ -181,23 +186,31 @@ export default function PersonAccess() {
         What someone sees comes from the record attached to them, or a Circle they are in. Their role decides what they can do with it, not what they see.
       </p>
 
+      {userId && <EffectiveAccessCard key={`${userId}-${allRoles.join(',')}`} userId={userId} />}
+
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader className="flex-row items-start justify-between">
             <CardTitle className="text-base">Role and permissions</CardTitle>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge>{role}</Badge>
+              {(allRoles.length ? allRoles : [role]).map((r) => <Badge key={r}>{r}</Badge>)}
               {customRoleLabel && <Badge variant="secondary">{customRoleLabel}</Badge>}
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
             {/* What they do (job role) is shown separately from where they belong. */}
-            <RolePermissionSummary role={customRoleKey ?? role} />
+            {customRoleKey
+              ? <RolePermissionSummary role={customRoleKey} />
+              : (allRoles.length ? allRoles : [role]).map((r) => <RolePermissionSummary key={r} role={r} />)}
+            {allRoles.length > 1 && !customRoleKey && (
+              <p className="text-xs text-muted-foreground">They hold {allRoles.length} roles; what they may do is the sum of all of them (see “What they can use” above).</p>
+            )}
             {customRoleKey && (
               <p className="text-xs text-muted-foreground">
                 Their job role decides what they may do. The data they can reach stays capped at their base role ({role}).
               </p>
             )}
+            {isAdmin && <Button variant="outline" size="sm" onClick={() => setRolesOpen(true)}>Add or remove roles</Button>}
             {isAdmin && <Button variant="outline" size="sm" onClick={() => setCustomRoleOpen(true)}>Change job role</Button>}
             {isAdmin && <Button variant="outline" size="sm" onClick={() => setPermissionsOpen(true)}>View or adjust exceptions</Button>}
             <Button asChild variant="ghost" size="sm"><Link to="/admin/permissions-matrix">Compare all roles</Link></Button>
@@ -240,6 +253,7 @@ export default function PersonAccess() {
       {assignmentOrg && <AssignmentEditorDialog orgId={assignmentOrg} draft={assignmentDraft} onClose={() => { setAssignmentDraft(null); setAssignmentOrg(null); }} onSaved={() => void load()} />}
       {orgRoleTarget && <OrgRoleDialog orgId={orgRoleTarget.orgId} target={orgRoleTarget} isPlatformAdmin={isAdmin} onClose={() => setOrgRoleTarget(null)} onSaved={() => void load()} />}
       {user && <PermissionMatrixDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} userId={userId} userName={name} userRole={role} currentAdminId={user.id} currentAdminName={user.email || 'Admin'} />}
+      {isAdmin && userId && <RolesEditorDialog open={rolesOpen} onOpenChange={setRolesOpen} userId={userId} name={name} onChanged={() => void load()} />}
       {user && isAdmin && userId && (
         <CustomRoleDialog
           open={customRoleOpen}

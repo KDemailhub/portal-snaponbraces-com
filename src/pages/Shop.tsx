@@ -21,6 +21,7 @@ import { readErrorMessage } from '@/lib/read-error';
 import { formatMoney } from '@/lib/money';
 import { placeShopOrder } from '@/lib/shop-order.functions';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useCanManageCatalogue } from '@/hooks/useCanManageCatalogue';
 import ShareShopLinkDialog from '@/components/shop/ShareShopLinkDialog';
 import ShopItemRequestDialog from '@/components/shop/ShopItemRequestDialog';
 import {
@@ -38,6 +39,7 @@ interface BasketLine {
 export default function Shop() {
   const navigate = useNavigate();
   const { can } = usePermissions();
+  const catalogue = useCanManageCatalogue();
   const [shareOpen, setShareOpen] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
@@ -145,7 +147,7 @@ export default function Shop() {
           <Button asChild size="sm" variant="outline" className="gap-1">
             <Link to="/my-orders"><Receipt className="h-3.5 w-3.5" /> My orders</Link>
           </Button>
-          {can('storefront', 'manage') && (
+          {catalogue.allowed && (
             <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)}>
               <Share2 className="h-3.5 w-3.5" /> Share price list
             </Button>

@@ -11,12 +11,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, ExternalLink } from 'lucide-react';
+import { Loader2, ExternalLink, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { formatDateTime } from '@/lib/utils';
 import { formatMoney } from '@/lib/money';
-import { decideShopItemRequest } from '@/lib/shop-item-request.functions';
+import { decideShopItemRequest, archiveShopItemRequest, deleteShopRequestImage, purgeShopItemRequest } from '@/lib/shop-item-request.functions';
+import { useRequestImageUrls } from './useRequestImageUrls';
+import { useRole } from '@/hooks/useRole';
 import { listCategories, type ProductCategory } from '@/services/storefront';
 import { STATUS_LABEL, STATUS_VARIANT, type ItemRequestRow } from './MyItemRequests';
 
@@ -27,12 +29,14 @@ export default function ItemRequestsReview({ onChanged }: { onChanged?: () => vo
   const [rows, setRows] = useState<ItemRequestRow[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [cats, setCats] = useState<ProductCategory[]>([]);
-  const [filter, setFilter] = useState<'pending' | 'all'>('pending');
+  const [filter, setFilter] = useState<'pending' | 'all' | 'archived'>('pending');
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState<ItemRequestRow | null>(null);
 
   const load = useCallback(async () => {
     let q = (supabase as any).from('shop_item_requests').select('*').order('created_at', { ascending: false }).limit(500);
+    if (filter === 'archived') q = q.not('archived_at', 'is', null);
+    else q = q.is('archived_at', null);
     if (filter === 'pending') q = q.eq('status', 'pending');
     const [{ data, error }, c] = await Promise.all([q, listCategories().catch(() => [])]);
     if (error) toast.error(error.message);
@@ -46,18 +50,20 @@ export default function ItemRequestsReview({ onChanged }: { onChanged?: () => vo
     setLoading(false);
   }, [filter]);
   useEffect(() => { setLoading(true); void load(); }, [load]);
+  const thumbs = useRequestImageUrls(rows.map((r) => r.images[0]).filter(Boolean));
 
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
         <Button size="sm" variant={filter === 'pending' ? 'default' : 'outline'} onClick={() => setFilter('pending')}>Waiting</Button>
         <Button size="sm" variant={filter === 'all' ? 'default' : 'outline'} onClick={() => setFilter('all')}>All</Button>
+        <Button size="sm" variant={filter === 'archived' ? 'default' : 'outline'} onClick={() => setFilter('archived')}>Archived</Button>
       </div>
       {loading ? <div className="py-10 flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div>
         : rows.length === 0 ? <p className="text-xs text-muted-foreground py-6 text-center">No item requests.</p>
         : rows.map((r) => (
           <Card key={r.id} className="p-2 flex items-center gap-3 cursor-pointer hover:bg-accent/30" onClick={() => setOpen(r)}>
-            {r.images[0] ? <img src={r.images[0]} alt="" className="h-10 w-10 rounded object-cover border" /> : <div className="h-10 w-10 rounded border bg-muted" />}
+            {r.images[0] && thumbs[r.images[0]] ? <img src={thumbs[r.images[0]]} alt="" className="h-10 w-10 rounded object-cover border" /> : <div className="h-10 w-10 rounded border bg-muted" />}
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium truncate">{r.item_name}</div>
               <div className="text-[11px] text-muted-foreground truncate">{names[r.requested_by] ?? '…'} · {formatDateTime(r.created_at)} · Qty {r.quantity}</div>
@@ -95,7 +101,19 @@ function ReviewSheet({ row, cats, requester, onClose, onDone }: {
     setFreight('0'); setKind('physical'); setImages(row.images); setNotes('');
   }, [row, cats]);
 
-  const pending = row?.status === 'pending';
+  const { isAdmin } = useRole();
+  const urls = useRequestImageUrls(row?.images ?? []);
+  const archived = Boolean((row as { archived_at?: string | null } | null)?.archived_at);
+  const pending = row?.status === 'pending' && !archived;
+
+  const act = async (fn: () => Promise<unknown>, ok: string, close = true) => {
+    setBusy(true);
+    try { await fn(); toast.success(ok); if (close) onDone(); }
+    catch (e) {
+      const c = (e as Error).message;
+      toast.error(c === 'forbidden' ? 'Only an administrator can do this.' : c === 'archive_first' ? 'Archive the request first.' : 'Could not save.');
+    } finally { setBusy(false); }
+  };
   const approvedCat = useMemo(() => cats.find((c) => c.id === catId)?.name, [cats, catId]);
 
   const decide = async (action: 'approve' | 'reject') => {
@@ -184,7 +202,7 @@ function ReviewSheet({ row, cats, requester, onClose, onDone }: {
                     <div className="flex flex-wrap gap-2 mt-1">
                       {images.map((src) => (
                         <button key={src} type="button" title="Click to leave this photo out" onClick={() => setImages((im) => im.filter((x) => x !== src))}
-                          className="h-16 w-16 rounded border overflow-hidden"><img src={src} alt="" className="h-full w-full object-cover" /></button>
+                          className="h-16 w-16 rounded border overflow-hidden"><img src={urls[src] ?? ''} alt="" className="h-full w-full object-cover" /></button>
                       ))}
                     </div>
                   </div>
@@ -199,8 +217,47 @@ function ReviewSheet({ row, cats, requester, onClose, onDone }: {
                 </div>
               </>
             ) : (
-              <Badge variant={STATUS_VARIANT[row.status]}>{STATUS_LABEL[row.status]}</Badge>
+              <Badge variant={STATUS_VARIANT[row.status]}>{archived ? 'Archived' : STATUS_LABEL[row.status]}</Badge>
             )}
+
+            {row.images.length > 0 && !pending && (
+              <div>
+                <Label>Request photos (private)</Label>
+                <div className="flex flex-wrap gap-2 mt-1">
+                  {row.images.map((src) => (
+                    <div key={src} className="relative h-16 w-16 rounded border overflow-hidden">
+                      <img src={urls[src] ?? ''} alt="" className="h-full w-full object-cover" />
+                      {isAdmin && (
+                        <button type="button" aria-label="Delete photo" disabled={busy}
+                          className="absolute top-0 right-0 bg-background/80 rounded-bl p-0.5"
+                          onClick={() => act(() => deleteShopRequestImage({ data: { id: row.id, path: src } }), 'Photo deleted')}>
+                          <Trash2 className="h-3 w-3 text-destructive" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t">
+              {archived ? (
+                <>
+                  <Button variant="outline" size="sm" disabled={busy}
+                    onClick={() => act(() => archiveShopItemRequest({ data: { id: row.id, restore: true } }), 'Restored')}>Restore</Button>
+                  {isAdmin && (
+                    <Button variant="destructive" size="sm" disabled={busy}
+                      onClick={() => {
+                        if (!window.confirm('Permanently delete this request and its photos? This cannot be undone. Any Shop product already created stays.')) return;
+                        void act(() => purgeShopItemRequest({ data: { id: row.id } }), 'Permanently deleted');
+                      }}>Delete permanently</Button>
+                  )}
+                </>
+              ) : (
+                <Button variant="ghost" size="sm" disabled={busy}
+                  onClick={() => act(() => archiveShopItemRequest({ data: { id: row.id } }), 'Archived')}>Archive</Button>
+              )}
+            </div>
           </div>
         )}
       </SheetContent>
