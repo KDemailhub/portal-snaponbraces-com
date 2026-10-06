@@ -14,7 +14,11 @@ import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.ser
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CURRENCY_RE = /^[A-Z]{3}$/;
 const ORIGIN = 'https://portal.snaponbraces.com';
-const MANAGER_ROLES = ['admin', 'accounts', 'receptionist', 'sales'];
+// Pending photos live in a PRIVATE bucket and are read through short-lived
+// signed links; only photos chosen at approval are copied to the public catalogue.
+const PRIVATE_BUCKET = 'shop-request-images';
+const PUBLIC_BUCKET = 'product-images';
+const PATH_RE = /^requests\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|gif|heic|heif)$/i;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 
@@ -56,7 +60,7 @@ export function validateItemRequest(data: unknown): { items: ItemRequestLine[]; 
       reference_urls: (Array.isArray(r?.reference_urls) ? r.reference_urls : [])
         .map((u) => str(u, 1000)).filter(isHttpUrl).slice(0, 10),
       images: (Array.isArray(r?.images) ? r.images : [])
-        .map((u) => str(u, 1000)).filter((u) => u.includes('/storage/v1/object/public/product-images/requests/')).slice(0, 8),
+        .map((u) => str(u, 200)).filter((u) => PATH_RE.test(u)).slice(0, 8),
     });
   }
   if (items.length === 0) throw new Error('empty_request');
@@ -70,13 +74,25 @@ async function requireShopper(ctx: Ctx) {
   if (data !== true) throw new Error('forbidden');
 }
 
-async function requireManager(userId: string) {
-  const { data } = await supabaseAdmin.from('user_roles').select('role').eq('user_id', userId).in('role', MANAGER_ROLES).limit(1);
-  if (!data?.length) throw new Error('forbidden');
+/** Catalogue managers: admin, or internal staff with the Shop · manage switch (never client members). */
+async function canManage(ctx: Ctx): Promise<boolean> {
+  const { data, error } = await ctx.supabase.rpc('can_manage_catalogue', { _user: ctx.userId } as never);
+  if (error) throw new Error('permission_check_failed');
+  return data === true;
+}
+async function requireManager(ctx: Ctx) {
+  if (!(await canManage(ctx))) throw new Error('forbidden');
+}
+/** Permanent deletion is for app administrators only. Fails closed. */
+async function requireAdmin(ctx: Ctx) {
+  const { data, error } = await ctx.supabase.rpc('has_role', { _user_id: ctx.userId, _role: 'admin' } as never);
+  if (error || data !== true) throw new Error('forbidden');
 }
 
 export async function handleSubmitItemRequest(input: ReturnType<typeof validateItemRequest>, ctx: Ctx) {
   await requireShopper(ctx);
+  const own = `requests/${ctx.userId}/`;
+  for (const i of input.items) i.images = i.images.filter((p) => p.startsWith(own));
   const admin = supabaseAdmin;
   const { data: mem } = await admin.from('entity_users').select('org_id').eq('user_id', ctx.userId).is('removed_at', null).not('org_id', 'is', null).limit(1);
   const orgId = (mem?.[0]?.org_id as string | undefined) ?? null;
@@ -124,9 +140,71 @@ export async function handleUploadRequestImage(data: unknown, ctx: Ctx) {
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) throw new Error('too_large');
   const ext = (type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
   const key = `requests/${ctx.userId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabaseAdmin.storage.from('product-images').upload(key, bytes, { contentType: type, upsert: false });
+  const { error } = await supabaseAdmin.storage.from(PRIVATE_BUCKET).upload(key, bytes, { contentType: type, upsert: false });
   if (error) throw new Error(`upload_failed: ${error.message}`);
-  return { url: supabaseAdmin.storage.from('product-images').getPublicUrl(key).data.publicUrl };
+  const { data: signed } = await supabaseAdmin.storage.from(PRIVATE_BUCKET).createSignedUrl(key, 3600);
+  return { path: key, url: signed?.signedUrl ?? '' };
+}
+
+/** Short-lived links for request photos: the requester's own, or any for catalogue managers. */
+export async function handleSignRequestImages(data: unknown, ctx: Ctx) {
+  const paths = (Array.isArray((data as { paths?: unknown })?.paths) ? (data as { paths: unknown[] }).paths : [])
+    .map((p) => str(p, 200)).filter((p) => PATH_RE.test(p)).slice(0, 200);
+  if (!paths.length) return { urls: {} as Record<string, string> };
+  const manager = await canManage(ctx);
+  const allowed = manager ? paths : paths.filter((p) => p.startsWith(`requests/${ctx.userId}/`));
+  if (!allowed.length) return { urls: {} };
+  const { data: signed } = await supabaseAdmin.storage.from(PRIVATE_BUCKET).createSignedUrls(allowed, 3600);
+  const urls: Record<string, string> = {};
+  for (const s of signed ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+  return { urls };
+}
+
+/** Archive hides a decided or abandoned request from active lists (catalogue managers). */
+export async function handleArchiveItemRequest(data: unknown, ctx: Ctx) {
+  await requireManager(ctx);
+  const d = (data ?? {}) as { id?: string; restore?: boolean };
+  const id = str(d.id, 64);
+  if (!UUID_RE.test(id)) throw new Error('bad_id');
+  const { error } = await supabaseAdmin.from('shop_item_requests' as never).update(
+    (d.restore ? { archived_at: null, archived_by: null } : { archived_at: new Date().toISOString(), archived_by: ctx.userId }) as never,
+  ).eq('id', id);
+  if (error) throw new Error(`archive_failed: ${error.message}`);
+  return { ok: true as const };
+}
+
+/** Remove one photo from a request and from storage (app administrator). */
+export async function handleDeleteRequestImage(data: unknown, ctx: Ctx) {
+  await requireAdmin(ctx);
+  const d = (data ?? {}) as { id?: string; path?: string };
+  const id = str(d.id, 64); const path = str(d.path, 200);
+  if (!UUID_RE.test(id) || !PATH_RE.test(path)) throw new Error('bad_input');
+  const { data: row } = await supabaseAdmin.from('shop_item_requests' as never).select('images').eq('id', id).maybeSingle();
+  const images = ((row as { images?: string[] } | null)?.images ?? []);
+  if (!images.includes(path)) throw new Error('not_found');
+  await supabaseAdmin.storage.from(PRIVATE_BUCKET).remove([path]);
+  const { error } = await supabaseAdmin.from('shop_item_requests' as never).update({ images: images.filter((p) => p !== path) } as never).eq('id', id);
+  if (error) throw new Error(`delete_failed: ${error.message}`);
+  return { ok: true as const };
+}
+
+/** Permanently delete an ARCHIVED request and its photos (app administrator). Approved Shop products are untouched. */
+export async function handlePurgeItemRequest(data: unknown, ctx: Ctx) {
+  await requireAdmin(ctx);
+  const id = str((data as { id?: string })?.id, 64);
+  if (!UUID_RE.test(id)) throw new Error('bad_id');
+  const { data: row } = await supabaseAdmin.from('shop_item_requests' as never).select('images, archived_at').eq('id', id).maybeSingle();
+  const r = row as { images?: string[]; archived_at?: string | null } | null;
+  if (!r) throw new Error('not_found');
+  if (!r.archived_at) throw new Error('archive_first');
+  const paths = (r.images ?? []).filter((p) => PATH_RE.test(p));
+  if (paths.length) {
+    const { error: se } = await supabaseAdmin.storage.from(PRIVATE_BUCKET).remove(paths);
+    if (se) throw new Error(`storage_failed: ${se.message}`);
+  }
+  const { error } = await supabaseAdmin.from('shop_item_requests' as never).delete().eq('id', id);
+  if (error) throw new Error(`purge_failed: ${error.message}`);
+  return { ok: true as const, removed_files: paths.length };
 }
 
 export interface DecideInput {
@@ -173,60 +251,51 @@ export function validateDecide(data: unknown): DecideInput {
       base_price: Math.round(price * 100) / 100,
       freight_per_unit: Math.max(0, Math.round(freight * 100) / 100),
       kind: p.kind === 'service' ? 'service' : 'physical',
-      images: (Array.isArray(p.images) ? p.images : []).map((u: unknown) => str(u, 1000)).filter(isHttpUrl).slice(0, 12),
+      images: (Array.isArray(p.images) ? p.images : []).map((u: unknown) => str(u, 200)).filter((u: string) => PATH_RE.test(u)).slice(0, 12),
     },
   };
 }
 
-export async function handleDecideItemRequest(input: DecideInput, ctx: { userId: string }) {
-  await requireManager(ctx.userId);
+export async function handleDecideItemRequest(input: DecideInput, ctx: Ctx) {
+  await requireManager(ctx);
   const admin = supabaseAdmin;
   const { data: req } = await admin.from('shop_item_requests' as never).select('*').eq('id', input.id).maybeSingle();
   const row = req as Record<string, any> | null;
   if (!row) throw new Error('not_found');
-  if (row.status !== 'pending') throw new Error('already_decided');
+  if (row.status !== 'pending' || row.archived_at) throw new Error('already_decided');
 
   let productId: string | null = null;
   if (input.action === 'approve' && input.product) {
     const p = input.product;
-    let categoryId = p.category_id;
-    if (!categoryId && p.new_category_name) {
-      // Reuse a same-named category rather than creating a duplicate.
-      const { data: existing } = await admin.from('product_categories').select('id').ilike('name', p.new_category_name).limit(1);
-      if (existing?.length) categoryId = existing[0].id as string;
-      else {
-        const { data: cat, error: ce } = await admin.from('product_categories')
-          .insert({ name: p.new_category_name, is_active: true } as never).select('id').single();
-        if (ce) throw new Error(`category_failed: ${ce.message}`);
-        categoryId = (cat as { id: string }).id;
-      }
+    // Copy only the chosen request photos into the public catalogue.
+    const chosen = p.images.filter((x) => (row.images as string[] ?? []).includes(x));
+    const copied: string[] = []; const publicUrls: string[] = [];
+    for (const path of chosen) {
+      const { data: blob } = await admin.storage.from(PRIVATE_BUCKET).download(path);
+      if (!blob) continue;
+      const dest = `catalogue/${input.id}/${path.split('/').pop()}`;
+      const { error: ue } = await admin.storage.from(PUBLIC_BUCKET).upload(dest, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
+      if (ue) continue;
+      copied.push(dest);
+      publicUrls.push(admin.storage.from(PUBLIC_BUCKET).getPublicUrl(dest).data.publicUrl);
     }
-    const { data: prod, error: pe } = await admin.from('products').insert({
-      name: p.name,
-      description: p.description,
-      category_id: categoryId,
-      kind: p.kind,
-      base_price: p.base_price,
-      freight_per_unit: p.freight_per_unit,
-      images: p.images,
-      is_active: true,
-      tax_rule: { mode: 'exclusive', rates: [] },
-    } as never).select('id').single();
-    if (pe) throw new Error(`product_failed: ${pe.message}`);
-    productId = (prod as { id: string }).id;
-  }
-
-  // Only a still-pending row may be decided, so two reviewers can never both win.
-  const { data: updated, error: ue } = await admin.from('shop_item_requests' as never).update({
-    status: input.action === 'approve' ? 'approved' : 'rejected',
-    admin_notes: input.admin_notes,
-    approved_product_id: productId,
-    reviewed_by: ctx.userId,
-    reviewed_at: new Date().toISOString(),
-  } as never).eq('id', input.id).eq('status', 'pending').select('id');
-  if (ue || !(updated as unknown[] | null)?.length) {
-    if (productId) await admin.from('products').delete().eq('id', productId);
-    throw new Error(ue ? `update_failed: ${ue.message}` : 'already_decided');
+    // One transaction: category (reused if same name), product and approved status.
+    const { data: pid, error: re } = await ctx.supabase.rpc('approve_shop_item_request', {
+      _id: input.id, _name: p.name, _description: p.description, _category_id: p.category_id,
+      _new_category_name: p.new_category_name, _base_price: p.base_price, _freight: p.freight_per_unit,
+      _kind: p.kind, _images: publicUrls, _admin_notes: input.admin_notes,
+    } as never);
+    if (re) {
+      if (copied.length) await admin.storage.from(PUBLIC_BUCKET).remove(copied);
+      throw new Error(/already_decided/.test(re.message) ? 'already_decided' : /forbidden/.test(re.message) ? 'forbidden' : `approve_failed: ${re.message}`);
+    }
+    productId = pid as unknown as string;
+  } else {
+    // Only a still-pending row may be decided, so two reviewers can never both win.
+    const { data: updated, error: ue } = await admin.from('shop_item_requests' as never).update({
+      status: 'rejected', admin_notes: input.admin_notes, reviewed_by: ctx.userId, reviewed_at: new Date().toISOString(),
+    } as never).eq('id', input.id).eq('status', 'pending').select('id');
+    if (ue || !(updated as unknown[] | null)?.length) throw new Error(ue ? `update_failed: ${ue.message}` : 'already_decided');
   }
 
   const itemLabel = input.product?.name || row.item_name;
