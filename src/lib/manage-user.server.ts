@@ -4,10 +4,11 @@ import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.ser
 import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
 import { notificationLink } from '@/lib/notification-links';
 
+export const INTERNAL_ROLES = ['admin', 'coordinator', 'designer', 'production', 'dispatch', 'accounts', 'sales', 'customer_agent'];
 const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer'];
 
 const BodySchema = z.object({
-  action: z.enum(['update_user', 'change_password', 'delete_user', 'change_role', 'restore_user', 'purge_user']),
+  action: z.enum(['update_user', 'change_password', 'delete_user', 'change_role', 'restore_user', 'purge_user', 'add_role', 'remove_role', 'get_roles']),
   user_id: z.string().uuid().optional(),
   archive_id: z.string().uuid().optional(),
   display_name: z.string().optional(),
@@ -79,14 +80,51 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
       return { success: true };
     }
 
+    case 'get_roles': {
+      const [{ data: roles }, { data: mem }] = await Promise.all([
+        adminClient.from('user_roles').select('role').eq('user_id', user_id!).limit(20),
+        adminClient.from('entity_users').select('org_id, organisations!inner(kind, archived_at)')
+          .eq('user_id', user_id!).is('removed_at', null).limit(50),
+      ]);
+      const clientOrg = (mem ?? []).some((m: any) => {
+        const o = Array.isArray(m.organisations) ? m.organisations[0] : m.organisations;
+        return o && !o.archived_at && ['clinic', 'lab'].includes(o.kind);
+      });
+      return { success: true, roles: (roles ?? []).map((r) => r.role as string), client_member: clientOrg };
+    }
+
+    case 'add_role': {
+      if (!new_role || !VALID_ROLES.includes(new_role)) throw new Error('Invalid role');
+      const { error } = await adminClient.from('user_roles').insert({ user_id: user_id!, role: new_role as never });
+      if (error && !/duplicate/i.test(error.message)) throw new Error(error.message);
+      await notifyRoleChange(adminClient, user_id!, `Role added: ${new_role}.`);
+      return { success: true };
+    }
+
+    case 'remove_role': {
+      if (!new_role) throw new Error('Invalid role');
+      if (user_id === callerId && new_role === 'admin') throw new Error('You cannot remove your own admin role');
+      const { data: current } = await adminClient.from('user_roles').select('role').eq('user_id', user_id!).limit(20);
+      if ((current ?? []).length <= 1) throw new Error('A person must keep at least one role. Add the new role first, then remove this one.');
+      const { error } = await adminClient.from('user_roles').delete().eq('user_id', user_id!).eq('role', new_role as never);
+      if (error) throw new Error(error.message);
+      await notifyRoleChange(adminClient, user_id!, `Role removed: ${new_role}.`);
+      return { success: true };
+    }
+
     case 'change_role': {
+      // Replace the whole set with exactly one role. Insert first so a refusal
+      // (e.g. internal role on a client member) leaves the old roles intact.
       if (!new_role || !VALID_ROLES.includes(new_role)) {
         throw new Error('Invalid role');
       }
+      const { error: insErr } = await adminClient.from('user_roles').insert({ user_id: user_id!, role: new_role as never });
+      if (insErr && !/duplicate/i.test(insErr.message)) throw new Error(insErr.message);
       const { error: roleErr } = await adminClient
         .from('user_roles')
-        .update({ role: new_role })
-        .eq('user_id', user_id!);
+        .delete()
+        .eq('user_id', user_id!)
+        .neq('role', new_role as never);
       if (roleErr) throw new Error(roleErr.message);
 
       try {
@@ -198,4 +236,12 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
     default:
       throw new Error('Unknown action');
   }
+}
+
+async function notifyRoleChange(adminClient: typeof supabaseAdmin, userId: string, body: string) {
+  try {
+    await adminClient.from('notifications').insert({
+      user_id: userId, title: 'Your roles were updated', body, link: '/', is_read: false,
+    });
+  } catch { /* best-effort */ }
 }

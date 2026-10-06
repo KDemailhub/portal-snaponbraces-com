@@ -48,6 +48,7 @@ import {
   RECORD_KIND_ROLE_EXPLANATION,
   roleDefinition,
 } from '@/lib/role-vocabulary';
+import { templatesForOrgKind, roleAllowedForOrgKind, isClientOrgKind } from '@/lib/role-templates';
 
 const ORG_ROLES = ['viewer', 'member', 'admin', 'owner'] as const;
 const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor', 'vendor'] as const;
@@ -110,9 +111,11 @@ export function ProvisionMemberDialog({
   const [customRolesFailed, setCustomRolesFailed] = useState(false);
   const [jobRole, setJobRole] = useState<string>(NO_JOB_ROLE);
   const [pageCount, setPageCount] = useState<number | null>(null);
+  const [orgKind, setOrgKind] = useState<string | null>(null);
+  const [templateKey, setTemplateKey] = useState<string>('');
 
   const load = useCallback(async () => {
-    const [e, c] = await Promise.all([
+    const [e, c, o] = await Promise.all([
       supabase
         .from('settings_entities')
         .select('id, entity_name, entity_type')
@@ -120,7 +123,9 @@ export function ProvisionMemberDialog({
         .eq('is_deleted', false)
         .order('entity_name'),
       supabase.from('circles').select('id, name').eq('org_id', orgId).eq('is_deleted', false).order('name'),
+      supabase.from('organisations').select('kind').eq('id', orgId).maybeSingle(),
     ]);
+    setOrgKind((o.data as { kind?: string } | null)?.kind ?? null);
     setEntities((e.data as Entity[]) ?? []);
     setCircles((c.data as Circle[]) ?? []);
   }, [orgId]);
@@ -206,7 +211,7 @@ export function ProvisionMemberDialog({
 
   const reset = () => {
     setEmail(''); setDisplayName(''); setEntityId(locked ? presetEntity!.id : ''); setCircleId('');
-    setShowCreateRecord(false); setNewRecordName(''); setJobRole(NO_JOB_ROLE);
+    setShowCreateRecord(false); setNewRecordName(''); setJobRole(NO_JOB_ROLE); setTemplateKey('');
   };
 
   const needsApproval = !isAdmin && (orgRole === 'owner' || orgRole === 'admin' || globalRole === 'admin');
@@ -350,13 +355,34 @@ export function ProvisionMemberDialog({
               This decides what this person may do in the app. It is separate from step 3, which says which
               clinic, lab, company, doctor or vendor they belong to.
             </p>
+            <div className="grid gap-1.5">
+              <Label>Start from a template</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {templatesForOrgKind(orgKind).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => { setTemplateKey(t.key); setGlobalRole(t.globalRole); setOrgRole(t.orgRole); }}
+                    className={`rounded-md border p-2 text-left transition-colors ${templateKey === t.key ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'}`}
+                  >
+                    <div className="text-sm font-medium">{t.label}</div>
+                    <div className="text-[11px] text-muted-foreground">{t.description}</div>
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {isClientOrgKind(orgKind)
+                  ? 'This is a client organisation, so internal team roles are not offered.'
+                  : 'Templates fill in the two roles below; you can still adjust them.'}
+              </p>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label>Base role</Label>
                 <SearchableSelect
                   value={globalRole}
-                  onValueChange={setGlobalRole}
-                  options={PROVISIONABLE_ROLE_KEYS.map((r) => ({
+                  onValueChange={(v) => { setGlobalRole(v); setTemplateKey(''); }}
+                  options={PROVISIONABLE_ROLE_KEYS.filter((r) => roleAllowedForOrgKind(r, orgKind)).map((r) => ({
                     value: r,
                      label: roleDefinition(r)?.label ?? r,
                      hint: !isAdmin && r === 'admin' ? 'needs approval' : roleDefinition(r)?.description,
