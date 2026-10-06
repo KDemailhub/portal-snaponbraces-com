@@ -12,6 +12,7 @@
  * Each link keeps its own token, PIN and expiry — nothing is merged.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { useCanManageCatalogue } from '@/hooks/useCanManageCatalogue';
 import { Link as RouterLink } from '@/lib/router-compat';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -109,7 +110,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
    */
   const canManageShareLinks = isAdmin || can('sharing', 'manage');
   /** Price lists are commercial, so only storefront managers may share one. */
-  const canShareShop = isAdmin || can('storefront', 'manage');
+  const canShareShop = useCanManageCatalogue().allowed;
   const [shopLinkOpen, setShopLinkOpen] = useState(false);
 
 
