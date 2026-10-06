@@ -191,7 +191,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
   // Projects / case work
   const projectsLinks = [
-    { to: '/dashboard', icon: Users, label: 'Projects', show: !isPatient && gate(true, 'clinical') },
+    { to: '/dashboard', icon: Users, label: 'Projects', show: !isPatient && (isModuleEnabled('clinical') || isModuleEnabled('case_planning') || isModuleEnabled('aligner_tracking')) },
     { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
     { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
     ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'Case Graph', show: true }] : []),
@@ -201,7 +201,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
   // Schedule
   const scheduleLinks = [
-    { to: '/appointments', icon: Calendar, label: 'Appointments', show: !isPatient && gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical'), badge: apptInboxCount, badgeTone: 'warning' as const },
+    { to: '/appointments', icon: Calendar, label: 'Appointments', show: !isPatient && gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'appointments'), badge: apptInboxCount, badgeTone: 'warning' as const },
   ];
 
   // Clinical
