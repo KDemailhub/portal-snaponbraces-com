@@ -56,6 +56,8 @@ export default function ShopItemRequestDialog({ open, onOpenChange, categories, 
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
+  // Photos are private: we keep the stored path plus a short-lived preview link.
+  const [previews, setPreviews] = useState<Record<string, string>>({});
 
   const patch = (key: string, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
@@ -68,7 +70,8 @@ export default function ShopItemRequestDialog({ open, onOpenChange, categories, 
       if (f.size > MAX_BYTES) { toast.error(`${f.name} is larger than 5 MB`); continue; }
       try {
         const res = await uploadShopRequestImage({ data: { name: f.name, type: f.type, base64: await toBase64(f) } });
-        urls.push(res.url);
+        urls.push(res.path);
+        setPreviews((pv) => ({ ...pv, [res.path]: res.url }));
       } catch { toast.error(`Could not add ${f.name}`); }
     }
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, uploading: false, images: [...l.images, ...urls].slice(0, 8) } : l)));
@@ -184,7 +187,7 @@ export default function ShopItemRequestDialog({ open, onOpenChange, categories, 
                 <div className="flex flex-wrap gap-2 mt-1">
                   {l.images.map((src) => (
                     <div key={src} className="relative h-14 w-14 rounded border overflow-hidden">
-                      <img src={src} alt="" className="h-full w-full object-cover" />
+                      <img src={previews[src] ?? ''} alt="" className="h-full w-full object-cover" />
                       <button type="button" aria-label="Remove photo" className="absolute top-0 right-0 bg-background/80 rounded-bl p-0.5"
                         onClick={() => patch(l.key, { images: l.images.filter((x) => x !== src) })}>
                         <Trash2 className="h-3 w-3 text-destructive" />
