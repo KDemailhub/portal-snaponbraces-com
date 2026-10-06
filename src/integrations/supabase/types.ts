@@ -3744,11 +3744,14 @@ export type Database = {
           current_stock: number | null
           id: string
           is_deleted: boolean | null
+          master_item_id: string | null
           min_stock: number | null
           name: string
           notes: string | null
+          org_id: string | null
           supplier: string | null
           unit: string | null
+          updated_at: string | null
         }
         Insert: {
           category?: string | null
@@ -3757,11 +3760,14 @@ export type Database = {
           current_stock?: number | null
           id?: string
           is_deleted?: boolean | null
+          master_item_id?: string | null
           min_stock?: number | null
           name: string
           notes?: string | null
+          org_id?: string | null
           supplier?: string | null
           unit?: string | null
+          updated_at?: string | null
         }
         Update: {
           category?: string | null
@@ -3770,13 +3776,31 @@ export type Database = {
           current_stock?: number | null
           id?: string
           is_deleted?: boolean | null
+          master_item_id?: string | null
           min_stock?: number | null
           name?: string
           notes?: string | null
+          org_id?: string | null
           supplier?: string | null
           unit?: string | null
+          updated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "inventory_items_master_item_id_fkey"
+            columns: ["master_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       inventory_transactions: {
         Row: {
@@ -3786,6 +3810,8 @@ export type Database = {
           item_id: string
           job_id: string | null
           notes: string | null
+          org_id: string | null
+          procedure_record_id: string | null
           qty: number
           transaction_type: string
         }
@@ -3796,6 +3822,8 @@ export type Database = {
           item_id: string
           job_id?: string | null
           notes?: string | null
+          org_id?: string | null
+          procedure_record_id?: string | null
           qty: number
           transaction_type?: string
         }
@@ -3806,6 +3834,8 @@ export type Database = {
           item_id?: string
           job_id?: string | null
           notes?: string | null
+          org_id?: string | null
+          procedure_record_id?: string | null
           qty?: number
           transaction_type?: string
         }
@@ -3822,6 +3852,13 @@ export type Database = {
             columns: ["job_id"]
             isOneToOne: false
             referencedRelation: "production_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_transactions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
             referencedColumns: ["id"]
           },
         ]
@@ -8847,6 +8884,10 @@ export type Database = {
       }
       can_read_profile: {
         Args: { _target: string; _viewer: string }
+        Returns: boolean
+      }
+      can_use_inventory: {
+        Args: { _action: string; _org: string; _user: string }
         Returns: boolean
       }
       can_use_tool: {
