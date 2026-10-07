@@ -7,7 +7,7 @@
  * the catalogue — nothing here decides an amount.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from '@/lib/router-compat';
+import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,6 +38,7 @@ interface BasketLine {
 
 export default function Shop() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { can } = usePermissions();
   const catalogue = useCanManageCatalogue();
   const [shareOpen, setShareOpen] = useState(false);
@@ -48,6 +49,7 @@ export default function Shop() {
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  useEffect(() => { setQ(searchParams.get('q') ?? ''); }, [searchParams]);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [note, setNote] = useState('');

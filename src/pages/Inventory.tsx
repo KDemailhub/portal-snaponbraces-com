@@ -117,7 +117,7 @@ export default function Inventory() {
       supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(txLimit),
     ]);
     // Stock levels drive reordering — a failed read must not show zero items.
-    if (itemsRes.error) { setReadError(readErrorMessage(itemsRes.error)); setLoading(false); return; }
+    if (itemsRes.error || txRes.error) { setReadError(readErrorMessage(itemsRes.error ?? txRes.error)); setLoading(false); return; }
     setReadError(null);
     const itemsData = itemsRes.data;
     const txData = txRes.data;
@@ -159,6 +159,10 @@ export default function Inventory() {
     setItems(allItems.filter((i) => (i.org_id ?? null) === org));
   }, [allItems, stockroom]);
   const isClinicRoom = !!stockroom && stockroom !== CENTRAL;
+  const visibleTransactions = useMemo(() => {
+    const ids = new Set(items.map((item) => item.id));
+    return transactions.filter((tx) => ids.has(tx.item_id));
+  }, [items, transactions]);
 
   const invTick = usePresetsLive('inventory_items');
   useEffect(() => { fetchData(); }, [invTick, txLimit]);
@@ -184,12 +188,12 @@ export default function Inventory() {
   // Variance view: recipe/manual consumption vs restock vs count corrections.
   const movementTotals = useMemo(() => {
     const t = { use: 0, restock: 0, count_gain: 0, count_loss: 0 } as Record<string, number>;
-    for (const tx of transactions) {
+    for (const tx of visibleTransactions) {
       const key = tx.transaction_type === 'consume' ? 'use' : tx.transaction_type;
       if (key in t) t[key] += Number(tx.qty || 0);
     }
     return t as { use: number; restock: number; count_gain: number; count_loss: number };
-  }, [transactions]);
+  }, [visibleTransactions]);
 
   const openAdd = () => {
     setEditItem(null);
@@ -319,13 +323,13 @@ export default function Inventory() {
               </>
             )}
             {canEdit && <Button size="sm" onClick={openAdd} title="Add Item" aria-label="Add Item"><Plus className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Add Item</span></Button>}
-            {canEdit && <InventoryImportDialog onImported={fetchData} />}
+            {canEdit && !isClinicRoom && <InventoryImportDialog onImported={fetchData} />}
             <ExportMenu title="Inventory" rows={filteredItems} columns={exportColumns} />
           </>
         }
       />
 
-      {stockrooms.length > 1 && (
+      {stockrooms.length > 0 && (
         <div className="flex items-center gap-2">
           <Label className="text-xs text-muted-foreground">Stockroom</Label>
           <Select value={stockroom} onValueChange={setStockroom}>
@@ -484,7 +488,7 @@ export default function Inventory() {
           <Card>
             <CardContent className="p-0">
               <div className="divide-y">
-                {transactions.map(tx => (
+                {visibleTransactions.map(tx => (
                   <div key={tx.id} className="flex items-center gap-3 p-4">
                     {NEGATIVE_TX.has(tx.transaction_type) ? <ArrowDownCircle className="h-4 w-4 text-destructive" /> : tx.transaction_type === 'restock' ? <ArrowUpCircle className="h-4 w-4 text-success" /> : tx.transaction_type === 'count_gain' ? <RefreshCw className="h-4 w-4 text-success" /> : <RefreshCw className="h-4 w-4 text-muted-foreground" />}
                     <div className="flex-1">
@@ -497,7 +501,7 @@ export default function Inventory() {
                     <span className="text-xs text-muted-foreground">{format(new Date(tx.created_at), 'dd/MM HH:mm')}</span>
                   </div>
                 ))}
-                {transactions.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No transactions yet.</p>}
+                {visibleTransactions.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No transactions yet.</p>}
                 <LoadMoreBar loaded={transactions.length} limit={txLimit} onMore={() => setTxLimit(l => l + 100)} label="stock movements" loading={loading} />
 
               </div>
