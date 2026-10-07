@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
-import { useSearchParams } from '@/lib/router-compat';
+import { useSearchParams, useNavigate } from '@/lib/router-compat';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { sendNotification } from '@/lib/notifications';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
@@ -48,7 +48,10 @@ interface InventoryItem {
   notes: string | null;
   is_deleted: boolean;
   created_at: string;
+  org_id: string | null;
 }
+
+const CENTRAL = 'central';
 
 interface InventoryTransaction {
   id: string;
@@ -68,6 +71,7 @@ const NEGATIVE_TX = new Set(['use', 'consume', 'count_loss', 'waste']);
 
 export default function Inventory() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { isAdmin, isProduction, isCoordinator } = useRole();
   const { can } = usePermissions();
   const { access } = useModuleAccess();
@@ -77,6 +81,11 @@ export default function Inventory() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
   const [txLimit, setTxLimit] = useState(100);
+  // Stockroom: central lab (org_id NULL) or one clinic organisation. The database
+  // (can_use_inventory) decides which rows each person can read; this only picks one.
+  const [allItems, setAllItems] = useState<InventoryItem[]>([]);
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [stockroom, setStockroom] = useState<string>('');
 
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState<string | null>(null);
@@ -112,8 +121,8 @@ export default function Inventory() {
     setReadError(null);
     const itemsData = itemsRes.data;
     const txData = txRes.data;
-    setItems((itemsData as any) || []);
-    const txWithNames = (txData || []).map((tx: any) => ({
+    setAllItems((itemsData as any) || []);
+    const txWithNames = (txData || []).filter((tx: any) => (itemsData as any)?.some((i: any) => i.id === tx.item_id)).map((tx: any) => ({
       ...tx,
       item_name: (itemsData as any)?.find((i: any) => i.id === tx.item_id)?.name || 'Unknown',
     }));
@@ -121,6 +130,35 @@ export default function Inventory() {
     setLoading(false);
   };
 
+
+  useEffect(() => {
+    void (async () => {
+      const mine = await supabase.rpc('my_org_ids' as never);
+      const ids = ((mine.data as unknown as string[]) ?? []);
+      const q = supabase.from('organisations').select('id,name').is('archived_at', null).order('name');
+      const { data } = isAdmin ? await q : ids.length ? await q.in('id', ids) : { data: [] };
+      setOrgs((data as any) ?? []);
+    })();
+  }, [isAdmin]);
+
+  const stockrooms = useMemo(() => {
+    const list: { id: string; name: string }[] = [];
+    const internal = isAdmin || allItems.some((i) => i.org_id === null) || (!orgs.length && (isProduction || isCoordinator));
+    if (internal) list.push({ id: CENTRAL, name: 'Central lab' });
+    for (const o of orgs) list.push(o);
+    for (const i of allItems) if (i.org_id && !list.some((l) => l.id === i.org_id)) list.push({ id: i.org_id, name: 'Clinic stockroom' });
+    return list;
+  }, [orgs, allItems, isAdmin, isProduction, isCoordinator]);
+
+  useEffect(() => {
+    if (!stockroom && stockrooms.length) setStockroom(stockrooms[0].id);
+  }, [stockrooms, stockroom]);
+
+  useEffect(() => {
+    const org = stockroom === CENTRAL ? null : stockroom;
+    setItems(allItems.filter((i) => (i.org_id ?? null) === org));
+  }, [allItems, stockroom]);
+  const isClinicRoom = !!stockroom && stockroom !== CENTRAL;
 
   const invTick = usePresetsLive('inventory_items');
   useEffect(() => { fetchData(); }, [invTick, txLimit]);
@@ -185,7 +223,7 @@ export default function Inventory() {
     } else {
       // Confirm the row came back — a refused insert returns no row, and the
       // form used to close as if the item had been created.
-      const { data: created, error } = await supabase.from('inventory_items').insert(payload).select('id').single();
+      const { data: created, error } = await supabase.from('inventory_items').insert({ ...payload, org_id: isClinicRoom ? stockroom : null }).select('id').single();
       if (error || !created) {
         toast.error(error?.message ? `Could not create the item — ${error.message}` : 'Could not create the item — you may not have permission to manage stock.');
         return;
@@ -287,6 +325,16 @@ export default function Inventory() {
         }
       />
 
+      {stockrooms.length > 1 && (
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-muted-foreground">Stockroom</Label>
+          <Select value={stockroom} onValueChange={setStockroom}>
+            <SelectTrigger className="w-64 h-9 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>{stockrooms.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      )}
+
       {/* Stock Value + Low Stock */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Card>
@@ -306,6 +354,11 @@ export default function Inventory() {
                 <p className="text-sm font-medium text-destructive">Low Stock Alert ({lowStockItems.length})</p>
                 <p className="text-xs text-muted-foreground truncate">{lowStockItems.map(i => i.name).join(', ')}</p>
               </div>
+              {isClinicRoom && (
+                <Button size="sm" variant="outline" className="ml-auto shrink-0" onClick={() => navigate(`/shop?q=${encodeURIComponent(lowStockItems[0]?.name ?? '')}`)}>
+                  Order from Shop
+                </Button>
+              )}
             </CardContent>
           </Card>
         )}
