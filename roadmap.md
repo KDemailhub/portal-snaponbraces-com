@@ -26,6 +26,9 @@
 - [ ] Download-with-live-data for bulk edits
 
 ## 3. Inventory
+- [x] Stockrooms: central lab vs clinic stock, scoped access, lab-job and procedure consumption routed to the right stockroom
+- [ ] Clinic stockroom screen + delivery-to-stock + low-stock "Order from Shop"
+- [ ] Esthetic Zone end-to-end test entries across modules
 - [ ] Consumption recipes (Procedure_BOM) proposed for review
 - [x] Stock take: expected vs counted, variance, single reason-stamped correction entry
 - [x] Variance report (recipe vs manual vs count corrections)
