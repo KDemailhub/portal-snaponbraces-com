@@ -27,7 +27,9 @@
 
 ## 3. Inventory
 - [x] Stockrooms: central lab vs clinic stock, scoped access, lab-job and procedure consumption routed to the right stockroom
-- [ ] Clinic stockroom screen + delivery-to-stock + low-stock "Order from Shop"
+- [x] Stockroom picker + "Order from Shop" on low stock
+- [ ] Clinic roles need route.open.inventory ticked in the grid (user decision)
+- [ ] Delivered shop orders add into the clinic stockroom
 - [ ] Esthetic Zone end-to-end test entries across modules
 - [ ] Consumption recipes (Procedure_BOM) proposed for review
 - [x] Stock take: expected vs counted, variance, single reason-stamped correction entry
