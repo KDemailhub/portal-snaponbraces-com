@@ -215,7 +215,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const operationsLinks = [
     { to: '/production', icon: Factory, label: 'Production Board', show: gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
-    { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets'), badge: lowStockCount, badgeTone: 'destructive' as const },
+    { to: '/inventory', icon: Package, label: 'Inventory', show: gate(true, 'inventory'), badge: lowStockCount, badgeTone: 'destructive' as const },
     { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: see('vendor-performance') },
   ];
 

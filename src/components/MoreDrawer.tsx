@@ -92,7 +92,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
       items: [
         { route: '/production', icon: Factory, label: 'Production Board', show: showProduction && gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
         { route: '/dispatch', icon: Truck, label: 'Dispatch', show: showProduction && gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
-        { route: '/inventory', icon: Package, label: 'Inventory', show: showProduction && gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') },
+        { route: '/inventory', icon: Package, label: 'Inventory', show: gate(true, 'inventory') },
       ],
     },
     {
