@@ -78,6 +78,13 @@
       "when": 1791465067637,
       "tag": "0010_product_org_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791471827741,
+      "tag": "0011_enforce_shop_product_visibility",
+      "breakpoints": true
     }
   ]
 }
