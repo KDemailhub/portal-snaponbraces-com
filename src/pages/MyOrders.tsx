@@ -84,7 +84,8 @@ export default function MyOrders() {
   useEffect(() => { load(); }, [load]);
 
   // Delivered orders are credited to the shopper's clinic stockroom once, on the server.
-  const [orgs, setOrgs] = useState<string[]>([]);
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [room, setRoom] = useState<string>('');
   const [received, setReceived] = useState<Set<string>>(new Set());
   const [receiving, setReceiving] = useState<string | null>(null);
   useEffect(() => {
@@ -94,15 +95,23 @@ export default function MyOrders() {
         supabase.rpc('my_org_ids' as never),
         supabase.from('shop_order_receipts').select('estimate_id').limit(1000),
       ]);
-      setOrgs(((mine.data as unknown as string[]) ?? []).filter(Boolean));
+      const ids = ((mine.data as unknown as string[]) ?? []).filter(Boolean);
+      const { data: named } = ids.length
+        ? await supabase.from('organisations').select('id, name').in('id', ids).limit(100)
+        : { data: [] };
+      const list = ids.map((id) => ({ id, name: (named ?? []).find((o) => o.id === id)?.name ?? 'Your clinic' }));
+      setOrgs(list);
+      setRoom((r) => r || (list.length === 1 ? list[0].id : ''));
       setReceived(new Set(((rec.data ?? []) as { estimate_id: string }[]).map((x) => x.estimate_id)));
     })();
   }, [user?.id]);
 
   const receive = async (id: string) => {
-    if (!window.confirm('Confirm this order has arrived? Its items will be added to your clinic stock.')) return;
+    if (!room) { toast.error('Choose which clinic stock receives this order.'); return; }
+    const roomName = orgs.find((o) => o.id === room)?.name ?? 'your clinic';
+    if (!window.confirm(`Confirm this order has arrived? Its items will be added to ${roomName} stock.`)) return;
     setReceiving(id);
-    const { data, error } = await supabase.rpc('receive_shop_order', { _estimate: id, _org: orgs[0] });
+    const { data, error } = await supabase.rpc('receive_shop_order', { _estimate: id, _org: room });
     setReceiving(null);
     if (error) {
       const m = error.message;
@@ -145,9 +154,17 @@ export default function MyOrders() {
         </TabsList>
         <TabsContent value="requests"><MyItemRequests /></TabsContent>
         <TabsContent value="orders" className="space-y-4">
-      <div className="relative max-w-sm">
-        <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-        <Input className="pl-8" placeholder="Search by number…" value={q} onChange={e => setQ(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative max-w-sm flex-1 min-w-[200px]">
+          <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <Input className="pl-8" placeholder="Search by number…" value={q} onChange={e => setQ(e.target.value)} />
+        </div>
+        {orgs.length > 1 && (
+          <select aria-label="Clinic stock that receives deliveries" className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={room} onChange={(e) => setRoom(e.target.value)}>
+            <option value="">Receive into which clinic?</option>
+            {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        )}
       </div>
 
       {loading ? (
