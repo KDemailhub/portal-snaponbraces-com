@@ -34,7 +34,7 @@
 - [x] Storefront: link options to central stock; choose which organisations see each product (enforced on Shop, links and ordering)
 - [x] Multi-organisation shoppers pick which clinic stockroom receives a delivery
 - [x] Item-request approval: choose visibility and stock link
-- [ ] Confirm email sending for notify.portal.snaponbraces.com
+- [x] Confirm email sending for notify.portal.snaponbraces.com
 - [ ] Esthetic Zone end-to-end test entries across modules
 - [ ] Consumption recipes (Procedure_BOM) proposed for review
 - [x] Stock take: expected vs counted, variance, single reason-stamped correction entry
