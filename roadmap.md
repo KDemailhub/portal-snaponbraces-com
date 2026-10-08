@@ -32,7 +32,7 @@
 - [x] Reorder search reads Shop query; stock movements and variance limited to selected stockroom; clinic bulk import hidden until organisation-safe
 - [x] Delivered shop orders add into the clinic stockroom ("Received" on My orders, once per order, server-checked)
 - [x] Storefront: link options to central stock; choose which organisations see each product (enforced on Shop, links and ordering)
-- [ ] Multi-organisation shoppers pick which clinic stockroom receives a delivery
+- [x] Multi-organisation shoppers pick which clinic stockroom receives a delivery
 - [ ] Item-request approval: choose visibility and stock link
 - [ ] Esthetic Zone end-to-end test entries across modules
 - [ ] Consumption recipes (Procedure_BOM) proposed for review
