@@ -90,6 +90,11 @@ function ReviewSheet({ row, cats, requester, onClose, onDone }: {
   const [images, setImages] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
+  const [scope, setScope] = useState<'all' | 'requester' | 'pick'>('all');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [stockId, setStockId] = useState(NO_CAT);
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [stock, setStock] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
     if (!row) return;
@@ -99,7 +104,25 @@ function ReviewSheet({ row, cats, requester, onClose, onDone }: {
     setNewCat(row.suggested_category_name ?? '');
     setPrice(row.currency === 'USD' && row.expected_price != null ? String(row.expected_price) : '');
     setFreight('0'); setKind('physical'); setImages(row.images); setNotes('');
+    const reqOrg = (row as { org_id?: string | null }).org_id ?? null;
+    setScope('all'); setPicked(reqOrg ? [reqOrg] : []); setStockId(NO_CAT);
   }, [row, cats]);
+
+  useEffect(() => {
+    if (!row) return;
+    void (async () => {
+      const [o, s] = await Promise.all([
+        supabase.from('organisations').select('id, name').is('archived_at' as never, null).order('name').limit(500),
+        supabase.from('inventory_items').select('id, name').is('org_id', null).order('name').limit(1000),
+      ]);
+      setOrgs((o.data ?? []) as { id: string; name: string }[]);
+      setStock((s.data ?? []) as { id: string; name: string }[]);
+    })();
+  }, [row]);
+  const requesterOrg = (row as { org_id?: string | null } | null)?.org_id ?? null;
+  const visibleIds = scope === 'all' ? null : scope === 'requester' ? (requesterOrg ? [requesterOrg] : []) : picked;
+  const scopeLabel = scope === 'all' ? 'every organisation with Shop access'
+    : (visibleIds ?? []).map((id) => orgs.find((o) => o.id === id)?.name ?? 'the requesting clinic').join(', ') || 'no one yet';
 
   const { isAdmin } = useRole();
   const urls = useRequestImageUrls(row?.images ?? []);
