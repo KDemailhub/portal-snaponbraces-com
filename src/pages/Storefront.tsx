@@ -329,18 +329,18 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
           <div className="border-t pt-3 space-y-2">
             <h3 className="text-sm font-semibold">Who can see this in the Shop</h3>
             <div className="flex items-center gap-2">
-              <Switch checked={!(p.visible_org_ids?.length)} onCheckedChange={all => setP({ ...p, visible_org_ids: all ? null : (orgs[0] ? [orgs[0].id] : []) })} />
+              <Switch checked={p.visible_org_ids == null} onCheckedChange={all => setP({ ...p, visible_org_ids: all ? null : [] })} />
               <span className="text-sm">Every organisation</span>
             </div>
-            {!!p.visible_org_ids?.length || p.visible_org_ids?.length === 0 ? (
-              <div className="flex flex-wrap gap-1">
+            {p.visible_org_ids != null ? (
+              <div className="flex flex-wrap gap-3">
                 {orgs.map(o => {
                   const on = (p.visible_org_ids ?? []).includes(o.id);
                   return (
-                    <Button key={o.id} type="button" size="sm" variant={on ? 'default' : 'outline'} className="h-7 text-xs"
-                      onClick={() => setP(prev => { const cur = prev.visible_org_ids ?? []; const next = on ? cur.filter(x => x !== o.id) : [...cur, o.id]; return { ...prev, visible_org_ids: next }; })}>
+                    <label key={o.id} className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={on} onChange={() => setP(prev => { const cur = prev.visible_org_ids ?? []; const next = on ? cur.filter((x: string) => x !== o.id) : [...cur, o.id]; return { ...prev, visible_org_ids: next }; })} />
                       {o.name}
-                    </Button>
+                    </label>
                   );
                 })}
                 {(p.visible_org_ids ?? []).length === 0 && <p className="text-xs text-destructive w-full">Pick at least one organisation, or switch on "Every organisation".</p>}
@@ -356,7 +356,7 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
             <div className="space-y-2">
               {variants.map((v, i) => (
                 <div key={v.id} className="rounded border p-2 space-y-1">
-                <div className="grid grid-cols-[1fr,90px,90px,80px,40px] gap-1 items-center">
+                <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_90px_90px_80px_40px] gap-1 items-center">
                   <Input placeholder="Variant name" value={v.name} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
                   <Input type="number" placeholder="Price" value={v.price_override ?? ''} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, price_override: e.target.value === '' ? null : Number(e.target.value) } : x))} />
                   <Input placeholder="SKU" value={v.sku ?? ''} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, sku: e.target.value } : x))} />
