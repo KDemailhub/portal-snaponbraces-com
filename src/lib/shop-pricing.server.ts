@@ -7,6 +7,7 @@
  * the wire.
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface BasketItem {
   product_id: string;
@@ -39,15 +40,18 @@ export function taxPercentFor(taxRule: unknown): number {
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-export async function priceBasket(items: BasketItem[]): Promise<{ lines: PricedLine[]; grandTotal: number }> {
-  const admin = supabaseAdmin;
+export async function priceBasket(items: BasketItem[], caller?: SupabaseClient): Promise<{ lines: PricedLine[]; grandTotal: number }> {
+  // Signed-in orders read as the caller (RLS); token-only links see global items only.
+  const reader = caller ?? supabaseAdmin;
   const productIds = [...new Set(items.map((i) => i.product_id))];
   const variantIds = [...new Set(items.map((i) => i.variant_id).filter((v): v is string => !!v))];
 
+  let productQuery = reader.from('products').select('*').in('id', productIds).eq('is_active', true);
+  if (!caller) productQuery = productQuery.or('visible_org_ids.is.null,visible_org_ids.eq.{}');
   const [{ data: products, error: pe }, { data: variants, error: ve }] = await Promise.all([
-    admin.from('products').select('*').in('id', productIds).eq('is_active', true),
+    productQuery,
     variantIds.length
-      ? admin.from('product_variants').select('*').in('id', variantIds).eq('is_active', true)
+      ? reader.from('product_variants').select('*').in('id', variantIds).eq('is_active', true)
       : Promise.resolve({ data: [], error: null } as never),
   ]);
   if (pe) throw new Error(`catalogue_read_failed: ${pe.message}`);
@@ -60,7 +64,7 @@ export async function priceBasket(items: BasketItem[]): Promise<{ lines: PricedL
     const product = productById.get(item.product_id);
     if (!product) throw new Error('item_unavailable');
     const variant = item.variant_id ? variantById.get(item.variant_id) : null;
-    if (item.variant_id && !variant) throw new Error('item_unavailable');
+    if (item.variant_id && (!variant || variant.product_id !== product.id)) throw new Error('item_unavailable');
     return {
       id: crypto.randomUUID(),
       product_id: product.id as string,

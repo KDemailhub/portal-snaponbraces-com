@@ -169,6 +169,7 @@ export async function handleShopLinkResolve(input: ShopLinkTokenInput) {
       .from('products')
       .select('id, category_id, name, description, base_price, freight_per_unit, images, sort_order')
       .eq('is_active', true)
+      .or('visible_org_ids.is.null,visible_org_ids.eq.{}')
       .order('sort_order')
       .limit(1000),
   ]);
@@ -191,7 +192,7 @@ export async function handleShopLinkResolve(input: ShopLinkTokenInput) {
     remaining_uses: res.link.max_uses - res.link.uses,
     categories: cats ?? [],
     products: prods ?? [],
-    variants: variants ?? [],
+    variants: (variants ?? []).filter((v) => (prods ?? []).some((p) => p.id === v.product_id)),
   };
 }
 

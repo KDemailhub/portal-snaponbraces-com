@@ -66,7 +66,7 @@ export async function handleShopOrder(
   const admin = supabaseAdmin;
 
   // One price authority for both shop doors (see shop-pricing.server.ts).
-  const { lines, grandTotal } = await priceBasket(input.items);
+  const { lines, grandTotal } = await priceBasket(input.items, ctx.supabase);
 
   const { data: profile } = await admin
     .from('profiles')
