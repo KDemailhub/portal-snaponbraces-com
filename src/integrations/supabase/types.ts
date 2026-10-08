@@ -6608,6 +6608,7 @@ export type Database = {
           sort_order: number
           tax_rule: Json
           updated_at: string
+          visible_org_ids: string[] | null
         }
         Insert: {
           base_price?: number
@@ -6623,6 +6624,7 @@ export type Database = {
           sort_order?: number
           tax_rule?: Json
           updated_at?: string
+          visible_org_ids?: string[] | null
         }
         Update: {
           base_price?: number
@@ -6638,6 +6640,7 @@ export type Database = {
           sort_order?: number
           tax_rule?: Json
           updated_at?: string
+          visible_org_ids?: string[] | null
         }
         Relationships: [
           {

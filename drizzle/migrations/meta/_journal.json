@@ -71,6 +71,13 @@
       "when": 1791440429514,
       "tag": "0009_receive_shop_order_into_stockroom",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791465067637,
+      "tag": "0010_product_org_visibility",
+      "breakpoints": true
     }
   ]
 }
