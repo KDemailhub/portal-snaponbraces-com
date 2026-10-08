@@ -26,3 +26,4 @@
 - Some backend changes were applied directly because the migration journal replays an already-applied old migration; their SQL lives in docs/db-direct/.
 - Stock lives in stockrooms: inventory_items.org_id NULL = central lab, otherwise the clinic organisation; clinic rows link to a central item via master_item_id, and access goes through SQL can_use_inventory — so lab jobs consume only lab stock and clinic procedures consume only the patient's clinic stock.
 - Migrations 0001–0007 are no-op stubs (originals in docs/db-direct/replayed-migrations/) because they were already live and replaying them would overwrite newer policies; new schema changes go through the migration tool again.
+- Shop orders reach clinic stock only through SQL receive_shop_order (shopper or admin, approved order, can_use_inventory create, one shop_order_receipts row per order), so a delivery can never be credited twice or into another clinic.

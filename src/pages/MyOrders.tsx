@@ -12,7 +12,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { ExternalLink, Loader2, Search, ShoppingCart } from 'lucide-react';
+import { ExternalLink, Loader2, PackageCheck, Search, ShoppingCart } from 'lucide-react';
+import { toast } from 'sonner';
 import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -82,6 +83,39 @@ export default function MyOrders() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Delivered orders are credited to the shopper's clinic stockroom once, on the server.
+  const [orgs, setOrgs] = useState<string[]>([]);
+  const [received, setReceived] = useState<Set<string>>(new Set());
+  const [receiving, setReceiving] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user?.id) return;
+    void (async () => {
+      const [mine, rec] = await Promise.all([
+        supabase.rpc('my_org_ids' as never),
+        supabase.from('shop_order_receipts').select('estimate_id').limit(1000),
+      ]);
+      setOrgs(((mine.data as unknown as string[]) ?? []).filter(Boolean));
+      setReceived(new Set(((rec.data ?? []) as { estimate_id: string }[]).map((x) => x.estimate_id)));
+    })();
+  }, [user?.id]);
+
+  const receive = async (id: string) => {
+    if (!window.confirm('Confirm this order has arrived? Its items will be added to your clinic stock.')) return;
+    setReceiving(id);
+    const { data, error } = await supabase.rpc('receive_shop_order', { _estimate: id, _org: orgs[0] });
+    setReceiving(null);
+    if (error) {
+      const m = error.message;
+      toast.error(m.includes('already_received') ? 'This order was already added to stock.'
+        : m.includes('no_stockroom_access') ? 'You do not have permission to add stock for your clinic.'
+        : 'Could not add this order to stock. Please try again.');
+      if (m.includes('already_received')) setReceived((s) => new Set(s).add(id));
+      return;
+    }
+    setReceived((s) => new Set(s).add(id));
+    toast.success(data ? `${data} item${data === 1 ? '' : 's'} added to your clinic stock` : 'Marked received — none of these items are tracked as stock.');
+  };
+
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return rows;
@@ -145,6 +179,15 @@ export default function MyOrders() {
                         <ExternalLink className="h-3 w-3" /> Open
                       </Link>
                     </Button>
+                  )}
+                  {r.status === 'approved' && orgs.length > 0 && (
+                    received.has(r.id) ? (
+                      <Badge variant="secondary">Added to stock</Badge>
+                    ) : (
+                      <Button size="sm" className="h-7 gap-1 text-xs" disabled={receiving === r.id} onClick={() => receive(r.id)}>
+                        {receiving === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <PackageCheck className="h-3 w-3" />} Received
+                      </Button>
+                    )
                   )}
                 </div>
               </Card>
