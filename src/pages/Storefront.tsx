@@ -200,6 +200,16 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
   const [p, setP] = useState<Partial<Product>>({ name: '', kind: 'physical', base_price: 0, freight_per_unit: 0, is_active: true, tax_rule: { mode: 'exclusive', rates: [] }, images: [] });
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [busy, setBusy] = useState(false);
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [stockItems, setStockItems] = useState<{ id: string; name: string; unit: string | null }[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    void supabase.from('organisations').select('id, name').is('archived_at', null).order('name').limit(500)
+      .then(({ data }) => setOrgs((data ?? []) as { id: string; name: string }[]));
+    // Shop items link to central stock; clinic rooms are credited from it on receipt.
+    void (supabase as any).from('inventory_items').select('id, name, unit').is('org_id', null).order('name').limit(1000)
+      .then(({ data }: { data: { id: string; name: string; unit: string | null }[] | null }) => setStockItems(data ?? []));
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -218,6 +228,7 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
 
   const save = async () => {
     if (!p.name?.trim()) { toast.error('Name required'); return; }
+    if (Array.isArray(p.visible_org_ids) && p.visible_org_ids.length === 0) { toast.error('Pick at least one organisation that can see this product'); return; }
     setBusy(true);
     try {
       const saved = await upsertProduct(p as any);
@@ -315,6 +326,27 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
             <Switch checked={p.is_active ?? true} onCheckedChange={v => setP({ ...p, is_active: v })} />
             <span className="text-sm">Active</span>
           </div>
+          <div className="border-t pt-3 space-y-2">
+            <h3 className="text-sm font-semibold">Who can see this in the Shop</h3>
+            <div className="flex items-center gap-2">
+              <Switch checked={!(p.visible_org_ids?.length)} onCheckedChange={all => setP({ ...p, visible_org_ids: all ? null : (orgs[0] ? [orgs[0].id] : []) })} />
+              <span className="text-sm">Every organisation</span>
+            </div>
+            {!!p.visible_org_ids?.length || p.visible_org_ids?.length === 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {orgs.map(o => {
+                  const on = (p.visible_org_ids ?? []).includes(o.id);
+                  return (
+                    <Button key={o.id} type="button" size="sm" variant={on ? 'default' : 'outline'} className="h-7 text-xs"
+                      onClick={() => setP(prev => { const cur = prev.visible_org_ids ?? []; const next = on ? cur.filter(x => x !== o.id) : [...cur, o.id]; return { ...prev, visible_org_ids: next }; })}>
+                      {o.name}
+                    </Button>
+                  );
+                })}
+                {(p.visible_org_ids ?? []).length === 0 && <p className="text-xs text-destructive w-full">Pick at least one organisation, or switch on "Every organisation".</p>}
+              </div>
+            ) : null}
+          </div>
 
           <div className="border-t pt-3">
             <div className="flex items-center justify-between mb-2">
@@ -323,7 +355,8 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
             </div>
             <div className="space-y-2">
               {variants.map((v, i) => (
-                <div key={v.id} className="grid grid-cols-[1fr,90px,90px,80px,40px] gap-1 items-center">
+                <div key={v.id} className="rounded border p-2 space-y-1">
+                <div className="grid grid-cols-[1fr,90px,90px,80px,40px] gap-1 items-center">
                   <Input placeholder="Variant name" value={v.name} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
                   <Input type="number" placeholder="Price" value={v.price_override ?? ''} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, price_override: e.target.value === '' ? null : Number(e.target.value) } : x))} />
                   <Input placeholder="SKU" value={v.sku ?? ''} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, sku: e.target.value } : x))} />
@@ -333,8 +366,15 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
                     setVariants(vs => vs.filter((_, j) => j !== i));
                   }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                 </div>
+                <SearchableSelect
+                  value={v.inventory_item_id ?? '__none'}
+                  onValueChange={val => setVariants(vs => vs.map((x, j) => j === i ? { ...x, inventory_item_id: val === '__none' ? null : val } : x))}
+                  searchPlaceholder="Search central stock items…"
+                  options={[{ value: '__none', label: 'Shop only — not tracked as stock' }, ...stockItems.map(s => ({ value: s.id, label: `Stock item: ${s.name}${s.unit ? ` (${s.unit})` : ''}` }))]}
+                />
+                </div>
               ))}
-              {variants.length === 0 && <p className="text-xs text-muted-foreground">No variants — the base product will be used as the single offering.</p>}
+              {variants.length === 0 && <p className="text-xs text-muted-foreground">No variants — the base product will be used as the single offering. Add a variant to link it to a stock item so received orders add to the clinic's stock.</p>}
             </div>
           </div>
 
