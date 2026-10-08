@@ -146,6 +146,7 @@ function ReviewSheet({ row, cats, requester, onClose, onDone }: {
       if (!name.trim()) { toast.error('Name is required.'); return; }
       if (price === '' || Number(price) < 0) { toast.error('Set the Shop price in USD.'); return; }
       if (catId === NEW_CAT && !newCat.trim()) { toast.error('Name the new category, or pick one.'); return; }
+      if (visibleIds && visibleIds.length === 0) { toast.error('Choose at least one organisation that can see it.'); return; }
     }
     setBusy(true);
     try {
@@ -156,6 +157,8 @@ function ReviewSheet({ row, cats, requester, onClose, onDone }: {
           category_id: catId !== NEW_CAT && catId !== NO_CAT ? catId : null,
           new_category_name: catId === NEW_CAT ? newCat : null,
           base_price: Number(price), freight_per_unit: Number(freight) || 0,
+          visible_org_ids: visibleIds,
+          inventory_item_id: kind === 'physical' && stockId !== NO_CAT ? stockId : null,
         } : undefined,
       } });
       toast.success(action === 'approve' ? 'Approved and added to the Shop' : 'Request declined');
@@ -230,9 +233,44 @@ function ReviewSheet({ row, cats, requester, onClose, onDone }: {
                     </div>
                   </div>
                 )}
+                <div className="space-y-1">
+                  <Label>Who can see it in the Shop</Label>
+                  <Select value={scope} onValueChange={(v) => setScope(v as typeof scope)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Every organisation</SelectItem>
+                      {requesterOrg && <SelectItem value="requester">Only the requesting clinic</SelectItem>}
+                      <SelectItem value="pick">Chosen organisations…</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {scope === 'pick' && (
+                    <div className="flex flex-wrap gap-3 pt-1">
+                      {orgs.map((o) => (
+                        <label key={o.id} className="flex items-center gap-2 text-xs">
+                          <input type="checkbox" checked={picked.includes(o.id)}
+                            onChange={() => setPicked((p) => p.includes(o.id) ? p.filter((x) => x !== o.id) : [...p, o.id])} />
+                          {o.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {kind === 'physical' && (
+                  <div>
+                    <Label>Track as stock</Label>
+                    <Select value={stockId} onValueChange={setStockId}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_CAT}>Shop only — not tracked as stock</SelectItem>
+                        {stock.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[11px] text-muted-foreground mt-1">Linked items are added to the clinic's stock when the order is marked received.</p>
+                  </div>
+                )}
                 <div><Label>Note to requester (required to decline)</Label><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
                 <p className="text-[11px] text-muted-foreground">
-                  Approving adds “{name || '…'}” to the Shop{approvedCat ? ` under ${approvedCat}` : catId === NEW_CAT && newCat ? ` under a new category “${newCat}”` : ''} for everyone with Shop access. You can add options (sizes, variants) afterwards from Products.
+                  Approving adds “{name || '…'}” to the Shop{approvedCat ? ` under ${approvedCat}` : catId === NEW_CAT && newCat ? ` under a new category “${newCat}”` : ''} for {scopeLabel}. You can add more options afterwards from Products.
                 </p>
                 <div className="flex justify-end gap-2 pt-2 border-t">
                   <Button variant="outline" size="sm" disabled={busy} onClick={() => decide('reject')}>Decline</Button>
