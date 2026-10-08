@@ -7542,6 +7542,48 @@ export type Database = {
         }
         Relationships: []
       }
+      shop_order_receipts: {
+        Row: {
+          created_at: string
+          estimate_id: string
+          id: string
+          lines_received: number
+          org_id: string
+          received_by: string
+        }
+        Insert: {
+          created_at?: string
+          estimate_id: string
+          id?: string
+          lines_received?: number
+          org_id: string
+          received_by: string
+        }
+        Update: {
+          created_at?: string
+          estimate_id?: string
+          id?: string
+          lines_received?: number
+          org_id?: string
+          received_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_order_receipts_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: true
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_order_receipts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       signed_consents: {
         Row: {
           asp_provider: string | null
@@ -9624,6 +9666,10 @@ export type Database = {
       receive_purchase_request: {
         Args: { _notes?: string; _request_id: string }
         Returns: Json
+      }
+      receive_shop_order: {
+        Args: { _estimate: string; _org: string }
+        Returns: number
       }
       record_ai_usage: {
         Args: {

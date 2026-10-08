@@ -30,7 +30,7 @@
 - [x] Stockroom picker + "Order from Shop" on low stock
 - [x] Doctor/receptionist inventory page grants already live; fixed desktop/More navigation to follow inventory permission instead of internal-production/assets gates
 - [x] Reorder search reads Shop query; stock movements and variance limited to selected stockroom; clinic bulk import hidden until organisation-safe
-- [ ] Delivered shop orders add into the clinic stockroom
+- [x] Delivered shop orders add into the clinic stockroom ("Received" on My orders, once per order, server-checked)
 - [ ] Esthetic Zone end-to-end test entries across modules
 - [ ] Consumption recipes (Procedure_BOM) proposed for review
 - [x] Stock take: expected vs counted, variance, single reason-stamped correction entry

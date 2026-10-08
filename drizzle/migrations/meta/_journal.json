@@ -64,6 +64,13 @@
       "when": 1791322310905,
       "tag": "0008_inventory_stockroom_scoping",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791440429514,
+      "tag": "0009_receive_shop_order_into_stockroom",
+      "breakpoints": true
     }
   ]
 }
