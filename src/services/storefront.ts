@@ -31,6 +31,7 @@ export interface Product {
   images: string[];
   is_active: boolean;
   sort_order: number;
+  visible_org_ids?: string[] | null;
 }
 
 export interface ProductVariant {
