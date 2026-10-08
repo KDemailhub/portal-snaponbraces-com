@@ -220,6 +220,10 @@ export interface DecideInput {
     freight_per_unit: number;
     kind: 'physical' | 'service';
     images: string[];
+    /** null = every organisation */
+    visible_org_ids: string[] | null;
+    /** central stock item; creates a "Standard" option linked to it */
+    inventory_item_id: string | null;
   };
 }
 
@@ -252,6 +256,10 @@ export function validateDecide(data: unknown): DecideInput {
       freight_per_unit: Math.max(0, Math.round(freight * 100) / 100),
       kind: p.kind === 'service' ? 'service' : 'physical',
       images: (Array.isArray(p.images) ? p.images : []).map((u: unknown) => str(u, 200)).filter((u: string) => PATH_RE.test(u)).slice(0, 12),
+      visible_org_ids: Array.isArray(p.visible_org_ids)
+        ? (() => { const ids = [...new Set(p.visible_org_ids.map((x: unknown) => str(x, 64)).filter((x: string) => UUID_RE.test(x)))] as string[]; if (!ids.length) throw new Error('visibility_empty'); return ids; })()
+        : null,
+      inventory_item_id: UUID_RE.test(str(p.inventory_item_id, 64)) ? str(p.inventory_item_id, 64) : null,
     },
   };
 }
@@ -284,10 +292,12 @@ export async function handleDecideItemRequest(input: DecideInput, ctx: Ctx) {
       _id: input.id, _name: p.name, _description: p.description, _category_id: p.category_id,
       _new_category_name: p.new_category_name, _base_price: p.base_price, _freight: p.freight_per_unit,
       _kind: p.kind, _images: publicUrls, _admin_notes: input.admin_notes,
+      _visible_org_ids: p.visible_org_ids, _inventory_item_id: p.inventory_item_id,
     } as never);
     if (re) {
       if (copied.length) await admin.storage.from(PUBLIC_BUCKET).remove(copied);
-      throw new Error(/already_decided/.test(re.message) ? 'already_decided' : /forbidden/.test(re.message) ? 'forbidden' : `approve_failed: ${re.message}`);
+      const known = ['already_decided', 'forbidden', 'visibility_empty', 'not_central_stock'].find((k) => re.message.includes(k));
+      throw new Error(known ?? `approve_failed: ${re.message}`);
     }
     productId = pid as unknown as string;
   } else {

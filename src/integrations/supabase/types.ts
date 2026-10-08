@@ -8843,21 +8843,39 @@ export type Database = {
         }
         Returns: string
       }
-      approve_shop_item_request: {
-        Args: {
-          _admin_notes: string
-          _base_price: number
-          _category_id: string
-          _description: string
-          _freight: number
-          _id: string
-          _images: string[]
-          _kind: string
-          _name: string
-          _new_category_name: string
-        }
-        Returns: string
-      }
+      approve_shop_item_request:
+        | {
+            Args: {
+              _admin_notes: string
+              _base_price: number
+              _category_id: string
+              _description: string
+              _freight: number
+              _id: string
+              _images: string[]
+              _kind: string
+              _name: string
+              _new_category_name: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _admin_notes: string
+              _base_price: number
+              _category_id: string
+              _description: string
+              _freight: number
+              _id: string
+              _images: string[]
+              _inventory_item_id: string
+              _kind: string
+              _name: string
+              _new_category_name: string
+              _visible_org_ids: string[]
+            }
+            Returns: string
+          }
       assignment_grant_preview: {
         Args: {
           _entity_id: string

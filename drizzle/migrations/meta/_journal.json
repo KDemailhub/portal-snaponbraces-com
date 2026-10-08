@@ -85,6 +85,13 @@
       "when": 1791471827741,
       "tag": "0011_enforce_shop_product_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791479158436,
+      "tag": "0012_approve_item_request_scope_and_stock",
+      "breakpoints": true
     }
   ]
 }
