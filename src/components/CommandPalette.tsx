@@ -69,6 +69,7 @@ export default function CommandPalette() {
       // Clinical notes
       const { data: notes } = await supabase.from('clinical_notes')
         .select('id, patient_id, assessment, note_type, created_at')
+        .eq('is_deleted', false)
         .or(`assessment.ilike.%${q}%,subjective.ilike.%${q}%,objective.ilike.%${q}%`)
         .limit(5);
       if (notes) {
