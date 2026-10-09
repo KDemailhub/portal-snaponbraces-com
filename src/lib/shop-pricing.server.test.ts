@@ -13,6 +13,7 @@ vi.mock('@/integrations/supabase/client.server', () => ({
         in: (key: string, ids: string[]) => { rows = rows.filter(r => ids.includes(String(r[key]))); return q; },
         eq: (key: string, value: unknown) => { rows = rows.filter(r => r[key] === value); return q; },
         or: () => { rows = rows.filter(r => !Array.isArray(r.visible_org_ids) || r.visible_org_ids.length === 0); return q; },
+        limit: () => q,
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve),
       };
       return q;
