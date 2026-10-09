@@ -46,12 +46,12 @@ export async function priceBasket(items: BasketItem[], caller?: SupabaseClient):
   const productIds = [...new Set(items.map((i) => i.product_id))];
   const variantIds = [...new Set(items.map((i) => i.variant_id).filter((v): v is string => !!v))];
 
-  let productQuery = reader.from('products').select('*').in('id', productIds).eq('is_active', true);
+  let productQuery = reader.from('products').select('*').in('id', productIds).eq('is_active', true).limit(productIds.length || 1);
   if (!caller) productQuery = productQuery.or('visible_org_ids.is.null,visible_org_ids.eq.{}');
   const [{ data: products, error: pe }, { data: variants, error: ve }] = await Promise.all([
     productQuery,
     variantIds.length
-      ? reader.from('product_variants').select('*').in('id', variantIds).eq('is_active', true)
+      ? reader.from('product_variants').select('*').in('id', variantIds).eq('is_active', true).limit(variantIds.length)
       : Promise.resolve({ data: [], error: null } as never),
   ]);
   if (pe) throw new Error(`catalogue_read_failed: ${pe.message}`);

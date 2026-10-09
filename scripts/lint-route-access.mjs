@@ -19,13 +19,19 @@ function routePathFor(src) {
 }
 
 const actual = {};
+// Pages gated by a permission (requirePermission) rather than a role list: the
+// table entry is still the grid key / loading fallback, so it is not stale.
+const permissionGated = new Set();
 for (const f of fs.readdirSync(DIR)) {
   if (!f.endsWith('.tsx')) continue;
   const src = fs.readFileSync(path.join(DIR, f), 'utf8');
   const p = routePathFor(src);
   if (!p) continue;
   const m = src.match(/allowedRoles=\{\[([^\]]*)\]/s);
-  if (!m) continue;
+  if (!m) {
+    if (/requirePermission=\{/.test(src)) permissionGated.add(p);
+    continue;
+  }
   actual[p] = m[1]
     .split(',')
     .map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
@@ -52,7 +58,7 @@ for (const [p, roles] of Object.entries(actual)) {
   }
 }
 for (const p of Object.keys(declared)) {
-  if (!actual[p]) problems.push(`stale entry in route-access.ts (no page gate): ${p}`);
+  if (!actual[p] && !permissionGated.has(p)) problems.push(`stale entry in route-access.ts (no page gate): ${p}`);
 }
 
 if (problems.length) {
