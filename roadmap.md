@@ -36,6 +36,8 @@
 - [x] Item-request approval: choose visibility and stock link
 - [x] Confirm email sending for notify.portal.snaponbraces.com
 - [ ] Esthetic Zone end-to-end test entries across modules
+- [x] Dr. Kartik signed-in Shop, My Orders and Esthetic Zone Inventory read walkthrough; no page errors. Corrected My Orders local-currency display using frozen FX.
+- [ ] Repair inventory navigation role-map drift detected by lint-route-access without altering existing module grants.
 - [ ] Consumption recipes (Procedure_BOM) proposed for review
 - [x] Stock take: expected vs counted, variance, single reason-stamped correction entry
 - [x] Variance report (recipe vs manual vs count corrections)

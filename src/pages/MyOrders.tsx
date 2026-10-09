@@ -18,6 +18,7 @@ import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { formatMoney } from '@/lib/money';
+import { orderDisplayAmount } from '@/lib/order-money';
 import { formatDateTime } from '@/lib/utils';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
@@ -35,6 +36,7 @@ interface Row {
   status: string;
   amount_usd: number | null;
   currency_local: string | null;
+  exchange_rate: number | null;
 
   share_token: string | null;
   share_expires_at: string | null;
@@ -65,7 +67,7 @@ export default function MyOrders() {
     try {
       const { data, error } = await supabase
         .from('invoices')
-        .select('id, invoice_number, display_id, status, amount_usd, currency_local, share_token, share_expires_at, created_at')
+        .select('id, invoice_number, display_id, status, amount_usd, currency_local, exchange_rate, share_token, share_expires_at, created_at')
         .eq('type', 'estimate')
         .eq('is_deleted', false)
         .eq('primary_user_id', user.id)
@@ -179,6 +181,7 @@ export default function MyOrders() {
         <div className="space-y-2">
           {filtered.map(r => {
             const stage = estimateStage(r as never);
+            const money = orderDisplayAmount(r.amount_usd, r.currency_local, r.exchange_rate);
             return (
               <Card key={r.id} className="p-3 flex items-center justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
@@ -188,7 +191,7 @@ export default function MyOrders() {
                   <div className="text-xs text-muted-foreground">{formatDateTime(r.created_at)}</div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-sm font-semibold tabular-nums">{formatMoney(r.amount_usd ?? 0, r.currency_local || 'USD')}</span>
+                  <span className="text-sm font-semibold tabular-nums">{formatMoney(money.amount, money.currency)}</span>
                   <Badge variant={STAGE_VARIANT[stage] ?? 'outline'} className="capitalize">{stage}</Badge>
                   {r.share_token && (
                     <Button asChild size="sm" variant="outline" className="h-7 gap-1 text-xs">
