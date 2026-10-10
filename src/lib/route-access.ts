@@ -37,6 +37,7 @@ export const ROUTE_ROLES: Record<string, AppRole[]> = {
   '/case-submission': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
   '/case-submission/$id': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
   '/case/$patientId': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
+  '/clinical-notes': ['admin', 'coordinator', 'doctor'],
   '/clinical-notes/$patientId': ['admin', 'coordinator', 'doctor'],
   '/command': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'production', 'designer', 'dispatch', 'accounts', 'receptionist', 'lab', 'clinic', 'user'],
   '/consent-forms': ['admin', 'coordinator', 'receptionist', 'doctor'],
@@ -84,8 +85,14 @@ function segmentsMatch(pattern: string, actual: string): boolean {
  * section for a role is a switch in Roles & Permissions rather than a code
  * change. Returns null for paths the grid does not describe.
  */
+const GRID_ALIASES: Record<string, string> = {
+  '/clinical-notes': '/clinical-notes/$patientId',
+};
+
 export function routeKeyFor(path: string): string | null {
   const target = normalise(path);
+  // List pages share their detail page's grid switch, so one saved setting decides both.
+  if (GRID_ALIASES[target]) return GRID_ALIASES[target];
   if (ROUTE_ROLES[target]) return target;
   for (const pattern of Object.keys(ROUTE_ROLES)) {
     if (pattern.includes('$') && segmentsMatch(pattern, target)) return pattern;
