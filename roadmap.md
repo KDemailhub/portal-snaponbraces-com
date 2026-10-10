@@ -168,6 +168,9 @@
 - Note: all of the above applied directly to the DB (journal blocked) — re-add if rebuilt.
 
 ## Production-readiness corrections (Oct 6, approved)
+- [x] Oct 10: desktop/phone page walks as Joan and Dr. Kartik; corrected clinical notes chooser to share the existing notes permission and clinical module switch; roles and organisation switches unchanged.
+- [ ] Oct 10: finish administrator/reception/multi-role transaction walkthroughs and cross-tenant adversarial checks; do not treat page-load checks as end-to-end proof.
+- [ ] Oct 10: confirm a real request's notification recipients and email dispatch; sender domain currently not found in the active workspace.
 - [x] Multi-role administrator checks repaired in user creation, asset deduplication, legacy cleanup and clinical catalogue tools; four before-fix failures now pass, 29 focused tests pass and build OK. Access-setting fingerprint unchanged (1,164 rows); resolved-access probe unavailable to query caller.
 - [ ] Signed-in administrator write/read walkthrough: blocked because requesting account has no matching app login; requires signing in through preview. No users, roles or records changed for testing.
 - [x] App-email sending now refuses anyone not signed in (was open to the internet).
