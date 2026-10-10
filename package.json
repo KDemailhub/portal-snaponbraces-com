@@ -140,7 +140,7 @@
   },
   "version": "0.0.0",
   "overrides": {
-    "@tanstack/router-core": "1.171.17"
+    "@tanstack/router-core": "1.171.34"
   },
   "pnpm": {
     "overrides": {
