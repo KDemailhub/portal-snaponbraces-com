@@ -59,3 +59,11 @@ describe('grid-backed page access', () => {
     expect(canOpenRouteWithGrants('clinic', '/profile', none)).toBe(true);
   });
 });
+
+import { describe as d2, it as i2, expect as e2 } from 'vitest';
+import { canOpenRoute as cor } from './route-access';
+d2('clinical notes list', () => {
+  i2('clinic users cannot open the clinical notes list', () => {
+    e2(cor('clinic', '/clinical-notes')).toBe(false);
+  });
+});
