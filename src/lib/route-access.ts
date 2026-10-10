@@ -37,6 +37,7 @@ export const ROUTE_ROLES: Record<string, AppRole[]> = {
   '/case-submission': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
   '/case-submission/$id': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
   '/case/$patientId': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user'],
+  '/clinical-notes': ['admin', 'coordinator', 'doctor'],
   '/clinical-notes/$patientId': ['admin', 'coordinator', 'doctor'],
   '/command': ['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'production', 'designer', 'dispatch', 'accounts', 'receptionist', 'lab', 'clinic', 'user'],
   '/consent-forms': ['admin', 'coordinator', 'receptionist', 'doctor'],
@@ -141,7 +142,7 @@ export function routeModule(key: string | null | undefined): string | null {
   if (starts('/billing')) return 'invoicing';
   if (k === '/shop' || k === '/my-orders') return 'storefront';
   if (starts('/case-submission') || k === '/submitted-cases' || k.startsWith('/case/') || k.startsWith('/plan/')) return 'case_planning';
-  if (k.startsWith('/clinical-notes/') || k.startsWith('/procedures/') || k === '/consent-forms') return 'clinical';
+  if (starts('/clinical-notes') || k.startsWith('/procedures/') || k === '/consent-forms') return 'clinical';
   if (k === '/crm') return 'crm';
   if (k === '/dispatch') return 'dispatch';
   if (starts('/finance')) return 'finance';
