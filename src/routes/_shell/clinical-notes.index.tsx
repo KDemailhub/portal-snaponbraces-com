@@ -4,7 +4,7 @@ import ClinicalNotesIndex from "@/pages/ClinicalNotesIndex";
 
 export const Route = createFileRoute("/_shell/clinical-notes/")({
   component: () => (
-    <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor']} moduleAccess={{ coordinator: 'read', doctor: 'full' }}>
+    <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor']} requirePermission={{ module: 'clinical', action: 'view' }}>
       <ClinicalNotesIndex />
     </ProtectedRoute>
   ),
