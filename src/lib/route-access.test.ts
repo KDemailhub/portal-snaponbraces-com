@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canOpenRoute, routeKeyFor, canOpenRouteWithGrants } from './route-access';
+import { canOpenRoute, routeKeyFor, canOpenRouteWithGrants, routeModule } from './route-access';
 
 describe('canOpenRoute', () => {
   it('admin can open anything', () => {
@@ -60,10 +60,17 @@ describe('grid-backed page access', () => {
   });
 });
 
-import { describe as d2, it as i2, expect as e2 } from 'vitest';
-import { canOpenRoute as cor } from './route-access';
-d2('clinical notes list', () => {
-  i2('clinic users cannot open the clinical notes list', () => {
-    e2(cor('clinic', '/clinical-notes')).toBe(false);
+describe('clinical notes list', () => {
+  it('clinic users cannot open the clinical notes list', () => {
+    expect(canOpenRoute('clinic', '/clinical-notes')).toBe(false);
+  });
+  it('uses the individual notes permission for both list and detail', () => {
+    expect(routeKeyFor('/clinical-notes/')).toBe('/clinical-notes/$patientId');
+    expect(canOpenRouteWithGrants('doctor', '/clinical-notes', key => key === '/clinical-notes/$patientId')).toBe(true);
+    expect(canOpenRouteWithGrants('doctor', '/clinical-notes', () => false)).toBe(false);
+  });
+  it('gates both list and detail with the clinical service switch', () => {
+    expect(routeModule('/clinical-notes')).toBe('clinical');
+    expect(routeModule('/clinical-notes/$patientId')).toBe('clinical');
   });
 });

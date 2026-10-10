@@ -12,7 +12,7 @@
 - The case request form shows clients only their own practice and doctors; lab, company and assignments are admin-only but still auto-filled and saved, so access and billing wiring never depend on what clients pick.
 - Draft autosave may only update rows that are still drafts, so a late save can never pull a submitted request back to draft.
 
-- Access = role grant AND the organisation's service-module switch; pages map to modules via route_module (SQL) / routeModule (client), and aligner tracking checks the aligner_tracking permission, never a fixed role list, so any client can mix planning, manufacturing and tracking.
+- Access = role grant AND org module switch (route_module SQL / routeModule client); aligner tracking uses its permission, not role lists. Clinical notes list shares the detail permission and requires clinical view, avoiding an unguarded chooser.
 - Internal staff roles may never be held by members of client (clinic/lab) organisations — enforced by a DB trigger, because client users must not reach internal records.
 
 - People hold several roles; role edits are additive (add/remove one role), never a whole-set overwrite, and setup templates are the default path for choosing roles — because overwriting collapsed multi-role users.
