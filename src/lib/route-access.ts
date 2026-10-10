@@ -85,8 +85,14 @@ function segmentsMatch(pattern: string, actual: string): boolean {
  * section for a role is a switch in Roles & Permissions rather than a code
  * change. Returns null for paths the grid does not describe.
  */
+const GRID_ALIASES: Record<string, string> = {
+  '/clinical-notes': '/clinical-notes/$patientId',
+};
+
 export function routeKeyFor(path: string): string | null {
   const target = normalise(path);
+  // List pages share their detail page's grid switch, so one saved setting decides both.
+  if (GRID_ALIASES[target]) return GRID_ALIASES[target];
   if (ROUTE_ROLES[target]) return target;
   for (const pattern of Object.keys(ROUTE_ROLES)) {
     if (pattern.includes('$') && segmentsMatch(pattern, target)) return pattern;
