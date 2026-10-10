@@ -169,6 +169,7 @@
 
 ## Production-readiness corrections (Oct 6, approved)
 - [x] Oct 10: desktop/phone page walks as Joan and Dr. Kartik; corrected clinical notes chooser to share the existing notes permission and clinical module switch; roles and organisation switches unchanged.
+- [x] Oct 10: rechecked Dr. Kartik's clinical notes chooser after the correction: opens normally, empty project list, no browser errors; added list/detail access regression checks.
 - [ ] Oct 10: finish administrator/reception/multi-role transaction walkthroughs and cross-tenant adversarial checks; do not treat page-load checks as end-to-end proof.
 - [ ] Oct 10: confirm a real request's notification recipients and email dispatch; sender domain currently not found in the active workspace.
 - [x] Multi-role administrator checks repaired in user creation, asset deduplication, legacy cleanup and clinical catalogue tools; four before-fix failures now pass, 29 focused tests pass and build OK. Access-setting fingerprint unchanged (1,164 rows); resolved-access probe unavailable to query caller.
