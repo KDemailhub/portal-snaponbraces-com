@@ -1469,9 +1469,9 @@ export default function Billing() {
       <div className="hidden print:block p-0 m-0">
         {/* Merchant header */}
         <div className="text-center mb-6 border-b-2 border-foreground pb-4">
-          <h1 className="text-xl font-bold">{merchantDetails.name || 'Company Name'}</h1>
-          {merchantDetails.address && <p className="text-sm">{merchantDetails.address}</p>}
-          {gstNumber && <p className="text-sm">GSTIN: {gstNumber}</p>}
+          <h1 className="text-xl font-bold">{issuer?.legal_name || merchantDetails.name || 'Company Name'}</h1>
+          {(issuer?.billing_address || merchantDetails.address) && <p className="text-sm whitespace-pre-line">{issuer?.billing_address || merchantDetails.address}</p>}
+          {(gstNumber || issuer?.tax_identifier) && <p className="text-sm">Tax ID: {gstNumber || issuer?.tax_identifier}</p>}
         </div>
 
         {/* Invoice title + number */}
