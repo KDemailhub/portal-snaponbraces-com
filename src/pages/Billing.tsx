@@ -55,6 +55,7 @@ import { useRole } from '@/hooks/useRole';
 import { canRecordPayment } from '@/lib/billing-permissions';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard, useIdempotencyKey } from '@/lib/submit-guard';
+import { applyProjectPrices } from '@/lib/org-prices';
 
 const CURRENCIES = CURRENCY_LIST;
 
@@ -238,12 +239,23 @@ export default function Billing() {
   }, [user?.id, isAdmin, scopeLoading]);
 
   const presetsTick = usePresetsLive('presets');
+  const [rawPresets, setRawPresets] = useState<Preset[]>([]);
+  // Clinic price list: the project's organisation overrides the standard price
+  // for the procedures it chose; everything else stays standard.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const all = await applyProjectPrices(patientId, rawPresets as unknown as (Preset & { id: string; unit_price: number | null })[]);
+      if (!alive) return;
+      setAllPresets(all as unknown as Preset[]);
+      setPresets((all as unknown as Preset[]).filter(p => p.category === 'fee' || p.category === 'item' || p.category === 'fee_item'));
+      setExpensePresets((all as unknown as Preset[]).filter(p => p.category === 'expense_item'));
+    })();
+    return () => { alive = false; };
+  }, [rawPresets, patientId]);
   useEffect(() => {
     supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000).then(({ data }) => {
-      const all = (data || []) as unknown as Preset[];
-      setAllPresets(all);
-      setPresets(all.filter(p => p.category === 'fee' || p.category === 'item' || p.category === 'fee_item'));
-      setExpensePresets(all.filter(p => p.category === 'expense_item'));
+      setRawPresets((data || []) as unknown as Preset[]);
     });
 
     // Pre-fill from query params (bill from phase/plan)
