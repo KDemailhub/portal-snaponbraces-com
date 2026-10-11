@@ -306,7 +306,8 @@ export default function Billing() {
           const { data: rows } = await supabase.from('presets')
             .select('id, unit_price, tax_rate')
             .in('id', missingPresetIds);
-          (rows || []).forEach(r => { priceMap[r.id] = { unit_price: r.unit_price, tax_rate: r.tax_rate }; });
+          const priced = await applyProjectPrices(prefillPatientId, (rows || []) as { id: string; unit_price: number | null; tax_rate: number | null }[]);
+          priced.forEach(r => { priceMap[r.id] = { unit_price: r.unit_price, tax_rate: r.tax_rate }; });
         }
         const parsedItems: LineItem[] = rawItems.map(i => {
           const fallback = i.presetId ? priceMap[i.presetId] : null;
