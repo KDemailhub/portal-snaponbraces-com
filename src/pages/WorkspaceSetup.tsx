@@ -15,6 +15,7 @@ import { useOrgRole } from '@/hooks/useOrgRole';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import ZeroAccessPeoplePanel from '@/components/workspace/ZeroAccessPeoplePanel';
+import OrgMappingOverview from '@/components/workspace/OrgMappingOverview';
 import LookAlikeNamesPanel from '@/components/workspace/LookAlikeNamesPanel';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,7 @@ const Organisations = lazy(() => import('@/pages/Organisations'));
 const TeamManagement = lazy(() => import('@/pages/TeamManagement'));
 const CirclesTab = lazy(() => import('@/components/circles/CirclesTab'));
 
-type TabKey = 'organisations' | 'people' | 'advanced';
+type TabKey = 'organisations' | 'pricing' | 'people' | 'advanced';
 
 export default function WorkspaceSetup() {
   useDocumentTitle('Workspace Setup');
@@ -52,6 +53,7 @@ export default function WorkspaceSetup() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="organisations" className="gap-1"><Building2 className="h-3.5 w-3.5" /> Organisations</TabsTrigger>
+          {isAdmin && <TabsTrigger value="pricing" className="gap-1"><BookUser className="h-3.5 w-3.5" /> Pricing & mapping</TabsTrigger>}
           {isAdmin && <TabsTrigger value="people" className="gap-1"><Users className="h-3.5 w-3.5" /> People</TabsTrigger>}
           {canSeeAdvanced && <TabsTrigger value="advanced" className="gap-1"><ShieldCheck className="h-3.5 w-3.5" /> Advanced</TabsTrigger>}
         </TabsList>
@@ -70,6 +72,9 @@ export default function WorkspaceSetup() {
             <Organisations embedded />
             {isAdmin && <LookAlikeNamesPanel />}
           </TabsContent>
+          {isAdmin && (
+            <TabsContent value="pricing" className="mt-4"><OrgMappingOverview /></TabsContent>
+          )}
           {isAdmin && (
             <TabsContent value="people" className="mt-4 space-y-4">
               <ZeroAccessPeoplePanel />
