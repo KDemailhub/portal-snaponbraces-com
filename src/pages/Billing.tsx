@@ -149,6 +149,19 @@ export default function Billing() {
   const [patientId, setPatientId] = useState<string | null>(null);
   const [phaseId, setPhaseId] = useState<string | null>(null);
   const [invoiceNumber, setInvoiceNumber] = useState('');
+  // Issuing organisation's legal identity, printed on the bill when set.
+  const [issuer, setIssuer] = useState<{ legal_name: string | null; tax_identifier: string | null; billing_address: string | null; invoice_footer: string | null } | null>(null);
+  useEffect(() => {
+    if (!invoiceId || invoiceId === 'new') { setIssuer(null); return; }
+    let cancelled = false;
+    (async () => {
+      const { data: inv } = await supabase.from('invoices').select('issuer_org_id').eq('id', invoiceId).maybeSingle();
+      if (!inv?.issuer_org_id) { if (!cancelled) setIssuer(null); return; }
+      const { data: org } = await supabase.from('organisations').select('legal_name, tax_identifier, billing_address, invoice_footer').eq('id', inv.issuer_org_id).maybeSingle();
+      if (!cancelled) setIssuer(org ?? null);
+    })();
+    return () => { cancelled = true; };
+  }, [invoiceId, invoiceNumber]);
   const [invoiceDate, setInvoiceDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [dueDate, setDueDate] = useState('');
   const [placeOfSupply, setPlaceOfSupply] = useState('');
