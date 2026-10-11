@@ -454,16 +454,12 @@ export default function Billing() {
         setLoading(false);
       });
     } else {
-      // soft-delete-ok: number generator must see deleted invoices so a number is never reused
-      supabase.from('invoices').select('invoice_number').like('invoice_number', `INV-${new Date().getFullYear()}-%`).order('invoice_number', { ascending: false }).limit(1)
-        .then(({ data }) => {
-          const last = data?.[0]?.invoice_number;
-          const num = last ? parseInt(last.split('-').pop() || '0') + 1 : 1;
-          setInvoiceNumber(`INV-${new Date().getFullYear()}-${String(num).padStart(4, '0')}`);
-          const due = new Date();
-          due.setDate(due.getDate() + 30);
-          setDueDate(format(due, 'yyyy-MM-dd'));
-        });
+      // Bill numbers are assigned by the server on save (per issuing organisation's series),
+      // so two clinics or two tabs can never take the same number.
+      setInvoiceNumber('');
+      const due = new Date();
+      due.setDate(due.getDate() + 30);
+      setDueDate(format(due, 'yyyy-MM-dd'));
     }
   }, [invoiceId, isAdmin, isNew, searchParams, user, reloadKey, presetsTick]);
 
