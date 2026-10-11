@@ -10,6 +10,7 @@
  * doesn't force schema changes on the clinical side.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { internalVariantSku } from '@/lib/catalogue-search';
 import { checkUpload } from '@/lib/upload-limits';
 import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { Link } from '@/lib/router-compat';
@@ -229,12 +230,13 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
   const save = async () => {
     if (!p.name?.trim()) { toast.error('Name required'); return; }
     if (Array.isArray(p.visible_org_ids) && p.visible_org_ids.length === 0) { toast.error('Pick at least one organisation that can see this product'); return; }
+    if (variants.some(v => !v.name.trim())) { toast.error('Every variant needs a name'); return; }
     setBusy(true);
     try {
       const saved = await upsertProduct(p as any);
       // Persist variant additions/edits keyed by product_id.
       for (const v of variants) {
-        await upsertVariant({ ...v, product_id: saved.id });
+        await upsertVariant({ ...v, sku: v.sku?.trim() || internalVariantSku(v.id), product_id: saved.id });
       }
       toast.success('Saved');
       onSaved(); onClose();
@@ -251,14 +253,14 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
 
   const addVariant = () => setVariants(vs => [...vs, { id: crypto.randomUUID(), product_id: productId ?? '', name: '', attributes: {}, price_override: null, freight_override: null, sku: null, stock_qty: null, inventory_item_id: null, is_active: true, sort_order: vs.length } as ProductVariant]);
 
-  const uploadImages = async (files: FileList | null) => {
+  const uploadImages = async (files: FileList | null, variantId?: string) => {
     if (!files || files.length === 0) return;
     const urls: string[] = [];
     for (const f of Array.from(files)) {
       const problem = checkUpload('product-images', f);
       if (problem) { toast.error(problem); continue; }
       const ext = f.name.split('.').pop() || 'jpg';
-      const key = `products/${productId ?? 'new'}/${crypto.randomUUID()}.${ext}`;
+      const key = `products/${productId ?? 'new'}/${variantId ?? 'general'}/${crypto.randomUUID()}.${ext}`;
       let safe: File;
       try { safe = await snapshotPickedFile(f); }
       catch (e) { toast.error(friendlyUploadError(e, f.name)); continue; }
@@ -267,7 +269,10 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
       const { data } = supabase.storage.from('product-images').getPublicUrl(key);
       urls.push(data.publicUrl);
     }
-    if (urls.length) setP(prev => ({ ...prev, images: [ ...(prev.images ?? []), ...urls ] }));
+    if (urls.length) {
+      if (variantId) setVariants(vs => vs.map(v => v.id === variantId ? { ...v, images: [...(v.images ?? []), ...urls] } : v));
+      else setP(prev => ({ ...prev, images: [...(prev.images ?? []), ...urls] }));
+    }
   };
 
   const removeImage = (url: string) => setP(prev => ({ ...prev, images: (prev.images ?? []).filter(u => u !== url) }));
@@ -286,9 +291,9 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
               {(p.images ?? []).map(src => (
                 <div key={src} className="relative h-16 w-16 rounded border overflow-hidden group">
                   <img src={src} alt="" className="h-full w-full object-cover" />
-                  <button type="button" onClick={() => removeImage(src)} className="absolute top-0 right-0 bg-background/80 rounded-bl p-0.5 opacity-80 hover:opacity-100" aria-label="Remove">
+                  <Button type="button" size="icon" variant="ghost" onClick={() => removeImage(src)} className="absolute top-0 right-0 h-6 w-6 bg-background/80" aria-label="Remove product photo">
                     <Trash2 className="h-3 w-3 text-destructive" />
-                  </button>
+                  </Button>
                 </div>
               ))}
               <label className="h-16 w-16 rounded border border-dashed flex items-center justify-center cursor-pointer hover:bg-accent/40" title="Upload images">
@@ -365,6 +370,17 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
                     if (v.id && productId) { try { await deleteVariant(v.id); } catch {} }
                     setVariants(vs => vs.filter((_, j) => j !== i));
                   }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                </div>
+                <Textarea aria-label={`${v.name || 'Variant'} description`} placeholder="Variant details and alternative names" value={v.description ?? ''} onChange={e => setVariants(vs => vs.map(x => x.id === v.id ? { ...x, description: e.target.value } : x))} />
+                <div className="flex flex-wrap gap-2 py-1">
+                  {(v.images ?? []).map(src => <div key={src} className="relative h-16 w-16 rounded border">
+                    <img src={src} alt={v.name} className="h-full w-full object-contain" />
+                    <Button size="icon" variant="ghost" className="absolute right-0 top-0 h-6 w-6 bg-background/80" aria-label={`Remove ${v.name} photo`} onClick={() => setVariants(vs => vs.map(x => x.id === v.id ? { ...x, images: (x.images ?? []).filter(url => url !== src) } : x))}><Trash2 className="h-3 w-3" /></Button>
+                  </div>)}
+                  <label className="h-16 w-16 rounded border border-dashed flex items-center justify-center cursor-pointer" title="Add variant photos">
+                    <Upload className="h-4 w-4 text-muted-foreground" />
+                    <input type="file" accept="image/*" multiple className="hidden" aria-label={`Upload ${v.name || 'variant'} photos`} onChange={e => { void uploadImages(e.target.files, v.id); e.target.value = ''; }} />
+                  </label>
                 </div>
                 <SearchableSelect
                   value={v.inventory_item_id ?? '__none'}

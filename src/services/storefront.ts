@@ -44,6 +44,8 @@ export interface ProductVariant {
   sku: string | null;
   stock_qty: number | null;
   inventory_item_id: string | null;
+  images?: string[];
+  description?: string | null;
   is_active: boolean;
   sort_order: number;
 }

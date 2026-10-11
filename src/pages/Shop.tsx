@@ -8,13 +8,15 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
+import ProductGallery from '@/components/shop/ProductGallery';
+import { catalogueMatches } from '@/lib/catalogue-search';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Loader2, Minus, PackagePlus, Plus, Receipt, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
+import { LayoutGrid, List, Loader2, Minus, PackagePlus, Plus, Receipt, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
@@ -49,6 +51,7 @@ export default function Shop() {
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   useEffect(() => { setQ(searchParams.get('q') ?? ''); }, [searchParams]);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [basket, setBasket] = useState<BasketLine[]>([]);
@@ -75,13 +78,11 @@ export default function Shop() {
   useEffect(() => { load(); }, [load]);
 
   const visible = useMemo(() => {
-    const s = q.trim().toLowerCase();
     return products.filter(p => {
       if (categoryId && p.category_id !== categoryId) return false;
-      if (!s) return true;
-      return [p.name, p.description].filter(Boolean).some(v => String(v).toLowerCase().includes(s));
+      return catalogueMatches(p, variantsByProduct[p.id] ?? [], categories, q);
     });
-  }, [products, q, categoryId]);
+  }, [products, variantsByProduct, categories, q, categoryId]);
 
   const add = (product: Product, variant: ProductVariant | null) => {
     const key = `${product.id}:${variant?.id ?? '-'}`;
@@ -165,6 +166,10 @@ export default function Shop() {
           <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <Input className="pl-8" placeholder="Search items…" value={q} onChange={e => setQ(e.target.value)} />
         </div>
+        <div className="flex border rounded overflow-hidden">
+          <Button size="icon" variant={viewMode === 'grid' ? 'secondary' : 'ghost'} aria-label="Compact grid view" title="Compact grid" onClick={() => setViewMode('grid')}><LayoutGrid className="h-4 w-4" /></Button>
+          <Button size="icon" variant={viewMode === 'list' ? 'secondary' : 'ghost'} aria-label="List view" title="List view" onClick={() => setViewMode('list')}><List className="h-4 w-4" /></Button>
+        </div>
         <Button size="sm" variant={categoryId === null ? 'default' : 'outline'} onClick={() => setCategoryId(null)}>All</Button>
         {categories.map(c => (
           <Button key={c.id} size="sm" variant={categoryId === c.id ? 'default' : 'outline'} onClick={() => setCategoryId(c.id)}>
@@ -189,18 +194,16 @@ export default function Shop() {
               )}
             </Card>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className={viewMode === 'grid' ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-2"}>
               {visible.map(p => {
                 const variants = variantsByProduct[p.id] ?? [];
                 const base = effectivePrice(p, null);
                 return (
-                  <Card key={p.id} className="p-3 space-y-2">
-                    {p.images?.[0] && (
-                      <img src={p.images[0]} alt={p.name} loading="lazy" className="h-32 w-full rounded object-cover" />
-                    )}
+                  <Card key={p.id} className="p-3 space-y-2 min-w-0 overflow-hidden">
+                    <ProductGallery name={p.name} images={p.images} variants={variants} />
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-medium text-sm truncate">{p.name}</div>
+                        <div className="font-medium text-sm break-words">{p.name}</div>
                         {p.description && <div className="text-xs text-muted-foreground line-clamp-2">{p.description}</div>}
                       </div>
                       <Badge variant="outline" className="capitalize shrink-0">{p.kind}</Badge>
@@ -217,8 +220,8 @@ export default function Shop() {
                         {variants.map(v => {
                           const price = effectivePrice(p, v);
                           return (
-                            <div key={v.id} className="flex items-center justify-between gap-2 rounded border px-2 py-1">
-                              <span className="text-xs truncate">{v.name}</span>
+                            <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1">
+                              <span className="text-xs break-words">{v.name}</span>
                               <span className="flex items-center gap-2 shrink-0">
                                 <span className="text-xs font-semibold tabular-nums">{formatMoney(price.unit_price, 'USD')}</span>
                                 <Button size="sm" variant="outline" className="h-7 gap-1" onClick={() => add(p, v)}>
