@@ -1,5 +1,12 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — doctor attribution and catalogue usability
+- [ ] Verify doctor-wise consumption through procedure performer links; expose attribution without changing stock ownership or incentives.
+- [ ] Add variant images and labeled Shop galleries, compact grid/list views, and search across category, SKU, descriptions and variant attributes.
+- [ ] Audit missing catalogue details; fill only evidence-backed descriptions and unique internal SKUs.
+- [ ] Run connected inventory/clinical/Shop/financial regression checks and browser checks; report limitations honestly.
+- [ ] Apeksha migration paused at user's request; requires source export if resumed.
+
 ## 0. Write-path corrections (found by proving the task picker, Sep 2026)
 - [x] Step 0: task create/update requires project access for BOTH creator and assignee; empty-remix low-access write proof refused; parity unchanged
 - [x] Clinical notes, findings and procedures require provider project access; production requires project access except the explicit named designer/technician case

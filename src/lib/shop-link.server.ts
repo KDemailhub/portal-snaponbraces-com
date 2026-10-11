@@ -178,7 +178,7 @@ export async function handleShopLinkResolve(input: ShopLinkTokenInput) {
 
   const { data: variants, error: ve } = await admin
     .from('product_variants')
-    .select('id, product_id, name, attributes, price_override, freight_override, sort_order')
+    .select('id, product_id, name, description, sku, images, attributes, price_override, freight_override, sort_order')
     .eq('is_active', true)
     .order('sort_order')
     .limit(2000);

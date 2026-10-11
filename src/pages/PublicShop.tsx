@@ -7,6 +7,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from '@/lib/router-compat';
+import ProductGallery from '@/components/shop/ProductGallery';
+import { catalogueMatches } from '@/lib/catalogue-search';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +27,7 @@ interface Prod {
 }
 interface Variant {
   id: string; product_id: string; name: string;
+  images?: string[]; description?: string | null; sku?: string | null; attributes?: Record<string, string>;
   price_override: number | null; freight_override: number | null;
 }
 interface BasketLine { key: string; product: Prod; variant: Variant | null; qty: number }
@@ -97,11 +100,10 @@ export default function PublicShop() {
   }, [variants]);
 
   const visible = useMemo(() => {
-    const s = q.trim().toLowerCase();
     return prods.filter(p =>
       (!categoryId || p.category_id === categoryId)
-      && (!s || p.name.toLowerCase().includes(s) || (p.description ?? '').toLowerCase().includes(s)));
-  }, [prods, q, categoryId]);
+      && catalogueMatches(p, variantsByProduct[p.id] ?? [], cats, q));
+  }, [prods, variantsByProduct, cats, q, categoryId]);
 
   const totalBeforeTax = basket.reduce((sum, l) => {
     const { unit, freight } = unitPrice(l.product, l.variant);
@@ -206,7 +208,8 @@ export default function PublicShop() {
               const vs = variantsByProduct[p.id] ?? [];
               const { unit } = unitPrice(p, null);
               return (
-                <Card key={p.id} className="p-3 space-y-2">
+                <Card key={p.id} className="p-3 space-y-2 min-w-0 overflow-hidden">
+                  <ProductGallery name={p.name} images={p.images} variants={vs} />
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-medium text-sm">{p.name}</div>
