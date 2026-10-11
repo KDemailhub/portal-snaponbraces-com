@@ -273,7 +273,9 @@ export default function FinanceRateCards() {
       notes: tf.notes.trim() || null,
     });
     setSaving(false);
-    if (tErr) return toast.error(tErr.message);
+    if (tErr) return toast.error(tErr.code === '23505'
+      ? 'This party already has active terms at this organisation. Pause those first, then add new ones.'
+      : tErr.message);
     toast.success('Settlement terms saved');
     setTermsOpen(false);
     setTf({ ...emptyTerms, org_id: tf.org_id });
