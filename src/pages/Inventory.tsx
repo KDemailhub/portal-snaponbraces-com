@@ -63,6 +63,8 @@ interface InventoryTransaction {
   created_by: string | null;
   created_at: string;
   item_name?: string;
+  procedure_record_id?: string | null;
+  procedure_records?: { performed_by_entity_id: string | null; settings_entities: { name: string } | null } | null;
 }
 
 const CATEGORIES = ['material', 'consumable', 'tool', 'packaging', 'other'];
@@ -81,6 +83,7 @@ export default function Inventory() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
   const [txLimit, setTxLimit] = useState(100);
+  const [doctorFilter, setDoctorFilter] = useState('all');
   // Stockroom: central lab (org_id NULL) or one clinic organisation. The database
   // (can_use_inventory) decides which rows each person can read; this only picks one.
   const [allItems, setAllItems] = useState<InventoryItem[]>([]);
@@ -114,7 +117,7 @@ export default function Inventory() {
         200,
         'Inventory.items'
       ),
-      supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(txLimit),
+      supabase.from('inventory_transactions').select('*, procedure_records(performed_by_entity_id, settings_entities!procedure_records_performed_by_entity_id_fkey(name))').order('created_at', { ascending: false }).limit(txLimit),
     ]);
     // Stock levels drive reordering — a failed read must not show zero items.
     if (itemsRes.error || txRes.error) { setReadError(readErrorMessage(itemsRes.error ?? txRes.error)); setLoading(false); return; }
@@ -164,12 +167,22 @@ export default function Inventory() {
     return transactions.filter((tx) => ids.has(tx.item_id));
   }, [items, transactions]);
 
+  const doctorOptions = useMemo(() => {
+    const doctors = new Map<string, string>();
+    for (const tx of visibleTransactions) {
+      const procedure = tx.procedure_records;
+      if (procedure?.performed_by_entity_id) doctors.set(procedure.performed_by_entity_id, procedure.settings_entities?.name ?? 'Doctor record');
+    }
+    return Array.from(doctors, ([value, label]) => ({ value, label }));
+  }, [visibleTransactions]);
+  const doctorTransactions = visibleTransactions.filter(tx => doctorFilter === 'all' || (doctorFilter === 'unattributed' ? !tx.procedure_records?.performed_by_entity_id : tx.procedure_records?.performed_by_entity_id === doctorFilter));
+
   const invTick = usePresetsLive('inventory_items');
   useEffect(() => { fetchData(); }, [invTick, txLimit]);
 
   const filteredItems = useMemo(() => {
     let result = items.filter(i => {
-      if (search && !i.name.toLowerCase().includes(search.toLowerCase()) && !(i.supplier || '').toLowerCase().includes(search.toLowerCase())) return false;
+      if (search && ![i.name, i.supplier, i.category, i.notes, i.unit].filter(Boolean).join(' ').toLowerCase().includes(search.toLowerCase())) return false;
       if (filterCat !== 'all' && i.category !== filterCat) return false;
       return true;
     });
@@ -485,15 +498,19 @@ export default function Inventory() {
         </TabsContent>
 
         <TabsContent value="transactions">
+          <div className="mb-3 max-w-sm">
+            <SearchableSelect value={doctorFilter} onValueChange={setDoctorFilter} searchPlaceholder="Search doctors…" options={[{ value: 'all', label: 'All doctors and movements' }, { value: 'unattributed', label: 'No procedure doctor / other movements' }, ...doctorOptions]} />
+          </div>
           <Card>
             <CardContent className="p-0">
               <div className="divide-y">
-                {visibleTransactions.map(tx => (
+                {doctorTransactions.map(tx => (
                   <div key={tx.id} className="flex items-center gap-3 p-4">
                     {NEGATIVE_TX.has(tx.transaction_type) ? <ArrowDownCircle className="h-4 w-4 text-destructive" /> : tx.transaction_type === 'restock' ? <ArrowUpCircle className="h-4 w-4 text-success" /> : tx.transaction_type === 'count_gain' ? <RefreshCw className="h-4 w-4 text-success" /> : <RefreshCw className="h-4 w-4 text-muted-foreground" />}
                     <div className="flex-1">
                       <p className="text-sm font-medium">{tx.item_name}</p>
                       <p className="text-xs text-muted-foreground">{tx.notes || tx.transaction_type}</p>
+                      {tx.procedure_record_id && <p className="text-xs text-muted-foreground">Performed by: {tx.procedure_records?.settings_entities?.name ?? 'Unavailable / not attributed'}</p>}
                     </div>
                     <span className={`text-sm font-mono font-medium ${NEGATIVE_TX.has(tx.transaction_type) ? 'text-destructive' : 'text-success'}`}>
                       {NEGATIVE_TX.has(tx.transaction_type) ? '-' : '+'}{tx.qty}
