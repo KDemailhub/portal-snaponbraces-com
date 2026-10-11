@@ -8762,7 +8762,6 @@ export type Database = {
     }
     Functions: {
       _portal_care_team: { Args: { _patient_id: string }; Returns: string[] }
-      _run_staged_import: { Args: never; Returns: string }
       _slugify: { Args: { txt: string }; Returns: string }
       access_edges: {
         Args: { _patient?: string; _user?: string }
