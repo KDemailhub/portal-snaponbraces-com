@@ -1033,6 +1033,11 @@ export default function PatientDetail() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            {!patient?.share_token && canManageShareLinks && (
+              <Button variant="outline" size="sm" title="No sharing link yet — create one" onClick={() => { setShareSettingsTarget({ target: 'patient', id: id! }); setShareSettingsOpen(true); }}>
+                <Share2 className="w-3 h-3 mr-1" /> Share
+              </Button>
+            )}
             {canSubmitCaseHere && (
               <Button size="sm" title="Submit a new case request for this project" onClick={() => navigate(`/case-submission?project=${id}`)}>
                 <ImagePlus className="w-3 h-3 mr-1" /> New case request
@@ -1066,6 +1071,11 @@ export default function PatientDetail() {
                   <Share2 className="w-3 h-3 mr-1" /> Companion
                 </Button>
               </>}
+              {!patient?.share_token && canManageShareLinks && (
+                <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => { setShareSettingsTarget({ target: 'patient', id: id! }); setShareSettingsOpen(true); }}>
+                  <Share2 className="w-3 h-3 mr-1" /> Share
+                </Button>
+              )}
               {canSubmitCaseHere && (
                 <Button size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/case-submission?project=${id}`)}>
                   <ImagePlus className="w-3 h-3 mr-1" /> New request
