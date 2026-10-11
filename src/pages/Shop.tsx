@@ -6,6 +6,7 @@
  * estimate they can approve or reject straight away, priced on the server from
  * the catalogue — nothing here decides an amount.
  */
+import { supabase } from '@/integrations/supabase/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import ProductGallery from '@/components/shop/ProductGallery';
@@ -30,6 +31,7 @@ import {
   listCategories, listProducts, listVariants, effectivePrice,
   type Product, type ProductCategory, type ProductVariant,
 } from '@/services/storefront';
+import { indexOrgPrices, pricingOrgFor, shopUnitPrice, type OrgPriceIndex, type OrgProductPrice } from '@/lib/shop-org-prices';
 
 interface BasketLine {
   key: string;
@@ -77,6 +79,26 @@ export default function Shop() {
 
   useEffect(() => { load(); }, [load]);
 
+  // Organisation Shop prices: applied when the shopper belongs to exactly one organisation
+  // (the server makes the same decision, so the basket total matches the estimate).
+  const [orgPrices, setOrgPrices] = useState<OrgPriceIndex | null>(null);
+  useEffect(() => {
+    (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data: ids } = await supabase.rpc('user_org_ids', { _user: auth.user.id });
+      const orgId = pricingOrgFor((ids ?? []) as string[]);
+      if (!orgId) { setOrgPrices(null); return; }
+      const { data } = await supabase.from('org_product_prices').select('product_id, variant_id, unit_price, is_active').eq('org_id', orgId).limit(1000);
+      setOrgPrices(indexOrgPrices((data ?? []) as OrgProductPrice[]));
+    })();
+  }, []);
+  const priceOf = useCallback((product: Product, variant: ProductVariant | null) => {
+    const base = effectivePrice(product, variant);
+    const resolved = shopUnitPrice({ product_id: product.id, variant_id: variant?.id ?? null, base_price: product.base_price, price_override: variant?.price_override ?? null }, orgPrices);
+    return { ...base, unit_price: resolved.unit_price, source: resolved.source };
+  }, [orgPrices]);
+
   const visible = useMemo(() => {
     return products.filter(p => {
       if (categoryId && p.category_id !== categoryId) return false;
@@ -99,7 +121,7 @@ export default function Shop() {
   const remove = (key: string) => setBasket(prev => prev.filter(l => l.key !== key));
 
   const basketTotal = basket.reduce((sum, l) => {
-    const { unit_price, freight_per_unit } = effectivePrice(l.product, l.variant);
+    const { unit_price, freight_per_unit } = priceOf(l.product, l.variant);
     return sum + l.qty * (unit_price + freight_per_unit);
   }, 0);
 
@@ -197,7 +219,7 @@ export default function Shop() {
             <div className={viewMode === 'grid' ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-2"}>
               {visible.map(p => {
                 const variants = variantsByProduct[p.id] ?? [];
-                const base = effectivePrice(p, null);
+                const base = priceOf(p, null);
                 return (
                   <Card key={p.id} className="p-3 space-y-2 min-w-0 overflow-hidden">
                     <ProductGallery name={p.name} images={p.images} variants={variants} />
@@ -218,7 +240,7 @@ export default function Shop() {
                     ) : (
                       <div className="space-y-1">
                         {variants.map(v => {
-                          const price = effectivePrice(p, v);
+                          const price = priceOf(p, v);
                           return (
                             <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1">
                               <span className="text-xs break-words">{v.name}</span>
@@ -251,7 +273,7 @@ export default function Shop() {
           ) : (
             <div className="space-y-2">
               {basket.map(l => {
-                const price = effectivePrice(l.product, l.variant);
+                const price = priceOf(l.product, l.variant);
                 return (
                   <div key={l.key} className="space-y-1 border-b pb-2 last:border-0">
                     <div className="text-xs font-medium">
