@@ -4,7 +4,11 @@
 - [x] Share menu visible to anyone allowed to manage links, even before a link exists (create link from there)
 - [x] Fresh share links for Sameera, Rhea, Vivaan (project, phase, published plan); companion and plan report pages open
 - [x] Automatic gates: 144 tests, 10 consistency checks (2 over-baseline queries fixed), type check clean
-- [ ] Full check: every page/button/form/search/link/download; every role, organisation, assignment, Circle incl. blocked access
+- [x] Page walk: all 71 pages as administrator (no errors) and as Dr. Apeksha (admin, lab, finance, stock, production pages correctly refused; other clinics' projects refused)
+- [x] Linked Sameera/Rhea/Vivaan to a new clinic record for Dr. Apeksha's practice
+- [ ] Organisation owners cannot add a clinic record to their own organisation (refused by the database although its message says owners may) — needs a decision
+- [ ] Rhea's and Vivaan's photos/files still missing (waiting for uploads)
+- [ ] Remaining: walk each other role and Circle the same way
 - [ ] Complete clinical, appointment, production, dispatch, inventory, billing workflows with saved results and cross-page updates
 - [ ] Messages, replies, email delivery, notifications, badge counts; uploads, public links, offline recovery, exports, imports
 
