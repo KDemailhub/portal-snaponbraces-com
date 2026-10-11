@@ -697,8 +697,9 @@ export default function Billing() {
       items: items as any,
       merchant_details: merchantDetails as any,
       client_details: clientDetails as any,
-      invoice_number: invoiceNumber,
-      display_id: invoiceNumber,
+      // New bills: the server assigns the number from the issuing organisation's series.
+      invoice_number: isNew ? null : invoiceNumber,
+      display_id: isNew ? null : invoiceNumber,
       due_date: dueDate || null,
       place_of_supply: placeOfSupply,
       gst_number: gstNumber || null,
@@ -721,6 +722,10 @@ export default function Billing() {
         const res = await svcCreateInvoice(payload as Record<string, unknown>, { force: true });
         if (!res.saved) throw new Error(res.error || 'Failed to save');
         const newId = (res.data as { id: string }).id;
+        // Read back the number the server assigned (issuer's own series).
+        const { data: numRow } = await supabase.from('invoices').select('invoice_number').eq('id', newId).maybeSingle();
+        const invoiceNumber = (numRow?.invoice_number as string | null) || '';
+        setInvoiceNumber(invoiceNumber);
 
         // Link procedures to the new invoice
         if (linkedProcIds.length > 0) {
