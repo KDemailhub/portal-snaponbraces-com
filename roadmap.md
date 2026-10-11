@@ -2,7 +2,7 @@
 
 ## Current request — Sameera media and project controls
 - [x] Restore seven matching photos and add the extra profile photo to Sameera’s private case attachments.
-- [ ] Compare Sameera and Linda project buttons; explain missing sharing controls and practice-setting implications.
+- [x] Compare Sameera and Linda project buttons: all three imported projects/phases/plans have no share tokens; existing page hides sharing controls without tokens. Practice settings are not the cause for the administrator. Fresh links require deliberate re-enabling.
 
 ## Current request — doctor attribution and catalogue usability
 - [x] Doctor-wise consumption via procedure performer; doctor filter on stock movements; stock ownership and incentives unchanged.
