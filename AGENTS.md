@@ -2,10 +2,7 @@
 
 - All new monetary records resolve and freeze FX at save time; authorised manual rates win, otherwise live then workspace fallback, because historical USD roll-ups must never drift.
 
-- Knowledge content has three separate homes and they never merge: `kb_documents` (citable, governed references), `kb_lexicon` (terminology only), `kb_internal_guidance` (uncited model instruction, platform-admin only) — mixing them would let internal prompts be cited or references silently steer the model.
-- Every knowledge read must pass an explicit `use` (e.g. `reference_answer`, `clinical_reference`) and only `kb_doc_is_live` rows may answer — an unfiltered read lets draft, archived or off-purpose content answer users.
-- Knowledge writes live in `src/lib/kb-admin.server.ts` / `kb-ingest.server.ts` and must prove the caller's permission with `has_permission` before touching the privileged client, because those modules bypass RLS.
-- Knowledge source files stay in the private `kb-assets` bucket; store the object path and mint short-lived signed links on demand, so links cannot leak or expire mid-reindex.
+- Knowledge rules: see src/lib/AGENTS.md.
 - Patient lab work uses the pre-approved `vendor_orders` path; materials, consumables, equipment, and other clinic purchases use approval-gated `purchase_requests`, because patient care must not wait while general clinic spending needs HoD oversight.
 - Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); status moves by can_progress_plans; the plan screen mirrors it — so customers can view but never write plans.
 - Case requests and shop orders use one server-side recipient resolver for creator acknowledgement plus organisation-owner and app-admin alerts, so UI paths cannot omit required recipients.
