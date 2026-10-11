@@ -6286,8 +6286,10 @@ export type Database = {
         Row: {
           attributes: Json
           created_at: string
+          description: string | null
           freight_override: number | null
           id: string
+          images: string[]
           inventory_item_id: string | null
           is_active: boolean
           name: string
@@ -6301,8 +6303,10 @@ export type Database = {
         Insert: {
           attributes?: Json
           created_at?: string
+          description?: string | null
           freight_override?: number | null
           id?: string
+          images?: string[]
           inventory_item_id?: string | null
           is_active?: boolean
           name: string
@@ -6316,8 +6320,10 @@ export type Database = {
         Update: {
           attributes?: Json
           created_at?: string
+          description?: string | null
           freight_override?: number | null
           id?: string
+          images?: string[]
           inventory_item_id?: string | null
           is_active?: boolean
           name?: string
