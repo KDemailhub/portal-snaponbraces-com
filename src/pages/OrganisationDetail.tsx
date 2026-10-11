@@ -19,6 +19,7 @@
 import OrgPriceListPanel from '@/components/organisations/OrgPriceListPanel';
 import OrgBillingProfilePanel from '@/components/organisations/OrgBillingProfilePanel';
 import OrgShopPricesPanel from '@/components/organisations/OrgShopPricesPanel';
+import OrgSetupToolsPanel from '@/components/organisations/OrgSetupToolsPanel';
 import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
@@ -568,6 +569,7 @@ export default function OrganisationDetail() {
           <OrgBillingProfilePanel orgId={orgId} canEdit={mayAdminister} />
           <OrgPriceListPanel orgId={orgId} currency={(org as any)?.default_currency || 'USD'} canEdit={mayAdminister} />
           <OrgShopPricesPanel orgId={orgId} />
+          <OrgSetupToolsPanel orgId={orgId} />
           <CreditLedgerPanel />
           <Card>
             <CardHeader><CardTitle className="text-base">Rate cards</CardTitle></CardHeader>
