@@ -117,7 +117,7 @@ export default function Inventory() {
         200,
         'Inventory.items'
       ),
-      supabase.from('inventory_transactions').select('*, procedure_records(performed_by_entity_id, settings_entities!procedure_records_performed_by_entity_id_fkey(name))').order('created_at', { ascending: false }).limit(txLimit),
+      supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(txLimit),
     ]);
     // Stock levels drive reordering — a failed read must not show zero items.
     if (itemsRes.error || txRes.error) { setReadError(readErrorMessage(itemsRes.error ?? txRes.error)); setLoading(false); return; }
@@ -125,8 +125,24 @@ export default function Inventory() {
     const itemsData = itemsRes.data;
     const txData = txRes.data;
     setAllItems((itemsData as any) || []);
+    // Doctor attribution: resolve procedure performers by id (no FK embed exists).
+    const procIds = Array.from(new Set((txData || []).map((t: any) => t.procedure_record_id).filter(Boolean)));
+    const procMap = new Map<string, any>();
+    if (procIds.length) {
+      const { data: procs } = await supabase.from('procedure_records').select('id, performed_by_entity_id').in('id', procIds as string[]);
+      const entIds = Array.from(new Set((procs || []).map((p: any) => p.performed_by_entity_id).filter(Boolean)));
+      const { data: ents } = entIds.length
+        ? await supabase.from('settings_entities').select('id, entity_name').in('id', entIds as string[])
+        : { data: [] as any[] };
+      const entName = new Map((ents || []).map((e: any) => [e.id, e.entity_name]));
+      (procs || []).forEach((p: any) => procMap.set(p.id, {
+        performed_by_entity_id: p.performed_by_entity_id,
+        settings_entities: p.performed_by_entity_id ? { name: entName.get(p.performed_by_entity_id) ?? null } : null,
+      }));
+    }
     const txWithNames = (txData || []).filter((tx: any) => (itemsData as any)?.some((i: any) => i.id === tx.item_id)).map((tx: any) => ({
       ...tx,
+      procedure_records: tx.procedure_record_id ? procMap.get(tx.procedure_record_id) ?? null : null,
       item_name: (itemsData as any)?.find((i: any) => i.id === tx.item_id)?.name || 'Unknown',
     }));
     setTransactions(txWithNames);
