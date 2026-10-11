@@ -30,3 +30,4 @@
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
 - Bill numbers are assigned server-side on insert from the issuing organisation's prefix series (next_document_number), and the issuer is frozen, because client-guessed numbers collide across tenants that cannot see each other's bills.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
+- Admin setup helpers copy_org_prices and seed_org_stock (SQL, admin-only) only add missing rows, never overwrite, so re-running them cannot change a price or stock count already set.
