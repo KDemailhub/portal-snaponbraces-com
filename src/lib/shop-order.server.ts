@@ -65,8 +65,13 @@ export async function handleShopOrder(
 
   const admin = supabaseAdmin;
 
+  // Which organisation's Shop prices apply — decided on the server from real membership.
+  const { data: orgIds, error: oe } = await ctx.supabase.rpc('user_org_ids', { _user: ctx.userId } as never);
+  if (oe) throw new Error(`membership_check_failed: ${oe.message}`);
+  const pricingOrgId = pricingOrgFor(((orgIds ?? []) as string[]), input.org_id ?? null);
+
   // One price authority for both shop doors (see shop-pricing.server.ts).
-  const { lines, grandTotal } = await priceBasket(input.items, ctx.supabase);
+  const { lines, grandTotal } = await priceBasket(input.items, ctx.supabase, pricingOrgId);
 
   const { data: profile } = await admin
     .from('profiles')

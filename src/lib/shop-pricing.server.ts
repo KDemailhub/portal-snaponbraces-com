@@ -8,6 +8,7 @@
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { indexOrgPrices, shopUnitPrice, type OrgPriceIndex, type OrgProductPrice } from '@/lib/shop-org-prices';
 
 export interface BasketItem {
   product_id: string;
@@ -40,7 +41,7 @@ export function taxPercentFor(taxRule: unknown): number {
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-export async function priceBasket(items: BasketItem[], caller?: SupabaseClient): Promise<{ lines: PricedLine[]; grandTotal: number }> {
+export async function priceBasket(items: BasketItem[], caller?: SupabaseClient, pricingOrgId?: string | null): Promise<{ lines: PricedLine[]; grandTotal: number }> {
   // Signed-in orders read as the caller (RLS); token-only links see global items only.
   const reader = caller ?? supabaseAdmin;
   const productIds = [...new Set(items.map((i) => i.product_id))];
@@ -57,6 +58,15 @@ export async function priceBasket(items: BasketItem[], caller?: SupabaseClient):
   if (pe) throw new Error(`catalogue_read_failed: ${pe.message}`);
   if (ve) throw new Error(`catalogue_read_failed: ${ve.message}`);
 
+  // Organisation prices only for signed-in shoppers (read as the caller, so RLS limits them to their own org).
+  let orgPrices: OrgPriceIndex | null = null;
+  if (caller && pricingOrgId) {
+    const { data: op, error: oe } = await caller.from('org_product_prices')
+      .select('product_id, variant_id, unit_price, is_active').eq('org_id', pricingOrgId).in('product_id', productIds).limit(1000);
+    if (oe) throw new Error(`catalogue_read_failed: ${oe.message}`);
+    orgPrices = indexOrgPrices((op ?? []) as OrgProductPrice[]);
+  }
+
   const productById = new Map((products ?? []).map((p) => [p.id as string, p]));
   const variantById = new Map((variants ?? []).map((v) => [v.id as string, v]));
 
@@ -72,7 +82,10 @@ export async function priceBasket(items: BasketItem[], caller?: SupabaseClient):
       name: variant ? `${product.name} — ${variant.name}` : String(product.name),
       description: (product.description as string | null) ?? null,
       qty: item.qty,
-      unit_price: Number(variant?.price_override ?? product.base_price ?? 0) || 0,
+      unit_price: shopUnitPrice({
+        product_id: product.id as string, variant_id: (variant?.id as string) ?? null,
+        base_price: product.base_price as number | null, price_override: (variant?.price_override as number | null) ?? null,
+      }, orgPrices).unit_price,
       freight_per_unit: Number(variant?.freight_override ?? product.freight_per_unit ?? 0) || 0,
       tax_rate: taxPercentFor(product.tax_rule),
       images: Array.isArray(product.images) ? (product.images as string[]).slice(0, 4) : [],
