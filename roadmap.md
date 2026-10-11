@@ -1,8 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — sharing links + full application check (Oct 11)
-- [ ] Share menu visible to anyone allowed to manage links, even before a link exists (create link from there)
-- [ ] Fresh share links for Sameera, Rhea, Vivaan (project, phase, published plan); public pages open
+- [x] Share menu visible to anyone allowed to manage links, even before a link exists (create link from there)
+- [x] Fresh share links for Sameera, Rhea, Vivaan (project, phase, published plan); companion and plan report pages open
+- [x] Automatic gates: 144 tests, 10 consistency checks (2 over-baseline queries fixed), type check clean
 - [ ] Full check: every page/button/form/search/link/download; every role, organisation, assignment, Circle incl. blocked access
 - [ ] Complete clinical, appointment, production, dispatch, inventory, billing workflows with saved results and cross-page updates
 - [ ] Messages, replies, email delivery, notifications, badge counts; uploads, public links, offline recovery, exports, imports
