@@ -129,10 +129,12 @@ export default function Inventory() {
     const procIds = Array.from(new Set((txData || []).map((t: any) => t.procedure_record_id).filter(Boolean)));
     const procMap = new Map<string, any>();
     if (procIds.length) {
-      const { data: procs } = await supabase.from('procedure_records').select('id, performed_by_entity_id').in('id', procIds as string[]);
+      // soft-delete-ok: history must still name the performer of an archived procedure
+      const { data: procs } = await supabase.from('procedure_records').select('id, performed_by_entity_id').in('id', procIds as string[]).limit(1000);
       const entIds = Array.from(new Set((procs || []).map((p: any) => p.performed_by_entity_id).filter(Boolean)));
       const { data: ents } = entIds.length
-        ? await supabase.from('settings_entities').select('id, entity_name').in('id', entIds as string[])
+        // soft-delete-ok: archived doctors keep their name on past stock movements
+        ? await supabase.from('settings_entities').select('id, entity_name').in('id', entIds as string[]).limit(1000)
         : { data: [] as any[] };
       const entName = new Map((ents || []).map((e: any) => [e.id, e.entity_name]));
       (procs || []).forEach((p: any) => procMap.set(p.id, {
