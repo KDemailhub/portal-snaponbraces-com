@@ -147,7 +147,7 @@ function ProductsTab() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return q ? products.filter(p => p.name.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q)) : products;
+    return q ? products.filter(p => [p.name, p.description, cats.find(c => c.id === p.category_id)?.name].filter(Boolean).join(' ').toLowerCase().includes(q)) : products;
   }, [products, search]);
 
   const catName = (id: string | null) => cats.find(c => c.id === id)?.name ?? '—';

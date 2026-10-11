@@ -1,10 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — doctor attribution and catalogue usability
-- [ ] Verify doctor-wise consumption through procedure performer links; expose attribution without changing stock ownership or incentives.
-- [ ] Add variant images and labeled Shop galleries, compact grid/list views, and search across category, SKU, descriptions and variant attributes.
-- [ ] Audit missing catalogue details; fill only evidence-backed descriptions and unique internal SKUs.
-- [ ] Run connected inventory/clinical/Shop/financial regression checks and browser checks; report limitations honestly.
+- [x] Doctor-wise consumption via procedure performer; doctor filter on stock movements; stock ownership and incentives unchanged.
+- [x] Variant images and labelled galleries, compact grid/list views, flexible search across category, SKU, descriptions and variant details.
+- [x] Catalogue audit: 29 missing SKUs filled with internal codes; all products have descriptions. Bite Jig has no category (needs user choice).
+- [x] Regression tests (144), linters and admin browser checks passed. A real doctor-attributed procedure deduction is still untested (no live procedures exist).
 - [ ] Apeksha migration paused at user's request; requires source export if resumed.
 
 ## 0. Write-path corrections (found by proving the task picker, Sep 2026)
