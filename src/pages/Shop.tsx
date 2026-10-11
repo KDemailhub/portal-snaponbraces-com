@@ -6,6 +6,7 @@
  * estimate they can approve or reject straight away, priced on the server from
  * the catalogue — nothing here decides an amount.
  */
+import { supabase } from '@/integrations/supabase/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import ProductGallery from '@/components/shop/ProductGallery';
