@@ -1,3 +1,4 @@
+import { applyProjectPrices } from '@/lib/org-prices';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -175,7 +176,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       .eq('is_deleted', false)
       .in('type', ['fee', 'procedure', 'item'])
       .order('name');
-    setPresets((data || []) as any);
+    setPresets((await applyProjectPrices(patientId, (data || []) as any)) as any);
   };
 
   const addProcedureRow = () => {

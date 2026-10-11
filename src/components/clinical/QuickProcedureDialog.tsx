@@ -8,6 +8,7 @@
  * Clinical Workflow panel (ProcedureExecutionInline). No new tables, no
  * new RLS, no new event types.
  */
+import { applyProjectPrices } from '@/lib/org-prices';
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -69,8 +70,8 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
       .eq('is_deleted', false)
       .order('code', { ascending: true })
       .limit(1000)
-      .then(({ data }) => setPresets((data as ProcedurePresetOption[] | null) || []));
-  }, [open, presetTick]);
+      .then(async ({ data }) => setPresets(await applyProjectPrices(patientId, (data as ProcedurePresetOption[] | null) || [])));
+  }, [open, presetTick, patientId]);
 
   // Reset form whenever the dialog reopens for a fresh entry.
   useEffect(() => {

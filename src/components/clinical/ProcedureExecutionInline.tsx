@@ -1,3 +1,4 @@
+import { applyProjectPrices } from '@/lib/org-prices';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -106,8 +107,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       .eq('is_deleted', false)
       .order('code', { ascending: true })
       .limit(1000)
-      .then(({ data }) => setPresets((data || []) as any));
-  }, [adHocOpen, presetTick]);
+      .then(async ({ data }) => setPresets((await applyProjectPrices(patientId, (data || []) as any)) as any));
+  }, [adHocOpen, presetTick, patientId]);
   const applyPreset = (id: string) => {
     const p = presets.find(x => x.id === id);
     if (!p) { setAdHoc(prev => ({ ...prev, presetId: '' })); return; }
