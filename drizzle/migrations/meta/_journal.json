@@ -141,6 +141,13 @@
       "when": 1791750576070,
       "tag": "0019_org_procedure_prices_audit_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1791752916366,
+      "tag": "0020_org_invoice_issuer_numbering",
+      "breakpoints": true
     }
   ]
 }

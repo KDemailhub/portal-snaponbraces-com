@@ -3969,6 +3969,7 @@ export type Database = {
           is_deleted: boolean | null
           is_dynamic: boolean
           is_locked: boolean | null
+          issuer_org_id: string | null
           items: Json | null
           merchant_details: Json | null
           parent_invoice_id: string | null
@@ -4020,6 +4021,7 @@ export type Database = {
           is_deleted?: boolean | null
           is_dynamic?: boolean
           is_locked?: boolean | null
+          issuer_org_id?: string | null
           items?: Json | null
           merchant_details?: Json | null
           parent_invoice_id?: string | null
@@ -4071,6 +4073,7 @@ export type Database = {
           is_deleted?: boolean | null
           is_dynamic?: boolean
           is_locked?: boolean | null
+          issuer_org_id?: string | null
           items?: Json | null
           merchant_details?: Json | null
           parent_invoice_id?: string | null
@@ -4114,6 +4117,13 @@ export type Database = {
             columns: ["client_entity_id"]
             isOneToOne: false
             referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_issuer_org_id_fkey"
+            columns: ["issuer_org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
             referencedColumns: ["id"]
           },
           {
@@ -5125,14 +5135,19 @@ export type Database = {
           archive_reason: string | null
           archived_at: string | null
           archived_by: string | null
+          billing_address: string | null
           created_at: string
           credit_expiry_months: number
           default_currency: string | null
           id: string
+          invoice_footer: string | null
+          invoice_prefix: string | null
           is_default: boolean
           kind: string
+          legal_name: string | null
           name: string
           slug: string | null
+          tax_identifier: string | null
           thumbnail_url: string | null
           updated_at: string
         }
@@ -5140,14 +5155,19 @@ export type Database = {
           archive_reason?: string | null
           archived_at?: string | null
           archived_by?: string | null
+          billing_address?: string | null
           created_at?: string
           credit_expiry_months?: number
           default_currency?: string | null
           id?: string
+          invoice_footer?: string | null
+          invoice_prefix?: string | null
           is_default?: boolean
           kind?: string
+          legal_name?: string | null
           name: string
           slug?: string | null
+          tax_identifier?: string | null
           thumbnail_url?: string | null
           updated_at?: string
         }
@@ -5155,14 +5175,19 @@ export type Database = {
           archive_reason?: string | null
           archived_at?: string | null
           archived_by?: string | null
+          billing_address?: string | null
           created_at?: string
           credit_expiry_months?: number
           default_currency?: string | null
           id?: string
+          invoice_footer?: string | null
+          invoice_prefix?: string | null
           is_default?: boolean
           kind?: string
+          legal_name?: string | null
           name?: string
           slug?: string | null
+          tax_identifier?: string | null
           thumbnail_url?: string | null
           updated_at?: string
         }
@@ -9148,14 +9173,19 @@ export type Database = {
           archive_reason: string | null
           archived_at: string | null
           archived_by: string | null
+          billing_address: string | null
           created_at: string
           credit_expiry_months: number
           default_currency: string | null
           id: string
+          invoice_footer: string | null
+          invoice_prefix: string | null
           is_default: boolean
           kind: string
+          legal_name: string | null
           name: string
           slug: string | null
+          tax_identifier: string | null
           thumbnail_url: string | null
           updated_at: string
         }
@@ -9969,6 +9999,17 @@ export type Database = {
           total_estimate: number
         }[]
       }
+      update_org_billing_profile: {
+        Args: {
+          _billing_address: string
+          _invoice_footer: string
+          _invoice_prefix: string
+          _legal_name: string
+          _org: string
+          _tax_identifier: string
+        }
+        Returns: undefined
+      }
       update_organisation: {
         Args: {
           _is_default?: boolean
@@ -9981,14 +10022,19 @@ export type Database = {
           archive_reason: string | null
           archived_at: string | null
           archived_by: string | null
+          billing_address: string | null
           created_at: string
           credit_expiry_months: number
           default_currency: string | null
           id: string
+          invoice_footer: string | null
+          invoice_prefix: string | null
           is_default: boolean
           kind: string
+          legal_name: string | null
           name: string
           slug: string | null
+          tax_identifier: string | null
           thumbnail_url: string | null
           updated_at: string
         }

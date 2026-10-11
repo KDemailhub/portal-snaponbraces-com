@@ -28,3 +28,4 @@
 - My Orders uses frozen FX for local display, otherwise USD.
 - Doctor stock reports follow procedure performers through RLS, not project doctors or completion users, to avoid false attribution.
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
+- Bill numbers are assigned server-side on insert from the issuing organisation's prefix series (next_document_number), and the issuer is frozen, because client-guessed numbers collide across tenants that cannot see each other's bills.

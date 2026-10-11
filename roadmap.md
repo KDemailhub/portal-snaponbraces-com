@@ -207,3 +207,14 @@
 - [ ] Align organisation context and loading/error behaviour across all access surfaces; verify signed-in write/read parity (preview sign-in needed).
 - [ ] Correct setup readiness signals and verify desktop/mobile role and module combinations.
 - [ ] Verify live email delivery after the user restores the sender domain (user dependency).
+
+## Multi-organisation expansion (Oct 12, approved plan)
+- [x] Production-job bills: keep case-request service fees (app-wide, per user decision)
+- [x] Phase 1: per-organisation bill numbering + legal/tax print header (Finance tab → Billing details)
+- [ ] Phase 2: Shop price tiers per organisation
+- [ ] Phase 3: provider-specific case request fees (user said keep app-wide for now — confirm before building)
+- [ ] Rate cards scoped per clinic
+- [ ] Per-clinic appointment slots/hours
+- [ ] Full walkthrough: every role × module × organisation, desktop + mobile
+- [ ] Email checks (blocked: user reconfigures domain in original workspace)
+- Online payments: phase two (out of scope)

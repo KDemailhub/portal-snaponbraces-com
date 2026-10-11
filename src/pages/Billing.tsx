@@ -149,6 +149,19 @@ export default function Billing() {
   const [patientId, setPatientId] = useState<string | null>(null);
   const [phaseId, setPhaseId] = useState<string | null>(null);
   const [invoiceNumber, setInvoiceNumber] = useState('');
+  // Issuing organisation's legal identity, printed on the bill when set.
+  const [issuer, setIssuer] = useState<{ legal_name: string | null; tax_identifier: string | null; billing_address: string | null; invoice_footer: string | null } | null>(null);
+  useEffect(() => {
+    if (!invoiceId || invoiceId === 'new') { setIssuer(null); return; }
+    let cancelled = false;
+    (async () => {
+      const { data: inv } = await supabase.from('invoices').select('issuer_org_id').eq('id', invoiceId).maybeSingle();
+      if (!inv?.issuer_org_id) { if (!cancelled) setIssuer(null); return; }
+      const { data: org } = await supabase.from('organisations').select('legal_name, tax_identifier, billing_address, invoice_footer').eq('id', inv.issuer_org_id).maybeSingle();
+      if (!cancelled) setIssuer(org ?? null);
+    })();
+    return () => { cancelled = true; };
+  }, [invoiceId, invoiceNumber]);
   const [invoiceDate, setInvoiceDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [dueDate, setDueDate] = useState('');
   const [placeOfSupply, setPlaceOfSupply] = useState('');
@@ -454,16 +467,12 @@ export default function Billing() {
         setLoading(false);
       });
     } else {
-      // soft-delete-ok: number generator must see deleted invoices so a number is never reused
-      supabase.from('invoices').select('invoice_number').like('invoice_number', `INV-${new Date().getFullYear()}-%`).order('invoice_number', { ascending: false }).limit(1)
-        .then(({ data }) => {
-          const last = data?.[0]?.invoice_number;
-          const num = last ? parseInt(last.split('-').pop() || '0') + 1 : 1;
-          setInvoiceNumber(`INV-${new Date().getFullYear()}-${String(num).padStart(4, '0')}`);
-          const due = new Date();
-          due.setDate(due.getDate() + 30);
-          setDueDate(format(due, 'yyyy-MM-dd'));
-        });
+      // Bill numbers are assigned by the server on save (per issuing organisation's series),
+      // so two clinics or two tabs can never take the same number.
+      setInvoiceNumber('');
+      const due = new Date();
+      due.setDate(due.getDate() + 30);
+      setDueDate(format(due, 'yyyy-MM-dd'));
     }
   }, [invoiceId, isAdmin, isNew, searchParams, user, reloadKey, presetsTick]);
 
@@ -701,8 +710,9 @@ export default function Billing() {
       items: items as any,
       merchant_details: merchantDetails as any,
       client_details: clientDetails as any,
-      invoice_number: invoiceNumber,
-      display_id: invoiceNumber,
+      // New bills: the server assigns the number from the issuing organisation's series.
+      invoice_number: isNew ? null : invoiceNumber,
+      display_id: isNew ? null : invoiceNumber,
       due_date: dueDate || null,
       place_of_supply: placeOfSupply,
       gst_number: gstNumber || null,
@@ -725,6 +735,10 @@ export default function Billing() {
         const res = await svcCreateInvoice(payload as Record<string, unknown>, { force: true });
         if (!res.saved) throw new Error(res.error || 'Failed to save');
         const newId = (res.data as { id: string }).id;
+        // Read back the number the server assigned (issuer's own series).
+        const { data: numRow } = await supabase.from('invoices').select('invoice_number').eq('id', newId).maybeSingle();
+        const invoiceNumber = (numRow?.invoice_number as string | null) || '';
+        setInvoiceNumber(invoiceNumber);
 
         // Link procedures to the new invoice
         if (linkedProcIds.length > 0) {
@@ -1455,9 +1469,9 @@ export default function Billing() {
       <div className="hidden print:block p-0 m-0">
         {/* Merchant header */}
         <div className="text-center mb-6 border-b-2 border-foreground pb-4">
-          <h1 className="text-xl font-bold">{merchantDetails.name || 'Company Name'}</h1>
-          {merchantDetails.address && <p className="text-sm">{merchantDetails.address}</p>}
-          {gstNumber && <p className="text-sm">GSTIN: {gstNumber}</p>}
+          <h1 className="text-xl font-bold">{issuer?.legal_name || merchantDetails.name || 'Company Name'}</h1>
+          {(issuer?.billing_address || merchantDetails.address) && <p className="text-sm whitespace-pre-line">{issuer?.billing_address || merchantDetails.address}</p>}
+          {(gstNumber || issuer?.tax_identifier) && <p className="text-sm">Tax ID: {gstNumber || issuer?.tax_identifier}</p>}
         </div>
 
         {/* Invoice title + number */}

@@ -17,6 +17,7 @@
  * confused user.
  */
 import OrgPriceListPanel from '@/components/organisations/OrgPriceListPanel';
+import OrgBillingProfilePanel from '@/components/organisations/OrgBillingProfilePanel';
 import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
@@ -563,6 +564,7 @@ export default function OrganisationDetail() {
         </TabsContent>
 
         <TabsContent value="finance" className="mt-4 space-y-4">
+          <OrgBillingProfilePanel orgId={orgId} canEdit={mayAdminister} />
           <OrgPriceListPanel orgId={orgId} currency={(org as any)?.default_currency || 'USD'} canEdit={mayAdminister} />
           <CreditLedgerPanel />
           <Card>
