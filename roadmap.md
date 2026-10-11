@@ -211,7 +211,7 @@
 ## Multi-organisation expansion (Oct 12, approved plan)
 - [x] Production-job bills: keep case-request service fees (app-wide, per user decision)
 - [x] Phase 1: per-organisation bill numbering + legal/tax print header (Finance tab → Billing details)
-- [ ] Phase 2: Shop price tiers per organisation
+- [x] Phase 2: Shop prices per organisation (set by internal team; single-org shoppers)
 - [ ] Phase 3: provider-specific case request fees (user said keep app-wide for now — confirm before building)
 - [ ] Rate cards scoped per clinic
 - [ ] Per-clinic appointment slots/hours
