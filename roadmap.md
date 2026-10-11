@@ -213,8 +213,8 @@
 - [x] Phase 1: per-organisation bill numbering + legal/tax print header (Finance tab → Billing details)
 - [x] Phase 2: Shop prices per organisation (set by internal team; single-org shoppers)
 - [ ] Phase 3: provider-specific case request fees (user said keep app-wide for now — confirm before building)
-- [ ] Rate cards scoped per clinic
-- [ ] Per-clinic appointment slots/hours
+- [x] Doctor shares per clinic: rate cards were already per organisation; a doctor can now hold active terms at several organisations
+- [ ] Per-clinic appointment hours — already per doctor + app-wide default; awaiting user decision whether a clinic layer is needed
 - [ ] Full walkthrough: every role × module × organisation, desktop + mobile
 - [ ] Email checks (blocked: user reconfigures domain in original workspace)
 - Online payments: phase two (out of scope)
