@@ -5033,6 +5033,60 @@ export type Database = {
           },
         ]
       }
+      org_procedure_prices: {
+        Row: {
+          created_at: string
+          currency: string
+          id: string
+          is_active: boolean
+          notes: string | null
+          org_id: string
+          preset_id: string
+          unit_price: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          org_id: string
+          preset_id: string
+          unit_price: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          org_id?: string
+          preset_id?: string
+          unit_price?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_procedure_prices_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_procedure_prices_preset_id_fkey"
+            columns: ["preset_id"]
+            isOneToOne: false
+            referencedRelation: "presets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       org_role_backfill: {
         Row: {
           created_at: string
@@ -8963,6 +9017,10 @@ export type Database = {
         Args: { _org?: string; _user: string }
         Returns: boolean
       }
+      can_manage_org_prices: {
+        Args: { _org: string; _user: string }
+        Returns: boolean
+      }
       can_manage_stock_takes: { Args: { _user: string }; Returns: boolean }
       can_progress_plans: { Args: { _user: string }; Returns: boolean }
       can_read_entity: {
@@ -9552,6 +9610,7 @@ export type Database = {
       }
       plan_estimate_selftest: { Args: never; Returns: Json }
       practice_tz: { Args: never; Returns: string }
+      project_org_id: { Args: { _patient: string }; Returns: string }
       provision_approve_invite: {
         Args: { _invite: string }
         Returns: {
@@ -9764,6 +9823,15 @@ export type Database = {
         Returns: string
       }
       resolve_event: { Args: { _event_id: string }; Returns: undefined }
+      resolve_procedure_prices: {
+        Args: { _org: string; _preset_ids: string[] }
+        Returns: {
+          currency: string
+          preset_id: string
+          source: string
+          unit_price: number
+        }[]
+      }
       resolve_profile_names: {
         Args: never
         Returns: {

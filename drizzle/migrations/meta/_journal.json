@@ -127,6 +127,13 @@
       "when": 1791739644232,
       "tag": "0017_retire_apeksha_import_helpers",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791750539750,
+      "tag": "0018_org_procedure_prices",
+      "breakpoints": true
     }
   ]
 }
