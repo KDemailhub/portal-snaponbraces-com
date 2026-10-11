@@ -162,6 +162,13 @@
       "when": 1791754012258,
       "tag": "0022_party_terms_per_org",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1791755029724,
+      "tag": "0023_org_copy_prices_and_seed_stock",
+      "breakpoints": true
     }
   ]
 }

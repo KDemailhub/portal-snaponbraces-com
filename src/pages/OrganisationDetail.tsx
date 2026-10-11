@@ -19,6 +19,7 @@
 import OrgPriceListPanel from '@/components/organisations/OrgPriceListPanel';
 import OrgBillingProfilePanel from '@/components/organisations/OrgBillingProfilePanel';
 import OrgShopPricesPanel from '@/components/organisations/OrgShopPricesPanel';
+import OrgSetupToolsPanel from '@/components/organisations/OrgSetupToolsPanel';
 import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
@@ -105,6 +106,7 @@ function collapsePeople(rows: Person[]): Array<Person & { linked_paths: string[]
 }
 
 export default function OrganisationDetail() {
+  const [priceTick, setPriceTick] = useState(0);
   const { id } = useParams<{ id: string }>();
   const orgId = id as string;
   const [searchParams] = useSearchParams();
@@ -566,8 +568,9 @@ export default function OrganisationDetail() {
 
         <TabsContent value="finance" className="mt-4 space-y-4">
           <OrgBillingProfilePanel orgId={orgId} canEdit={mayAdminister} />
-          <OrgPriceListPanel orgId={orgId} currency={(org as any)?.default_currency || 'USD'} canEdit={mayAdminister} />
-          <OrgShopPricesPanel orgId={orgId} />
+          <OrgPriceListPanel key={`pp-${priceTick}`} orgId={orgId} currency={(org as any)?.default_currency || 'USD'} canEdit={mayAdminister} />
+          <OrgShopPricesPanel key={`sp-${priceTick}`} orgId={orgId} />
+          <OrgSetupToolsPanel orgId={orgId} onChanged={() => setPriceTick((t) => t + 1)} />
           <CreditLedgerPanel />
           <Card>
             <CardHeader><CardTitle className="text-base">Rate cards</CardTitle></CardHeader>

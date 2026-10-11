@@ -9223,6 +9223,7 @@ export type Database = {
         Args: { _case_id: string }
         Returns: undefined
       }
+      copy_org_prices: { Args: { _from: string; _to: string }; Returns: Json }
       create_organisation: {
         Args: {
           _kind: string
@@ -9968,6 +9969,10 @@ export type Database = {
       revert_org_role_backfill: { Args: never; Returns: number }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
       route_module: { Args: { _key: string }; Returns: string }
+      seed_org_stock: {
+        Args: { _master_ids: string[]; _org: string }
+        Returns: number
+      }
       set_org_module: {
         Args: { _enabled: boolean; _module: string; _org_id: string }
         Returns: {
