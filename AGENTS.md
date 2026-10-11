@@ -30,3 +30,4 @@
 - Shop pricing uses caller RLS; public links price global products only. Both Shop views share search/gallery helpers to keep variant display consistent.
 - My Orders uses frozen FX for local display, otherwise USD.
 - Doctor stock reports follow procedure performers through RLS, not project doctors or completion users, to avoid false attribution.
+- Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
