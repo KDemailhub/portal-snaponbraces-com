@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      _import_staging: {
+        Row: {
+          payload: Json
+          seq: number
+          tbl: string
+        }
+        Insert: {
+          payload: Json
+          seq: number
+          tbl: string
+        }
+        Update: {
+          payload?: Json
+          seq?: number
+          tbl?: string
+        }
+        Relationships: []
+      }
       access_parity_snapshots: {
         Row: {
           action: string | null
@@ -8744,6 +8762,7 @@ export type Database = {
     }
     Functions: {
       _portal_care_team: { Args: { _patient_id: string }; Returns: string[] }
+      _run_staged_import: { Args: never; Returns: string }
       _slugify: { Args: { txt: string }; Returns: string }
       access_edges: {
         Args: { _patient?: string; _user?: string }
