@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      _import_staging: {
+        Row: {
+          payload: Json
+          seq: number
+          tbl: string
+        }
+        Insert: {
+          payload: Json
+          seq: number
+          tbl: string
+        }
+        Update: {
+          payload?: Json
+          seq?: number
+          tbl?: string
+        }
+        Relationships: []
+      }
       access_parity_snapshots: {
         Row: {
           action: string | null
