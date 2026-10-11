@@ -16,6 +16,7 @@
  * assignment that grants nothing shows as 0 instead of being discovered by a
  * confused user.
  */
+import OrgPriceListPanel from '@/components/organisations/OrgPriceListPanel';
 import CreditLedgerPanel from '@/components/organisations/CreditLedgerPanel';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
@@ -132,7 +133,7 @@ export default function OrganisationDetail() {
   const load = useCallback(async () => {
     setLoading(true);
     const [o, m, p, a, rates, terms, claims, rc] = await Promise.all([
-      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url, archived_at').eq('id', orgId).maybeSingle(),
+      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at, thumbnail_url, archived_at, default_currency').eq('id', orgId).maybeSingle(),
       supabase.from('org_modules').select('module, enabled, updated_at').eq('org_id', orgId).order('module'),
       supabase.rpc('org_people_overview', { _org: orgId }),
       supabase.rpc('org_assignment_overview', { _org: orgId }),
@@ -562,6 +563,7 @@ export default function OrganisationDetail() {
         </TabsContent>
 
         <TabsContent value="finance" className="mt-4 space-y-4">
+          <OrgPriceListPanel orgId={orgId} currency={(org as any)?.default_currency || 'USD'} canEdit={mayAdminister} />
           <CreditLedgerPanel />
           <Card>
             <CardHeader><CardTitle className="text-base">Rate cards</CardTitle></CardHeader>
