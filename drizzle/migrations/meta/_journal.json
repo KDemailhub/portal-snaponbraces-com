@@ -176,6 +176,13 @@
       "when": 1791930463689,
       "tag": "0024_set_org_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1791930588672,
+      "tag": "0025_fix_org_billing_permission_call",
+      "breakpoints": true
     }
   ]
 }
