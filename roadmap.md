@@ -57,7 +57,7 @@
 - [x] Storefront: link options to central stock; choose which organisations see each product (enforced on Shop, links and ordering)
 - [x] Multi-organisation shoppers pick which clinic stockroom receives a delivery
 - [x] Item-request approval: choose visibility and stock link
-- [x] Confirm email sending for notify.portal.snaponbraces.com
+- [x] Confirm email sending for info.portal.snaponbraces.com
 - [ ] Esthetic Zone end-to-end test entries across modules
 - [x] Dr. Kartik signed-in Shop, My Orders and Esthetic Zone Inventory read walkthrough; no page errors. Corrected My Orders local-currency display using frozen FX.
 - [x] Repair inventory navigation role-map drift detected by lint-route-access without altering existing module grants.
