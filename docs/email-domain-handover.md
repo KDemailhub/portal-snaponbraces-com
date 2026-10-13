@@ -1,3 +1,5 @@
+> **Superseded (Oct 2026):** the live site is https://portal.snaponbraces.com and all email sends from the verified domain info.portal.snaponbraces.com. Older domain names below are historical only.
+
 # Email-domain handover — secure.snaponbraces.com
 
 This project is currently running with **Lovable Emails** disabled (auth +
