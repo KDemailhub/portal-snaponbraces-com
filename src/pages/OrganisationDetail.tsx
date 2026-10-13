@@ -567,7 +567,7 @@ export default function OrganisationDetail() {
         </TabsContent>
 
         <TabsContent value="finance" className="mt-4 space-y-4">
-          <OrgBillingProfilePanel orgId={orgId} canEdit={mayAdminister} />
+          <OrgBillingProfilePanel orgId={orgId} canEdit={mayAdminister} onSaved={() => { setPriceTick((t) => t + 1); load?.(); }} />
           <OrgPriceListPanel key={`pp-${priceTick}`} orgId={orgId} currency={(org as any)?.default_currency || 'USD'} canEdit={mayAdminister} />
           <OrgShopPricesPanel key={`sp-${priceTick}`} orgId={orgId} />
           <OrgSetupToolsPanel orgId={orgId} onChanged={() => setPriceTick((t) => t + 1)} />

@@ -9973,6 +9973,10 @@ export type Database = {
         Args: { _master_ids: string[]; _org: string }
         Returns: number
       }
+      set_org_currency: {
+        Args: { _currency: string; _org: string }
+        Returns: undefined
+      }
       set_org_module: {
         Args: { _enabled: boolean; _module: string; _org_id: string }
         Returns: {
