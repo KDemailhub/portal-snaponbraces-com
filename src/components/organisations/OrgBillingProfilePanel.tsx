@@ -35,21 +35,17 @@ export default function OrgBillingProfilePanel({ orgId, canEdit, onSaved }: { or
 
   const save = async () => {
     if (!prefixOk) { toast.error('Prefix must be 2–8 letters or digits'); return; }
+    if (!curOk) { toast.error('Currency must be a 3-letter code, e.g. INR'); return; }
     setBusy(true);
     const { error } = await supabase.rpc('update_org_billing_profile', {
       _org: orgId, _legal_name: p.legal_name, _tax_identifier: p.tax_identifier, _billing_address: p.billing_address,
       _invoice_prefix: p.invoice_prefix, _invoice_footer: p.invoice_footer,
     });
     let err = error;
-    if (!err && !curOk) { setBusy(false); toast.error('Currency must be a 3-letter code, e.g. INR'); return; }
     if (!err) err = (await supabase.rpc('set_org_currency', { _org: orgId, _currency: p.currency })).error;
     setBusy(false);
     if (err) toast.error(err.code === '23505' ? 'Another organisation already uses this prefix' : err.message);
     else { toast.success('Billing details saved'); onSaved?.(); }
-  };
-  const _unused = () => {
-    if (error) toast.error(error.code === '23505' ? 'Another organisation already uses this prefix' : error.message);
-    else toast.success('Billing details saved');
   };
 
   const set = (k: keyof Profile) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setP({ ...p, [k]: e.target.value });
