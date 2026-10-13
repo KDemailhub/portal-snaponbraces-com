@@ -169,6 +169,13 @@
       "when": 1791755029724,
       "tag": "0023_org_copy_prices_and_seed_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1791930463689,
+      "tag": "0024_set_org_currency",
+      "breakpoints": true
     }
   ]
 }
