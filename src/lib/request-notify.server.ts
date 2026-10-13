@@ -20,7 +20,8 @@ export interface RequestNotice {
   staffLink: string;
 }
 
-const ORIGIN = 'https://portal.snaponbraces.com';
+import { SITE_URL } from '@/lib/email-templates/brand';
+const ORIGIN = SITE_URL;
 
 export async function notifyRequestParties(n: RequestNotice) {
   const admin = supabaseAdmin;

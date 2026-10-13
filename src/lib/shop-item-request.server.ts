@@ -13,7 +13,8 @@ import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.ser
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CURRENCY_RE = /^[A-Z]{3}$/;
-const ORIGIN = 'https://portal.snaponbraces.com';
+import { SITE_URL } from '@/lib/email-templates/brand';
+const ORIGIN = SITE_URL;
 // Pending photos live in a PRIVATE bucket and are read through short-lived
 // signed links; only photos chosen at approval are copied to the public catalogue.
 const PRIVATE_BUCKET = 'shop-request-images';
