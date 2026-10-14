@@ -3960,6 +3960,7 @@ export type Database = {
           display_id: string | null
           due_date: string | null
           exchange_rate: number | null
+          export_scheme: string | null
           fx_captured_at: string | null
           fx_source: string | null
           gst_number: string | null
@@ -3968,6 +3969,7 @@ export type Database = {
           invoice_number: string | null
           is_deleted: boolean | null
           is_dynamic: boolean
+          is_export: boolean
           is_locked: boolean | null
           issuer_org_id: string | null
           items: Json | null
@@ -3977,6 +3979,8 @@ export type Database = {
           patient_name: string
           phase_id: string | null
           place_of_supply: string | null
+          place_of_supply_country: string | null
+          place_of_supply_state_code: string | null
           plan_id: string | null
           plan_option_id: string | null
           presets_applied: Json | null
@@ -4012,6 +4016,7 @@ export type Database = {
           display_id?: string | null
           due_date?: string | null
           exchange_rate?: number | null
+          export_scheme?: string | null
           fx_captured_at?: string | null
           fx_source?: string | null
           gst_number?: string | null
@@ -4020,6 +4025,7 @@ export type Database = {
           invoice_number?: string | null
           is_deleted?: boolean | null
           is_dynamic?: boolean
+          is_export?: boolean
           is_locked?: boolean | null
           issuer_org_id?: string | null
           items?: Json | null
@@ -4029,6 +4035,8 @@ export type Database = {
           patient_name: string
           phase_id?: string | null
           place_of_supply?: string | null
+          place_of_supply_country?: string | null
+          place_of_supply_state_code?: string | null
           plan_id?: string | null
           plan_option_id?: string | null
           presets_applied?: Json | null
@@ -4064,6 +4072,7 @@ export type Database = {
           display_id?: string | null
           due_date?: string | null
           exchange_rate?: number | null
+          export_scheme?: string | null
           fx_captured_at?: string | null
           fx_source?: string | null
           gst_number?: string | null
@@ -4072,6 +4081,7 @@ export type Database = {
           invoice_number?: string | null
           is_deleted?: boolean | null
           is_dynamic?: boolean
+          is_export?: boolean
           is_locked?: boolean | null
           issuer_org_id?: string | null
           items?: Json | null
@@ -4081,6 +4091,8 @@ export type Database = {
           patient_name?: string
           phase_id?: string | null
           place_of_supply?: string | null
+          place_of_supply_country?: string | null
+          place_of_supply_state_code?: string | null
           plan_id?: string | null
           plan_option_id?: string | null
           presets_applied?: Json | null
