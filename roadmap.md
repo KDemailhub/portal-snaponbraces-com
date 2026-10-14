@@ -1,15 +1,16 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — billing correction sequence + security track (Oct 15)
-- [ ] Step 1 FX — HALTED: posted SQL inverts the live meaning of the two amount columns; corrected Step 1 needs approval
-- [ ] Step 2 structured place of supply (approved)
+- [x] Step 1 FX — column meanings documented, amount_base NOT NULL; old dual-write dropped permanently
+- [x] Step 2 structured place of supply (country NOT NULL deferred to 5a)
 - [ ] Step 3 state machine, narrow soft-delete exemption, void_unpaid_invoice, GUC removal (approved)
 - [ ] Step 4 parameterised clinic master data, merchant details, 0034, draft-leave guard (approved; waits on legal values from user)
 - [ ] Step 5a callers to structured columns (not yet approved)
 - [ ] Step 5b drop legacy place of supply column (not yet approved)
 - [ ] Step 6 credit note refactor + tax vectors 1, 2, 4 (not yet approved)
-- [ ] Pan Dental 0001/0002/0035 currency — waits on user (USD or UGX)
-- [ ] Security: storage — drop two broad own-folder policies, scope product image writes to can_manage_catalogue, MIME allowlist incl. octet-stream
+- [x] Pan Dental bills USD — 0001/0002/0035 unchanged
+- [x] Security: storage — own-folder policies dropped, product image writes on can_manage_catalogue
+- [ ] Security: storage MIME allowlist — blocked: bucket tool cannot set file types and direct bucket SQL is refused
 - [ ] Security: second admin, TOTP both, 10 recovery codes each, live AAL2 test, then enforce
 - [ ] Security: soft-delete RLS Option A (admin bypass)
 - [ ] Security: appointments three leaky policies + H1, then nine public tables, then storage objects

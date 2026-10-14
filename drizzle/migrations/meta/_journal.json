@@ -183,6 +183,27 @@
       "when": 1791930588672,
       "tag": "0025_fix_org_billing_permission_call",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792022086598,
+      "tag": "0026_step1_fx_column_semantics",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1792022155868,
+      "tag": "0027_step2_structured_place_of_supply",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1792022247420,
+      "tag": "0028_storage_hardening_case_files_product_images",
+      "breakpoints": true
     }
   ]
 }
