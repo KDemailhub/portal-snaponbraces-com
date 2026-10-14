@@ -183,6 +183,13 @@
       "when": 1791930588672,
       "tag": "0025_fix_org_billing_permission_call",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792022086598,
+      "tag": "0026_step1_fx_column_semantics",
+      "breakpoints": true
     }
   ]
 }

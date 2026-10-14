@@ -3942,7 +3942,7 @@ export type Database = {
       }
       invoices: {
         Row: {
-          amount_base: number | null
+          amount_base: number
           amount_usd: number
           appointment_id: string | null
           awaiting_reception: boolean
@@ -3994,7 +3994,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
-          amount_base?: number | null
+          amount_base?: number
           amount_usd?: number
           appointment_id?: string | null
           awaiting_reception?: boolean
@@ -4046,7 +4046,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          amount_base?: number | null
+          amount_base?: number
           amount_usd?: number
           appointment_id?: string | null
           awaiting_reception?: boolean
