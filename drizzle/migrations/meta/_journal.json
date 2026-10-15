@@ -211,6 +211,13 @@
       "when": 1792043785113,
       "tag": "0029_step3_invoice_state_machine_guc_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1792065105320,
+      "tag": "0030_soft_delete_rls_option_a",
+      "breakpoints": true
     }
   ]
 }
