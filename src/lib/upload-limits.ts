@@ -1,14 +1,12 @@
 /**
  * upload-limits — one place that defines what may be uploaded to each bucket.
  *
- * As of 2026-08-19 the SAME rules are also set at the storage layer on all six
- * buckets (`file_size_limit` + `allowed_mime_types`), so a direct API call that
- * skips this table is still refused by storage. This table exists to fail fast
- * and with a readable message BEFORE any bytes transfer; storage is the
- * backstop. Keep the two in step — this table must never be more permissive
- * than the bucket. Uploads above ~6 MB go through `resumable-upload.ts`, whose
- * creation request declares size and type, so storage rejects an oversize file
- * up front rather than after the whole transfer.
+ * ENFORCEMENT TODAY: client-side pre-upload check ONLY. Storage buckets do not
+ * yet have `allowed_mime_types` configured, so a direct API call that skips
+ * this table is NOT refused by storage on file type. Treat this as a usability
+ * check, not a security control, until bucket allowlists are configured. When
+ * they are, keep both in step — this table must never be more permissive than
+ * the bucket.
  *
  * Limits apply to new uploads only — existing files are untouched.
  */

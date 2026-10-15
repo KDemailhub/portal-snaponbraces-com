@@ -204,6 +204,13 @@
       "when": 1792022247420,
       "tag": "0028_storage_hardening_case_files_product_images",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1792043785113,
+      "tag": "0029_step3_invoice_state_machine_guc_removal",
+      "breakpoints": true
     }
   ]
 }

@@ -10179,6 +10179,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      void_unpaid_invoice: {
+        Args: { _invoice_id: string; _reason: string }
+        Returns: Json
+      }
       wake_event_dispatcher: { Args: never; Returns: undefined }
       zero_access_people: {
         Args: never
