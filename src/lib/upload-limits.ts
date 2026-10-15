@@ -81,7 +81,16 @@ export const BUCKET_POLICIES: Record<string, BucketPolicy> = {
       ...DOC, ...ARCHIVE, ...SCAN_3D, ...DICOM, ...MEDIA,
     ],
     label: 'case file',
-    extensions: ['stl', 'ply', 'zip', 'dcm', 'pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'tif', 'tiff', 'bmp'],
+    extensions: [
+      // 3D scans and CBCT
+      'stl', 'ply', 'obj', '3mf', 'dcm', 'zip', 'gz', 'tar',
+      // clinical photography
+      'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'tif', 'tiff', 'bmp', 'cr2', 'dng',
+      // referral letters, lab sheets, notes
+      'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'md',
+      // treatment videos and voice notes
+      'mp4', 'mov', 'webm', 'mp3', 'wav', 'm4a', 'ogg',
+    ],
   },
   'product-images': { maxBytes: 10 * MB, mimes: [...IMAGE], label: 'product image' },
   branding: { maxBytes: 5 * MB, mimes: [...IMAGE, 'image/x-icon'], label: 'branding image' },
