@@ -24,7 +24,7 @@
 - Stock lives in stockrooms: inventory_items.org_id NULL = central lab, otherwise the clinic organisation; clinic rows link to a central item via master_item_id, and access goes through SQL can_use_inventory — so lab jobs consume only lab stock and clinic procedures consume only the patient's clinic stock.
 - Migrations 0001–0007 are no-op stubs (originals in docs/db-direct/replayed-migrations/) because they were already live and replaying them would overwrite newer policies; new schema changes go through the migration tool again.
 - SQL receive_shop_order requires shopper/admin, approval and stockroom create access; one receipt per order prevents double credit.
-- Shop pricing uses caller RLS; public links price global products only. Both Shop views share search/gallery helpers to keep variant display consistent.
+- Shop pricing uses caller RLS; public links price global products only; both Shop views share search/gallery helpers.
 - Doctor stock reports follow procedure performers through RLS, not project doctors or completion users, to avoid false attribution.
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
 - Bill numbers are assigned server-side on insert from the issuing organisation's prefix series (next_document_number), and the issuer is frozen, because client-guessed numbers collide across tenants that cannot see each other's bills.

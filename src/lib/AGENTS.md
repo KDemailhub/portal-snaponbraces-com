@@ -5,3 +5,4 @@
 - Knowledge writes live in `src/lib/kb-admin.server.ts` / `kb-ingest.server.ts` and must prove the caller's permission with `has_permission` before touching the privileged client, because those modules bypass RLS.
 - Knowledge source files stay in the private `kb-assets` bucket; store the object path and mint short-lived signed links on demand, so links cannot leak or expire mid-reindex.
 - My Orders uses frozen FX for local display, otherwise USD, so shown totals never drift.
+- Admin sign-in strength (session AAL, not factor enrolment) is decided in admin-aal.ts and enforced only behind the admin_aal2_required flag, so it is observable before it can lock anyone out.

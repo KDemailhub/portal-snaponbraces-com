@@ -12,6 +12,7 @@ import { useOrgModules } from '@/hooks/useOrgModules';
 import { useOrgRole } from '@/hooks/useOrgRole';
 import { supabase } from '@/integrations/supabase/client';
 import NoAccessScreen from '@/components/NoAccessScreen';
+import { decideAdminAal } from '@/lib/admin-aal';
 
 interface Props {
   children: ReactNode;
@@ -51,11 +52,14 @@ export default function ProtectedRoute({
   const { isAnyOrgLead, loading: orgRoleLoading } = useOrgRole();
   const location = useLocation();
 
-  // Admin MFA enforcement gate. When the `admin_mfa_required` feature flag
-  // is enabled, every admin must have a verified TOTP factor before they can
-  // reach any protected route. Until enrolled we force them to /profile.
+  // Admin sign-in strength gate.
+  // - `admin_mfa_required`  (existing): admin must have ENROLLED an authenticator.
+  // - `admin_aal2_required` (new, off unless the flag row exists and is on):
+  //   THIS session must have passed the code (AAL2). Without it, Google and
+  //   email-link sign-ins skip the code entirely. While off, the check only
+  //   reports what it would do (console), so it can be tested before enforcing.
   const [mfaCheckDone, setMfaCheckDone] = useState(false);
-  const [mfaEnforcementRedirect, setMfaEnforcementRedirect] = useState(false);
+  const [mfaEnforcementRedirect, setMfaEnforcementRedirect] = useState<null | 'enroll' | 'challenge'>(null);
   useEffect(() => {
     let cancelled = false;
     if (!user || !isAdmin) { setMfaCheckDone(true); return; }
@@ -63,14 +67,26 @@ export default function ProtectedRoute({
     if (location.pathname.startsWith('/profile')) { setMfaCheckDone(true); return; }
     (async () => {
       try {
-        const [{ data: flag }, { data: factors }] = await Promise.all([
-          supabase.from('app_feature_flags').select('enabled').eq('name', 'admin_mfa_required').maybeSingle(),
+        const [{ data: flags }, { data: factors }, { data: aal }] = await Promise.all([
+          supabase.from('app_feature_flags').select('name, enabled').in('name', ['admin_mfa_required', 'admin_aal2_required']),
           supabase.auth.mfa.listFactors(),
+          supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
         ]);
         if (cancelled) return;
-        const required = Boolean(flag?.enabled);
+        const on = (n: string) => Boolean(flags?.find((f: any) => f.name === n)?.enabled);
         const verified = (factors?.totp || []).some(f => f.status === 'verified');
-        setMfaEnforcementRedirect(required && !verified);
+        const decision = decideAdminAal({
+          isAdmin: true,
+          enforce: on('admin_aal2_required'),
+          currentLevel: aal?.currentLevel as any,
+          hasVerifiedFactor: verified,
+        });
+        if (decision === 'would_challenge' || decision === 'would_enroll') {
+          console.warn(`[admin-aal] not enforced; would ${decision.replace('would_', '')} (session ${aal?.currentLevel ?? 'unknown'})`);
+        }
+        if (decision === 'challenge') setMfaEnforcementRedirect('challenge');
+        else if (decision === 'enroll' || (on('admin_mfa_required') && !verified)) setMfaEnforcementRedirect('enroll');
+        else setMfaEnforcementRedirect(null);
       } catch {
         // Fail-open: never lock admins out due to a flag-check error.
       } finally {
@@ -87,7 +103,9 @@ export default function ProtectedRoute({
   if (requireOrgLead && orgRoleLoading) return null;
 
   if (!user) return <Navigate to="/auth" replace />;
-  if (mfaEnforcementRedirect) return <Navigate to="/profile?enroll_mfa=1" replace />;
+  if (mfaEnforcementRedirect === 'enroll') return <Navigate to="/profile?enroll_mfa=1" replace />;
+  if (mfaEnforcementRedirect === 'challenge')
+    return <Navigate to={`/auth?mfa=1&next=${encodeURIComponent(location.pathname)}`} replace />;
 
   // Tenant module enablement — refused BEFORE role/permission checks, so a
   // disabled module is unreachable by direct URL, not just hidden in nav.
