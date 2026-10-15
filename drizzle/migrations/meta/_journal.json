@@ -218,6 +218,13 @@
       "when": 1792065105320,
       "tag": "0030_soft_delete_rls_option_a",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1792073848983,
+      "tag": "0031_appointments_rls_tenant_scope",
+      "breakpoints": true
     }
   ]
 }
