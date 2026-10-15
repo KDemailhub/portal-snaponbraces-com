@@ -17,7 +17,7 @@ const IMAGE = [
 ];
 
 const DOC = [
-  'application/pdf', 'text/plain', 'text/markdown', 'text/csv', 'text/html',
+  'application/pdf', 'text/plain', 'text/markdown', 'text/csv',
   'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -46,6 +46,20 @@ const MEDIA = [
 
 const MB = 1024 * 1024;
 
+/** Never accepted in any bucket: renders as a web page or runs as a program. */
+const BLOCKED_EXTENSIONS = new Set([
+  'html', 'htm', 'xhtml', 'shtml', 'svg', 'svgz', 'xml', 'js', 'mjs', 'cjs',
+  'exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'sh', 'app', 'dmg',
+  'jar', 'apk', 'dll', 'php', 'py', 'pl', 'hta',
+]);
+const BLOCKED_MIMES = new Set(['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/javascript', 'application/javascript', 'application/x-msdownload', 'application/x-sh']);
+
+function extensionOf(name: string | null | undefined): string {
+  const n = (name || '').toLowerCase().trim();
+  const i = n.lastIndexOf('.');
+  return i > 0 ? n.slice(i + 1) : '';
+}
+
 export interface BucketPolicy {
   /** Max bytes for a single file. */
   maxBytes: number;
@@ -53,6 +67,8 @@ export interface BucketPolicy {
   mimes: string[];
   /** Human label used in error messages. */
   label: string;
+  /** When set, the file name must end in one of these extensions. */
+  extensions?: string[];
 }
 
 export const BUCKET_POLICIES: Record<string, BucketPolicy> = {
@@ -60,17 +76,18 @@ export const BUCKET_POLICIES: Record<string, BucketPolicy> = {
   'case-files': {
     maxBytes: 200 * MB,
     mimes: [
-      ...IMAGE, 'image/tiff', 'image/bmp', 'image/svg+xml',
+      ...IMAGE, 'image/tiff', 'image/bmp',
       'image/cr2', 'image/x-canon-cr2', 'image/x-adobe-dng',
       ...DOC, ...ARCHIVE, ...SCAN_3D, ...DICOM, ...MEDIA,
     ],
     label: 'case file',
+    extensions: ['stl', 'ply', 'zip', 'dcm', 'pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'tif', 'tiff', 'bmp'],
   },
-  'product-images': { maxBytes: 10 * MB, mimes: [...IMAGE, 'image/svg+xml'], label: 'product image' },
-  branding: { maxBytes: 5 * MB, mimes: [...IMAGE, 'image/svg+xml', 'image/x-icon'], label: 'branding image' },
+  'product-images': { maxBytes: 10 * MB, mimes: [...IMAGE], label: 'product image' },
+  branding: { maxBytes: 5 * MB, mimes: [...IMAGE, 'image/x-icon'], label: 'branding image' },
   'kb-assets': { maxBytes: 25 * MB, mimes: [...IMAGE, ...DOC], label: 'knowledge base file' },
   assets: { maxBytes: 25 * MB, mimes: [...IMAGE, ...DOC], label: 'knowledge base file' },
-  tools: { maxBytes: 25 * MB, mimes: [...IMAGE, 'image/svg+xml', ...DOC, ...ARCHIVE], label: 'tool file' },
+  tools: { maxBytes: 25 * MB, mimes: [...IMAGE, ...DOC, ...ARCHIVE], label: 'tool file' },
 };
 
 const FALLBACK: BucketPolicy = { maxBytes: 25 * MB, mimes: [], label: 'file' };
@@ -99,6 +116,14 @@ export function checkUpload(
   const policy = bucketPolicy(bucket);
   if (input.size > policy.maxBytes) {
     return `${input.name ? `“${input.name}” is` : 'This file is'} ${formatBytes(input.size)} — the limit for a ${policy.label} is ${formatBytes(policy.maxBytes)}.`;
+  }
+  const ext = extensionOf(input.name);
+  const label = input.name ? `“${input.name}”` : 'That file type';
+  if (BLOCKED_EXTENSIONS.has(ext) || BLOCKED_MIMES.has(normalizeMime(input.type))) {
+    return `${label} is not accepted — web pages, SVG and program files cannot be uploaded.`;
+  }
+  if (policy.extensions && !policy.extensions.includes(ext)) {
+    return `${label} is not accepted here. Allowed: ${policy.extensions.map((e) => '.' + e).join(', ')}.`;
   }
   if (policy.mimes.length) {
     const type = normalizeMime(input.type);
