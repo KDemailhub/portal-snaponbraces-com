@@ -80,6 +80,21 @@ export default function Auth() {
     return () => { cancelled = true; };
   }, []);
 
+  // Step-up: an already signed-in admin sent here with ?mfa=1 (e.g. after a
+  // Google or email-link sign-in) must pass the authenticator code.
+  useEffect(() => {
+    if (searchParams.get('mfa') !== '1') return;
+    let cancelled = false;
+    (async () => {
+      const { data: sess } = await supabase.auth.getSession();
+      if (!sess.session || cancelled) return;
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const totp = factors?.totp?.find(f => f.status === 'verified');
+      if (totp && !cancelled) setMfaChallenge({ factorId: totp.id });
+    })();
+    return () => { cancelled = true; };
+  }, [searchParams]);
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
