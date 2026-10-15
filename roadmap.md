@@ -3,17 +3,24 @@
 ## Current request — billing correction sequence + security track (Oct 15)
 - [x] Step 1 FX — column meanings documented, amount_base NOT NULL; old dual-write dropped permanently
 - [x] Step 2 structured place of supply (country NOT NULL deferred to 5a)
-- [ ] Step 3 state machine, narrow soft-delete exemption, void_unpaid_invoice, GUC removal (approved)
+- [x] Step 3 state machine, narrow soft-delete exemption, void_unpaid_invoice, GUC removal
+- [ ] Self-tests: user runs both; then fix fixtures to USD/real rate and re-run (FX refusal proves FX guard only)
 - [ ] Step 4 parameterised clinic master data, merchant details, 0034, draft-leave guard (approved; waits on legal values from user)
-- [ ] Step 5a callers to structured columns (not yet approved)
-- [ ] Step 5b drop legacy place of supply column (not yet approved)
-- [ ] Step 6 credit note refactor + tax vectors 1, 2, 4 (not yet approved)
+- [ ] Step 5a callers to structured columns + fix export CHECK (not yet approved)
+- [ ] Step 5b drop legacy place of supply column (after 5a live with zero readers)
+- [ ] Step 6 credit note refactor + app.credit_note_issue GUC removal + tax vectors 1, 2, 4 (not yet approved)
 - [x] Pan Dental bills USD — 0001/0002/0035 unchanged
 - [x] Security: storage — own-folder policies dropped, product image writes on can_manage_catalogue
-- [ ] Security: storage MIME allowlist — blocked: bucket tool cannot set file types and direct bucket SQL is refused
-- [ ] Security: second admin, TOTP both, 10 recovery codes each, live AAL2 test, then enforce
-- [ ] Security: soft-delete RLS Option A (admin bypass)
-- [ ] Security: appointments three leaky policies + H1, then nine public tables, then storage objects
+- [ ] Security: storage MIME allowlist — user sets in backend settings; client-side check is the only control until then
+- [ ] Security: AAL2 enforcement — built, OFF; waits on user's decision about second admin + TOTP + recovery codes
+- [x] Security: soft-delete RLS Option A (30 restrictive policies, admin bypass)
+- [x] Security: appointments three cross-tenant policies + patient-request fix
+- [ ] Appointments: real insert walk as Pan Dental clinic user; expiry alignment on patient read/cancel policies (SQL to post first, deliberate access removal)
+- [ ] R2 prevention: sync_case_request_identity_links + sync_patient_identity_links to one authorisation-aware model; case-conversion passes resolved IDs (SQL to post first); backfill separately approved
+- [ ] Nine bare-has_role tables (production_jobs first), then storage.objects
+- [ ] R1 plan immutability: lineage cols -> refinement/approval fns -> UI -> lock triggers -> backfill as revision 1
+- [ ] R3 public route evidence matrix (first column: filters soft-deleted rows; /report/:token first). estimate-resolve guard done.
+- [ ] Email domain: user will reconfigure info.portal.snaponbraces.com in the other workspace
 
 ## Current request — sharing links + full application check (Oct 11)
 - [x] Share menu visible to anyone allowed to manage links, even before a link exists (create link from there)
