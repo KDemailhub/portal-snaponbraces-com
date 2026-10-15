@@ -30,3 +30,4 @@
 - Bill numbers are assigned server-side on insert from the issuing organisation's prefix series (next_document_number), and the issuer is frozen, because client-guessed numbers collide across tenants that cannot see each other's bills.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
 - SQL copy_org_prices/seed_org_stock (admin-only) add missing rows only, so reruns never change set prices or stock.
+- Admin sign-in strength is decided by src/lib/admin-aal.ts (session AAL, not just factor enrolment) and enforced only when the admin_aal2_required flag is on, so it can be observed before it can lock anyone out.
