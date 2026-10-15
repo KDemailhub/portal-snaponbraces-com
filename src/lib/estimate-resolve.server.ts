@@ -43,12 +43,16 @@ export async function handleEstimateResolve(data: EstimateResolveInput) {
   const { token, pin } = data;
   await guardPublicToken(admin, 'estimate-resolve', token, { ipLimit: 60, tokenLimit: 300 });
 
+  // This runs on the privileged client, so row policies (including the
+  // soft-delete rule) do not apply. Deleted, retired and voided documents
+  // must resolve exactly like an unknown token — never disclose they existed.
   const { data: row, error } = await admin
     .from('invoices')
     .select(SELECT)
     .eq('share_token', token)
+    .not('is_deleted', 'is', true)
     .maybeSingle();
-  if (error || !row) throw new Error('not_found');
+  if (error || !row || row.status === 'retired') throw new Error('not_found');
 
   // Expiry is enforced here, not only in the UI: an expired link must not
   // serve line items, amounts, GST numbers or bank details at all.
@@ -89,8 +93,9 @@ export async function handleEstimateResolve(data: EstimateResolveInput) {
       .select(SELECT)
       .eq('parent_invoice_id', row.id)
       .not('share_token', 'is', null)
+      .not('is_deleted', 'is', true)
       .maybeSingle();
-    child = c ?? null;
+    child = c && c.status !== 'retired' ? c : null;
   }
 
   try {
