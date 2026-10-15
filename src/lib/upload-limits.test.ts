@@ -8,8 +8,13 @@ describe('upload allowlist', () => {
     for (const n of ['a.stl', 'a.ply', 'a.zip', 'a.dcm', 'a.pdf', 'a.jpg', 'a.png'])
       expect(checkUpload('case-files', f(n, 'application/octet-stream'))).toBeNull();
   });
-  it('case-files refuses other extensions such as .docx', () => {
-    expect(checkUpload('case-files', f('a.docx', 'application/octet-stream'))).not.toBeNull();
+  it('case-files accepts restored clinical formats (letters, videos, audio)', () => {
+    for (const n of ['a.docx', 'a.mp4', 'a.mov', 'a.wav', 'a.obj', 'a.3mf', 'a.dng'])
+      expect(checkUpload('case-files', f(n, 'application/octet-stream'))).toBeNull();
+  });
+  it('case-files refuses unlisted extensions such as .js or .bat', () => {
+    for (const n of ['a.js', 'a.bat', 'a.xyz'])
+      expect(checkUpload('case-files', f(n, 'application/octet-stream'))).not.toBeNull();
   });
   it('every bucket refuses HTML, SVG and executables', () => {
     for (const b of ['case-files', 'tools', 'kb-assets', 'assets', 'branding', 'product-images', 'patient-portal-photos', 'other'])
