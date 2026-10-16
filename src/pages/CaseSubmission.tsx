@@ -129,7 +129,15 @@ export default function CaseSubmission() {
   const [confirmUnlinkOpen, setConfirmUnlinkOpen] = useState(false);
 
   // Settings entities for dropdowns
-  const [settingsEntities, setSettingsEntities] = useState<{ entity_name: string; entity_type: string }[]>([]);
+  const [settingsEntities, setSettingsEntities] = useState<{ id?: string; entity_name: string; entity_type: string }[]>([]);
+  /** Step B-0: resolve a picked display name to its entity id. Returns null
+   *  when the name is unknown OR matches more than one entity (never guess);
+   *  the database resolver then queues it for review. */
+  const entityIdFor = (type: string, name: string | null | undefined): string | null => {
+    if (!name) return null;
+    const hits = settingsEntities.filter(e => e.entity_type === type && e.entity_name === name && e.id);
+    return hits.length === 1 ? hits[0].id! : null;
+  };
   const [allProfiles, setAllProfiles] = useState<AssigneeOption[]>([]);
   const [assignedPrimaryUserId, setAssignedPrimaryUserId] = useState<string | null>(null);
   const [assignedSecondaryUserIds, setAssignedSecondaryUserIds] = useState<string[]>([]);
@@ -211,7 +219,7 @@ export default function CaseSubmission() {
   }, [presetsTick]);
 
   const loadEntities = () => {
-    supabase.from('settings_entities').select('entity_name, entity_type').eq('is_deleted', false).order('entity_name').then(({ data }) => {
+    supabase.from('settings_entities').select('id, entity_name, entity_type').eq('is_deleted', false).order('entity_name').then(({ data }) => {
       setSettingsEntities(data || []);
     });
   };
@@ -793,6 +801,10 @@ export default function CaseSubmission() {
         clinic_name: formData.clinic_name,
         doctor_name: formData.doctor_name,
         lab_name: formData.lab_name,
+        // Step B-0: send ids with names. company_id waits for B-1 (column).
+        clinic_id: entityIdFor('clinic', formData.clinic_name),
+        doctor_id: entityIdFor('doctor', formData.doctor_name),
+        lab_id: entityIdFor('lab', formData.lab_name),
         patient_id: selectedPatientId,
         work_order_type: formData.request_type || items[0]?.name || null,
         dynamic_data: {
