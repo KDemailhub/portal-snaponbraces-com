@@ -16,7 +16,10 @@
 - [x] Security: soft-delete RLS Option A (30 restrictive policies, admin bypass)
 - [x] Security: appointments three cross-tenant policies + patient-request fix
 - [ ] Appointments: real insert walk as Pan Dental clinic user; expiry alignment on patient read/cancel policies (SQL to post first, deliberate access removal)
-- [ ] R2 prevention: sync_case_request_identity_links + sync_patient_identity_links to one authorisation-aware model; case-conversion passes resolved IDs (SQL to post first); backfill separately approved
+- [x] R2 B-0 form sends ids; B-1 company_id; B-2 caller-scoped validate/resolve + invoker trigger (F1 typed checks), reception@ proof passed
+- [ ] R2 B-3 conversion gate (clinic_id required) + copy four ids to patients + queue missing; backfill separately approved
+- [ ] F2 case_requests read policy: replace assignment_value = clinic/doctor/lab name with id checks (immediately after B-3)
+- [ ] Queue reason: unauthorised supplied ids currently logged as "no_match"; add a distinct reason
 - [ ] Nine bare-has_role tables (production_jobs first), then storage.objects
 - [ ] R1 plan immutability: lineage cols -> refinement/approval fns -> UI -> lock triggers -> backfill as revision 1
 - [ ] R3 public route evidence matrix (first column: filters soft-deleted rows; /report/:token first). estimate-resolve guard done.
