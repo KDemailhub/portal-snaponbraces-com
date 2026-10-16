@@ -8,13 +8,13 @@
 - Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); status moves by can_progress_plans; the plan screen mirrors it — so customers can view but never write plans.
 - Case requests and shop orders use one server-side recipient resolver for creator acknowledgement plus organisation-owner and app-admin alerts, so UI paths cannot omit required recipients.
 - The case request form shows clients only their own practice and doctors; lab, company and assignments are admin-only but still auto-filled and saved, so access and billing wiring never depend on what clients pick.
-- Draft autosave may only update rows that are still drafts, so a late save can never pull a submitted request back to draft.
+- Autosave updates draft rows only, so late saves cannot revert submitted requests.
 
 - Access = role grant AND org module switch (route_module SQL / routeModule client); aligner tracking uses its permission, not role lists. Clinical notes list shares the detail permission and requires clinical view, avoiding an unguarded chooser.
 - Internal staff roles may never be held by members of client (clinic/lab) organisations — enforced by a DB trigger, because client users must not reach internal records.
 
 - People hold several roles; role edits are additive (add/remove one role), never a whole-set overwrite, and setup templates are the default path for choosing roles — because overwriting collapsed multi-role users.
-- Administrator-only server actions must query the caller's admin role explicitly and fail closed on lookup errors; selecting a single row from all roles rejects valid multi-role administrators.
+- Admin server actions query the caller's admin role explicitly and fail closed on errors; querying one of all roles rejects multi-role admins.
 - Client permission checks distinguish explicit user overrides from role grants and follow live has_permission precedence: resource override, module override, then role union; otherwise offered actions disagree with enforced access.
 
 - The global Shop catalogue and item-request review are gated by SQL can_manage_catalogue (admin, or storefront.manage held by a non-client member), because role lists let client front-desk staff edit the shared catalogue.
