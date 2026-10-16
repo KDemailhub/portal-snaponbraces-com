@@ -8,6 +8,7 @@ import { sendPlanToProduction } from '@/lib/production-jobs';
 import { sendNotification } from '@/lib/notifications';
 import { getLiveFxRates } from '@/lib/fx-rates.functions';
 import { resolveFxAtSave } from '@/lib/money';
+import { toast } from 'sonner';
 
 export interface ConversionResult {
   patientId: string;
@@ -46,10 +47,24 @@ export async function convertCaseToProject(
   // converted it while we were waiting.
   const { data: fresh } = await supabase
     .from('case_requests')
-    .select('converted_at, patient_id')
+    .select('converted_at, patient_id, clinic_id, doctor_id, lab_id, company_id')
     .eq('id', caseReq.id)
     .maybeSingle();
   if ((fresh as any)?.converted_at) return null;
+
+  // Clinic gate: the database refuses conversion without a resolved clinic
+  // (trg_case_requests_require_clinic_on_convert). Check first so no patient,
+  // phase or plan is created for a request that can never be marked converted.
+  const links = {
+    clinic_id: ((fresh as any)?.clinic_id as string | null) ?? null,
+    doctor_id: ((fresh as any)?.doctor_id as string | null) ?? null,
+    lab_id: ((fresh as any)?.lab_id as string | null) ?? null,
+    company_id: ((fresh as any)?.company_id as string | null) ?? null,
+  };
+  if (!links.clinic_id) {
+    toast.error('This request has no confirmed clinic yet. Resolve it in the identity review queue, then convert.');
+    return null;
+  }
 
   // ── 1. Resolve / create patient ──────────────────────────────────────────
   let patientId = caseReq.patient_id || null;
@@ -99,6 +114,10 @@ export async function convertCaseToProject(
       doctor_name: caseReq.doctor_name || null,
       lab_name: caseReq.lab_name || null,
       company_name: companyName,
+      clinic_id: links.clinic_id,
+      doctor_id: links.doctor_id,
+      lab_id: links.lab_id,
+      company_id: links.company_id,
       primary_user_id: resolvedAssignments.primaryUserId,
       secondary_user_id: resolvedAssignments.secondaryUserIds[0] || null,
     }).select('id').single();

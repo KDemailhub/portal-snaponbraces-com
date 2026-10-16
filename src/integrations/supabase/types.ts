@@ -9241,6 +9241,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      classify_rejected_entity_id: {
+        Args: { _clinic?: string; _id: string; _kind: string }
+        Returns: string
+      }
       convert_case_advisory_lock: {
         Args: { _case_id: string }
         Returns: undefined
@@ -9874,6 +9878,17 @@ export type Database = {
           _kind: string
           _label: string
           _raw: string
+          _table: string
+        }
+        Returns: undefined
+      }
+      queue_rejected_entity_id: {
+        Args: {
+          _clinic?: string
+          _id: string
+          _kind: string
+          _label: string
+          _supplied: string
           _table: string
         }
         Returns: undefined
