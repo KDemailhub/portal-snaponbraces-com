@@ -1426,6 +1426,7 @@ export type Database = {
           attachments: Json | null
           clinic_id: string | null
           clinic_name: string | null
+          company_id: string | null
           converted_at: string | null
           created_at: string
           display_id: string | null
@@ -1456,6 +1457,7 @@ export type Database = {
           attachments?: Json | null
           clinic_id?: string | null
           clinic_name?: string | null
+          company_id?: string | null
           converted_at?: string | null
           created_at?: string
           display_id?: string | null
@@ -1486,6 +1488,7 @@ export type Database = {
           attachments?: Json | null
           clinic_id?: string | null
           clinic_name?: string | null
+          company_id?: string | null
           converted_at?: string | null
           created_at?: string
           display_id?: string | null
@@ -1516,6 +1519,13 @@ export type Database = {
           {
             foreignKeyName: "case_requests_clinic_id_fkey"
             columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_requests_company_id_fkey"
+            columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "settings_entities"
             referencedColumns: ["id"]

@@ -1,0 +1,2 @@
+ALTER TABLE public.case_requests ADD COLUMN IF NOT EXISTS company_id uuid REFERENCES public.settings_entities(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_case_requests_company_id ON public.case_requests(company_id);
