@@ -232,6 +232,13 @@
       "when": 1792131336573,
       "tag": "0032_stepa_patient_assignment_expiry_alignment",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1792133423852,
+      "tag": "0033_stepb1_case_requests_company_id",
+      "breakpoints": true
     }
   ]
 }
