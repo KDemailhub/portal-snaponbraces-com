@@ -8,6 +8,7 @@ import { sendPlanToProduction } from '@/lib/production-jobs';
 import { sendNotification } from '@/lib/notifications';
 import { getLiveFxRates } from '@/lib/fx-rates.functions';
 import { resolveFxAtSave } from '@/lib/money';
+import { toast } from 'sonner';
 
 export interface ConversionResult {
   patientId: string;
@@ -61,7 +62,8 @@ export async function convertCaseToProject(
     company_id: ((fresh as any)?.company_id as string | null) ?? null,
   };
   if (!links.clinic_id) {
-    throw new Error('missing_clinic_id: resolve this request\'s clinic in the identity review queue before converting.');
+    toast.error('This request has no confirmed clinic yet. Resolve it in the identity review queue, then convert.');
+    return null;
   }
 
   // ── 1. Resolve / create patient ──────────────────────────────────────────
