@@ -240,3 +240,6 @@
 - [ ] Full walkthrough: every role × module × organisation, desktop + mobile
 - [ ] Email checks (blocked: user reconfigures domain in original workspace)
 - Online payments: phase two (out of scope)
+
+- [x] Step A: patient-assignment expiry aligned on 6 policies + portal lookup (16 Oct 2026)
+- [ ] Step B: identity resolver/trigger/conversion gate — awaiting SQL approval
