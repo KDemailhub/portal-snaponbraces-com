@@ -19,6 +19,7 @@
 - [x] R2 B-0 form sends ids; B-1 company_id; B-2 caller-scoped validate/resolve + invoker trigger (F1 typed checks), reception@ proof passed
 - [x] R2 B-3 conversion gate + distinct rejected-ID reasons; real reception form submission resolved The Esthetic Zone + Dr. Kartik IDs (lab/company empty, no queue entries)
 - [x] F2 case_requests reads use typed active entity IDs only; parity 1,359 cells unchanged, 56-cell case matrix unchanged; reception reads own test case, not Pan Dental
+- [x] Negative checks: forged unaffiliated doctor nulled + queued unaffiliated_id; NEW defect found+fixed: submitters could mark own request converted — now staff-only (0037)
 - [ ] J1 multi-actor walk using ZZ E2E ESTHETIC 20261016 (kept as the test case), then remove all test data
 - [ ] Nine bare-has_role tables (production_jobs first), then storage.objects
 - [ ] R1 plan immutability: lineage cols -> refinement/approval fns -> UI -> lock triggers -> backfill as revision 1
