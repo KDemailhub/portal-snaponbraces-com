@@ -225,6 +225,13 @@
       "when": 1792073848983,
       "tag": "0031_appointments_rls_tenant_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1792131336573,
+      "tag": "0032_stepa_patient_assignment_expiry_alignment",
+      "breakpoints": true
     }
   ]
 }
