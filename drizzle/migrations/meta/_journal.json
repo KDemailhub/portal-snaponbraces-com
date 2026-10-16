@@ -239,6 +239,13 @@
       "when": 1792133423852,
       "tag": "0033_stepb1_case_requests_company_id",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792134014797,
+      "tag": "0034_stepb2_case_request_identity_validation",
+      "breakpoints": true
     }
   ]
 }
