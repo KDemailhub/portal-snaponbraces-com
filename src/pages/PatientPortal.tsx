@@ -76,7 +76,8 @@ export default function PatientPortal() {
   const loadData = async () => {
     setLoadError(null);
     const assignmentsRes = await supabase.from('user_assignments')
-      .select('assignment_value').eq('user_id', user!.id).eq('assignment_type', 'patient');
+      .select('assignment_value').eq('user_id', user!.id).eq('assignment_type', 'patient')
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
     if (assignmentsRes.error) {
       setLoadError(firstReadError(assignmentsRes));
       setLoading(false);
