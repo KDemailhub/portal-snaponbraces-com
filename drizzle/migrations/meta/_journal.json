@@ -253,6 +253,13 @@
       "when": 1792137620287,
       "tag": "0035_b3_identity_reasons_and_conversion_gate",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792141387743,
+      "tag": "0036_f2_case_request_id_only_read_scope",
+      "breakpoints": true
     }
   ]
 }
