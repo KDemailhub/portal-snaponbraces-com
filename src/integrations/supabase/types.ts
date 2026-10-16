@@ -9921,6 +9921,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      resolve_caller_entity_id: {
+        Args: { _clinic?: string; _kind: string; _raw: string }
+        Returns: string
+      }
       resolve_capture_token: { Args: { _token: string }; Returns: string }
       resolve_contribution_rate: {
         Args: { _claim_type: string; _on: string; _org: string; _party: string }
@@ -10158,6 +10162,10 @@ export type Database = {
       }
       user_org_ids: { Args: { _user: string }; Returns: string[] }
       user_visible_project_count: { Args: { _user: string }; Returns: number }
+      validate_caller_entity_id: {
+        Args: { _clinic?: string; _id: string; _kind: string }
+        Returns: string
+      }
       verify_signed_consent: { Args: { _id: string }; Returns: Json }
       void_credit_lot: {
         Args: { _lot_id: string; _reason?: string }
