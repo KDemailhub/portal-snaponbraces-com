@@ -260,6 +260,13 @@
       "when": 1792141387743,
       "tag": "0036_f2_case_request_id_only_read_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1792157955256,
+      "tag": "0037_case_requests_conversion_fields_staff_only",
+      "breakpoints": true
     }
   ]
 }
