@@ -17,9 +17,9 @@
 - [x] Security: appointments three cross-tenant policies + patient-request fix
 - [ ] Appointments: real insert walk as Pan Dental clinic user; expiry alignment on patient read/cancel policies (SQL to post first, deliberate access removal)
 - [x] R2 B-0 form sends ids; B-1 company_id; B-2 caller-scoped validate/resolve + invoker trigger (F1 typed checks), reception@ proof passed
-- [ ] R2 B-3 conversion gate (clinic_id required) + copy four ids to patients + queue missing; backfill separately approved
-- [ ] F2 case_requests read policy: replace assignment_value = clinic/doctor/lab name with id checks (immediately after B-3)
-- [ ] Queue reason: unauthorised supplied ids currently logged as "no_match"; add a distinct reason
+- [x] R2 B-3 conversion gate + distinct rejected-ID reasons; real reception form submission resolved The Esthetic Zone + Dr. Kartik IDs (lab/company empty, no queue entries)
+- [x] F2 case_requests reads use typed active entity IDs only; parity 1,359 cells unchanged, 56-cell case matrix unchanged; reception reads own test case, not Pan Dental
+- [ ] J1 multi-actor walk using ZZ E2E ESTHETIC 20261016 (kept as the test case), then remove all test data
 - [ ] Nine bare-has_role tables (production_jobs first), then storage.objects
 - [ ] R1 plan immutability: lineage cols -> refinement/approval fns -> UI -> lock triggers -> backfill as revision 1
 - [ ] R3 public route evidence matrix (first column: filters soft-deleted rows; /report/:token first). estimate-resolve guard done.
