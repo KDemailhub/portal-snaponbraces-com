@@ -1,7 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — billing correction sequence + security track (Oct 15)
-- [ ] Pass 1 companion access: shared archive/revocation/expiry/PIN guard across portal reads/actions, media/uploads and derived booking links; failing-first tests and clean-browser proof. No patient backfill.
+- [x] Pass 1 companion guard deployed (0039): direct portal reads/actions, media/uploads and derived bookings; archived-token refusal proved through actual anonymous RPC + server functions; active portal opens; access fingerprints unchanged. No patient backfill.
+- [ ] Pass 1 remaining live proof: controlled PIN/expiry/token-rotation fixtures and successful derived booking/action readback; no production sign-off from unit tests alone.
+- [ ] S2 map all patient link families and define the single stop-access action; Pass 2 access-checked media delivery must invalidate subsequent media requests, not merely shorten signed URLs.
 - [x] S1 patient_portal_summary public execution revoked; internal service only (0038).
 - [x] Step 1 FX — column meanings documented, amount_base NOT NULL; old dual-write dropped permanently
 - [x] Step 2 structured place of supply (country NOT NULL deferred to 5a)
