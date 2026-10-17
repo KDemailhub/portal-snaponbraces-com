@@ -3,6 +3,7 @@
  * POST { token, pin?, requester_name, requester_phone?, requester_email?, requested_start, requested_end, notes? }
  */
 import { z } from 'zod';
+import { requireCompanionBookingAccess } from '@/lib/companion-access.server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 
 const BodySchema = z.object({
@@ -34,13 +35,15 @@ export async function handleBookingRequestSubmit(
   const token_hash = await sha256(token);
   const { data: link } = await admin
     .from('booking_links')
-    .select('id, provider_user_id, pin_hash, expires_at, max_uses, used_count, revoked_at')
+    .select('id, provider_user_id, pin_hash, expires_at, max_uses, used_count, revoked_at, scope, patient_id, parent_companion_token_hash')
     .eq('token_hash', token_hash)
     .maybeSingle();
   if (!link) throw new Error('Invalid link');
   if (link.revoked_at) throw new Error('Link revoked');
-  if (new Date(link.expires_at).getTime() < Date.now()) throw new Error('Link expired');
+  if (new Date(link.expires_at).getTime() <= Date.now()) throw new Error('Link expired');
   if (link.used_count >= link.max_uses) throw new Error('Link exhausted');
+  await requireCompanionBookingAccess(link, pin);
+
   if (link.pin_hash) {
     if (!pin || (await sha256(String(pin))) !== link.pin_hash) throw new Error('PIN required');
   }

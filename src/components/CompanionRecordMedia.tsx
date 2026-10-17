@@ -10,12 +10,13 @@ import WatermarkedImage from './WatermarkedImage';
 interface Props {
   recordId: string;
   token: string;
+  pin?: string | null;
   kind?: string | null;
   title: string;
   allowDownload: boolean;
 }
 
-export default function CompanionRecordMedia({ recordId, token, kind, title, allowDownload }: Props) {
+export default function CompanionRecordMedia({ recordId, token, pin, kind, title, allowDownload }: Props) {
   const [url, setUrl] = useState<string | null>(null);
   const [resolvedKind, setResolvedKind] = useState<string>(kind || 'other');
   const [err, setErr] = useState<string | null>(null);
@@ -24,7 +25,7 @@ export default function CompanionRecordMedia({ recordId, token, kind, title, all
     let alive = true;
     (async () => {
       try {
-        const data = await getCompanionAssetUrl({ data: { token, record_id: recordId } });
+        const data = await getCompanionAssetUrl({ data: { token, pin, record_id: recordId } });
         if (!alive) return;
         setUrl(data.url);
         if (data.kind) setResolvedKind(data.kind);
@@ -33,7 +34,7 @@ export default function CompanionRecordMedia({ recordId, token, kind, title, all
       }
     })();
     return () => { alive = false; };
-  }, [recordId, token]);
+  }, [recordId, token, pin]);
 
   if (err) return <p className="text-xs text-destructive">{err}</p>;
   if (!url) return <div className="h-32 bg-muted rounded-md animate-pulse" />;

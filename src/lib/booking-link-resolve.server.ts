@@ -3,6 +3,7 @@
  * POST { token, pin?, range_start?, range_end? } -> { provider, slots[], settings, valid }
  */
 import { z } from 'zod';
+import { requireCompanionBookingAccess } from '@/lib/companion-access.server';
 import { OPEN_STATUSES } from '@/lib/appointment-status';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { guardPublicToken, registerFailedPin } from '@/lib/rate-limit.server';
@@ -30,13 +31,15 @@ export async function handleBookingLinkResolve(body: z.infer<typeof BodySchema>)
   const token_hash = await sha256(token);
   const { data: link } = await admin
     .from('booking_links')
-    .select('id, provider_user_id, scope, patient_id, pin_hash, expires_at, max_uses, used_count, revoked_at, purpose')
+    .select('id, provider_user_id, scope, patient_id, pin_hash, expires_at, max_uses, used_count, revoked_at, purpose, parent_companion_token_hash')
     .eq('token_hash', token_hash)
     .maybeSingle();
   if (!link) throw new Error('Invalid link');
   if (link.revoked_at) throw new Error('Link revoked');
-  if (new Date(link.expires_at).getTime() < Date.now()) throw new Error('Link expired');
+  if (new Date(link.expires_at).getTime() <= Date.now()) throw new Error('Link expired');
   if (link.used_count >= link.max_uses) throw new Error('Link exhausted');
+
+  await requireCompanionBookingAccess(link, pin);
 
   if (link.pin_hash) {
     if (!pin) return { pin_required: true };

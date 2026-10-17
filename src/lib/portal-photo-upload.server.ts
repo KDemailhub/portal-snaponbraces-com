@@ -9,6 +9,7 @@
  * goes through a signed URL.
  */
 import { z } from 'zod';
+import { requireCompanionAccess } from '@/lib/companion-access.server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { checkRateLimit } from '@/lib/rate-limit.server';
 import { bucketPolicy, assertUpload } from '@/lib/upload-limits';
@@ -19,6 +20,7 @@ const MAX_BYTES = bucketPolicy(BUCKET).maxBytes;
 
 const BodySchema = z.object({
   token: z.string().min(1),
+  pin: z.string().max(32).optional().nullable(),
   file_base64: z.string().min(100),
   mime: z.string().min(3),
   original_name: z.string().max(200).optional(),
@@ -31,7 +33,7 @@ export function validatePortalPhotoUpload(data: unknown) {
 export async function handlePortalPhotoUpload(body: z.infer<typeof BodySchema>) {
   const admin = supabaseAdmin;
   const { token, file_base64, mime } = body;
-  const patient = await resolvePatientByToken(token);
+  const patient = await resolvePatientByToken(token, body.pin);
 
   // 20 uploads per patient link per 10 minutes.
   const rl = await checkRateLimit(admin, patient.id, 'portal-photo-upload', 20, 600);
@@ -60,22 +62,13 @@ export async function handlePortalPhotoUpload(body: z.infer<typeof BodySchema>) 
   return { path: `${BUCKET}/${path}` };
 }
 
-async function resolvePatientByToken(token: string) {
-  const { data: patient } = await supabaseAdmin
-    .from('patients')
-    .select('id, share_token_revoked_at, share_token_expires_at')
-    .eq('share_token', token)
-    .maybeSingle();
-  if (!patient) throw new Error('not_found');
-  if (patient.share_token_revoked_at) throw new Error('revoked');
-  if (patient.share_token_expires_at && new Date(patient.share_token_expires_at) <= new Date()) {
-    throw new Error('expired');
-  }
-  return patient;
+async function resolvePatientByToken(token: string, pin?: string | null) {
+  return { id: await requireCompanionAccess(token, pin) };
 }
 
 const SignSchema = z.object({
   token: z.string().min(1),
+  pin: z.string().max(32).optional().nullable(),
   paths: z.array(z.string().min(1)).max(24),
 });
 
@@ -91,7 +84,7 @@ const OBJECT_URL_RE = /\/object\/(?:public|sign)\/([^/]+)\/([^?]+)/i;
  * link can never read another patient's files.
  */
 export async function handlePortalSignPaths(body: z.infer<typeof SignSchema>) {
-  const patient = await resolvePatientByToken(body.token);
+  const patient = await resolvePatientByToken(body.token, body.pin);
   const out: Record<string, string> = {};
 
   for (const raw of body.paths) {
@@ -107,6 +100,7 @@ export async function handlePortalSignPaths(body: z.infer<typeof SignSchema>) {
       const known = ['patient-portal-photos', 'case-files'].find((b) => path.startsWith(`${b}/`));
       if (known) { bucket = known; path = path.slice(known.length + 1); }
     }
+    if (!['patient-portal-photos', 'case-files'].includes(bucket)) continue;
     if (!path.startsWith(`${patient.id}/`)) continue;
     const { data: signed } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 900);
     if (signed?.signedUrl) out[raw] = signed.signedUrl;

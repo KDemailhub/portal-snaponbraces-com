@@ -6,6 +6,7 @@
  * to that patient, then insert into appointment_change_requests via service role.
  */
 import { z } from 'zod';
+import { requireCompanionAccess } from '@/lib/companion-access.server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 
 const BodySchema = z.object({
@@ -24,22 +25,8 @@ export function validateAppointmentCompanionRequest(data: unknown) {
 export async function handleAppointmentCompanionRequest(body: z.infer<typeof BodySchema>) {
   const admin = supabaseAdmin;
 
-  const { data: pat, error: pErr } = await admin
-    .from('patients')
-    .select('id, patient_name, share_token_expires_at, share_token_revoked_at, share_token_pin_hash')
-    .eq('share_token', body.token)
-    .maybeSingle();
-  if (pErr) throw new Error('lookup_failed');
-  if (!pat) throw new Error('not_found');
-  if (pat.share_token_revoked_at) throw new Error('revoked');
-  if (pat.share_token_expires_at && new Date(pat.share_token_expires_at) < new Date()) {
-    throw new Error('expired');
-  }
-  if (pat.share_token_pin_hash) {
-    if (!body.pin) throw new Error('pin_required');
-    const { data: hashed } = await admin.rpc('hash_portal_pin', { _patient_id: pat.id, _pin: body.pin });
-    if (hashed !== pat.share_token_pin_hash) throw new Error('bad_pin');
-  }
+  const patientId = await requireCompanionAccess(body.token, body.pin);
+  const pat = { id: patientId };
 
   const { data: appt } = await admin
     .from('appointments')
