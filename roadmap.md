@@ -1,7 +1,7 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Authoritative correction — 17 Oct attachment
-- [ ] Identity queue: admin-only open count linked to /admin/identity; realtime plus periodic refresh.
+- [x] Identity queue: admin-only open count linked to /admin/identity; realtime plus periodic refresh. Focused tests added; live admin readback blocked: requesting user has no matched app session, sign-in or explicitly approved admin test session required.
 - [ ] R1 order: lineage columns → create_plan_refinement + approve_treatment_plan → all authoring UI/callers → lock triggers LAST → separately approved revision-1 backfill.
 - [ ] Broad-role sweep: production_jobs, receipts, production_stages, shipments, vendor_orders, audit_logs, provider_booking_settings, preset_sections/preset_versions, agent_alerts. Receipts cross-clinic UPDATE/DELETE is a before-first-clinic blocker. Do not substitute correctly scoped inventory_items or unrelated tables.
 - [ ] Full 13-family public-link sweep includes /v/:id and /aligner-confirm; check media and actions, not just page loads.
