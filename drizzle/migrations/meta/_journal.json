@@ -274,6 +274,13 @@
       "when": 1792235018407,
       "tag": "0038_revoke_patient_portal_summary_public",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1792236271395,
+      "tag": "0039_companion_access_guard_pass1",
+      "breakpoints": true
     }
   ]
 }
