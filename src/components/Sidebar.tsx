@@ -36,7 +36,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
-  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount, lowStockCount, pendingSignupRequests, nextActionsCount } = useNavCounts();
+  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount, lowStockCount, pendingSignupRequests, identityReviewsOpen, nextActionsCount } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
   const { isModuleEnabled } = useOrgModules();
   const { canOpen } = useRouteAccess();
@@ -242,6 +242,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
       // switches and currency defaults from administrators looking for them.
       { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
       { to: '/admin/signup-requests', icon: UserCog, label: 'Signup Requests', show: isAdmin, badge: pendingSignupRequests, badgeTone: 'warning' as const },
+      { to: '/admin/identity', icon: Link2, label: 'Identity Links', show: isAdmin, badge: identityReviewsOpen, badgeTone: 'warning' as const },
       { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
     ] },
     { label: 'Catalogue & Templates', links: [

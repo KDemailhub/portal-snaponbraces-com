@@ -2,7 +2,7 @@
 
 - All new monetary records resolve and freeze FX at save time; authorised manual rates win, otherwise live then workspace fallback, because historical USD roll-ups must never drift.
 
-- Knowledge: src/lib/AGENTS.md.
+- Read src/lib/AGENTS.md before library edits.
 - Case-request reads use typed entity IDs, never names, so names cannot grant access.
 - Patient lab work uses the pre-approved `vendor_orders` path; materials, consumables, equipment, and other clinic purchases use approval-gated `purchase_requests`, because patient care must not wait while general clinic spending needs HoD oversight.
 - Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); status moves by can_progress_plans; the plan screen mirrors it — so customers can view but never write plans.

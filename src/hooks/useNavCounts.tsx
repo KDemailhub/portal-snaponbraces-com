@@ -41,6 +41,8 @@ export interface NavCounts {
   lowStockCount: number;
   /** Pending external signup requests — admin badge. */
   pendingSignupRequests: number;
+  /** Open identity reviews — application administrator only. */
+  identityReviewsOpen: number;
 }
 
 export function useNavCounts(): NavCounts {
@@ -49,6 +51,21 @@ export function useNavCounts(): NavCounts {
   const { data: capturesPending = 0 } = usePendingCaptureCount();
   const { isAdmin } = useRole();
   const qc = useQueryClient();
+
+  const { data: identityReviewsOpen = 0 } = useQuery({
+    queryKey: ['nav-counts', 'identity-reviews', user?.id],
+    enabled: !!user && isAdmin,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('identity_review_queue')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'open');
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
 
   const { data: casesPending = 0 } = useQuery({
     queryKey: ['nav-counts', 'cases-pending'],
@@ -274,6 +291,9 @@ export function useNavCounts(): NavCounts {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'signup_requests' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'pending-signup-requests'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'identity_review_queue' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'identity-reviews', user.id] });
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -299,5 +319,6 @@ export function useNavCounts(): NavCounts {
     awaitingReceptionCount,
     lowStockCount,
     pendingSignupRequests,
+    identityReviewsOpen: isAdmin ? identityReviewsOpen : 0,
   };
 }

@@ -1,5 +1,7 @@
 # Knowledge rules
 
+- Identity-review badges use useNavCounts with caller RLS, user-keyed cache, realtime and polling; /admin/identity is the sole resolution screen, avoiding duplicate queues.
+
 - Knowledge content has three separate homes and they never merge: `kb_documents` (citable, governed references), `kb_lexicon` (terminology only), `kb_internal_guidance` (uncited model instruction, platform-admin only) — mixing them would let internal prompts be cited or references silently steer the model.
 - Every knowledge read must pass an explicit `use` (e.g. `reference_answer`, `clinical_reference`) and only `kb_doc_is_live` rows may answer — an unfiltered read lets draft, archived or off-purpose content answer users.
 - Knowledge writes live in `src/lib/kb-admin.server.ts` / `kb-ingest.server.ts` and must prove the caller's permission with `has_permission` before touching the privileged client, because those modules bypass RLS.
