@@ -156,6 +156,10 @@ export default function PatientPortalPublic() {
     const { data: res } = await callPortal(cachedPin() || null);
     const obj = res as any;
     if (obj && !obj.error) setData(obj as PortalData);
+    else if (obj?.error) {
+      setData(null); setExtras(null); setSignedMedia({}); setBookingSheet(null);
+      setError('This link is no longer available. Please check with your clinic.');
+    }
   };
 
   // Consents + balance live behind their own per-link toggles, so they are
@@ -249,7 +253,7 @@ export default function PatientPortalPublic() {
     ].filter(Boolean) as string[];
     if (!token || !raw.length) return;
     let alive = true;
-    portalSignPaths({ data: { token, paths: raw.slice(0, 24) } })
+    portalSignPaths({ data: { token, pin: cachedPin() || null, paths: raw.slice(0, 24) } })
       .then((res) => { if (alive) setSignedMedia((prev) => ({ ...prev, ...(res?.urls || {}) })); })
       .catch(() => { /* leave unresolved; the tile simply shows nothing */ });
     return () => { alive = false; };
@@ -265,7 +269,7 @@ export default function PatientPortalPublic() {
     // (photo media is resolved to signed URLs below — the bucket is private)
     setSubmitting(true);
     const { data: res, error: e } = await supabase.rpc('submit_patient_portal_action', {
-      _token: token, _action_type: action_type, _payload: payload,
+      _token: token, _action_type: action_type, _payload: { ...payload, _companion_pin: cachedPin() || null },
     });
     setSubmitting(false);
     const obj = res as any;
@@ -296,6 +300,7 @@ export default function PatientPortalPublic() {
         const { path } = await portalPhotoUpload({
           data: {
             token,
+            pin: cachedPin() || null,
             file_base64: base64,
             mime: file.type || 'image/jpeg',
             original_name: file.name,
@@ -845,6 +850,7 @@ export default function PatientPortalPublic() {
                     <CompanionRecordMedia
                       recordId={r.id}
                       token={token}
+                      pin={cachedPin() || null}
                       kind={r.kind}
                       title={r.title}
                       allowDownload={allowDownload}
@@ -935,6 +941,7 @@ export default function PatientPortalPublic() {
               <div className="mt-4 pb-8">
                 <BookingCalendarPanel
                   token={bookingSheet.token}
+                  pin={cachedPin() || null}
                   prefill={{ name: data.patient.name }}
                   hideHeader
                   onClose={() => setBookingSheet(null)}

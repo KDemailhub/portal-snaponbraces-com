@@ -1161,6 +1161,7 @@ export type Database = {
           expires_at: string
           id: string
           max_uses: number
+          parent_companion_token_hash: string | null
           patient_id: string | null
           pin_hash: string | null
           provider_user_id: string
@@ -1179,6 +1180,7 @@ export type Database = {
           expires_at: string
           id?: string
           max_uses?: number
+          parent_companion_token_hash?: string | null
           patient_id?: string | null
           pin_hash?: string | null
           provider_user_id: string
@@ -1197,6 +1199,7 @@ export type Database = {
           expires_at?: string
           id?: string
           max_uses?: number
+          parent_companion_token_hash?: string | null
           patient_id?: string | null
           pin_hash?: string | null
           provider_user_id?: string
@@ -9244,6 +9247,14 @@ export type Database = {
       classify_rejected_entity_id: {
         Args: { _clinic?: string; _id: string; _kind: string }
         Returns: string
+      }
+      companion_access: {
+        Args: { _pin?: string; _token: string }
+        Returns: Json
+      }
+      companion_booking_access: {
+        Args: { _parent_hash: string; _patient_id: string; _pin?: string }
+        Returns: Json
       }
       convert_case_advisory_lock: {
         Args: { _case_id: string }

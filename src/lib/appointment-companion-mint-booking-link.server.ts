@@ -6,6 +6,7 @@
  * the raw token so the portal can redirect to /b/:token.
  */
 import { z } from 'zod';
+import { requireCompanionAccess } from '@/lib/companion-access.server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 
 const BodySchema = z.object({
@@ -35,22 +36,11 @@ function randomToken(bytes = 24) {
 export async function handleMintCompanionBookingLink(body: MintCompanionBookingLinkInput) {
   const admin = supabaseAdmin;
 
-  const { data: pat } = await admin
-    .from('patients')
-    .select('id, primary_user_id, share_token_expires_at, share_token_revoked_at, share_token_pin_hash, share_token_allow_self_booking')
-    .eq('share_token', body.token)
-    .maybeSingle();
-  if (!pat) throw new Error('not_found');
-  if (!pat.share_token_allow_self_booking) throw new Error('self_booking_disabled');
-  if (pat.share_token_revoked_at) throw new Error('revoked');
-  if (pat.share_token_expires_at && new Date(pat.share_token_expires_at) < new Date()) {
-    throw new Error('expired');
-  }
-  if (pat.share_token_pin_hash) {
-    if (!body.pin) throw new Error('pin_required');
-    const { data: hashed } = await admin.rpc('hash_portal_pin', { _patient_id: pat.id, _pin: body.pin });
-    if (hashed !== pat.share_token_pin_hash) throw new Error('bad_pin');
-  }
+  const patientId = await requireCompanionAccess(body.token, body.pin);
+  const { data: pat, error: patientError } = await admin.from('patients')
+    .select('id, primary_user_id, share_token_allow_self_booking').eq('id', patientId).maybeSingle();
+  if (patientError || !pat) throw new Error('lookup_failed');
+  if (pat.share_token_allow_self_booking !== true) throw new Error('self_booking_disabled');
 
   let provider_user_id: string | null = null;
   const { data: lastAppt } = await admin
@@ -81,6 +71,7 @@ export async function handleMintCompanionBookingLink(body: MintCompanionBookingL
       patient_id: pat.id,
       purpose: 'companion_self_request',
       token_hash,
+      parent_companion_token_hash: await sha256(body.token),
       token_prefix,
       expires_at,
       max_uses,

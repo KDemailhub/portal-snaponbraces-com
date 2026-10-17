@@ -4,12 +4,14 @@
  * patient share token (proves they hold a valid companion link).
  */
 import { z } from 'zod';
+import { requireCompanionAccess } from '@/lib/companion-access.server';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { guardPublicToken } from '@/lib/rate-limit.server';
 
 const BodySchema = z.object({
   token: z.string().min(1),
   record_id: z.string().uuid(),
+  pin: z.string().max(32).optional().nullable(),
 });
 
 export function validateGetCompanionAssetUrl(data: unknown) {
@@ -34,16 +36,7 @@ export async function handleGetCompanionAssetUrl(body: z.infer<typeof BodySchema
   const admin = supabaseAdmin;
   await guardPublicToken(admin, 'companion-asset', token, { ipLimit: 120, tokenLimit: 600 });
 
-  const { data: patient } = await admin
-    .from('patients')
-    .select('id, share_token_revoked_at, share_token_expires_at')
-    .eq('share_token', token)
-    .maybeSingle();
-  if (!patient) throw new Error('not_found');
-  if (patient.share_token_revoked_at) throw new Error('revoked');
-  if (patient.share_token_expires_at && new Date(patient.share_token_expires_at) <= new Date()) {
-    throw new Error('expired');
-  }
+  const patient = { id: await requireCompanionAccess(token, body.pin) };
 
   const { data: rec } = await admin
     .from('patient_companion_records')
