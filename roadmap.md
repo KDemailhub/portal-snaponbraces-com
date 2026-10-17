@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — signed-in readiness check (17 Oct 13:46 UTC)
+- [ ] Verify administrator identity badge and representative signed-in module reads; run regression tests and inspect live safety rules. Do not treat read walks as transaction proof.
+- [ ] Verify Project monitoring case-draft patient-link and organisation billing-save findings against live SQL before recommending fixes.
+- Legal/country compliance and email configuration are deferred by the user; neither is certified by this technical check.
+
 ## Authoritative correction — 17 Oct attachment
 - [x] Identity queue: admin-only open count linked to /admin/identity; realtime plus periodic refresh. Focused tests added; live admin readback blocked: requesting user has no matched app session, sign-in or explicitly approved admin test session required.
 - [ ] R1 order: lineage columns → create_plan_refinement + approve_treatment_plan → all authoring UI/callers → lock triggers LAST → separately approved revision-1 backfill.
