@@ -20,9 +20,12 @@
 - [x] R2 B-3 conversion gate + distinct rejected-ID reasons; real reception form submission resolved The Esthetic Zone + Dr. Kartik IDs (lab/company empty, no queue entries)
 - [x] F2 case_requests reads use typed active entity IDs only; parity 1,359 cells unchanged, 56-cell case matrix unchanged; reception reads own test case, not Pan Dental
 - [x] Negative checks: forged unaffiliated doctor nulled + queued unaffiliated_id; NEW defect found+fixed: submitters could mark own request converted — now staff-only (0037)
-- [ ] J1 multi-actor walk using ZZ E2E ESTHETIC 20261016 (kept as the test case), then remove all test data
-- [ ] Nine bare-has_role tables (production_jobs first), then storage.objects
-- [ ] R1 plan immutability: lineage cols -> refinement/approval fns -> UI -> lock triggers -> backfill as revision 1
+- [x] J1 core walkthrough: reception submission + appointment; admin conversion + $15 USD invoice + publication; signed-out report/image; invoice voided, project/request/job/appointment archived (17 Oct). Retired INV-2026-0036 retained by design.
+- [x] J1 archived-report defect: reproduced clinical report/image leak after archive; report/phase/journey now fail closed on archived parent before signing media; focused regression and signed-out browser proof passed; parity unchanged.
+- [ ] J1 remaining: scan/video/PDF, companion/phase/journey/Shop links, PIN/expiry/revocation, notifications/email, and signed-in plan image failure (public image works); complete before claiming full readiness.
+- [ ] R1 plan immutability next: lineage cols -> refinement/approval fns -> UI -> lock triggers; no production backfill without explicit approval
+- [ ] production_jobs RLS after R1; dormant-table policies/storage.objects deeper sweep parked per latest sequence
+- [ ] Bucket MIME configuration: all seven remain NULL; bucket caps verified exact. Native managed update tool exposes size/privacy only, not MIME; storage.buckets SQL unsupported. Requires supported platform MIME configuration capability, not another dashboard assumption.
 - [ ] R3 public route evidence matrix (first column: filters soft-deleted rows; /report/:token first). estimate-resolve guard done.
 - [ ] Email domain: user will reconfigure info.portal.snaponbraces.com in the other workspace
 
@@ -246,4 +249,4 @@
 - Online payments: phase two (out of scope)
 
 - [x] Step A: patient-assignment expiry aligned on 6 policies + portal lookup (16 Oct 2026)
-- [ ] Step B: identity resolver/trigger/conversion gate — awaiting SQL approval
+- [x] Step B: identity resolver/trigger/conversion gate applied and negative writes verified through authenticated data API

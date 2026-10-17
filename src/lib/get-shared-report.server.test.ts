@@ -8,7 +8,10 @@ vi.mock('@/integrations/supabase/client.server', () => ({
       const query: Record<string, unknown> = {};
       for (const method of ['select', 'eq', 'or', 'is', 'order', 'in', 'insert']) query[method] = () => query;
       query.single = query.maybeSingle = async () => ({ data: fixtures.rows[table] ?? null, error: null });
-      query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: fixtures.rows[table] ?? [], error: null }).then(resolve);
+      query.then = (resolve: (value: unknown) => unknown) => {
+        const row = fixtures.rows[table];
+        return Promise.resolve({ data: row ? (Array.isArray(row) ? row : [row]) : [], error: null }).then(resolve);
+      };
       return query;
     },
     storage: { from: () => ({ createSignedUrl: fixtures.signed }) },
@@ -30,6 +33,12 @@ describe('archived project share links', () => {
     };
   });
   for (const type of ['report', 'phase', 'journey'] as const) {
+    it(`allows ${type} for the same active parent project`, async () => {
+      fixtures.rows.patients = { id: 'patient', patient_name: 'Synthetic patient', archived_at: null };
+      const result = await handleGetSharedReport({ token: 'synthetic-token', type });
+      expect(result).toHaveProperty('patient.patient_name', 'Synthetic patient');
+      expect(result).not.toHaveProperty('revoked');
+    });
     it(`refuses ${type} before returning clinical data or signing media`, async () => {
       const result = await handleGetSharedReport({ token: 'synthetic-token', type });
       expect(result).toMatchObject({ ok: false, revoked: true });
