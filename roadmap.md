@@ -1,5 +1,12 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — W1–W3 attachment (17 Oct 14:11 UTC)
+- [x] W1 diagnosis: live BEFORE UPDATE guard rejects any patient_id change by non-author/non-admin, including own draft existing-project selection; INSERT is not covered by that trigger. No evidence establishes historical failed-submission counts.
+- [ ] Repair W1 with narrowly scoped own-draft accessible-project linking and preserved staff-only conversion; failing-first real non-admin write/read proof required before acceptance.
+- [ ] W2: close query-cap gate, exercise billing profile save and separate merchant-details guard, and verify emitted service-worker plus offline revocation/expiry behavior.
+- [ ] W3: current clinic/doctor/lab transaction and cross-tenant checks explicitly unverified pending user-provided non-admin account; administrator page reads and unit tests do not substitute.
+- Sequence: W1 diagnosis → W2 answers → R1 lineage/functions/UI/locks last; existing-row backfill requires separate approval.
+
 ## Current request — signed-in readiness check (17 Oct 13:46 UTC)
 - [x] Signed-in administrator read walk: 36 navigation pages returned 200, no page exceptions or visible generic errors; identity queue screen/read verified at 0 open reviews. 191 tests passed. Query-cap lint fails at 235 versus baseline 234; service-worker check skipped without emitted output. This is not transaction or all-role proof.
 - [x] Project monitoring checked against live SQL: case-draft patient-link guard defect supported by current function; organisation billing helper already uses both arguments, so reported missing-argument defect is stale at live-definition level (successful save still untested).
