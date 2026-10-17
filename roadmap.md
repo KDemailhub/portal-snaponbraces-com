@@ -1,6 +1,8 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — billing correction sequence + security track (Oct 15)
+- [ ] Pass 1 companion access: shared archive/revocation/expiry/PIN guard across portal reads/actions, media/uploads and derived booking links; failing-first tests and clean-browser proof. No patient backfill.
+- [x] S1 patient_portal_summary public execution revoked; internal service only (0038).
 - [x] Step 1 FX — column meanings documented, amount_base NOT NULL; old dual-write dropped permanently
 - [x] Step 2 structured place of supply (country NOT NULL deferred to 5a)
 - [x] Step 3 state machine, narrow soft-delete exemption, void_unpaid_invoice, GUC removal
@@ -12,7 +14,7 @@
 - [x] Pan Dental bills USD — 0001/0002/0035 unchanged
 - [x] Security: storage — own-folder policies dropped, product image writes on can_manage_catalogue
 - [ ] Security: storage MIME allowlist — user sets in backend settings; client-side check is the only control until then
-- [ ] Security: AAL2 enforcement — built, OFF; waits on user's decision about second admin + TOTP + recovery codes
+- [ ] Security: AAL2 enforcement — built, OFF; waits on sole superadmin's own TOTP + 10 recovery codes; no second admin required
 - [x] Security: soft-delete RLS Option A (30 restrictive policies, admin bypass)
 - [x] Security: appointments three cross-tenant policies + patient-request fix
 - [ ] Appointments: real insert walk as Pan Dental clinic user; expiry alignment on patient read/cancel policies (SQL to post first, deliberate access removal)
