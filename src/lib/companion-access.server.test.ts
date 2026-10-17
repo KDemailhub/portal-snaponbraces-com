@@ -61,6 +61,7 @@ describe('companion guard on every server path', () => {
     });
   }
   it('the same active link can still sign its own photo', async () => {
-    await expect(calls['photo signing']()).resolves.toHaveProperty('urls.patient/test.jpg', 'https://example.test/signed');
+    const result = await calls['photo signing']();
+    expect(result.urls['patient/test.jpg']).toBe('https://example.test/signed');
   });
 });
