@@ -1,5 +1,16 @@
 # Roadmap — clean rebuild for production readiness
 
+## Authoritative correction — 17 Oct attachment
+- [x] Identity queue: admin-only open count linked to /admin/identity; realtime plus periodic refresh. Focused tests added; live admin readback blocked: requesting user has no matched app session, sign-in or explicitly approved admin test session required.
+- [ ] R1 order: lineage columns → create_plan_refinement + approve_treatment_plan → all authoring UI/callers → lock triggers LAST → separately approved revision-1 backfill.
+- [ ] Broad-role sweep: production_jobs, receipts, production_stages, shipments, vendor_orders, audit_logs, provider_booking_settings, preset_sections/preset_versions, agent_alerts. Receipts cross-clinic UPDATE/DELETE is a before-first-clinic blocker. Do not substitute correctly scoped inventory_items or unrelated tables.
+- [ ] Full 13-family public-link sweep includes /v/:id and /aligner-confirm; check media and actions, not just page loads.
+- [ ] Before first clinic: controller-approved written retention/deletion policy, record classes, legal holds, backups, request handling and jurisdiction-specific periods. Legal confirmation required; no invented periods.
+- [ ] Automated purge jobs are separately deferrable; no purge before approved policy and legal holds.
+- [ ] Sensitive-read database auditing is a separate pre-clinic control, not deferred edge Logpush; direct browser REST bypasses the app edge. Historical access remains unproven.
+- [ ] Backup constraint: daily snapshots imply nominal up-to-24-hour RPO, no PITR; verify newest UTC snapshot in Cloud rather than promise age. Separate storage backup and recovery test required.
+- [ ] External uptime/error/auth-denial alerting remains a go-live gate; email stays with user. Dormant cleanup, /book/ceph removal and shadow ledger work stay parked.
+
 ## Current request — billing correction sequence + security track (Oct 15)
 - [x] Pass 1 companion guard deployed (0039): direct portal reads/actions, media/uploads and derived bookings; archived-token refusal proved through actual anonymous RPC + server functions; active portal opens; access fingerprints unchanged. No patient backfill.
 - [ ] Pass 1 remaining live proof: controlled PIN/expiry/token-rotation fixtures and successful derived booking/action readback; no production sign-off from unit tests alone.
