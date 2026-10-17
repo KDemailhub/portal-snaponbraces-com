@@ -7,3 +7,4 @@
 - My Orders uses frozen FX for local display, otherwise USD, so shown totals never drift.
 - Admin sign-in strength (session AAL, not factor enrolment) is decided in admin-aal.ts and enforced only behind the admin_aal2_required flag, so it is observable before it can lock anyone out.
 - Shared reports, phases and journeys validate the active parent project before loading clinical sections or signing media; privileged reads bypass RLS and must enforce the archive tombstone explicitly.
+- Companion reads, actions, uploads and media signing use SQL companion_access as the credential authority; derived bookings also bind the original companion token hash and recheck the parent, so archive, revocation, expiry, PIN changes and token rotation cannot leave a detached booking capability. Legacy unbound companion bookings fail closed and require reissue, not inferred backfill.
