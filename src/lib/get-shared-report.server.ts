@@ -334,19 +334,23 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
       if (planGate) return planGate;
 
       let patientInfo: { patient_name: string; patient_id_label: string | null } | null = null;
-      const { data: phase } = await supabase
+      const { data: phase, error: phaseError } = await supabase
         .from('phases')
-        .select('patient_id')
+        .select('patient_id, is_deleted')
         .eq('id', plan.phase_id)
         .single();
-      if (phase) {
-        const { data: pat } = await supabase
-          .from('patients')
-          .select('patient_name, patient_id_label')
-          .eq('id', phase.patient_id)
-          .single();
-        if (pat) patientInfo = pat;
+      if (phaseError || !phase || phase.is_deleted === true) {
+        return { ok: false, error: 'This share link is no longer active.', revoked: true };
       }
+      const { data: pat, error: patientError } = await supabase
+        .from('patients')
+        .select('patient_name, patient_id_label, archived_at')
+        .eq('id', phase.patient_id)
+        .single();
+      if (patientError || !pat || pat.archived_at) {
+        return { ok: false, error: 'This share link is no longer active.', revoked: true };
+      }
+      patientInfo = { patient_name: pat.patient_name, patient_id_label: pat.patient_id_label };
 
       const [{ data: sections }, { data: remarks }] = await Promise.all([
         supabase.from('plan_sections').select('section_type, data_json, caption, file_url, sort_order').eq('plan_id', plan.id).order('sort_order'),
@@ -397,11 +401,14 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
       const phaseGate = await pinGate(phase, pin);
       if (phaseGate) return phaseGate;
 
-      const { data: patient } = await supabase
+      const { data: patient, error: patientError } = await supabase
         .from('patients')
-        .select('patient_name, patient_id_label')
+        .select('patient_name, patient_id_label, archived_at')
         .eq('id', phase.patient_id)
         .single();
+      if (patientError || !patient || patient.archived_at) {
+        return { ok: false, error: 'This share link is no longer active.', revoked: true };
+      }
 
       const { data: planData } = await supabase
         .from('treatment_plans')
@@ -450,14 +457,14 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
     if (type === 'journey') {
       const { data: patient, error: pErr } = await supabase
         .from('patients')
-        .select('id, patient_name, patient_id_label, share_token_revoked_at, share_token_expires_at, share_token_pin_hash')
+        .select('id, patient_name, patient_id_label, archived_at, share_token_revoked_at, share_token_expires_at, share_token_pin_hash')
         .eq('share_token', token)
         .single();
 
       if (pErr || !patient) {
         return { ok: false, error: 'Patient journey not found.' };
       }
-      if (!isTokenLive(patient)) {
+      if (patient.archived_at || !isTokenLive(patient)) {
         return { ok: false, error: 'This share link is no longer active.', revoked: true };
       }
       if (patient.share_token_pin_hash) {
