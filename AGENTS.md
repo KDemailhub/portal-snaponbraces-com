@@ -27,9 +27,9 @@
 - Migrations 0001–0007 are no-op stubs (originals in docs/db-direct/replayed-migrations/) because they were already live and replaying them would overwrite newer policies; new schema changes go through the migration tool again.
 - SQL receive_shop_order requires shopper/admin, approval and stockroom create access; one receipt per order prevents double credit.
 - Shop and case conversion freeze the explicit legal issuer/prefix (shop-seller.server.ts, lab-seller.ts); missing seller blocks orders and billable conversion, never inferring buyer.
-- Doctor stock reports follow procedure performers through RLS, not project doctors or completion users, to avoid false attribution.
+- Doctor stock reports follow procedure performers via RLS, avoiding false attribution.
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
 - Bill numbers: server-assigned issuer-prefix series (next_document_number), issuer frozen, avoiding cross-tenant collisions.
-- Test-record review is server-admin-verified, read-only and caller-RLS-scoped; markers nominate candidates, never deletion authority or full readiness.
+- Test-record review is admin-verified, read-only, RLS-scoped; markers only nominate.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
 - Orgs: create_organisation_guided (module rows + own record); members get record AND org rows — gates read org row.
