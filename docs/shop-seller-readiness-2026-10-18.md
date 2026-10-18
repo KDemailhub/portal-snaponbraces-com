@@ -12,6 +12,7 @@
 - Signed-in administrator added a real catalogue product to a basket and submitted it. The server refused missing seller configuration, the basket remained visible, and no document was created.
 - Before/after live invoice counts: 9 / 9; Shop documents: 0 / 0; all nine existing empty merchant snapshots unchanged.
 - Seller snapshot/approval and writer-level tests cover distinct buyer/seller, absent seller, archived seller, required legal fields, saved prefix and unchanged USD rate-1 amounts.
+- 28 focused tests passed. Deliberately substituting buyer organisation for issuer made the writer test fail; restoring seller authority made it pass. Query-signature lint stayed at 234, schema/search checks passed, latest preview build OK.
 - Successful seller configuration save and complete estimate→approval readback are **not live-verified**: they need the administrator's actual seller selection and real legal values. Tests are not a substitute for that walk.
 
 ## Open readiness gates
