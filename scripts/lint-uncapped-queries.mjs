@@ -24,6 +24,7 @@
  */
 import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const ROOT = process.cwd();
 const SRC = join(ROOT, 'src');
@@ -93,6 +94,14 @@ for (const file of walk(SRC)) {
 }
 
 const count = violations.length;
+// Signature = file + hash of the whitespace-normalised chain (line-number independent),
+// so swapping one fixed query for a new one is still caught.
+const sigOf = (v) => `${v.file}#${createHash('sha1').update(v.snippet).digest('hex').slice(0, 12)}`;
+for (const v of violations) v.sig = sigOf(v);
+let allowedSigs = null;
+if (existsSync(BASELINE_FILE)) {
+  try { const a = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')).allowed; if (Array.isArray(a)) allowedSigs = a; } catch {}
+}
 
 let currentBaseline = Number.POSITIVE_INFINITY;
 if (existsSync(BASELINE_FILE)) {
@@ -125,7 +134,7 @@ if (UPDATE || RAISE) {
     process.exit(1);
   }
 
-  const payload = { max: count };
+  const payload = { max: count, allowed: violations.map((v) => v.sig).sort() };
   if (raising) {
     payload.raisedFrom = currentBaseline;
     payload.raisedOn = new Date().toISOString().slice(0, 10);
@@ -145,6 +154,22 @@ if (!STRICT && Number.isFinite(currentBaseline)) baseline = currentBaseline;
 
 const FIX_HINT =
   'Fix: add .limit(N), .maybeSingle(), .single(), .range(), or wrap with capped() from src/lib/query-cap.ts.';
+
+if (allowedSigs && !STRICT) {
+  const budget = new Map();
+  for (const a of allowedSigs) budget.set(a, (budget.get(a) ?? 0) + 1);
+  const fresh = [];
+  for (const v of violations) {
+    const n = budget.get(v.sig) ?? 0;
+    if (n > 0) budget.set(v.sig, n - 1); else fresh.push(v);
+  }
+  if (fresh.length) {
+    console.error(`\n[lint-uncapped-queries] ${fresh.length} unbounded .select() call(s) not in the signature baseline:\n`);
+    for (const v of fresh) console.error(`  ${v.file}:${v.line}  ${v.snippet}…`);
+    console.error(`\n${FIX_HINT}\n`);
+    process.exit(1);
+  }
+}
 
 if (count > baseline) {
   console.error(
