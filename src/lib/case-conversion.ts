@@ -495,6 +495,7 @@ export async function convertCaseToProject(
       merchant_details: merchantDetails,
       issuer_org_id: labSeller!.issuer_org_id,
       client_details: clientDetails,
+      client_entity_id: links.clinic_id,
       invoice_number: invoiceNumber,
       display_id: invoiceNumber,
       case_request_id: caseReq.id,
