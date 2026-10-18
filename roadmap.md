@@ -7,7 +7,7 @@
 - [x] AB3: nine live documents reviewed: four drafts blocked on name/address; four already-sent incomplete documents and retired test bill untouched. Estimate draft→sent/approved covered; direct sent/issued INSERT bypasses guard.
 - [x] AB4: live plan 727e17bf-0f09-455d-9ff2-27d170a4de6b; phase 1f19f479-598b-435a-8238-d54f89a165c9; project d4036ccf-29f9-401a-9649-a7c52ea5498f. Plan/phase is_deleted=false. Claim that quoted phase ID was wrong was incorrect.
 - [x] AB5: approved row edits use managed data-write tool, not DDL migrations/restricted shell; no production data changed.
-- [ ] AB6: teardown checklist + admin read-only candidate list, focused tests and signed-in verification. No cleanup authorised by candidate markers.
+- [x] AB6: docs/test-data-teardown.md saved; admin-only read-only candidate list verified at /admin/health with injected administrator session: 10 candidates, exact retained phase/plan present, no page errors. Eight focused tests passed; latest preview build OK. No cleanup performed. Scope is bounded, not full orphan/storage scan.
 - Readiness is evidence-gated, not sprint-gated; legal/country compliance and email remain deferred, not certified.
 
 ## Current request — W1–W3 attachment (17 Oct 14:11 UTC)
