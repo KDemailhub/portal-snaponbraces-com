@@ -9295,6 +9295,45 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_organisation_guided: {
+        Args: {
+          _billing_address?: string
+          _default_currency?: string
+          _invoice_prefix?: string
+          _kind: string
+          _legal_name?: string
+          _modules: string[]
+          _name: string
+          _owner_user_id?: string
+          _tax_identifier?: string
+        }
+        Returns: {
+          archive_reason: string | null
+          archived_at: string | null
+          archived_by: string | null
+          billing_address: string | null
+          created_at: string
+          credit_expiry_months: number
+          default_currency: string | null
+          id: string
+          invoice_footer: string | null
+          invoice_prefix: string | null
+          is_default: boolean
+          kind: string
+          legal_name: string | null
+          name: string
+          slug: string | null
+          tax_identifier: string | null
+          thumbnail_url: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "organisations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_public_booking: {
         Args: {
           _contact_email: string
