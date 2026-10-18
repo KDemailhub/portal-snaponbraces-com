@@ -102,9 +102,10 @@ export function NewOrganisationDialog({ onCreated }: { onCreated?: (orgId?: stri
             <Select value={kind} onValueChange={setKind}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="clinic">Clinic</SelectItem>
-                <SelectItem value="lab">Lab</SelectItem>
-                <SelectItem value="clinic_lab">Clinic + Lab</SelectItem>
+                {/* "Clinic + Lab" removed: the database only stores platform/clinic/lab/company,
+                    so that choice could never save. Company/distributor awaits a database fix. */}
+                <SelectItem value="clinic">Clinic (treats patients)</SelectItem>
+                <SelectItem value="lab">Lab (makes or plans aligners, sells to clinics)</SelectItem>
               </SelectContent>
             </Select>
           </div>
