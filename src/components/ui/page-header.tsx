@@ -45,7 +45,7 @@ export function PageHeader({
           )}
         </div>
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:flex sm:items-center sm:justify-between">
+      <div className="grid grid-cols-[minmax(0_1fr)_auto] items-start gap-2 sm:flex sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="truncate font-heading text-[21px] font-semibold leading-tight text-foreground">
             {title}

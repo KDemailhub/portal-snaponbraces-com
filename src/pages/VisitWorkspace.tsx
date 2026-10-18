@@ -276,7 +276,7 @@ export default function VisitWorkspace() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px] gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0_1fr)_260px] gap-3">
         <Tabs defaultValue="treat" className="min-w-0">
           <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="treat" className="text-xs">Treat</TabsTrigger>

@@ -361,7 +361,7 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
             <div className="space-y-2">
               {variants.map((v, i) => (
                 <div key={v.id} className="rounded border p-2 space-y-1">
-                <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_90px_90px_80px_40px] gap-1 items-center">
+                <div className="grid grid-cols-2 sm:grid-cols-[minmax(0_1fr)_90px_90px_80px_40px] gap-1 items-center">
                   <Input placeholder="Variant name" value={v.name} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
                   <Input type="number" placeholder="Price" value={v.price_override ?? ''} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, price_override: e.target.value === '' ? null : Number(e.target.value) } : x))} />
                   <Input placeholder="SKU" value={v.sku ?? ''} onChange={e => setVariants(vs => vs.map((x, j) => j === i ? { ...x, sku: e.target.value } : x))} />

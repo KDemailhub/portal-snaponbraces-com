@@ -470,7 +470,7 @@ export default function EstimateBuilder() {
 
         <div className="space-y-2">
           {lines.map(l => (
-            <div key={l.id} className="grid grid-cols-2 sm:grid-cols-[1fr,70px,90px,90px,80px,40px,40px] gap-1 items-center border-b sm:border-0 pb-2 sm:pb-0">
+            <div key={l.id} className="grid grid-cols-2 sm:grid-cols-[1fr_70px_90px_90px_80px_40px_40px] gap-1 items-center border-b sm:border-0 pb-2 sm:pb-0">
               <Input className="col-span-2 sm:col-span-1" value={l.name} onChange={e => updateLine(l.id, { name: e.target.value })} />
               <Input type="number" value={l.qty} onChange={e => updateLine(l.id, { qty: Number(e.target.value) })} placeholder="Qty" />
               <Input type="number" value={l.unit_price} onChange={e => updateLine(l.id, { unit_price: Number(e.target.value) })} placeholder="Unit" />

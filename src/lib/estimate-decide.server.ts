@@ -114,6 +114,7 @@ export async function handleEstimateDecide(body: EstimateDecideInput) {
     display_id: invoiceNumber,
     items: invoiceLines,
     client_details: appendInternalNote(est.client_details, body.note, 'approve'),
+    client_entity_id: (est as { client_entity_id?: string | null }).client_entity_id ?? null,
     merchant_details: est.merchant_details,
     issuer_org_id: seller?.issuer_org_id ?? est.issuer_org_id,
     place_of_supply: est.place_of_supply,

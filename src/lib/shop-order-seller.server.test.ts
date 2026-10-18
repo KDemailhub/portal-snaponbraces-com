@@ -12,7 +12,7 @@ vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
   from: (table: string) => {
     let inserted: Record<string, unknown> | null = null;
     const query = {
-      select: () => query, eq: () => query,
+      select: () => query, eq: () => query, order: () => query, limit: () => query,
       insert: (row: Record<string, unknown>) => { inserted = row; state.inserts.push(row); return query; },
       maybeSingle: async () => ({ data: table === 'app_settings' ? { value: state.sellerId }
         : table === 'organisations' ? state.seller : { display_name: 'Clinic buyer', email: 'buyer@example.test' }, error: null }),
