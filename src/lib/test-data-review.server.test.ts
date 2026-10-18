@@ -14,10 +14,14 @@ function fixture(options: { admin?: boolean | null; roleError?: boolean; failTab
       eq: (key: string, value: string) => { call.filters.push([key, value]); return query; },
       in: (key: string, values: string[]) => { call.filters.push([key, values]); return query; },
       order: (_key: string) => query,
-      limit: async (limit: number) => {
+      limit: (limit: number) => {
         call.limit = limit;
-        return { data: (options.rows?.[table] ?? []).slice(0, limit), error: options.failTable === table ? { message: 'failed' } : null };
+        return query;
       },
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve({
+        data: (options.rows?.[table] ?? []).slice(0, call.limit),
+        error: options.failTable === table ? { message: 'failed' } : null,
+      }).then(resolve),
     };
     return query;
   });

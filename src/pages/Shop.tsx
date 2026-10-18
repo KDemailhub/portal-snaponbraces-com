@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { LayoutGrid, List, Loader2, Minus, PackagePlus, Plus, Receipt, Search, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ReadFailure } from '@/components/ui/read-failure';
+import { Notice } from '@/components/ui/notice';
 import { readErrorMessage } from '@/lib/read-error';
 import { formatMoney } from '@/lib/money';
 import { placeShopOrder } from '@/lib/shop-order.functions';
@@ -59,6 +60,7 @@ export default function Shop() {
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -128,6 +130,7 @@ export default function Shop() {
   const send = async () => {
     if (basket.length === 0) return;
     setSending(true);
+    setOrderError(null);
     try {
       const res = await placeShopOrder({
         data: {
@@ -148,7 +151,8 @@ export default function Shop() {
         empty_basket: 'Add at least one item first.',
         item_unavailable: 'One of the items is no longer available. Remove it and try again.',
       };
-      toast.error(MSG[code] ?? 'Could not send your basket. Please try again.');
+      setOrderError(MSG[code] ?? (code?.startsWith('Shop seller')
+        ? code : 'Could not send your basket. Please try again.'));
     } finally {
       setSending(false);
     }
@@ -319,6 +323,7 @@ export default function Shop() {
                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
                 Send basket as estimate
               </Button>
+              {orderError && <Notice tone="error">{orderError}</Notice>}
               <p className="text-[11px] text-muted-foreground">
                 Final prices, tax and any agreed adjustment are confirmed on the invoice.
               </p>

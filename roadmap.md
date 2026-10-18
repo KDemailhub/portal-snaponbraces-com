@@ -1,14 +1,22 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — continue toward use readiness (18 Oct 09:34 UTC)
+- [x] Shop seller selection control and frozen inheritance shipped across signed-in/shared ordering and approval. Signed-in real basket refused absent seller; invoice count stayed 9, Shop documents 0; 28 focused tests passed and buyer-as-issuer fault failed. No historical correction or guessed seller. Evidence: docs/shop-seller-readiness-2026-10-18.md.
+- [ ] Shop positive save/order/approval readback BLOCKED on actual seller selection + legal name/address/prefix; no supplying-lab org exists. Administrator chooses through Organisation Profile/Finance; never select a clinic arbitrarily for testing.
+- [ ] Case conversion: supplying lab's typed organisation, separate clinic-to-patient draft selection, then direct issuance guard; follows Shop.
+- [ ] Step C: receipts → production jobs → audit logs → archive financial reader; separate access changes with live parity and role walks.
+- [ ] R1 follows Step C. Step A waits for the user-provided non-admin account.
+- [ ] Remaining go-live gates: sharing/media revocation, offline TTL, monitoring and restore proof; legal and email deferred, not certified.
+
 ## Current request — continue AC sequence (18 Oct 09:01 UTC)
-- [ ] AD1–AD3 answers before build: Pan Dental client_details explicitly names Pan Dental Surgery, not patients; prior blanket B2C classification is invalid. Conversion creates one service invoice, not a paired patient bill. Seller per service defaults to supplying lab; no historical correction without approval. AC2 corrected: eight audit entries exist (creation/status/restore), none proves delivery. AC3 confirmed: 106 direct public policies/44 tables; 32 direct and 44 transitive function callers; 123 transitive policies = 117 public + 6 storage. Earlier 73 omitted 27 INSERT + 6 DELETE policies.
-- [ ] Seller inheritance + direct-issuance validation BLOCKED on seller identity: live Shop has no configured seller; only lab entity is Demo Aligner Lab with org_id NULL. Case conversion snapshots lab-by-name while live invoices_assign_issuer_number derives issuer from the patient's clinic. Confirm seller authority before changing money paths; never infer seller from buyer/operator. No invoice rows or billing logic changed on 18 Oct 09:01 continuation.
+- [x] AD1–AD3 answers delivered: Pan Dental buyer snapshots name the clinic; prior blanket B2C classification is invalid. Conversion creates one service invoice. AC2: eight audit entries, none proves delivery. AC3: 106 direct public policies/44 tables; 32 direct/44 transitive functions; 123 transitive policies = 117 public + 6 storage. Earlier 73 omitted INSERT/DELETE.
+- [ ] Seller authority confirmed: superadmin configures Shop seller; case services default to supplying lab billing clinic. Actual Shop selection and lab org link remain user configuration dependencies; do not infer buyer/operator or mutate historical bills.
 - [ ] Step C: receipts → production jobs → audit logs → archived-project financial reader, one access change per turn with parity proofs.
 - [ ] R1 follows Step C; Step A remains blocked on the user-provided non-admin account.
 - [ ] Test-record row corrections remain pending exact-ID approval; “continue” does not approve all 10 discovery candidates.
 
 ## Current request — AB1–AB6 use-readiness review (18 Oct 08:41 UTC)
-- [ ] AB1: close Step B across direct non-draft INSERTs; explicit seller org and frozen issuer snapshot for Shop/shared Shop. No money/access mutation approved in this advice request.
+- [ ] AB1: Shop/shared-Shop seller snapshot implemented 18 Oct; positive live walk awaits actual seller. Step B direct non-draft INSERT guard remains open until case conversion and independent patient-billing seller paths are coherent.
 - [ ] AB2: active-project predicate plus separate historical financial SELECT; current 106 direct/123 transitive policies and 32 direct/44 transitive function callers supersede 73-policy claim.
 - [ ] AB2 Restore: separate bug; non-admin archived-project SELECT prevents existing Restore UPDATE targeting rows. Needs dedicated authorised/audited path.
 - [x] AB3: nine live documents reviewed: four drafts blocked on name/address; four already-sent incomplete documents and retired test bill untouched. Estimate draft→sent/approved covered; direct sent/issued INSERT bypasses guard.

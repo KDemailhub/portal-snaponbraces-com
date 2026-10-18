@@ -16,6 +16,7 @@ import type { Json } from '@/integrations/supabase/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { guardPublicToken, registerFailedPin } from '@/lib/rate-limit.server';
 import { priceBasket, type BasketItem } from '@/lib/shop-pricing.server';
+import { resolveShopSeller } from '@/lib/shop-seller.server';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN_RE = /^[0-9a-f]{48}$/i;
@@ -231,6 +232,7 @@ export async function handleShopLinkOrder(input: ShopLinkOrderInput) {
   }
   const link = res.link;
   const admin = supabaseAdmin;
+  const seller = await resolveShopSeller(admin);
 
   const { lines, grandTotal } = await priceBasket(input.items);
 
@@ -260,7 +262,8 @@ export async function handleShopLinkOrder(input: ShopLinkOrderInput) {
           ? { internal_notes: [{ at: new Date().toISOString(), source: 'shop_link', text: input.note }] }
           : {}),
       } as unknown as Json,
-      merchant_details: {} as unknown as Json,
+      issuer_org_id: seller.issuer_org_id,
+      merchant_details: seller.merchant_details as Json,
       share_token: shareToken,
       amount_usd: grandTotal,
       balance_due: grandTotal,

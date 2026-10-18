@@ -16,6 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { priceBasket } from '@/lib/shop-pricing.server';
 import { notifyRequestParties } from '@/lib/request-notify.server';
 import { pricingOrgFor } from '@/lib/shop-org-prices';
+import { resolveShopSeller } from '@/lib/shop-seller.server';
 
 export interface ShopOrderItem {
   product_id: string;
@@ -68,6 +69,7 @@ export async function handleShopOrder(
   if (allowed !== true) throw new Error('forbidden');
 
   const admin = supabaseAdmin;
+  const seller = await resolveShopSeller(admin);
 
   // Which organisation's Shop prices apply — decided on the server from real membership.
   const { data: orgIds, error: oe } = await ctx.supabase.rpc('user_org_ids', { _user: ctx.userId } as never);
@@ -108,7 +110,8 @@ export async function handleShopOrder(
         source: 'shop',
         ...(input.note ? { internal_notes: [{ at: new Date().toISOString(), source: 'shop', text: input.note }] } : {}),
       } as unknown as Json,
-      merchant_details: {} as unknown as Json,
+      issuer_org_id: seller.issuer_org_id,
+      merchant_details: seller.merchant_details as Json,
       share_token: shareToken,
       amount_usd: grandTotal,
       balance_due: grandTotal,
