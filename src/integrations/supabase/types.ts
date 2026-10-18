@@ -9395,6 +9395,10 @@ export type Database = {
       }
       credit_note_selftest: { Args: never; Returns: Json }
       dashboard_counts: { Args: never; Returns: Json }
+      decide_treatment_plan: {
+        Args: { _decision: string; _plan_id: string }
+        Returns: string
+      }
       decrement_inventory_stock: {
         Args: { _item_id: string; _qty: number }
         Returns: number
