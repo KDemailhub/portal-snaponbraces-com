@@ -1,5 +1,12 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — structured organisation service setup (18 Oct 11:09 UTC)
+- [ ] Pricing parity: show standard fees in organisation currency with rate/source; retain custom fee currency and refuse missing conversion rates. This is the single money change in this turn.
+- [ ] Module-driven service eligibility with exclusions: live schema review, before/after parity, server enforcement across all pickers and writes; do not silently classify untagged catalogue rows or reinterpret inactive prices as exclusions.
+- [ ] Organisation-specific XLSX export/import with preview, strict organisation binding and atomic authorised apply; preserve global exports.
+- [ ] Unified creation workflow: company kind, reviewed module blueprints, legal profile, eligible services/prices, Twigatech seller confirmation, owner appointment. No grants from business kind alone.
+- [ ] Final role/module/organisation transaction matrix and previous readiness gates below; no blanket readiness claim.
+
 ## Current request — continue toward use readiness (18 Oct 09:34 UTC)
 - [x] Shop seller selection control and frozen inheritance shipped across signed-in/shared ordering and approval. Signed-in real basket refused absent seller; invoice count stayed 9, Shop documents 0; 28 focused tests passed and buyer-as-issuer fault failed. No historical correction or guessed seller. Evidence: docs/shop-seller-readiness-2026-10-18.md.
 - [ ] Shop positive save/order/approval readback BLOCKED on actual seller selection + legal name/address/prefix; no supplying-lab org exists. Administrator chooses through Organisation Profile/Finance; never select a clinic arbitrarily for testing.
