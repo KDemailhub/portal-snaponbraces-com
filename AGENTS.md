@@ -31,4 +31,4 @@
 - Bill numbers: server-assigned issuer-prefix series (next_document_number), issuer frozen, avoiding cross-tenant collisions.
 - Test-record review is server-admin-verified, read-only and caller-RLS-scoped; markers nominate candidates, never deletion authority or full readiness.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
-- Create orgs via create_organisation_guided: explicit row per module (missing row = enabled).
+- Orgs: create_organisation_guided (module rows + own record); members get record AND org rows — gates read org row.
