@@ -23,6 +23,7 @@ import {
   insertPlanSections,
   setPlanShareToken,
   setPlanStatus as svcSetPlanStatus,
+  createPlanRevision,
   insertPlanPreset,
   insertPlanAsset,
 } from '@/services/treatment-plans';
@@ -133,6 +134,20 @@ export default function PlanEditor() {
   const isEditing = isEditingRaw && canAuthorPlan;
   const [planStatus, setPlanStatus] = useState<string>('draft');
   const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
+  const [planLocked, setPlanLocked] = useState(false);
+  const [planSupersededBy, setPlanSupersededBy] = useState<string | null>(null);
+  const [planRevision, setPlanRevision] = useState(1);
+  const [revising, setRevising] = useState(false);
+  const startRevision = async () => {
+    if (!planId) return;
+    setRevising(true);
+    try {
+      const { data, error } = await createPlanRevision(planId);
+      if (error || !data) { toast.error(error?.message || 'Could not start a revision.'); return; }
+      toast.success('Revision opened. The approved version stays unchanged.');
+      navigate(`/plan/${data}?edit=1`);
+    } finally { setRevising(false); }
+  };
   const saveGuard = useSubmitGuard();
   const publishGuard = useSubmitGuard();
   const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
@@ -536,6 +551,10 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
+    setPlanLocked(!!(plan as any).locked_at);
+    setPlanSupersededBy((plan as any).superseded_by || null);
+    setPlanRevision((plan as any).revision_number || 1);
+    if ((plan as any).locked_at) setIsEditing(false);
     // Load owner (clinic / doctor) from the case for the header chips.
     if (plan.phase_id) {
       supabase.from('phases').select('patient_id').eq('id', plan.phase_id).single()
@@ -1737,9 +1756,19 @@ export default function PlanEditor() {
             {ownerPatientId && <EntityRail patientId={ownerPatientId} />}
           </div>
           <div className="flex items-center gap-2">
-            {!isEditing && !isNew && canAuthorPlan && (
+            {!isEditing && !isNew && canAuthorPlan && !planLocked && (
               <Button variant="outline" size="sm" onClick={() => { setIsEditing(true); if (id) navigate(`/plan/${id}?edit=1`, { replace: true }); }}>
                 <Pencil className="w-3 h-3 mr-1" /> Edit
+              </Button>
+            )}
+            {!isNew && canAuthorPlan && planLocked && !planSupersededBy && planId && (
+              <Button variant="outline" size="sm" disabled={revising} onClick={startRevision}>
+                <Pencil className="w-3 h-3 mr-1" /> {revising ? 'Opening…' : 'Start revision'}
+              </Button>
+            )}
+            {planSupersededBy && (
+              <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${planSupersededBy}`)}>
+                Open newer revision
               </Button>
             )}
             {/* Share settings stay reachable in read-only mode — link controls
@@ -1785,7 +1814,13 @@ export default function PlanEditor() {
           <Card className="bg-muted/40 border-border/40">
             <CardContent className="p-2.5">
               <div className="text-xs text-muted-foreground">
-                Read-only — this plan is <Badge variant="outline" className="mx-1 text-[10px]">{planStatus}</Badge>. Use <strong>Edit</strong> above to make changes.
+                {planSupersededBy ? (
+                  <>Revision {planRevision} — replaced by a newer approved revision. Kept unchanged as history.</>
+                ) : planLocked ? (
+                  <>Revision {planRevision} — approved and locked. Changes are made in a new revision with <strong>Start revision</strong>; this approved version stays unchanged.</>
+                ) : (
+                  <>Read-only{planRevision > 1 ? ` — revision ${planRevision}` : ''} — this plan is <Badge variant="outline" className="mx-1 text-[10px]">{planStatus}</Badge>. Use <strong>Edit</strong> above to make changes.</>
+                )}
               </div>
             </CardContent>
           </Card>

@@ -309,6 +309,34 @@
       "when": 1792324235091,
       "tag": "0043_create_organisation_guided",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1792324617550,
+      "tag": "0044_r1_plan_revisions_and_locks",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1792324674720,
+      "tag": "0045_r1_drop_refinement_guc",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1792324779826,
+      "tag": "0046_r1_plan_lock_selftest",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1792324851359,
+      "tag": "0047_r1_plan_lock_selftest_fix",
+      "breakpoints": true
     }
   ]
 }

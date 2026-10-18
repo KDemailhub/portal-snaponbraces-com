@@ -8345,11 +8345,16 @@ export type Database = {
           id: string
           is_deleted: boolean | null
           is_finalized: boolean | null
+          locked_at: string | null
+          locked_by: string | null
           notes: string | null
+          parent_plan_id: string | null
           phase_id: string
           plan_date: string | null
           plan_name: string
           plan_preset_id: string | null
+          revision_number: number
+          root_plan_id: string | null
           share_token: string | null
           share_token_expires_at: string | null
           share_token_pin_hash: string | null
@@ -8357,6 +8362,7 @@ export type Database = {
           share_token_revoked_at: string | null
           sort_order: number
           status: string | null
+          superseded_by: string | null
           updated_at: string
         }
         Insert: {
@@ -8367,11 +8373,16 @@ export type Database = {
           id?: string
           is_deleted?: boolean | null
           is_finalized?: boolean | null
+          locked_at?: string | null
+          locked_by?: string | null
           notes?: string | null
+          parent_plan_id?: string | null
           phase_id: string
           plan_date?: string | null
           plan_name: string
           plan_preset_id?: string | null
+          revision_number?: number
+          root_plan_id?: string | null
           share_token?: string | null
           share_token_expires_at?: string | null
           share_token_pin_hash?: string | null
@@ -8379,6 +8390,7 @@ export type Database = {
           share_token_revoked_at?: string | null
           sort_order?: number
           status?: string | null
+          superseded_by?: string | null
           updated_at?: string
         }
         Update: {
@@ -8389,11 +8401,16 @@ export type Database = {
           id?: string
           is_deleted?: boolean | null
           is_finalized?: boolean | null
+          locked_at?: string | null
+          locked_by?: string | null
           notes?: string | null
+          parent_plan_id?: string | null
           phase_id?: string
           plan_date?: string | null
           plan_name?: string
           plan_preset_id?: string | null
+          revision_number?: number
+          root_plan_id?: string | null
           share_token?: string | null
           share_token_expires_at?: string | null
           share_token_pin_hash?: string | null
@@ -8401,14 +8418,29 @@ export type Database = {
           share_token_revoked_at?: string | null
           sort_order?: number
           status?: string | null
+          superseded_by?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "treatment_plans_parent_plan_id_fkey"
+            columns: ["parent_plan_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_plans"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "treatment_plans_phase_id_fkey"
             columns: ["phase_id"]
             isOneToOne: false
             referencedRelation: "phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treatment_plans_superseded_by_fkey"
+            columns: ["superseded_by"]
+            isOneToOne: false
+            referencedRelation: "treatment_plans"
             referencedColumns: ["id"]
           },
         ]
@@ -9334,6 +9366,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_plan_refinement: { Args: { _plan_id: string }; Returns: string }
       create_public_booking: {
         Args: {
           _contact_email: string
@@ -9777,6 +9810,7 @@ export type Database = {
         Returns: number
       }
       plan_estimate_selftest: { Args: never; Returns: Json }
+      plan_lock_selftest: { Args: never; Returns: Json }
       practice_tz: { Args: never; Returns: string }
       project_org_id: { Args: { _patient: string }; Returns: string }
       provision_approve_invite: {
