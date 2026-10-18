@@ -1,8 +1,15 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — continue toward use readiness (18 Oct 09:34 UTC)
+- [ ] Shop seller configuration + frozen seller inheritance across signed-in ordering, shared ordering and approval. One money change this turn; no historical correction or guessed seller.
+- [ ] Case conversion: supplying lab's typed organisation, separate clinic-to-patient draft selection, then direct issuance guard; follows Shop.
+- [ ] Step C: receipts → production jobs → audit logs → archive financial reader; separate access changes with live parity and role walks.
+- [ ] R1 follows Step C. Step A waits for the user-provided non-admin account.
+- [ ] Remaining go-live gates: sharing/media revocation, offline TTL, monitoring and restore proof; legal and email deferred, not certified.
+
 ## Current request — continue AC sequence (18 Oct 09:01 UTC)
-- [ ] AD1–AD3 answers before build: Pan Dental client_details explicitly names Pan Dental Surgery, not patients; prior blanket B2C classification is invalid. Conversion creates one service invoice, not a paired patient bill. Seller per service defaults to supplying lab; no historical correction without approval. AC2 corrected: eight audit entries exist (creation/status/restore), none proves delivery. AC3 confirmed: 106 direct public policies/44 tables; 32 direct and 44 transitive function callers; 123 transitive policies = 117 public + 6 storage. Earlier 73 omitted 27 INSERT + 6 DELETE policies.
-- [ ] Seller inheritance + direct-issuance validation BLOCKED on seller identity: live Shop has no configured seller; only lab entity is Demo Aligner Lab with org_id NULL. Case conversion snapshots lab-by-name while live invoices_assign_issuer_number derives issuer from the patient's clinic. Confirm seller authority before changing money paths; never infer seller from buyer/operator. No invoice rows or billing logic changed on 18 Oct 09:01 continuation.
+- [x] AD1–AD3 answers delivered: Pan Dental buyer snapshots name the clinic; prior blanket B2C classification is invalid. Conversion creates one service invoice. AC2: eight audit entries, none proves delivery. AC3: 106 direct public policies/44 tables; 32 direct/44 transitive functions; 123 transitive policies = 117 public + 6 storage. Earlier 73 omitted INSERT/DELETE.
+- [ ] Seller authority confirmed: superadmin configures Shop seller; case services default to supplying lab billing clinic. Actual Shop selection and lab org link remain user configuration dependencies; do not infer buyer/operator or mutate historical bills.
 - [ ] Step C: receipts → production jobs → audit logs → archived-project financial reader, one access change per turn with parity proofs.
 - [ ] R1 follows Step C; Step A remains blocked on the user-provided non-admin account.
 - [ ] Test-record row corrections remain pending exact-ID approval; “continue” does not approve all 10 discovery candidates.
