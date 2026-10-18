@@ -306,3 +306,8 @@
 
 - [x] Step A: patient-assignment expiry aligned on 6 policies + portal lookup (16 Oct 2026)
 - [x] Step B: identity resolver/trigger/conversion gate applied and negative writes verified through authenticated data API
+
+## Current request — where organisations are set up (18 Oct 10:44 UTC)
+- [x] Workspace Setup → Organisations now shows the "New organisation" button (was hidden when embedded); Org Profile moved below as "Platform letterhead and support contact" with an explanation that it is not an organisation and not the bill issuer.
+- [x] Removed "Clinic + Lab" from New organisation: organisations.kind check refuses clinic_lab, so it always failed.
+- [ ] DB fix (needs approval, one change): create_organisation should accept 'company' (distributor) and drop 'clinic_lab'; org_default_modules uses an old module list (no case_planning / aligner_tracking / aligner_manufacturing / storefront), so new orgs start with the wrong module switches — review in Modules tab after creating until fixed.
