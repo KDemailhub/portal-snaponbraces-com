@@ -1,7 +1,7 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — continue AC sequence (18 Oct 09:01 UTC)
-- [ ] Seller inheritance + direct-issuance validation: inspect explicit seller authority before changing money paths; do not infer seller from the buying clinic or operator membership.
+- [ ] Seller inheritance + direct-issuance validation BLOCKED on seller identity: live Shop has no configured seller; only lab entity is Demo Aligner Lab with org_id NULL. Case conversion snapshots lab-by-name while live invoices_assign_issuer_number derives issuer from the patient's clinic. Confirm seller authority before changing money paths; never infer seller from buyer/operator. No invoice rows or billing logic changed on 18 Oct 09:01 continuation.
 - [ ] Step C: receipts → production jobs → audit logs → archived-project financial reader, one access change per turn with parity proofs.
 - [ ] R1 follows Step C; Step A remains blocked on the user-provided non-admin account.
 - [ ] Test-record row corrections remain pending exact-ID approval; “continue” does not approve all 10 discovery candidates.
