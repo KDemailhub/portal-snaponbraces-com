@@ -3,8 +3,8 @@
 ## Current request — continue toward use readiness (18 Oct 09:34 UTC)
 - [x] Shop seller selection control and frozen inheritance shipped across signed-in/shared ordering and approval. Signed-in real basket refused absent seller; invoice count stayed 9, Shop documents 0; 28 focused tests passed and buyer-as-issuer fault failed. No historical correction or guessed seller. Evidence: docs/shop-seller-readiness-2026-10-18.md.
 - [ ] Shop positive save/order/approval readback BLOCKED on actual seller selection + legal name/address/prefix; no supplying-lab org exists. Administrator chooses through Organisation Profile/Finance; never select a clinic arbitrarily for testing.
-- [ ] Case conversion: supplying lab's typed organisation, separate clinic-to-patient draft selection, then direct issuance guard; follows Shop.
-- [ ] Step C: receipts → production jobs → audit logs → archive financial reader; separate access changes with live parity and role walks.
+- [x] Case conversion bills from the supplying lab's typed organisation (lab-seller.ts): legal profile frozen, issuer_org_id written, sequence-backed seller-prefix numbering, billable conversion refused without complete seller (0042 turn, 18 Oct). Clinic-to-patient draft selection and direct non-draft INSERT guard remain open.
+- [~] Step C partial (0042): receipts accounts UPDATE/DELETE invoice-scoped; production_jobs SELECT scoped for doctor/clinical/lab/customer_agent; audit_logs already domain-scoped (no change). Open: archive financial reader, non-admin role walk.
 - [ ] R1 follows Step C. Step A waits for the user-provided non-admin account.
 - [ ] Remaining go-live gates: sharing/media revocation, offline TTL, monitoring and restore proof; legal and email deferred, not certified.
 
