@@ -476,6 +476,7 @@ export async function convertCaseToProject(
       amount_usd: totalAmount,
       items: lineItems as any,
       merchant_details: merchantDetails,
+      issuer_org_id: labSeller!.issuer_org_id,
       client_details: clientDetails,
       invoice_number: invoiceNumber,
       display_id: invoiceNumber,
