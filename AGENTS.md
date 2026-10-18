@@ -6,10 +6,11 @@
 - Case-request reads use typed entity IDs, never names, so names cannot grant access.
 - Patient lab work uses pre-approved vendor_orders; materials, consumables, equipment and other clinic purchases use approval-gated purchase_requests, keeping care immediate and spending under HoD oversight.
 - Approved plans are DB-locked (locked_at); change only via create_plan_refinement revisions, so approved content never changes.
-- Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); status moves by can_progress_plans; the plan screen mirrors it — so customers can view but never write plans.
+- Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); staff status moves by can_progress_plans, client approve/reject only via decide_treatment_plan; the plan screen mirrors it — so customers can view but never write plans.
 - Case requests and shop orders use one server-side recipient resolver for creator acknowledgement plus organisation-owner and app-admin alerts, so UI paths cannot omit required recipients.
 - The case request form shows clients only their own practice and doctors; lab, company and assignments are admin-only but still auto-filled and saved, so access and billing wiring never depend on what clients pick.
 - Autosave updates draft rows only, so late saves cannot revert submitted requests.
+- Client cases without a lab default at conversion to the single internal org's lab record, never a guess.
 
 - Access = role grant AND org module switch (route_module SQL / routeModule client); aligner tracking uses its permission, not role lists. Clinical notes list shares the detail permission and requires clinical view, avoiding an unguarded chooser.
 - Internal staff roles may never be held by members of client organisations (all orgs except is_internal) — DB trigger; clients never reach internal records.
