@@ -122,7 +122,7 @@ export function ContentCard({
   return (
     <div className={cn('rounded-lg border border-border bg-card', className)}>
       {(title || status || actions) && (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-b border-border px-3 py-2.5 sm:flex sm:items-center sm:justify-between">
+        <div className="grid grid-cols-[minmax(0_1fr)_auto] items-start gap-2 border-b border-border px-3 py-2.5 sm:flex sm:items-center sm:justify-between">
           <div className="min-w-0">
             {title && (
               <div className="truncate text-sm font-medium text-foreground">{title}</div>

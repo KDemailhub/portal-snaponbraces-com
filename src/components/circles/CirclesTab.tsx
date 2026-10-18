@@ -440,7 +440,7 @@ export default function CirclesTab() {
         </SubmitButton>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(240px,320px)_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(240px_320px)_1fr]">
         <Card>
           <CardHeader className="pb-2 space-y-2">
             <CardTitle className="text-sm">Circles {circles.length ? <span className="font-normal text-muted-foreground">({visibleCircles.length}/{circles.length})</span> : null}</CardTitle>

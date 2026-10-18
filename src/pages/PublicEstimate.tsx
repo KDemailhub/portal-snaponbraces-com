@@ -258,7 +258,7 @@ export default function PublicEstimate() {
         </div>
 
         <Card className="p-3 print:hidden">
-          <div className="hidden md:grid grid-cols-[1fr,70px,90px,90px,80px,110px] gap-1 text-[11px] uppercase text-muted-foreground pb-1 border-b">
+          <div className="hidden md:grid grid-cols-[1fr_70px_90px_90px_80px_110px] gap-1 text-[11px] uppercase text-muted-foreground pb-1 border-b">
             <div>Item</div><div>Qty</div><div>Unit</div><div>Freight</div><div>Tax %</div><div className="text-right">Line total</div>
           </div>
           {docLines.map(l => {
@@ -267,7 +267,7 @@ export default function PublicEstimate() {
             const qty = isInvoice ? l.qty : sel.qty;
             const lineTotal = active ? (qty * l.unit_price + qty * l.freight_per_unit) * (1 + l.tax_rate / 100) : 0;
             return (
-              <div key={l.id} className={`grid grid-cols-1 md:grid-cols-[1fr,70px,90px,90px,80px,110px] gap-1 items-center py-1.5 border-b last:border-0 ${active ? '' : 'opacity-40'}`}>
+              <div key={l.id} className={`grid grid-cols-1 md:grid-cols-[1fr_70px_90px_90px_80px_110px] gap-1 items-center py-1.5 border-b last:border-0 ${active ? '' : 'opacity-40'}`}>
                 <div className="flex items-center gap-2">
                   {editable && row.is_dynamic && l.optional && (
                     <div className="flex items-center gap-1 print:hidden">

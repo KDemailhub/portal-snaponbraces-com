@@ -1336,7 +1336,7 @@ export default function CaseSubmission() {
         )}
       </Header>
       <main className="container mx-auto px-4 py-6 max-w-7xl">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0_2fr)_minmax(280px_1fr)] gap-4">
           <Card>
           <CardHeader>
             <CardTitle>{selectedPatientId ? (id ? 'Edit Work Request' : 'New Work Request') : (id ? 'Edit Case Request' : 'Submit New Case Request')}</CardTitle>
