@@ -379,7 +379,7 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
         const nextOrder = ((secs?.[0]?.sort_order as number | undefined) ?? 0) + 1;
         const { error } = await supabase.from('plan_sections').insert({
           plan_id: dest.plan_id,
-          section_type: 'note',
+          section_type: 'text',
           caption: text ? text.split('\n')[0].slice(0, 80) : 'Quick capture',
           data_json: { body: text, attachments: attList, source: 'quick_capture' } as never,
           sort_order: nextOrder,
