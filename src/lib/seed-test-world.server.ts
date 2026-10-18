@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { handleProvisionOrgMember } from '@/lib/provision-org-member.server';
 
 /**
  * Readiness test world (admin only, idempotent). Every login uses the
@@ -52,6 +53,19 @@ export async function handleSeedTestWorld(_d: unknown, context: { userId: string
     orgs[key] = (data as any).id;
   }
 
+  // Organisation's own record (new orgs get it from create_organisation_guided).
+  const ents: Record<string, { id: string; name: string; type: string }> = {};
+  for (const [key, name, type] of [['clinic', 'ZZ Test Clinic', 'clinic'], ['distributor', 'ZZ Test Distributor', 'company']] as const) {
+    let { data: e } = await context.supabase.from('settings_entities').select('id').eq('org_id', orgs[key]).eq('is_tenant', true).maybeSingle();
+    if (!e) {
+      const ins = await context.supabase.from('settings_entities')
+        .insert({ entity_name: name, entity_type: type, org_id: orgs[key], is_tenant: true }).select('id').single();
+      if (ins.error) throw new Error(ins.error.message);
+      e = ins.data;
+    }
+    ents[key] = { id: e!.id, name, type };
+  }
+
   const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
   const results: Array<{ email: string; status: string; error?: string }> = [];
   for (const m of MEMBERS) {
@@ -68,12 +82,13 @@ export async function handleSeedTestWorld(_d: unknown, context: { userId: string
       }
       await admin.from('profiles').upsert({ user_id: uid, display_name: m.name, email: m.email }, { onConflict: 'user_id' });
       if (m.org) {
-        const { data: has } = await admin.from('entity_users').select('id').eq('org_id', orgs[m.org]).eq('user_id', uid).maybeSingle();
-        if (!has) {
-          const { error } = await admin.from('entity_users').insert(
-            { org_id: orgs[m.org], user_id: uid, role: m.orgRole, is_primary: m.orgRole === 'owner' });
-          if (error) throw new Error(error.message);
-        }
+        // The real add-a-person path: invite, role, assignment and membership in one transaction.
+        const e = ents[m.org];
+        await handleProvisionOrgMember({
+          org_id: orgs[m.org], email: m.email, display_name: m.name, global_role: m.roles[0],
+          org_role: (m.orgRole ?? 'member') as any, assignment_type: e.type, assignment_value: e.name,
+          assignment_entity_id: e.id,
+        } as any, context);
       }
       for (const r of m.roles) {
         const { error } = await admin.from('user_roles').upsert({ user_id: uid, role: r } as any, { onConflict: 'user_id,role' });
