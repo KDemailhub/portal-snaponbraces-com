@@ -15,9 +15,10 @@ import { toast } from 'sonner';
 import { formatMoney, getCurrencySettings } from '@/lib/money';
 import { getLiveFxRates } from '@/lib/fx-rates.functions';
 import { previewOrgPrice, previewRate } from '@/lib/org-price-preview';
-import { RefreshCw } from 'lucide-react';
+import { downloadOrgPriceWorkbook } from '@/lib/org-price-workbook';
+import { Download, RefreshCw } from 'lucide-react';
 
-type Preset = { id: string; name: string; code: string | null; unit_price: number | null; type: string };
+type Preset = { id: string; name: string; code: string | null; unit_price: number | null; type: string; applicable_modules: string[] | null };
 type Override = { id: string; preset_id: string; unit_price: number; currency: string; is_active: boolean };
 
 export default function OrgPriceListPanel({ orgId, currency, canEdit }: { orgId: string; currency: string; canEdit: boolean }) {
@@ -28,6 +29,7 @@ export default function OrgPriceListPanel({ orgId, currency, canEdit }: { orgId:
   const [onlyCustom, setOnlyCustom] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
   const [fx, setFx] = useState<{ rate: number | null; source: string }>({ rate: null, source: 'Checking exchange rate…' });
 
@@ -49,7 +51,7 @@ export default function OrgPriceListPanel({ orgId, currency, canEdit }: { orgId:
     setError('');
     try {
     const [p, o] = await Promise.all([
-      supabase.from('presets').select('id, name, code, unit_price, type').in('type', ['procedure', 'service', 'fee'])
+      supabase.from('presets').select('id, name, code, unit_price, type, applicable_modules').in('type', ['procedure', 'service', 'fee'])
         .eq('is_deleted', false).eq('active', true).order('name').limit(2000),
       supabase.from('org_procedure_prices').select('id, preset_id, unit_price, currency, is_active').eq('org_id', orgId).limit(2000),
     ]);
@@ -62,6 +64,18 @@ export default function OrgPriceListPanel({ orgId, currency, canEdit }: { orgId:
     } finally { setLoading(false); }
   }, [orgId]);
   useEffect(() => { void load(); }, [load]);
+
+  const exportPrices = async () => {
+    setExporting(true);
+    try {
+      const date = new Date();
+      const pad = (value: number) => String(value).padStart(2, '0');
+      await downloadOrgPriceWorkbook({ orgId, currency, rate: fx.rate, rateSource: fx.source,
+        exportedAt: `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)}/${date.getUTCFullYear()} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`,
+      }, presets, [...rows.values()]);
+    } catch { toast.error('Could not export organisation prices'); }
+    finally { setExporting(false); }
+  };
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -112,6 +126,7 @@ export default function OrgPriceListPanel({ orgId, currency, canEdit }: { orgId:
         </div>
         {error && <div role="alert" className="text-sm text-destructive">{error}<Button size="sm" variant="outline" className="ml-2" onClick={() => void load()}>Retry</Button></div>}
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" disabled={loading || Boolean(error) || exporting || presets.length === 0} onClick={() => void exportPrices()}><Download className="mr-2 h-4 w-4" />{exporting ? 'Exporting…' : 'Export prices (.xlsx)'}</Button>
           <Input placeholder="Search procedure or code" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
           <Button variant={onlyCustom ? 'secondary' : 'outline'} size="sm" onClick={() => setOnlyCustom((v) => !v)}>
             {onlyCustom ? 'Showing clinic prices only' : `Clinic prices only (${rows.size})`}
