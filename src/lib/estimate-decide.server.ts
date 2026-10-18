@@ -5,6 +5,7 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { verifySharePin } from '@/lib/share-pin';
+import { savedShopSeller } from '@/lib/shop-seller';
 
 const TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -92,7 +93,11 @@ export async function handleEstimateDecide(body: EstimateDecideInput) {
     };
   });
 
-  const invoiceNumber = await nextNumber(admin, 'INV');
+  const client = est.client_details && typeof est.client_details === 'object' && !Array.isArray(est.client_details)
+    ? est.client_details as Record<string, unknown> : {};
+  const isShop = client.source === 'shop' || client.source === 'shop_link';
+  const seller = isShop ? savedShopSeller(est.issuer_org_id, est.merchant_details) : null;
+  const invoiceNumber = await nextNumber(admin, seller?.prefix ?? 'INV');
   const rate = Number(est.exchange_rate) || 1;
   const childToken = crypto.randomUUID();
   const { data: pro, error: pe } = await admin.from('invoices').insert({
@@ -110,7 +115,10 @@ export async function handleEstimateDecide(body: EstimateDecideInput) {
     items: invoiceLines,
     client_details: appendInternalNote(est.client_details, body.note, 'approve'),
     merchant_details: est.merchant_details,
+    issuer_org_id: seller?.issuer_org_id ?? est.issuer_org_id,
     place_of_supply: est.place_of_supply,
+    place_of_supply_country: est.place_of_supply_country,
+    place_of_supply_state_code: est.place_of_supply_state_code,
     due_date: est.due_date,
     share_token: childToken,
     amount_usd: Number(totals.grand_total.toFixed(2)) || 0,
@@ -215,7 +223,7 @@ function computeTotals(lines: any[]) {
   };
 }
 
-async function nextNumber(admin: typeof supabaseAdmin, prefix: 'PRO' | 'INV') {
+async function nextNumber(admin: typeof supabaseAdmin, prefix: string) {
   // Sequence-backed via a counters table so two simultaneous approvals can
   // never receive the same number (a unique index on invoice_number backstops).
   const { data, error } = await admin.rpc('next_document_number', { _prefix: prefix });

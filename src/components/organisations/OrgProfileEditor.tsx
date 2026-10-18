@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button';
 import EntityAvatar from '@/components/EntityAvatar';
 import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 import { toast } from 'sonner';
+import { Field } from '@/components/ui/field';
+import { Notice } from '@/components/ui/notice';
 
 export type OrgProfile = {
   id: string;
@@ -59,6 +61,41 @@ export default function OrgProfileEditor({
   const [kind, setKind] = useState(org.kind);
   const [isDefault, setIsDefault] = useState(org.is_default);
   const [logoOpen, setLogoOpen] = useState(false);
+  const [shopSellerId, setShopSellerId] = useState<string | null>(null);
+  const [sellerLoading, setSellerLoading] = useState(true);
+  const [sellerSaving, setSellerSaving] = useState(false);
+  const [sellerError, setSellerError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    setSellerLoading(true);
+    supabase.from('app_settings').select('value').eq('key', 'shop_seller_org_id').maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) setSellerError('Could not load the Shop seller. Try opening this organisation again.');
+        else setShopSellerId(typeof data?.value === 'string' ? data.value : null);
+        setSellerLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [org.id]);
+
+  const makeShopSeller = async () => {
+    if (!canEdit) return;
+    setSellerSaving(true);
+    setSellerError('');
+    try {
+      const { error } = await supabase.from('app_settings').upsert({ key: 'shop_seller_org_id', value: org.id }, { onConflict: 'key' });
+      if (error) throw error;
+      const { data, error: readError } = await supabase.from('app_settings').select('value').eq('key', 'shop_seller_org_id').maybeSingle();
+      if (readError || data?.value !== org.id) throw new Error('The Shop seller could not be confirmed. Try again.');
+      setShopSellerId(org.id);
+      toast.success('Shop seller saved');
+    } catch (error) {
+      setSellerError(error instanceof Error ? error.message : 'Could not save the Shop seller.');
+    } finally {
+      setSellerSaving(false);
+    }
+  };
 
   useEffect(() => {
     setName(org.name);
@@ -159,6 +196,20 @@ export default function OrgProfileEditor({
               </span>
             </div>
           </div>
+        </div>
+
+        <div className="border-t pt-3 space-y-3">
+          <Field label="Shop seller" state={sellerLoading ? 'busy' : canEdit ? 'readonly' : 'denied'}
+            reason="Only a platform administrator can select the Shop seller."
+            value={shopSellerId === org.id ? org.name : shopSellerId ? 'Another organisation' : 'Not configured'}>
+            <span className="text-sm">Loading…</span>
+          </Field>
+          {sellerError && <Notice tone="error">{sellerError}</Notice>}
+          {canEdit && shopSellerId !== org.id && (
+            <Button variant="outline" onClick={makeShopSeller} disabled={sellerLoading || sellerSaving}>
+              {sellerSaving ? 'Saving…' : 'Use this organisation as Shop seller'}
+            </Button>
+          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 text-sm border-t pt-3">
