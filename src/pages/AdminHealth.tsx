@@ -8,6 +8,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { supabase } from "@/integrations/supabase/client";
 import { healthCheck } from "@/lib/health-check.functions";
 import AccessCoveragePanel from "@/components/access/AccessCoveragePanel";
+import TestDataReviewPanel from "@/components/access/TestDataReviewPanel";
 
 type WiringReport = {
   unmappedEvents: string[];
@@ -122,6 +123,7 @@ export default function AdminHealth() {
       )}
 
       <AccessCoveragePanel />
+      <TestDataReviewPanel />
 
       {data && (
         <>
