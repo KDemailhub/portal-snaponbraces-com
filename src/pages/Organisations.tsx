@@ -93,25 +93,40 @@ export default function Organisations({ embedded = false }: { embedded?: boolean
     })();
   }, [reloadKey, isAdmin, memberships, showArchived]);
 
+  // The create button must exist wherever the list is shown — Workspace Setup
+  // embeds this list, and hiding the button there left admins with no visible
+  // way to add a clinic, lab or company organisation.
+  const newOrgButton = isAdmin ? (
+    <NewOrganisationDialog
+      onCreated={(orgId) => {
+        setReloadKey((k) => k + 1);
+        // Step 2 is "Owner", inside the organisation just created — not
+        // back on the list, which loses the thread.
+        if (orgId) navigate(`/organisations/${orgId}?tab=people`);
+      }}
+    />
+  ) : undefined;
+
   return (
     <div className={embedded ? '' : 'p-4 md:p-6 max-w-6xl mx-auto'}>
-      {!embedded && <PageHeader
-        title="Organisations"
-        description="Every tenant in this deployment, with the modules each one has enabled."
-        breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations' }]}
-        actions={
-          isAdmin ? (
-            <NewOrganisationDialog
-              onCreated={(orgId) => {
-                setReloadKey((k) => k + 1);
-                // Step 2 is "Owner", inside the organisation just created — not
-                // back on the list, which loses the thread.
-                if (orgId) navigate(`/organisations/${orgId}?tab=people`);
-              }}
-            />
-          ) : undefined
-        }
-      />}
+      {embedded ? (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">Organisations</h2>
+            <p className="text-xs text-muted-foreground">
+              Every business that signs in: your own company, each clinic, lab or distributor you serve.
+            </p>
+          </div>
+          {newOrgButton}
+        </div>
+      ) : (
+        <PageHeader
+          title="Organisations"
+          description="Every tenant in this deployment, with the modules each one has enabled."
+          breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations' }]}
+          actions={newOrgButton}
+        />
+      )}
 
       {failed ? (
         <EmptyState icon={CircleAlert} title="Could not load organisation setup" description="The setup check failed. This is not the same as having no organisations." action={<Button onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>} />
