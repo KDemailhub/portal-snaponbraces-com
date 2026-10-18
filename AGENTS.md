@@ -33,3 +33,4 @@
 - Test-record review is server-admin-verified, read-only and caller-RLS-scoped; markers nominate candidates, never deletion authority or full readiness.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
 - Admin-only copy_org_prices/seed_org_stock add missing rows only; reruns preserve prices/stock.
+- New organisations are created through create_organisation_guided, which writes an explicit row for every module, because a missing org_modules row means enabled.
