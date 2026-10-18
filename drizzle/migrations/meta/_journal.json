@@ -344,6 +344,13 @@
       "when": 1792340701956,
       "tag": "0048_org_creation_adds_own_record",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1792341197998,
+      "tag": "0049_provision_adds_org_membership",
+      "breakpoints": true
     }
   ]
 }
