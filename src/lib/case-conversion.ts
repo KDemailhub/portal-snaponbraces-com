@@ -75,7 +75,8 @@ export async function convertCaseToProject(
     const { data: billRows } = await supabase
       .from('case_request_items')
       .select('rate, qty')
-      .eq('case_request_id', caseReq.id);
+      .eq('case_request_id', caseReq.id)
+      .limit(500);
     if (caseRequestIsBillable(billRows, (caseReq as any).request_items)) {
       if (!links.lab_id) {
         toast.error('This request has no confirmed lab. Resolve it in the identity review queue before converting a billable case.');
