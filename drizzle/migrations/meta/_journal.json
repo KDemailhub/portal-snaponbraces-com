@@ -288,6 +288,13 @@
       "when": 1792310535016,
       "tag": "0040_w1_owner_draft_project_link",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1792312032097,
+      "tag": "0041_step_b_invoice_draft_leave_guard",
+      "breakpoints": true
     }
   ]
 }
