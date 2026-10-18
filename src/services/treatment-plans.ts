@@ -39,6 +39,12 @@ export const setPlanStatus = async (planId: string, status: string, expectedFrom
   return { data, error: null };
 };
 
+/** Approved plans are locked; changes go into a new revision (database-enforced). */
+export const createPlanRevision = async (planId: string): Promise<{ data: string | null; error: { message: string } | null }> => {
+  const { data, error } = await supabase.rpc('create_plan_refinement', { _plan_id: planId });
+  return { data: (data as string | null) ?? null, error: error ? { message: error.message } : null };
+};
+
 export const insertPlanPreset = (payload: any) =>
   supabase.from('presets').insert(payload as any);
 

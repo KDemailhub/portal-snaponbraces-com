@@ -34,7 +34,7 @@ export default function StatusMarker({ planId, currentStatus, onStatusChange, re
       .eq('id', planId);
 
     if (error) {
-      toast.error('Failed to update status');
+      toast.error(error.message || 'Failed to update status');
       return;
     }
 
@@ -42,7 +42,11 @@ export default function StatusMarker({ planId, currentStatus, onStatusChange, re
     onStatusChange?.(newStatus);
   };
 
-  if (readOnly) {
+  // Approved plans are locked in the database; superseded ones are history.
+  if (currentStatus === 'superseded') {
+    return <Badge variant="outline" className="text-xs">Superseded</Badge>;
+  }
+  if (readOnly || currentStatus === 'approved') {
     return (
       <Badge className={`text-xs ${statusConfig.color}`}>
         {statusConfig.label}
