@@ -5,7 +5,7 @@
 - Read src/lib/AGENTS.md before library edits.
 - Case-request reads use typed entity IDs, never names, so names cannot grant access.
 - Patient lab work uses pre-approved vendor_orders; materials, consumables, equipment and other clinic purchases use approval-gated purchase_requests, keeping care immediate and spending under HoD oversight.
-- Approved plans are locked by database triggers (locked_at); changes only via create_plan_refinement revisions, so approved clinical content never changes in place.
+- Approved plans are DB-locked (locked_at); change only via create_plan_refinement revisions, so approved content never changes.
 - Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); status moves by can_progress_plans; the plan screen mirrors it — so customers can view but never write plans.
 - Case requests and shop orders use one server-side recipient resolver for creator acknowledgement plus organisation-owner and app-admin alerts, so UI paths cannot omit required recipients.
 - The case request form shows clients only their own practice and doctors; lab, company and assignments are admin-only but still auto-filled and saved, so access and billing wiring never depend on what clients pick.
@@ -32,5 +32,4 @@
 - Bill numbers use server-assigned issuing-org prefix series (next_document_number); issuer is frozen to prevent cross-tenant collisions.
 - Test-record review is server-admin-verified, read-only and caller-RLS-scoped; markers nominate candidates, never deletion authority or full readiness.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
-- Admin-only copy_org_prices/seed_org_stock add missing rows only; reruns preserve prices/stock.
 - Create orgs via create_organisation_guided: explicit row per module (missing row = enabled).
