@@ -6,8 +6,9 @@
 - [x] Fixed: new organisations now get their own clinic/lab/company record (0048) — previously people added to a new org had nothing to link to.
 - [x] Fixed: add-a-person now also writes the organisation membership (0049) — previously people were linked only to the record, so module switches and client-only rules skipped them (clinic reception could manage the global catalogue). Parity before/after identical; all real people already had both rows.
 - [ ] DECISION: brand-new clinic/distributor cannot get its first person until a project exists (zero-access guard); a Shop-only distributor never would.
-- [ ] DECISION: organisations of kind 'company' are treated as internal, so their staff can manage the global Shop catalogue. Distributor clients need kind clinic, or 'company' must count as client.
-- [ ] APPROVED (next turn, own access change): mark Snapon Braces as the internal organisation so staff can join it. Org-type and first-person questions explained to user; awaiting their confirmation.
+- [x] Every organisation except the one marked internal (Snapon Braces) is now a client, whatever its type (0050). Parity identical; distributor staff refused catalogue editing, still order.
+- [x] Snapon Braces marked internal (0050).
+- [ ] NEXT (own access change): allow adding people before the first project when the org has Shop or another area on.
 - [ ] Phone-width pass of main screens for clinic roles.
 - [ ] End-to-end case → plan → approve → production → dispatch → invoice, and Shop order, as the test clinic.
 - Finding: Snapon Braces org is kind=lab, so the client-org guard treats it as a client — internal staff can't be its members. Needs user decision (kind company vs keep global-only staff).

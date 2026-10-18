@@ -12,7 +12,7 @@
 - Autosave updates draft rows only, so late saves cannot revert submitted requests.
 
 - Access = role grant AND org module switch (route_module SQL / routeModule client); aligner tracking uses its permission, not role lists. Clinical notes list shares the detail permission and requires clinical view, avoiding an unguarded chooser.
-- Internal staff roles may never be held by members of client (clinic/lab) organisations — enforced by a DB trigger, because client users must not reach internal records.
+- Internal staff roles may never be held by members of client organisations (all orgs except is_internal) — DB trigger; clients never reach internal records.
 
 - Role edits add/remove one role, never overwrite the set; setup templates are the default, preserving multi-role users.
 - Admin server actions query the caller's admin role explicitly and fail closed on errors; querying one of all roles rejects multi-role admins.

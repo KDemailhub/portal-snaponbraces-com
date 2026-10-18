@@ -5229,6 +5229,7 @@ export type Database = {
           invoice_footer: string | null
           invoice_prefix: string | null
           is_default: boolean
+          is_internal: boolean
           kind: string
           legal_name: string | null
           name: string
@@ -5249,6 +5250,7 @@ export type Database = {
           invoice_footer?: string | null
           invoice_prefix?: string | null
           is_default?: boolean
+          is_internal?: boolean
           kind?: string
           legal_name?: string | null
           name: string
@@ -5269,6 +5271,7 @@ export type Database = {
           invoice_footer?: string | null
           invoice_prefix?: string | null
           is_default?: boolean
+          is_internal?: boolean
           kind?: string
           legal_name?: string | null
           name?: string
@@ -9312,6 +9315,7 @@ export type Database = {
           invoice_footer: string | null
           invoice_prefix: string | null
           is_default: boolean
+          is_internal: boolean
           kind: string
           legal_name: string | null
           name: string
@@ -9351,6 +9355,7 @@ export type Database = {
           invoice_footer: string | null
           invoice_prefix: string | null
           is_default: boolean
+          is_internal: boolean
           kind: string
           legal_name: string | null
           name: string
@@ -10225,6 +10230,7 @@ export type Database = {
           invoice_footer: string | null
           invoice_prefix: string | null
           is_default: boolean
+          is_internal: boolean
           kind: string
           legal_name: string | null
           name: string
