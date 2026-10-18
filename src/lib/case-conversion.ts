@@ -67,6 +67,43 @@ export async function convertCaseToProject(
     return null;
   }
 
+  // ── 0b. Seller gate: a billable request must have a supplying lab whose
+  // linked organisation carries a complete legal billing profile. Checked
+  // before anything is written so a refused conversion leaves no half-state.
+  let labSeller: ReturnType<typeof labSellerSnapshot> | null = null;
+  {
+    const { data: billRows } = await supabase
+      .from('case_request_items')
+      .select('rate, qty')
+      .eq('case_request_id', caseReq.id);
+    if (caseRequestIsBillable(billRows, (caseReq as any).request_items)) {
+      if (!links.lab_id) {
+        toast.error('This request has no confirmed lab. Resolve it in the identity review queue before converting a billable case.');
+        return null;
+      }
+      const { data: labEntity } = await supabase
+        .from('settings_entities')
+        .select('id, entity_name, org_id')
+        .eq('id', links.lab_id)
+        .maybeSingle();
+      let sellerOrg: LabSellerOrganisation | null = null;
+      if ((labEntity as any)?.org_id) {
+        const { data: org } = await supabase
+          .from('organisations')
+          .select('id, name, legal_name, billing_address, tax_identifier, invoice_prefix, invoice_footer, archived_at')
+          .eq('id', (labEntity as any).org_id)
+          .maybeSingle();
+        sellerOrg = (org as LabSellerOrganisation | null) ?? null;
+      }
+      try {
+        labSeller = labSellerSnapshot(sellerOrg, (labEntity as any)?.entity_name || caseReq.lab_name || '');
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'The supplying lab has no complete billing profile.');
+        return null;
+      }
+    }
+  }
+
   // ── 1. Resolve / create patient ──────────────────────────────────────────
   let patientId = caseReq.patient_id || null;
   if (!patientId && (fresh as any)?.patient_id) patientId = (fresh as any).patient_id;
