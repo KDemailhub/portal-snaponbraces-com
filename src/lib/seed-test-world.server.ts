@@ -64,6 +64,16 @@ export async function handleSeedTestWorld(_d: unknown, context: { userId: string
       e = ins.data;
     }
     ents[key] = { id: e!.id, name, type };
+    // A brand-new organisation has no projects, and adding a person is refused
+    // until one exists (zero-access guard) — so the admin opens the first project.
+    const col = type === 'clinic' ? 'clinic_id' : 'company_id';
+    const nameCol = type === 'clinic' ? 'clinic_name' : 'company_name';
+    const { data: p } = await context.supabase.from('patients').select('id').eq(col, e!.id).limit(1);
+    if (!p?.length) {
+      const ins = await context.supabase.from('patients')
+        .insert({ patient_name: `ZZ Test Patient (${name})`, patient_id_label: `ZZ-${key.toUpperCase()}-1`, [col]: e!.id, [nameCol]: name, country: 'Tanzania' } as any);
+      if (ins.error) throw new Error(`first project: ${ins.error.message}`);
+    }
   }
 
   const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
