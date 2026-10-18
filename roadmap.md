@@ -1,5 +1,15 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — AB1–AB6 use-readiness review (18 Oct 08:41 UTC)
+- [ ] AB1: close Step B across direct non-draft INSERTs; explicit seller org and frozen issuer snapshot for Shop/shared Shop. No money/access mutation approved in this advice request.
+- [ ] AB2: active-project predicate plus separate historical financial SELECT; current 106 direct/123 transitive policies and 32 direct/44 transitive function callers supersede 73-policy claim.
+- [ ] AB2 Restore: separate bug; non-admin archived-project SELECT prevents existing Restore UPDATE targeting rows. Needs dedicated authorised/audited path.
+- [x] AB3: nine live documents reviewed: four drafts blocked on name/address; four already-sent incomplete documents and retired test bill untouched. Estimate draft→sent/approved covered; direct sent/issued INSERT bypasses guard.
+- [x] AB4: live plan 727e17bf-0f09-455d-9ff2-27d170a4de6b; phase 1f19f479-598b-435a-8238-d54f89a165c9; project d4036ccf-29f9-401a-9649-a7c52ea5498f. Plan/phase is_deleted=false. Claim that quoted phase ID was wrong was incorrect.
+- [x] AB5: approved row edits use managed data-write tool, not DDL migrations/restricted shell; no production data changed.
+- [ ] AB6: teardown checklist + admin read-only candidate list, focused tests and signed-in verification. No cleanup authorised by candidate markers.
+- Readiness is evidence-gated, not sprint-gated; legal/country compliance and email remain deferred, not certified.
+
 ## Current request — W1–W3 attachment (17 Oct 14:11 UTC)
 - [x] W1 diagnosis: live BEFORE UPDATE guard rejects any patient_id change by non-author/non-admin, including own draft existing-project selection; INSERT is not covered by that trigger. No evidence establishes historical failed-submission counts.
 - [~] W1 trigger deployed (0040): owner may relink own unsubmitted/unconverted draft to an accessible project; conversion stays staff-only. Non-admin save/readback + denied cross-clinic + denied conversion proof still owed.
