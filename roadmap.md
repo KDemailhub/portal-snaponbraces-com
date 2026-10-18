@@ -1,5 +1,11 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — continue AC sequence (18 Oct 09:01 UTC)
+- [ ] Seller inheritance + direct-issuance validation: inspect explicit seller authority before changing money paths; do not infer seller from the buying clinic or operator membership.
+- [ ] Step C: receipts → production jobs → audit logs → archived-project financial reader, one access change per turn with parity proofs.
+- [ ] R1 follows Step C; Step A remains blocked on the user-provided non-admin account.
+- [ ] Test-record row corrections remain pending exact-ID approval; “continue” does not approve all 10 discovery candidates.
+
 ## Current request — AB1–AB6 use-readiness review (18 Oct 08:41 UTC)
 - [ ] AB1: close Step B across direct non-draft INSERTs; explicit seller org and frozen issuer snapshot for Shop/shared Shop. No money/access mutation approved in this advice request.
 - [ ] AB2: active-project predicate plus separate historical financial SELECT; current 106 direct/123 transitive policies and 32 direct/44 transitive function callers supersede 73-policy claim.
