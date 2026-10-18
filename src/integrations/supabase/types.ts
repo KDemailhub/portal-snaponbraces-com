@@ -9810,6 +9810,7 @@ export type Database = {
         Returns: number
       }
       plan_estimate_selftest: { Args: never; Returns: Json }
+      plan_lock_selftest: { Args: never; Returns: Json }
       practice_tz: { Args: never; Returns: string }
       project_org_id: { Args: { _patient: string }; Returns: string }
       provision_approve_invite: {

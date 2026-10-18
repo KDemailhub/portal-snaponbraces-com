@@ -323,6 +323,13 @@
       "when": 1792324674720,
       "tag": "0045_r1_drop_refinement_guc",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1792324779826,
+      "tag": "0046_r1_plan_lock_selftest",
+      "breakpoints": true
     }
   ]
 }
