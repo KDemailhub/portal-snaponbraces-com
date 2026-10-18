@@ -1,5 +1,12 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — test world + full signed-in role walk (18 Oct 16:02 UTC)
+- [x] Test world created: ZZ Test Clinic (clinic, prefix ZZC), ZZ Test Distributor (company, no doctor, ZZD), 13 @kdx.test logins (clinic owner/doctor/reception, distributor owner/front desk, 8 internal roles). Billing tests use real SB series (user choice).
+- [ ] Signed-in walk: 13 roles x 38 screens at desktop; triage crashes/wrong access.
+- [ ] Phone-width pass of main screens for clinic roles.
+- [ ] End-to-end case → plan → approve → production → dispatch → invoice, and Shop order, as the test clinic.
+- Finding: Snapon Braces org is kind=lab, so the client-org guard treats it as a client — internal staff can't be its members. Needs user decision (kind company vs keep global-only staff).
+
 ## Current request — structured organisation service setup (18 Oct 11:09 UTC)
 - [x] Pricing preview parity: standard fees shown in organisation currency with labelled market/workspace fallback rate; custom currency retained, missing price/rate shown unavailable. Nine focused tests passed, preview build OK; authenticated INR Finance data and market rate rendered without page exceptions. Session confirmation overlay prevents full visual certification; no prices/invoices changed. Save-time billing parity remains a separate flow proof.
 - [ ] Module-driven service eligibility with exclusions: live schema review, before/after parity, server enforcement across all pickers and writes; do not silently classify untagged catalogue rows or reinterpret inactive prices as exclusions.
