@@ -1,6 +1,7 @@
 # Knowledge rules
 
 - Organisation display quotes use org-price-preview.ts with labelled market/fallback FX; retain custom fee currency and leave save-time billing snapshots untouched.
+- Organisation review exports use org-price-workbook.ts with org IDs and all loaded prices; import stays disabled until atomic eligibility-aware apply exists, preventing exports from implying service grants.
 
 - Identity-review badges use useNavCounts with caller RLS, user-keyed cache, realtime and polling; /admin/identity is the sole resolution screen, avoiding duplicate queues.
 
