@@ -1,8 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — structured organisation service setup (18 Oct 11:09 UTC)
-- [ ] Pricing parity: show standard fees in organisation currency with rate/source; retain custom fee currency and refuse missing conversion rates. This is the single money change in this turn.
+- [x] Pricing preview parity: standard fees shown in organisation currency with labelled market/workspace fallback rate; custom currency retained, missing price/rate shown unavailable. Nine focused tests passed, preview build OK; authenticated INR Finance data and market rate rendered without page exceptions. Session confirmation overlay prevents full visual certification; no prices/invoices changed. Save-time billing parity remains a separate flow proof.
 - [ ] Module-driven service eligibility with exclusions: live schema review, before/after parity, server enforcement across all pickers and writes; do not silently classify untagged catalogue rows or reinterpret inactive prices as exclusions.
+- Live catalogue review: 323 procedures and 22 services have empty module tags; other tags use legacy names (case_requests/billing/financial). Classify/migrate deliberately before switching on filtering, or existing services disappear. Existing inactive price rows mean fallback, not service exclusion.
 - [ ] Organisation-specific XLSX export/import with preview, strict organisation binding and atomic authorised apply; preserve global exports.
 - [ ] Unified creation workflow: company kind, reviewed module blueprints, legal profile, eligible services/prices, Twigatech seller confirmation, owner appointment. No grants from business kind alone.
 - [ ] Final role/module/organisation transaction matrix and previous readiness gates below; no blanket readiness claim.
