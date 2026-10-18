@@ -8,6 +8,7 @@ import { sendPlanToProduction } from '@/lib/production-jobs';
 import { sendNotification } from '@/lib/notifications';
 import { getLiveFxRates } from '@/lib/fx-rates.functions';
 import { resolveFxAtSave } from '@/lib/money';
+import { caseRequestIsBillable, labSellerSnapshot, type LabSellerOrganisation } from '@/lib/lab-seller';
 import { toast } from 'sonner';
 
 export interface ConversionResult {
@@ -64,6 +65,44 @@ export async function convertCaseToProject(
   if (!links.clinic_id) {
     toast.error('This request has no confirmed clinic yet. Resolve it in the identity review queue, then convert.');
     return null;
+  }
+
+  // ── 0b. Seller gate: a billable request must have a supplying lab whose
+  // linked organisation carries a complete legal billing profile. Checked
+  // before anything is written so a refused conversion leaves no half-state.
+  let labSeller: ReturnType<typeof labSellerSnapshot> | null = null;
+  {
+    const { data: billRows } = await supabase
+      .from('case_request_items')
+      .select('rate, qty')
+      .eq('case_request_id', caseReq.id)
+      .limit(500);
+    if (caseRequestIsBillable(billRows, (caseReq as any).request_items)) {
+      if (!links.lab_id) {
+        toast.error('This request has no confirmed lab. Resolve it in the identity review queue before converting a billable case.');
+        return null;
+      }
+      const { data: labEntity } = await supabase
+        .from('settings_entities')
+        .select('id, entity_name, org_id')
+        .eq('id', links.lab_id)
+        .maybeSingle();
+      let sellerOrg: LabSellerOrganisation | null = null;
+      if ((labEntity as any)?.org_id) {
+        const { data: org } = await supabase
+          .from('organisations')
+          .select('id, name, legal_name, billing_address, tax_identifier, invoice_prefix, invoice_footer, archived_at')
+          .eq('id', (labEntity as any).org_id)
+          .maybeSingle();
+        sellerOrg = (org as LabSellerOrganisation | null) ?? null;
+      }
+      try {
+        labSeller = labSellerSnapshot(sellerOrg, (labEntity as any)?.entity_name || caseReq.lab_name || '');
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'The supplying lab has no complete billing profile.');
+        return null;
+      }
+    }
   }
 
   // ── 1. Resolve / create patient ──────────────────────────────────────────
@@ -412,18 +451,22 @@ export async function convertCaseToProject(
       if (puProfile?.email) clientEmail = puProfile.email;
     }
     const clientDetails: any = { name: crm.client?.name || caseReq.patient_name, email: clientEmail, address: crm.client?.address || '' };
-    const merchantDetails: any = crm.merchant
-      ? { name: crm.merchant.name || '', email: crm.merchant.email || '', address: crm.merchant.address || '', bank_details: '' }
-      : { name: '', email: '', address: '', bank_details: '' };
+    // Seller identity is the supplying lab's organisation, frozen at creation
+    // (resolved and validated in the seller gate above — never inferred).
+    const merchantDetails: any = {
+      ...labSeller!.merchant_details,
+      email: crm.merchant?.email || '',
+      bank_details: '',
+    };
 
-    // soft-delete-ok: number generator must see deleted invoices so a number is never reused
-    const { data: lastInv } = await supabase.from('invoices')
-      .select('invoice_number')
-      .like('invoice_number', `INV-${new Date().getFullYear()}-%`)
-      .order('invoice_number', { ascending: false }).limit(1);
-    const lastNum = lastInv?.[0]?.invoice_number;
-    const num = lastNum ? parseInt(lastNum.split('-').pop() || '0') + 1 : 1;
-    const invoiceNumber = `INV-${new Date().getFullYear()}-${String(num).padStart(4, '0')}`;
+    // Sequence-backed numbering under the seller's own prefix so two
+    // simultaneous conversions can never receive the same bill number.
+    const { data: docNum, error: numErr } = await supabase.rpc('next_document_number', { _prefix: labSeller!.prefix } as any);
+    if (numErr || !docNum) {
+      toast.error('Could not allocate a bill number. The case was not billed — please retry.');
+      return null;
+    }
+    const invoiceNumber = String(docNum);
 
     const { data: inv } = await supabase.from('invoices').insert({
       patient_name: caseReq.patient_name,
@@ -434,6 +477,7 @@ export async function convertCaseToProject(
       amount_usd: totalAmount,
       items: lineItems as any,
       merchant_details: merchantDetails,
+      issuer_org_id: labSeller!.issuer_org_id,
       client_details: clientDetails,
       invoice_number: invoiceNumber,
       display_id: invoiceNumber,

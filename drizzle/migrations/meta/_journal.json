@@ -295,6 +295,13 @@
       "when": 1792312032097,
       "tag": "0041_step_b_invoice_draft_leave_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1792319563004,
+      "tag": "0042_step_c_receipts_jobs_scoping",
+      "breakpoints": true
     }
   ]
 }
