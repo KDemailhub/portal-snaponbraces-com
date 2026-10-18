@@ -2,7 +2,11 @@
 
 ## Current request — W1–W3 attachment (17 Oct 14:11 UTC)
 - [x] W1 diagnosis: live BEFORE UPDATE guard rejects any patient_id change by non-author/non-admin, including own draft existing-project selection; INSERT is not covered by that trigger. No evidence establishes historical failed-submission counts.
-- [ ] Repair W1 with narrowly scoped own-draft accessible-project linking and preserved staff-only conversion; failing-first real non-admin write/read proof required before acceptance.
+- [~] W1 trigger deployed (0040): owner may relink own unsubmitted/unconverted draft to an accessible project; conversion stays staff-only. Non-admin save/readback + denied cross-clinic + denied conversion proof still owed.
+- [x] Query-cap: ProtectedRoute flag query bounded; baseline now stores per-query signatures (234). org-prices.ts was already bounded (.limit(2000)) — earlier claim wrong.
+- [ ] Y1: ZZ E2E plan 727e17bf + phase 1f19f479 are NOT soft-deleted (patient archived). Must be excluded from R1 revision-1 backfill or soft-deleted with approval.
+- [ ] Y3: production_stages(36), shipments(1), audit_logs(77), agent_alerts(3), provider_booking_settings(1), preset_versions(8) are NOT empty; only vendor_orders and preset_sections are 0. No usage gate exists. Re-scope into sprint 2.
+- Sprint plan: S1 = A–E; S2 = broad-role tables + storage.objects + full shared-link sweep; S3 = password policy, uptime/alerting, Uganda template (legal values), sensitive-read audit, restore drill.
 - [ ] W2: close query-cap gate, exercise billing profile save and separate merchant-details guard, and verify emitted service-worker plus offline revocation/expiry behavior.
 - [ ] W3: current clinic/doctor/lab transaction and cross-tenant checks explicitly unverified pending user-provided non-admin account; administrator page reads and unit tests do not substitute.
 - Sequence: W1 diagnosis → W2 answers → R1 lineage/functions/UI/locks last; existing-row backfill requires separate approval.

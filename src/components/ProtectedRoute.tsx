@@ -68,7 +68,7 @@ export default function ProtectedRoute({
     (async () => {
       try {
         const [{ data: flags }, { data: factors }, { data: aal }] = await Promise.all([
-          supabase.from('app_feature_flags').select('name, enabled').in('name', ['admin_mfa_required', 'admin_aal2_required']),
+          supabase.from('app_feature_flags').select('name, enabled').in('name', ['admin_mfa_required', 'admin_aal2_required']).limit(2),
           supabase.auth.mfa.listFactors(),
           supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
         ]);
