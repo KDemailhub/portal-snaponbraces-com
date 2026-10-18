@@ -4,7 +4,7 @@
 
 - Read src/lib/AGENTS.md before library edits.
 - Case-request reads use typed entity IDs, never names, so names cannot grant access.
-- Patient lab work uses the pre-approved `vendor_orders` path; materials, consumables, equipment, and other clinic purchases use approval-gated `purchase_requests`, because patient care must not wait while general clinic spending needs HoD oversight.
+- Patient lab work uses pre-approved vendor_orders; materials, consumables, equipment and other clinic purchases use approval-gated purchase_requests, keeping care immediate and spending under HoD oversight.
 - Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); status moves by can_progress_plans; the plan screen mirrors it — so customers can view but never write plans.
 - Case requests and shop orders use one server-side recipient resolver for creator acknowledgement plus organisation-owner and app-admin alerts, so UI paths cannot omit required recipients.
 - The case request form shows clients only their own practice and doctors; lab, company and assignments are admin-only but still auto-filled and saved, so access and billing wiring never depend on what clients pick.
@@ -13,7 +13,7 @@
 - Access = role grant AND org module switch (route_module SQL / routeModule client); aligner tracking uses its permission, not role lists. Clinical notes list shares the detail permission and requires clinical view, avoiding an unguarded chooser.
 - Internal staff roles may never be held by members of client (clinic/lab) organisations — enforced by a DB trigger, because client users must not reach internal records.
 
-- People hold several roles; role edits are additive (add/remove one role), never a whole-set overwrite, and setup templates are the default path for choosing roles — because overwriting collapsed multi-role users.
+- Role edits add/remove one role, never overwrite the set; setup templates are the default, preserving multi-role users.
 - Admin server actions query the caller's admin role explicitly and fail closed on errors; querying one of all roles rejects multi-role admins.
 - Client permission checks distinguish explicit user overrides from role grants and follow live has_permission precedence: resource override, module override, then role union; otherwise offered actions disagree with enforced access.
 
