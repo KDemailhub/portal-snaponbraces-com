@@ -24,7 +24,10 @@ export async function readTestDataCandidates(client: SupabaseClient, userId: str
     if (error) throw new Error(`Test-record check failed for ${table}`);
     if ((data?.length ?? 0) > 100) cappedTables.push(table);
     for (const row of (data ?? []).slice(0, 100)) {
-      rows.push({ table, id: row.id, state: row.archived_at ? 'archived' : row.is_deleted === true ? 'soft-deleted' : row.status || 'active', reason });
+      const archived = 'archived_at' in row && Boolean(row.archived_at);
+      const deleted = 'is_deleted' in row && row.is_deleted === true;
+      const status = 'status' in row && typeof row.status === 'string' ? row.status : 'active';
+      rows.push({ table, id: row.id, state: archived ? 'archived' : deleted ? 'soft-deleted' : status, reason });
     }
   }
   await Promise.all(queries.map(([table, query]) => collect(table, query, 'Known fixture ID or test marker')));
