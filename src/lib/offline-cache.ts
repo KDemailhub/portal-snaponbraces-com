@@ -36,6 +36,23 @@ export interface Snapshot<T = unknown> {
 
 const FP_STORAGE_KEY = 'inkd.offline.fingerprint';
 
+/** Maximum age of any offline snapshot: bounds exposure if a revoked user never reconnects. */
+export const OFFLINE_SNAPSHOT_TTL_MS = 12 * 60 * 60 * 1000;
+
+export function isExpired(savedAt: string, now: number = Date.now()): boolean {
+  const t = Date.parse(savedAt);
+  return !Number.isFinite(t) || now - t >= OFFLINE_SNAPSHOT_TTL_MS || t - now > 5 * 60 * 1000;
+}
+
+/** Remove every expired snapshot. Safe offline; run at boot and on reconnect. */
+export async function sweepExpiredSnapshots(now: number = Date.now()): Promise<number> {
+  if (!available()) return 0;
+  const rows = await allSnapshots();
+  const doomed = rows.filter(r => isExpired(r.savedAt, now));
+  for (const d of doomed) await evictSnapshot(d.kind, d.param, d.userId);
+  return doomed.length;
+}
+
 function available(): boolean {
   return typeof indexedDB !== 'undefined';
 }
@@ -168,6 +185,8 @@ export async function readSnapshot<T>(
     const row = await tx<Snapshot<T> | undefined>('readonly', s => s.get(cacheKey(userId, kind, param)) as IDBRequest<Snapshot<T> | undefined>);
     if (!row) return null;
     if (row.userId !== userId) { await evictSnapshot(kind, param, userId); return null; }
+    // Snapshots older than the TTL are never replayed, even fully offline.
+    if (isExpired(row.savedAt)) { await evictSnapshot(kind, param, userId); return null; }
     const fp = knownFingerprint();
     // A snapshot written under a different access shape is never replayed.
     if (fp && row.fingerprint !== fp) { await evictSnapshot(kind, param, userId); return null; }

@@ -10,6 +10,7 @@
 - Export proof (18 Oct): 12 focused tests passed; authenticated Finance download contained 374 org-bound rows; 748 formulas recalculated with zero errors; no page exceptions and preview build OK. XLSX skill used for formula verification. No stored prices, permissions or historical bills changed.
 - [ ] Unified creation workflow: company kind, reviewed module blueprints, legal profile, eligible services/prices, Twigatech seller confirmation, owner appointment. No grants from business kind alone.
 - [ ] Final role/module/organisation transaction matrix and previous readiness gates below; no blanket readiness claim.
+- [x] Offline 12-hour expiry (18 Oct 11:46): snapshots ≥12h (or future-dated) refused on read even offline; sweep at sign-in and on reconnect. 13 offline-cache tests pass (3 new). Browser proof of the reconnect sweep not yet done.
 
 ## Current request — continue toward use readiness (18 Oct 09:34 UTC)
 - [x] Shop seller selection control and frozen inheritance shipped across signed-in/shared ordering and approval. Signed-in real basket refused absent seller; invoice count stayed 9, Shop documents 0; 28 focused tests passed and buyer-as-issuer fault failed. No historical correction or guessed seller. Evidence: docs/shop-seller-readiness-2026-10-18.md.

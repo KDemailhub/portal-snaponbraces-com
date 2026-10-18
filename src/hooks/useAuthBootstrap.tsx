@@ -16,7 +16,7 @@ import { useAuth } from './useAuth';
 import { useImpersonation } from './useImpersonation';
 import type { AppRole } from './useRole';
 import type { UserAssignment } from '@/lib/access-control';
-import { revalidateAccessFingerprint, enforceCacheOwner, clearOfflineCache } from '@/lib/offline-cache';
+import { revalidateAccessFingerprint, enforceCacheOwner, clearOfflineCache, sweepExpiredSnapshots } from '@/lib/offline-cache';
 
 interface BootstrapState {
   role: AppRole | null;
@@ -125,10 +125,14 @@ export function AuthBootstrapProvider({ children }: { children: ReactNode }) {
     if (authLoading) return;
     const uid = user?.id;
     if (!uid) { void clearOfflineCache(); return; }
+    const reconnect = () => { void sweepExpiredSnapshots().then(() => revalidateAccessFingerprint(uid)); };
     void (async () => {
       await enforceCacheOwner(uid);
+      await sweepExpiredSnapshots();
       await revalidateAccessFingerprint(uid);
     })();
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
   }, [authLoading, user]);
 
   // Realtime: keep role/assignments fresh without polling.
