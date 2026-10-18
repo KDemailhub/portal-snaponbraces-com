@@ -86,6 +86,31 @@ export async function handleShopOrder(
     .maybeSingle();
   const shopperName = (profile?.display_name || profile?.email || 'Shop order') as string;
 
+  // Bill the buying organisation (its legal identity), not the person who clicked.
+  let buyer: { name: string; legal_name: string | null; address: string | null; tax_id: string | null; org_id: string } | null = null;
+  let buyerEntityId: string | null = null;
+  if (pricingOrgId) {
+    const { data: org } = await admin
+      .from('organisations')
+      .select('id, name, legal_name, billing_address, tax_identifier')
+      .eq('id', pricingOrgId)
+      .maybeSingle();
+    if (org) {
+      buyer = { name: org.name, legal_name: org.legal_name, address: org.billing_address, tax_id: org.tax_identifier, org_id: org.id };
+      const { data: ent } = await admin
+        .from('settings_entities')
+        .select('id')
+        .eq('org_id', org.id)
+        .eq('is_tenant', true)
+        .eq('is_deleted', false)
+        .order('id')
+        .limit(1)
+        .maybeSingle();
+      buyerEntityId = ent?.id ?? null;
+    }
+  }
+  const billedName = buyer ? (buyer.legal_name || buyer.name) : shopperName;
+
   const { data: number, error: ne } = await admin.rpc('next_document_number', { _prefix: 'EST' });
   if (ne || !number) throw new Error(`numbering_failed: ${ne?.message ?? 'no number'}`);
 
@@ -95,17 +120,21 @@ export async function handleShopOrder(
     .insert({
       user_id: ctx.userId,
       primary_user_id: ctx.userId,
-      patient_name: shopperName,
+      patient_name: billedName,
       type: 'estimate',
       status: 'sent',
       is_dynamic: true,
       currency_local: 'USD',
       exchange_rate: 1,
+      fx_source: 'usd_base',
+      fx_captured_at: new Date().toISOString(),
       invoice_number: number as string,
       display_id: number as string,
       items: lines as unknown as Json,
+      client_entity_id: buyerEntityId,
       client_details: {
-        name: shopperName,
+        name: billedName,
+        ...(buyer ? { org_id: buyer.org_id, address: buyer.address, tax_id: buyer.tax_id, ordered_by: shopperName } : {}),
         email: profile?.email ?? null,
         source: 'shop',
         ...(input.note ? { internal_notes: [{ at: new Date().toISOString(), source: 'shop', text: input.note }] } : {}),
