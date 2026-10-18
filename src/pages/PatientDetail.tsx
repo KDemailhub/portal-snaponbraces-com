@@ -27,6 +27,7 @@ import {
   deletePhase,
   deleteTreatmentPlanRow,
   updateTreatmentPlanStatus,
+  decideTreatmentPlan,
   insertPlanRemark,
   addPlanRemark,
   insertCommunication,
@@ -1387,7 +1388,7 @@ export default function PatientDetail() {
                                   {!isAdmin && ['published', 'ongoing'].includes(plan.status) && (
                                     <>
                                       <Button variant="outline" size="sm" className="text-success border-success/30 hover:bg-success/10 dark:hover:bg-success" onClick={async () => {
-                                        await updateTreatmentPlanStatus(plan.id, 'approved');
+                                        try { await decideTreatmentPlan(plan.id, 'approved'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save your decision'); return; }
                                         setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: 'approved' } : p));
                                         toast.success('Plan approved');
                                         if (user && patient) {
@@ -1407,7 +1408,7 @@ export default function PatientDetail() {
                                         <CheckCircle className="w-3 h-3 mr-1" /> Approve
                                       </Button>
                                       <Button variant="outline" size="sm" className="text-destructive border-destructive/30 hover:bg-destructive/10 dark:hover:bg-destructive" onClick={async () => {
-                                        await updateTreatmentPlanStatus(plan.id, 'rejected');
+                                        try { await decideTreatmentPlan(plan.id, 'rejected'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save your decision'); return; }
                                         setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: 'rejected' } : p));
                                         toast.success('Plan rejected');
                                         if (user && patient) {

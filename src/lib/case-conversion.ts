@@ -79,6 +79,22 @@ export async function convertCaseToProject(
       .limit(500);
     if (caseRequestIsBillable(billRows, (caseReq as any).request_items)) {
       if (!links.lab_id) {
+        // Clients never pick a lab. Default to the single internal (central) lab
+        // record — never guess when there is none or more than one.
+        const { data: internalOrgs } = await supabase.from('organisations').select('id').eq('is_internal', true).limit(5);
+        const ids = ((internalOrgs ?? []) as { id: string }[]).map(o => o.id);
+        if (ids.length) {
+          const { data: labs } = await supabase
+            .from('settings_entities').select('id, entity_name')
+            .eq('entity_type', 'lab').eq('is_deleted', false).in('org_id', ids).limit(5);
+          if (labs && labs.length === 1) {
+            const { error: le } = await supabase.from('case_requests')
+              .update({ lab_id: labs[0].id, lab_name: labs[0].entity_name } as any).eq('id', caseReq.id);
+            if (!le) { links.lab_id = labs[0].id; (caseReq as any).lab_name = labs[0].entity_name; }
+          }
+        }
+      }
+      if (!links.lab_id) {
         toast.error('This request has no confirmed lab. Resolve it in the identity review queue before converting a billable case.');
         return null;
       }
@@ -479,6 +495,7 @@ export async function convertCaseToProject(
       merchant_details: merchantDetails,
       issuer_org_id: labSeller!.issuer_org_id,
       client_details: clientDetails,
+      client_entity_id: links.clinic_id,
       invoice_number: invoiceNumber,
       display_id: invoiceNumber,
       case_request_id: caseReq.id,

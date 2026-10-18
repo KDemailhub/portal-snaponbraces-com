@@ -365,6 +365,20 @@
       "when": 1792342509638,
       "tag": "0051_shop_only_provisioning",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1792346543747,
+      "tag": "0052_client_plan_decision",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1792346630111,
+      "tag": "0053_client_plan_approval_lock",
+      "breakpoints": true
     }
   ]
 }

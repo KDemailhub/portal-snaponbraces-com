@@ -41,6 +41,12 @@ export const deleteTreatmentPlanRow = (planId: string) =>
 export const updateTreatmentPlanStatus = (planId: string, status: string) =>
   supabase.from('treatment_plans').update({ status }).eq('id', planId);
 
+/** Client approve/reject — goes through the database decision function and throws if refused. */
+export async function decideTreatmentPlan(planId: string, decision: 'approved' | 'rejected') {
+  const { error } = await supabase.rpc('decide_treatment_plan', { _plan_id: planId, _decision: decision });
+  if (error) throw new Error(error.message);
+}
+
 export const insertPlanRemark = (payload: { plan_id: string; user_id: string; remark_text: string }) =>
   supabase.from('plan_remarks').insert(payload).select().single();
 
