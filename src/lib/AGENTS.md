@@ -1,5 +1,7 @@
 # Knowledge rules
 
+- Organisation display quotes use org-price-preview.ts with labelled market/fallback FX; retain custom fee currency and leave save-time billing snapshots untouched.
+
 - Identity-review badges use useNavCounts with caller RLS, user-keyed cache, realtime and polling; /admin/identity is the sole resolution screen, avoiding duplicate queues.
 
 - Knowledge content has three separate homes and they never merge: `kb_documents` (citable, governed references), `kb_lexicon` (terminology only), `kb_internal_guidance` (uncited model instruction, platform-admin only) — mixing them would let internal prompts be cited or references silently steer the model.
