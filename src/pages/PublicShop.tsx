@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { formatMoney } from '@/lib/money';
 import { resolveShopLink, placeShopLinkOrder } from '@/lib/shop-link.functions';
 import SharePinPrompt from '@/components/share/SharePinPrompt';
+import { Notice } from '@/components/ui/notice';
 
 interface Cat { id: string; name: string }
 interface Prod {
@@ -63,6 +64,7 @@ export default function PublicShop() {
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<{ number: string | null; share_token: string } | null>(null);
 
   const load = useCallback(async (suppliedPin?: string | null) => {
@@ -123,6 +125,7 @@ export default function PublicShop() {
   async function send() {
     if (basket.length === 0) return;
     setSending(true);
+    setOrderError(null);
     try {
       const res: any = await placeShopLinkOrder({
         data: {
@@ -135,9 +138,10 @@ export default function PublicShop() {
       setBasket([]); setNote('');
     } catch (e) {
       const msg = String((e as Error)?.message ?? '');
-      toast.error(
+      setOrderError(
         DEAD_MESSAGE[msg]
-        || (msg.includes('item_unavailable') ? 'One of the items is no longer available. Remove it and try again.'
+        || (msg.startsWith('Shop seller') ? 'Ordering is unavailable until the sender completes the seller billing details. Please contact the sender.'
+          : msg.includes('item_unavailable') ? 'One of the items is no longer available. Remove it and try again.'
           : 'Could not send your basket. Please try again.'),
       );
     } finally {
@@ -281,6 +285,7 @@ export default function PublicShop() {
                 <Button className="w-full" disabled={sending} onClick={send}>
                   {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send basket'}
                 </Button>
+                {orderError && <Notice tone="error">{orderError}</Notice>}
               </div>
             )}
           </Card>
