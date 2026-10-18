@@ -358,6 +358,13 @@
       "when": 1792342108526,
       "tag": "0050_internal_org_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1792342509638,
+      "tag": "0051_shop_only_provisioning",
+      "breakpoints": true
     }
   ]
 }
