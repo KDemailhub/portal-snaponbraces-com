@@ -3,7 +3,7 @@
 - All new monetary records resolve and freeze FX at save time; authorised manual rates win, otherwise live then workspace fallback, because historical USD roll-ups must never drift.
 
 - Read src/lib/AGENTS.md before library edits; direct SQL notes live in docs/db-direct/.
-- Case-request reads use typed entity IDs, never names, so names cannot grant access.
+- Case-request reads use typed entity IDs, never names, so names never grant access.
 - Patient lab work uses pre-approved vendor_orders; materials, consumables, equipment and other clinic purchases use approval-gated purchase_requests, keeping care immediate and spending under HoD oversight.
 - Approved plans are DB-locked (locked_at); change only via create_plan_refinement revisions, so approved content never changes.
 - Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); staff status moves by can_progress_plans, client approve/reject only via decide_treatment_plan; the plan screen mirrors it — so customers can view but never write plans.
@@ -29,7 +29,7 @@
 - Shop and case conversion freeze the explicit legal issuer/prefix (shop-seller.server.ts, lab-seller.ts); missing seller blocks orders and billable conversion, never inferring buyer.
 - Doctor stock reports follow procedure performers via RLS, avoiding false attribution.
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
-- Bill numbers: server-assigned issuer-prefix series (next_document_number), issuer frozen, avoiding cross-tenant collisions.
+- Bill numbers: issuer-prefix series via next_document_number, issuer frozen, so tenants never collide.
 - Test-record review is admin-verified, read-only, RLS-scoped; markers only nominate.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
 - Orgs: create_organisation_guided (module rows + own record); members get record AND org rows — gates read org row.
