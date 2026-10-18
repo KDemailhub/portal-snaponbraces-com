@@ -152,4 +152,31 @@ describe('offline read cache — teardown on access change', () => {
     await saveSnapshot('project-detail', 'PROJ-X', USER, { patient: {} });
     expect(await inspectOfflineCache()).toEqual([]);
   });
+
+  it('a snapshot 12 hours old is refused and evicted on read, even offline', async () => {
+    await cacheAProjectDetail();
+    const real = Date.now;
+    Date.now = () => real() + 12 * 60 * 60 * 1000 + 1000;
+    try {
+      expect(await readSnapshot('project-detail', 'PROJ-1', USER)).toBeNull();
+    } finally { Date.now = real; }
+    expect(await inspectOfflineCache()).toEqual([]);
+  });
+
+  it('a snapshot 11 hours old is still replayed', async () => {
+    await cacheAProjectDetail();
+    const real = Date.now;
+    Date.now = () => real() + 11 * 60 * 60 * 1000;
+    try {
+      expect(await readSnapshot('project-detail', 'PROJ-1', USER)).not.toBeNull();
+    } finally { Date.now = real; }
+  });
+
+  it('the sweep removes only expired snapshots', async () => {
+    await cacheAProjectDetail();
+    const { sweepExpiredSnapshots } = await import('@/lib/offline-cache');
+    expect(await sweepExpiredSnapshots(Date.now() + 60_000)).toBe(0);
+    expect(await sweepExpiredSnapshots(Date.now() + 13 * 60 * 60 * 1000)).toBe(1);
+    expect(await inspectOfflineCache()).toEqual([]);
+  });
 });
