@@ -10105,6 +10105,7 @@ export type Database = {
       revert_org_role_backfill: { Args: never; Returns: number }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
       route_module: { Args: { _key: string }; Returns: string }
+      run_dispatch_charge_selftest: { Args: never; Returns: Json }
       seed_org_stock: {
         Args: { _master_ids: string[]; _org: string }
         Returns: number

@@ -1,0 +1,3 @@
+CREATE OR REPLACE FUNCTION public.run_dispatch_charge_selftest() RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF public.has_role(auth.uid(),'admin') IS NOT TRUE THEN RAISE EXCEPTION 'Administrator required' USING ERRCODE='42501'; END IF; RETURN public.dispatch_charge_selftest(); END $$;
+REVOKE ALL ON FUNCTION public.run_dispatch_charge_selftest() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.run_dispatch_charge_selftest() TO authenticated,service_role;
