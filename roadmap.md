@@ -1,5 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — proper readiness fixes (19 Oct 07:27 UTC)
+- [ ] Correct dispatch duplicate/wrong-issuer billing as the single money change this turn; prove a failing-before and passing-after live job write, plus signed-in readback.
+- [ ] Continue isolated receipt reconciliation, delivery propagation and consent corrections after this billing proof. Broader readiness gates remain evidence-gated.
+
 ## Current request — approved links and remaining workflows (19 Oct 06:23 UTC)
 - [x] Six real projects linked to Snapon Braces; designer signed-in readback passed. Probe returned 1,000 capped cells: six expected project gains, not full parity certification.
 - [x] Test production stages and delivered shipment survived refresh. FAILED connective flow: job stays dispatched/completed, shipment patient_id NULL.
