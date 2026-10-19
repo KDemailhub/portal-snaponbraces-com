@@ -1,5 +1,13 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — approved links and remaining workflows (19 Oct 06:23 UTC)
+- [ ] Link existing active real projects with no lab to the confirmed Snapon Braces lab; record before/after access cells and verify staff readback.
+- [ ] Test production stage progression and dispatch with a retained test case.
+- [ ] Test payment recording and refreshed receipt/balance readback on a test bill.
+- [ ] Test appointment creation and refreshed calendar readback.
+- [ ] Test consent placeholder filling, signing and saved/print readback.
+- [ ] Report observed results and unresolved readiness gates without a blanket readiness claim.
+
 ## Current request — test world + full signed-in role walk (18 Oct 16:02 UTC)
 - [x] Test world created: ZZ Test Clinic (clinic, prefix ZZC), ZZ Test Distributor (company, no doctor, ZZD), 13 @kdx.test logins (clinic owner/doctor/reception, distributor owner/front desk, 8 internal roles). Billing tests use real SB series (user choice).
 - [x] Signed-in walk: 13 roles x 38 screens desktop — zero page crashes; clinic/distributor owner, reception, doctor spot-checked with screenshots.
