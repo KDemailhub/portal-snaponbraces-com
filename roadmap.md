@@ -1,7 +1,7 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — proper readiness fixes (19 Oct 07:27 UTC)
-- [ ] Correct dispatch duplicate/wrong-issuer billing as the single money change this turn; prove a failing-before and passing-after live job write, plus signed-in readback.
+- [x] Dispatch billing corrected (0056): no duplicate fulfilment invoices. Two rolled-back live dispatch tests failed before and passed after; original seller/bill signed-in readback passed; 237 tests pass. See docs/db-direct/2026-10-19-dispatch-billing.md.
 - [ ] Continue isolated receipt reconciliation, delivery propagation and consent corrections after this billing proof. Broader readiness gates remain evidence-gated.
 
 ## Current request — approved links and remaining workflows (19 Oct 06:23 UTC)
@@ -11,7 +11,7 @@
 - [x] Appointment created for ZZ Dr Test 22/10/2026 11:30; refreshed patient list and SQL readback passed.
 - [~] Consent drafts saved; FAILED witnessed signature persistence (zero rows, missing grants/access concerns). Clinic placeholder incorrectly uses platform branding. Full field/print proof outstanding.
 - [x] Evidence and limitations recorded in docs/readiness-workflows-2026-10-19.md; 237 tests passed. No blanket readiness claim.
-- [ ] NEXT money turn: fix live auto_create_invoice_on_job_completion seller/idempotency — dispatch duplicated the $30 case charge into buyer-issued ZZC-2026-0001. Retain draft, do not issue.
+- [x] Future duplicate creation stopped (0056). Prior accidental ZZC-2026-0001 draft retained unchanged; do not issue.
 - [ ] Subsequent isolated fixes: receipt persisted reconciliation, consent grants/policy/signing, shipment job/project delivery propagation, clinic consent identity. Waits on preceding money/access correction under one-change-per-turn rule.
 
 ## Current request — test world + full signed-in role walk (18 Oct 16:02 UTC)

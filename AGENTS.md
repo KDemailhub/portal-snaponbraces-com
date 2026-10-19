@@ -16,7 +16,7 @@
 - Internal staff roles may never be held by members of client organisations (all orgs except is_internal) — DB trigger; clients never reach internal records.
 
 - Role edits add/remove one role, never overwrite the set; setup templates are the default, preserving multi-role users.
-- Admin server actions query the caller's admin role explicitly and fail closed on errors; querying one of all roles rejects multi-role admins.
+- Admin actions check the caller's admin row explicitly, fail closed, and preserve multi-role admins.
 - Client permission checks distinguish explicit user overrides from role grants and follow live has_permission precedence: resource override, module override, then role union; otherwise offered actions disagree with enforced access.
 
 - The global Shop catalogue and item-request review are gated by SQL can_manage_catalogue (admin, or storefront.manage held by a non-client member), because role lists let client front-desk staff edit the shared catalogue.
@@ -24,12 +24,13 @@
 - Non-admin transactional email may only target addresses the caller can read via RLS (profiles, entity contacts, patient contacts); administrators may email anyone, so the app cannot be used as an open mail relay.
 - Setup screens show effective access from SQL effective_module_access, never browser re-derivation, so display matches enforcement.
 - Stock lives in stockrooms: inventory_items.org_id NULL = central lab, otherwise the clinic organisation; clinic rows link to a central item via master_item_id, and access goes through SQL can_use_inventory — so lab jobs consume only lab stock and clinic procedures consume only the patient's clinic stock.
-- Migrations 0001–0007 are no-op stubs (originals in docs/db-direct/replayed-migrations/) because they were already live and replaying them would overwrite newer policies; new schema changes go through the migration tool again.
+- Migrations 0001–0007 are replay no-ops; originals: docs/db-direct/replayed-migrations/. New DDL uses the migration tool to avoid policy overwrite.
 - SQL receive_shop_order requires shopper/admin, approval and stockroom create access; one receipt per order prevents double credit.
 - Shop and case conversion freeze the explicit legal issuer/prefix (shop-seller.server.ts, lab-seller.ts); missing seller blocks orders and billable conversion, never inferring buyer.
 - Doctor stock reports follow procedure performers via RLS, avoiding false attribution.
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
-- Bill numbers: issuer-prefix series via next_document_number, issuer frozen, so tenants never collide.
+- Bill numbers use next_document_number with frozen issuer prefix, preventing collisions.
+- Production never auto-bills: conversion owns case charges; standalone Billing is explicit, because jobs lack seller/prices/FX.
 - Test-record review is admin-verified, read-only, RLS-scoped; markers only nominate.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
 - Orgs: create_organisation_guided (module rows + own record); members get record AND org rows — gates read org row.
