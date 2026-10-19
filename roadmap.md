@@ -1,12 +1,14 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — approved links and remaining workflows (19 Oct 06:23 UTC)
-- [ ] Link existing active real projects with no lab to the confirmed Snapon Braces lab; record before/after access cells and verify staff readback.
-- [ ] Test production stage progression and dispatch with a retained test case.
-- [ ] Test payment recording and refreshed receipt/balance readback on a test bill.
-- [ ] Test appointment creation and refreshed calendar readback.
-- [ ] Test consent placeholder filling, signing and saved/print readback.
-- [ ] Report observed results and unresolved readiness gates without a blanket readiness claim.
+- [x] Six real projects linked to Snapon Braces; designer signed-in readback passed. Probe returned 1,000 capped cells: six expected project gains, not full parity certification.
+- [x] Test production stages and delivered shipment survived refresh. FAILED connective flow: job stays dispatched/completed, shipment patient_id NULL.
+- [~] $5 test receipt saved and detail reads $25; FAILED persisted parity: invoice balance_due still $30/status draft.
+- [x] Appointment created for ZZ Dr Test 22/10/2026 11:30; refreshed patient list and SQL readback passed.
+- [~] Consent drafts saved; FAILED witnessed signature persistence (zero rows, missing grants/access concerns). Clinic placeholder incorrectly uses platform branding. Full field/print proof outstanding.
+- [x] Evidence and limitations recorded in docs/readiness-workflows-2026-10-19.md; 237 tests passed. No blanket readiness claim.
+- [ ] NEXT money turn: fix live auto_create_invoice_on_job_completion seller/idempotency — dispatch duplicated the $30 case charge into buyer-issued ZZC-2026-0001. Retain draft, do not issue.
+- [ ] Subsequent isolated fixes: receipt persisted reconciliation, consent grants/policy/signing, shipment job/project delivery propagation, clinic consent identity. Waits on preceding money/access correction under one-change-per-turn rule.
 
 ## Current request — test world + full signed-in role walk (18 Oct 16:02 UTC)
 - [x] Test world created: ZZ Test Clinic (clinic, prefix ZZC), ZZ Test Distributor (company, no doctor, ZZD), 13 @kdx.test logins (clinic owner/doctor/reception, distributor owner/front desk, 8 internal roles). Billing tests use real SB series (user choice).
