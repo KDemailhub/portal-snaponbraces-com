@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — complete pending (20 Oct 06:28 UTC)
+- [ ] Repair and prove one remaining financial/access blocker this turn; investigate delivery and consent in parallel. Preserve historical documents and existing access rules unless a dedicated repair proves parity.
+- [ ] Complete delivery propagation and consent reopen/print evidence where independent of money/access changes.
+- [ ] Reconcile the readiness list against actual evidence; name user-dependent configuration and remaining isolated changes, never certify from page loads alone.
+
 ## Current request — continue (19 Oct 08:30 UTC)
 - [x] Consent identity corrected on Render and Generate: linked clinic/doctor/lab, patient-scoped plans/options, no platform fallback. Four tests failed before/passed after; 241 tests passed; administrator Render/Generate/save and SQL readback show ZZ Test Clinic. Historical drafts unchanged. Reopen/print/full-field proof remains unverified. See docs/consent-identity-verification.md.
 - [ ] Remaining isolated fixes: receipt reconciliation, delivery propagation, signature persistence. Full readiness remains unconfirmed.
