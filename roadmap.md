@@ -1,7 +1,7 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — continue (19 Oct 08:30 UTC)
-- [ ] Correct project-bound consent clinic identity on both Render and Generate; prove failing-first tests and saved draft readback. Preserve historical wording.
+- [x] Consent identity corrected on Render and Generate: linked clinic/doctor/lab, patient-scoped plans/options, no platform fallback. Four tests failed before/passed after; 241 tests passed; administrator Render/Generate/save and SQL readback show ZZ Test Clinic. Historical drafts unchanged. Reopen/print/full-field proof remains unverified. See docs/consent-identity-verification.md.
 - [ ] Remaining isolated fixes: receipt reconciliation, delivery propagation, signature persistence. Full readiness remains unconfirmed.
 
 ## Current request — proper readiness fixes (19 Oct 07:27 UTC)
