@@ -27,7 +27,7 @@ import PlaceholderPicker from '@/components/consent/PlaceholderPicker';
 import ConsentGenerateDialog from '@/components/consent/ConsentGenerateDialog';
 import FormBuilder from '@/components/preset/FormBuilder';
 import type { BuilderSection } from '@/lib/form-builder';
-import { CONSENT_PLACEHOLDERS, applyPlaceholders, guardianSignatureBlock } from '@/lib/consent-placeholders';
+import { CONSENT_PLACEHOLDERS, applyPlaceholders, resolveConsentContext } from '@/lib/consent-placeholders';
 import BuilderForm from '@/components/form/BuilderForm';
 import { buildStandaloneHtml } from '@/lib/render-form-html';
 import { Download } from 'lucide-react';
@@ -209,77 +209,15 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
     const patient = patients.find(p => p.id === selectedPatientId);
     if (!tpl || !patient) { toast.error('Select a project and template'); return; }
 
-    // Pull live clinical context so consent placeholders aren't stubbed.
-    const [findingsRes, proceduresRes, planRes] = await Promise.all([
-      supabase
-        .from('clinical_findings')
-        .select('tooth_numbers, finding_description, icd10_codes, severity')
-        .eq('patient_id', patient.id)
-        .eq('is_deleted', false)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('procedure_records')
-        .select('tooth_numbers, procedure_name, procedure_code, status')
-        .eq('patient_id', patient.id)
-        .eq('is_deleted', false)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('treatment_plans')
-        .select('plan_name, notes, status')
-        .eq('is_deleted', false)
-        .order('created_at', { ascending: false })
-        .limit(1),
-    ]);
-
-    const findings = findingsRes.data || [];
-    const procedures = proceduresRes.data || [];
-    const plan = planRes.data?.[0];
-
-    const allTeeth = Array.from(new Set([
-      ...findings.flatMap((f: any) => (f.tooth_numbers || []) as string[]),
-      ...procedures.flatMap((p: any) => (p.tooth_numbers || []) as string[]),
-    ])).sort();
-
-    const findingKeywords = findings
-      .map((f: any) => {
-        const teeth = (f.tooth_numbers || []).join(', ');
-        return `${f.finding_description || '—'}${teeth ? ` (teeth ${teeth})` : ''}`;
-      })
-      .join('; ') || '—';
-
-    const icd10 = Array.from(new Set(
-      findings.flatMap((f: any) => Array.isArray(f.icd10_codes)
-        ? (f.icd10_codes as any[]).map((c) => typeof c === 'string' ? c : c?.code).filter(Boolean)
-        : [])
-    )).join(', ') || '—';
-
-    const proceduresStr = procedures
-      .map((p: any) => {
-        const teeth = (p.tooth_numbers || []).join(', ');
-        return `${p.procedure_name || p.procedure_code || '—'}${teeth ? ` (teeth ${teeth})` : ''}`;
-      })
-      .join('; ') || '—';
-
-    const treatmentPlanStr = plan
-      ? `${plan.plan_name || 'Treatment plan'}${plan.notes ? ` — ${plan.notes}` : ''}`
-      : '—';
-
-    const html = tpl.body_html
-      .replace(/\{\{patient_name\}\}/g, patient.patient_name || '')
-      .replace(/\{\{doctor_name\}\}/g, patient.doctor_name || 'Dr.')
-      .replace(/\{\{date\}\}/g, format(new Date(), 'dd/MM/yyyy'))
-      .replace(/\{\{patient_age\}\}/g, String(patient.patient_age ?? ''))
-      .replace(/\{\{tooth_numbers\}\}/g, allTeeth.length ? allTeeth.join(', ') : '—')
-      .replace(/\{\{procedures?\}\}/g, proceduresStr)
-      .replace(/\{\{treatment_plan\}\}/g, treatmentPlanStr)
-      .replace(/\{\{finding_keywords\}\}/g, findingKeywords)
-      .replace(/\{\{icd10_codes\}\}/g, icd10);
-    // Minors: always leave printed space for a parent / guardian to sign.
-    const gBlock = guardianSignatureBlock(patient.patient_age);
-    const withGuardian = /\{\{\s*guardian_signature_block\s*\}\}/.test(html)
-      ? html.replace(/\{\{\s*guardian_signature_block\s*\}\}/g, gBlock)
-      : html + gBlock;
-    setRenderedHtml(withGuardian);
+    setRenderedHtml('');
+    try {
+      const { values } = await resolveConsentContext({ patientId: patient.id });
+      const html = applyPlaceholders(tpl.body_html, values);
+      setRenderedHtml(/\{\{\s*guardian_signature_block\s*\}\}/.test(tpl.body_html)
+        ? html : html + values.guardian_signature_block);
+    } catch (error) {
+      toast.error(readErrorMessage(error));
+    }
   };
 
   const printRendered = () => {
