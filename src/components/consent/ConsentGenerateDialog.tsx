@@ -68,6 +68,7 @@ export default function ConsentGenerateDialog({
     let alive = true;
     setResolving(true);
     setRowId(consentId);
+    setHtml('');
     setSavedAt(null); setPrintedAt(null);
     setFieldsResponse({});
     setAuthorLabel(''); setPrinterLabel('');
@@ -110,7 +111,12 @@ export default function ConsentGenerateDialog({
       }
       setMode('edit');
       setResolving(false);
-    })();
+    })().catch((error: unknown) => {
+      if (!alive) return;
+      setHtml('');
+      setResolving(false);
+      toast.error(error instanceof Error ? error.message : 'Could not read the consent context.');
+    });
     return () => { alive = false; };
   }, [open, template, patientId, treatmentOptionId, user?.email, consentId]);
 
