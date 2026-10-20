@@ -60,18 +60,14 @@ export async function resolveConsentContext(opts: {
   printedByName?: string | null;
 }): Promise<ResolvedContext> {
   const { patientId } = opts;
-  // Pull patient if not provided.
-  let patient: any = opts.patient;
-  if (!patient) {
-    const { data } = await supabase
-      .from('patients')
-      .select('patient_name, doctor_name, patient_age, patient_sex')
-      .eq('id', patientId)
-      .maybeSingle();
-    patient = data || {};
-  }
-
-  const [findingsRes, proceduresRes, planRes, brandingRes] = await Promise.all([
+  // Partial picker rows cannot establish clinical identity; always read typed links.
+  const { data: patient, error: patientError } = await supabase.from('patients')
+    .select('patient_name, patient_age, patient_sex, clinic_id, doctor_id, lab_id, contact_phone, contact_email')
+    .eq('id', patientId).is('archived_at', null).single();
+  if (patientError) throw patientError;
+  if (!patient) throw new Error('The selected project could not be read.');
+  const entityIds = [patient.clinic_id, patient.doctor_id, patient.lab_id].filter((id): id is string => Boolean(id));
+  const [findingsRes, proceduresRes, planRes, entitiesRes] = await Promise.all([
     supabase.from('clinical_findings')
       .select('tooth_numbers, finding_description, icd10_codes')
       .eq('patient_id', patientId).eq('is_deleted', false)
@@ -81,22 +77,22 @@ export async function resolveConsentContext(opts: {
       .eq('patient_id', patientId).eq('is_deleted', false)
       .order('created_at', { ascending: false }),
     opts.treatmentOptionId
-      ? supabase.from('treatment_plan_options').select('option_name, procedures').eq('id', opts.treatmentOptionId).maybeSingle()
-      : supabase.from('treatment_plans').select('plan_name, notes').eq('is_deleted', false).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('app_settings').select('value').eq('key', 'org_profile').maybeSingle(),
+      ? supabase.from('treatment_plan_options').select('option_name, procedures').eq('id', opts.treatmentOptionId).eq('patient_id', patientId).maybeSingle()
+      : supabase.from('treatment_plans').select('plan_name, notes, phases!inner(patient_id)').eq('phases.patient_id', patientId).eq('phases.is_deleted', false).eq('is_deleted', false).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    entityIds.length
+      ? supabase.from('settings_entities').select('id, entity_name, entity_type, phone, address, is_deleted').in('id', entityIds).eq('is_deleted', false).limit(3)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const findings = findingsRes.data || [];
   const procedures = proceduresRes.data || [];
   const plan: any = planRes?.data || {};
-  const brandingRaw: any = brandingRes?.data?.value || {};
-  const branding = {
-    brand_name: brandingRaw.brand_name || brandingRaw.clinic_name || 'Snap-on Braces',
-    clinic_name: brandingRaw.clinic_name || brandingRaw.brand_name || 'Snap-on Braces',
-    lab_name: brandingRaw.lab_name || brandingRaw.brand_name || '',
-    phone: brandingRaw.phone || '',
-    address: brandingRaw.address || '',
-  };
+  for (const result of [findingsRes, proceduresRes, planRes, entitiesRes]) {
+    if (result.error) throw result.error;
+  }
+  const clinic = entitiesRes.data?.find(e => e.id === patient.clinic_id && e.entity_type === 'clinic');
+  const doctor = entitiesRes.data?.find(e => e.id === patient.doctor_id && e.entity_type === 'doctor');
+  const lab = entitiesRes.data?.find(e => e.id === patient.lab_id && e.entity_type === 'lab');
 
   const allTeeth = Array.from(new Set([
     ...findings.flatMap((f: any) => (f.tooth_numbers || []) as string[]),
@@ -141,13 +137,13 @@ export async function resolveConsentContext(opts: {
     patient_age: patient?.patient_age != null ? String(patient.patient_age) : '',
     patient_sex: patient?.patient_sex || '',
     patient_id: patientId,
-    phone: '',
-    email: '',
-    doctor_name: patient?.doctor_name || 'Dr.',
-    clinic_name: branding.brand_name || branding.clinic_name || 'Snap-on Braces',
-    clinic_phone: branding.phone || '',
-    clinic_address: branding.address || '',
-    lab_name: branding.lab_name || branding.brand_name || 'Snap-on Braces',
+    phone: patient.contact_phone || '',
+    email: patient.contact_email || '',
+    doctor_name: doctor?.entity_name || '',
+    clinic_name: clinic?.entity_name || '',
+    clinic_phone: clinic?.phone || '',
+    clinic_address: clinic?.address || '',
+    lab_name: lab?.entity_name || '',
     plan_name: planName,
     treatment_plan: treatmentPlan,
     procedure_name: procedureList,

@@ -14,3 +14,5 @@
 - Shared reports, phases and journeys validate the active parent project before loading clinical sections or signing media; privileged reads bypass RLS and must enforce the archive tombstone explicitly.
 - Companion reads, actions, uploads and media signing use SQL companion_access as the credential authority; derived bookings also bind the original companion token hash and recheck the parent, so archive, revocation, expiry, PIN changes and token rotation cannot leave a detached booking capability. Legacy unbound companion bookings fail closed and require reissue, not inferred backfill.
 - Admin-only copy_org_prices/seed_org_stock add missing rows only; reruns preserve prices/stock.
+
+- Consent Render and Generate share resolveConsentContext; typed project links determine identity and phases scope plans, preventing platform or cross-project substitution.

@@ -1,5 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — continue (19 Oct 08:30 UTC)
+- [ ] Correct project-bound consent clinic identity on both Render and Generate; prove failing-first tests and saved draft readback. Preserve historical wording.
+- [ ] Remaining isolated fixes: receipt reconciliation, delivery propagation, signature persistence. Full readiness remains unconfirmed.
+
 ## Current request — proper readiness fixes (19 Oct 07:27 UTC)
 - [x] Dispatch billing corrected (0056): no duplicate fulfilment invoices. Two rolled-back live dispatch tests failed before and passed after; original seller/bill signed-in readback passed; 237 tests pass. See docs/db-direct/2026-10-19-dispatch-billing.md.
 - [ ] Continue isolated receipt reconciliation, delivery propagation and consent corrections after this billing proof. Broader readiness gates remain evidence-gated.
