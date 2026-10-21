@@ -172,7 +172,7 @@ export async function recordReceipt(input: {
     _reference_number: input.referenceNumber ?? null,
     _notes: input.notes ?? null,
     _idempotency_key: input.idempotencyKey ?? null,
-  });
+  } as never);
 
   if (error) {
     return {
