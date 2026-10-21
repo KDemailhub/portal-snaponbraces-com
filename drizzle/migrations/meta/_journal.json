@@ -428,6 +428,13 @@
       "when": 1792557328332,
       "tag": "0060_atomic_invoice_receipt_posting",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1792559003499,
+      "tag": "0061_receipt_atomic_rollback_selftest",
+      "breakpoints": true
     }
   ]
 }

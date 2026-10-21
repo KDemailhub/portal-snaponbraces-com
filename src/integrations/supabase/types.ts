@@ -9995,6 +9995,7 @@ export type Database = {
       reachable_admin_count: { Args: never; Returns: number }
       realtime_can_read_topic: { Args: { _topic: string }; Returns: boolean }
       receipt_duplicate_selftest: { Args: never; Returns: Json }
+      receipt_posting_selftest: { Args: { _atomic?: boolean }; Returns: Json }
       receive_purchase_request: {
         Args: { _notes?: string; _request_id: string }
         Returns: Json
