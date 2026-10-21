@@ -414,6 +414,13 @@
       "when": 1792553144703,
       "tag": "0058_shipment_project_events_and_delivery_proof",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1792553328454,
+      "tag": "0059_delivery_null_stage_refusal",
+      "breakpoints": true
     }
   ]
 }
