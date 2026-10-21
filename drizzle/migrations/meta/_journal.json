@@ -421,6 +421,13 @@
       "when": 1792553328454,
       "tag": "0059_delivery_null_stage_refusal",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1792557328332,
+      "tag": "0060_atomic_invoice_receipt_posting",
+      "breakpoints": true
     }
   ]
 }
