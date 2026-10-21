@@ -10162,6 +10162,7 @@ export type Database = {
         Returns: Json
       }
       shadow_sync_invoice: { Args: { _invoice_id: string }; Returns: undefined }
+      shipment_delivery_selftest: { Args: { _atomic?: boolean }; Returns: Json }
       submit_patient_portal_action: {
         Args: { _action_type: string; _payload: Json; _token: string }
         Returns: Json
