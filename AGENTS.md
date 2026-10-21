@@ -4,10 +4,10 @@
 
 - Read src/lib/AGENTS.md before library edits; direct SQL notes live in docs/db-direct/.
 - Case-request reads use typed entity IDs, never names, so names never grant access.
-- Patient lab work uses pre-approved vendor_orders; materials, consumables, equipment and other clinic purchases use approval-gated purchase_requests, keeping care immediate and spending under HoD oversight.
+- Patient lab work uses pre-approved vendor_orders; clinic purchases use approval-gated purchase_requests, keeping care immediate and spending under HoD oversight.
 - Approved plans are DB-locked (locked_at); change only via create_plan_refinement revisions, so approved content never changes.
-- Plan authoring (create/edit treatment_plans and plan_sections) is gated in the database by can_author_plans (admin or design.edit); staff status moves by can_progress_plans, client approve/reject only via decide_treatment_plan; the screen mirrors it, so customers can view but never write plans.
-- Case requests and shop orders use one server-side recipient resolver for creator acknowledgement plus organisation-owner and app-admin alerts, so UI paths cannot omit required recipients.
+- Plan/section writes require SQL can_author_plans (admin/design.edit); staff progress requires can_progress_plans, client decisions use decide_treatment_plan, so customers never author plans.
+- Case/Shop requests share a server recipient resolver for creator, org-owner and admin alerts, so no UI path omits recipients.
 - The case request form shows clients only their own practice and doctors; lab, company and assignments are admin-only but still auto-filled and saved, so access and billing wiring never depend on what clients pick.
 - Autosave updates draft rows only, so late saves cannot revert submitted requests.
 - Lab-less client cases default at conversion to the sole internal lab record, never a guess.
@@ -30,6 +30,7 @@
 - Doctor stock reports follow procedure performers via RLS, avoiding false attribution.
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
 - Bill numbers use next_document_number with frozen issuer prefix, preventing collisions.
+- Receipt posting uses invoker-RLS record_invoice_receipt with invoice locks, receipt/credit-derived balances and frozen FX; drafts stay drafts and DB events avoid partial saves or duplicate alerts.
 - Production never auto-bills: conversion owns charges; standalone Billing is explicit. Delivery uses invoker-RLS deliver_shipment atomically for all jobs; DB events cover each project, never an arbitrary first.
 - Test-record review is admin-verified, read-only, RLS-scoped; markers only nominate.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
