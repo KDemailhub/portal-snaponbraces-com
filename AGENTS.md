@@ -19,7 +19,7 @@
 - Admin actions check the caller's admin row explicitly, fail closed, and preserve multi-role admins.
 - Client permission checks distinguish explicit user overrides from role grants and follow live has_permission precedence: resource override, module override, then role union; otherwise offered actions disagree with enforced access.
 
-- The global Shop catalogue and item-request review are gated by SQL can_manage_catalogue (admin, or storefront.manage held by a non-client member), because role lists let client front-desk staff edit the shared catalogue.
+- Global Shop edits use SQL can_manage_catalogue (admin or non-client storefront.manage); client role lists cannot grant catalogue writes.
 - Pending shop-request photos live in the private shop-request-images bucket as paths and are read through signed links; only photos chosen at approval are copied to the public catalogue, so unapproved uploads never become public.
 - Non-admin transactional email may only target addresses the caller can read via RLS (profiles, entity contacts, patient contacts); administrators may email anyone, so the app cannot be used as an open mail relay.
 - Setup screens show effective access from SQL effective_module_access, never browser re-derivation, so display matches enforcement.
@@ -30,7 +30,7 @@
 - Doctor stock reports follow procedure performers via RLS, avoiding false attribution.
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
 - Bill numbers use next_document_number with frozen issuer prefix, preventing collisions.
-- Production never auto-bills: conversion owns case charges; standalone Billing is explicit, because jobs lack seller/prices/FX.
+- Production never auto-bills: conversion owns charges; standalone Billing is explicit. Delivery uses invoker-RLS deliver_shipment atomically for all jobs; DB events cover each project, never an arbitrary first.
 - Test-record review is admin-verified, read-only, RLS-scoped; markers only nominate.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
 - Orgs: create_organisation_guided (module rows + own record); members get record AND org rows — gates read org row.

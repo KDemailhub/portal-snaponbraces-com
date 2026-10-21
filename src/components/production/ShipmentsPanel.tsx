@@ -344,8 +344,8 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
               </div>
               <div className="text-right shrink-0 space-y-1">
                 {shipment.ship_date && <p className="text-xs text-muted-foreground">Shipped: {format(new Date(shipment.ship_date), 'dd/MM/yyyy')}</p>}
-                {shipment.status === 'shipped' && canDispatch && (
-                  <SubmitButton variant="outline" size="sm" className="text-xs h-7" busy={deliverGuard.busy} stage={deliverGuard.stage} busyLabel="Updating…" onClick={() => deliverGuard.run(async () => { await markDelivered(shipment.id); })}>Mark Delivered</SubmitButton>
+                {['shipped', 'delivered'].includes(shipment.status) && canDispatch && (
+                  <SubmitButton variant="outline" size="sm" className="text-xs h-7" busy={deliverGuard.busy} stage={deliverGuard.stage} busyLabel="Updating…" onClick={() => deliverGuard.run(async () => { await markDelivered(shipment.id); })}>{shipment.status === 'delivered' ? 'Confirm linked delivery' : 'Mark Delivered'}</SubmitButton>
                 )}
               </div>
             </CardContent>

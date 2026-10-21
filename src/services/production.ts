@@ -68,15 +68,21 @@ export async function createShipment(payload: Record<string, unknown>, opts?: { 
     .select()
     .single();
   if (error || !data) return { saved: false as const, error: error?.message ?? 'The shipment was not created — you may not have permission to dispatch.' };
-  await emit('shipment.created', 'shipment', (data as { id: string }).id, opts?.patientId ?? null, {
-    courier_name: payload.courier_name,
-    tracking_number: payload.tracking_number,
-    job_count: Array.isArray(payload.job_ids) ? (payload.job_ids as unknown[]).length : 0,
-  });
+  // The database owns shipment lifecycle events and derives each project from
+  // the linked jobs. Emitting here duplicated those events with missing scope.
   return { saved: true as const, data };
 }
 
 export async function updateShipment(id: string, updates: Record<string, unknown>, meta?: { eventType?: string; patientId?: string | null }) {
+  if (updates.status === 'delivered') {
+    const { data, error } = await supabase.rpc('deliver_shipment', {
+      _shipment_id: id,
+      _delivery_date: typeof updates.delivery_date === 'string'
+        ? updates.delivery_date : new Date().toISOString().slice(0, 10),
+    });
+    if (error || !data) return { saved: false as const, error: error?.message ?? 'Delivery was not recorded.' };
+    return { saved: true as const };
+  }
   const { data, error } = await supabase
     .from('shipments')
     .update(updates as never)

@@ -9403,6 +9403,10 @@ export type Database = {
         Args: { _item_id: string; _qty: number }
         Returns: number
       }
+      deliver_shipment: {
+        Args: { _delivery_date?: string; _shipment_id: string }
+        Returns: Json
+      }
       dispatch_charge_selftest: { Args: never; Returns: Json }
       effective_module_access: {
         Args: { _user: string }
@@ -10158,6 +10162,7 @@ export type Database = {
         Returns: Json
       }
       shadow_sync_invoice: { Args: { _invoice_id: string }; Returns: undefined }
+      shipment_delivery_selftest: { Args: { _atomic?: boolean }; Returns: Json }
       submit_patient_portal_action: {
         Args: { _action_type: string; _payload: Json; _token: string }
         Returns: Json
