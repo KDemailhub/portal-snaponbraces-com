@@ -4,6 +4,14 @@ import Billing from "@/pages/Billing";
 import { InvalidLinkGuard } from "@/components/InvalidLinkGuard";
 
 export const Route = createFileRoute("/_shell/billing/$invoiceId")({
+  head: () => ({ meta: [
+    { title: 'Invoice | Snapon Braces' },
+    { name: 'description', content: 'Review your Snapon Braces invoice, payments and outstanding balance.' },
+    { property: 'og:title', content: 'Invoice | Snapon Braces' },
+    { property: 'og:description', content: 'Invoice details, recorded payments and outstanding balance.' },
+    { property: 'og:type', content: 'website' },
+    { name: 'twitter:card', content: 'summary' },
+  ] }),
   component: BillingInvoiceRoute,
 });
 

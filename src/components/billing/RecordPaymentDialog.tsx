@@ -79,10 +79,6 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
     if (amt <= 0) { toast.error('Enter a payment amount'); return; }
     if (PAYMENT_METHODS.find(m => m.value === method)?.refRequired && !reference.trim()) { toast.error('Enter the transaction code for this payment'); return; }
     await run(async () => {
-      const newBalance = Math.max(0, round2(balance - amt));
-      const overpaid = round2(balance - amt); // negative means credit
-      const finalBalance = overpaid < 0 ? overpaid : newBalance;
-      const newStatus = finalBalance <= 0 ? 'paid' : 'partially_paid';
       const res = await recordReceipt({
         invoiceId: invoice.id,
         patientId: invoice.patient_id ?? null,
@@ -92,8 +88,6 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
         referenceNumber: reference || null,
         notes: notes || null,
         idempotencyKey: idemKey,
-        invoiceUpdate: { status: newStatus, balance_due: finalBalance, is_locked: newStatus === 'paid' },
-        previousStatus: invoice.status,
         invoiceNumber: invoice.invoice_number || undefined,
       });
       if (!res.saved) { toast.error(res.error || 'Failed to record payment'); return; }

@@ -159,26 +159,20 @@ export async function recordReceipt(input: {
   fxRate?: number | null;
   /** Money write — the DB refuses a second receipt carrying the same key. */
   idempotencyKey?: string | null;
-  // Caller computes the new invoice state because it has the totals locally.
-  invoiceUpdate: { status: string; balance_due: number; is_locked: boolean };
-  previousStatus: string;
+  /** Legacy caller hints are ignored; the database derives all invoice state. */
+  invoiceUpdate?: { status: string; balance_due: number; is_locked: boolean };
+  previousStatus?: string;
   invoiceNumber?: string;
 }) {
-  const { data, error } = await supabase
-    .from('receipts')
-    .insert({
-      invoice_id: input.invoiceId,
-      amount: input.amount,
-      payment_date: input.paymentDate,
-      payment_method: input.paymentMethod,
-      reference_number: input.referenceNumber ?? null,
-      notes: input.notes ?? null,
-      currency_local: input.currencyLocal ?? null,
-      fx_rate: input.fxRate ?? null,
-      idempotency_key: input.idempotencyKey ?? null,
-    } as never)
-    .select()
-    .single();
+  const { data, error } = await supabase.rpc('record_invoice_receipt', {
+    _invoice_id: input.invoiceId,
+    _amount: input.amount,
+    _payment_date: input.paymentDate,
+    _payment_method: input.paymentMethod,
+    _reference_number: input.referenceNumber ?? null,
+    _notes: input.notes ?? null,
+    _idempotency_key: input.idempotencyKey ?? null,
+  });
 
   if (error) {
     return {
@@ -188,40 +182,12 @@ export async function recordReceipt(input: {
     };
   }
 
-  // Sync invoice status / balance / lock atomically with the receipt.
-  const { error: updErr } = await supabase
-    .from('invoices')
-    .update(input.invoiceUpdate as never)
-    .eq('id', input.invoiceId);
-  if (updErr) return { saved: false as const, error: updErr.message };
-
-  await emit({
-    eventType: 'receipt.recorded',
-    aggregateId: input.invoiceId,
-    patientId: input.patientId ?? null,
-    payload: {
-      receipt_id: (data as { id: string }).id,
-      amount: input.amount,
-      payment_method: input.paymentMethod,
-      invoice_number: input.invoiceNumber,
-    },
-  });
-
-  if (input.invoiceUpdate.status !== input.previousStatus) {
-    await emit({
-      eventType: input.invoiceUpdate.status === 'paid' ? 'invoice.paid' : 'invoice.updated',
-      aggregateId: input.invoiceId,
-      patientId: input.patientId ?? null,
-      payload: {
-        previous_status: input.previousStatus,
-        new_status: input.invoiceUpdate.status,
-        balance_due: input.invoiceUpdate.balance_due,
-        invoice_number: input.invoiceNumber,
-      },
-    });
-  }
-
-  return { saved: true as const, data };
+  const result = data as unknown as {
+    receipt: { id: string; amount: number; [key: string]: unknown };
+    invoice: { id: string; status: string; balance_due: number; is_locked: boolean };
+    replayed: boolean;
+  };
+  return { saved: true as const, data: result.receipt, invoice: result.invoice, replayed: result.replayed };
 }
 
 export async function addExpense(input: {

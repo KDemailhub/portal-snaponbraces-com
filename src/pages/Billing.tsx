@@ -799,13 +799,6 @@ export default function Billing() {
     if (amount <= 0) { toast.error('Amount must be greater than 0'); return; }
     if (PAYMENT_METHODS.find(m => m.value === receiptMethod)?.refRequired && !receiptRef.trim()) { toast.error('Enter the transaction code for this payment'); return; }
     await runReceipt(async () => {
-    const newTotalPaid = totalPaid + amount;
-    const newBalance = totals.grandTotal - newTotalPaid;
-    let newStatus = status;
-    if (newBalance <= 0) newStatus = 'paid';
-    else if (newTotalPaid > 0) newStatus = 'partially_paid';
-    const shouldLock = newBalance <= 0;
-
     const res = await svcRecordReceipt({
       invoiceId,
       patientId,
@@ -815,21 +808,16 @@ export default function Billing() {
       referenceNumber: receiptRef || null,
       notes: receiptNotes || null,
       idempotencyKey: receiptIdemKey,
-      invoiceUpdate: {
-        status: newStatus,
-        balance_due: Math.max(newBalance, 0),
-        is_locked: shouldLock,
-      },
-      previousStatus: status,
       invoiceNumber,
     });
 
     if (!res.saved) { toast.error(res.error || 'Failed to record payment'); return; }
+    const newBalance = res.invoice.balance_due;
     rotateReceiptKey();
 
-    setReceipts(prev => [...prev, res.data as unknown as Receipt]);
-    setStatus(newStatus);
-    setIsLocked(shouldLock);
+    setReceipts(prev => prev.some(r => r.id === res.data.id) ? prev : [...prev, res.data as unknown as Receipt]);
+    setStatus(res.invoice.status);
+    setIsLocked(res.invoice.is_locked);
 
     // Notify patient owner about payment
     if (primaryUserId && user && primaryUserId !== user.id) {
@@ -846,7 +834,7 @@ export default function Billing() {
 
     if (newBalance < 0) {
       toast.success(`Payment recorded. Credit of ${currencySymbol}${Math.abs(newBalance).toFixed(2)}.`);
-    } else if (newBalance === 0) {
+    } else if (newBalance === 0 && res.invoice.status === 'paid') {
       toast.success('Payment recorded. Invoice fully paid & locked!');
     } else {
       toast.success(`Payment recorded. Balance: ${currencySymbol}${safeNum(newBalance).toFixed(2)}`);
