@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — complete all remaining (21 Oct 04:25 UTC)
+- [ ] Repair atomic receipt posting and prove persisted balances, retries, rollback and concurrent saves; preserve draft issuance and historical documents.
+- [ ] Complete consent signing and dispatch-role access in separate isolated turns under the binding one-money/access-change rule.
+- [ ] Reconcile remaining workflow, monitoring and recovery gates; retain explicit user decisions and do not certify untested flows.
+
 ## Current request — complete pending (20 Oct 06:28 UTC)
 - [x] Delivery repaired via atomic invoker-RLS transaction (0057–0059). Legacy write test fails; atomic test passes for two projects, retry, stale-job rollback and unchanged invoice count. Retained workflow job reads delivered after browser confirmation/reload. Full parity 3,410 cells / 1,119 grants byte-identical. No role grants changed.
 - [x] Saved consent reopened with correct clinic; Print & save opens a correct-clinic print window. Blank structured fields remain unfilled and are not certified. 243 tests pass; latest application result build OK.

@@ -298,7 +298,7 @@ export async function applyClinicalProposal(
           status: 'draft',
           amount_usd: total,
           currency_local: currency,
-          balance_due: round2(total - paid),
+          balance_due: total,
           items: [{
             description: (proposal.summary || bill.note || 'Treatment').slice(0, 120),
             hsn: '9993', qty: 1, rate: total, disc_pct: 0, gst_pct: 0,
@@ -322,12 +322,6 @@ export async function applyClinicalProposal(
             notes: bill.note ?? null,
             currencyLocal: invoice.currency_local || currency,
             fxRate: Number(invoice.exchange_rate) || 1,
-            invoiceUpdate: {
-              status: paid >= total ? 'paid' : 'draft',
-              balance_due: round2(total - paid),
-              is_locked: paid >= total,
-            },
-            previousStatus: 'draft',
             invoiceNumber: invoice.invoice_number ?? undefined,
           });
           if (receipt.saved) {

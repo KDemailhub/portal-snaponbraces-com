@@ -10014,6 +10014,18 @@ export type Database = {
         }
         Returns: Json
       }
+      record_invoice_receipt: {
+        Args: {
+          _amount: number
+          _idempotency_key?: string
+          _invoice_id: string
+          _notes?: string
+          _payment_date: string
+          _payment_method?: string
+          _reference_number?: string
+        }
+        Returns: Json
+      }
       remove_user_assignment: {
         Args: { _assignment_id: string; _reason?: string }
         Returns: Json
