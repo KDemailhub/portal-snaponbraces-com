@@ -1,13 +1,17 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — complete pending (20 Oct 06:28 UTC)
-- [ ] Repair and prove one remaining financial/access blocker this turn; investigate delivery and consent in parallel. Preserve historical documents and existing access rules unless a dedicated repair proves parity.
-- [ ] Complete delivery propagation and consent reopen/print evidence where independent of money/access changes.
-- [ ] Reconcile the readiness list against actual evidence; name user-dependent configuration and remaining isolated changes, never certify from page loads alone.
+- [x] Delivery repaired via atomic invoker-RLS transaction (0057–0059). Legacy write test fails; atomic test passes for two projects, retry, stale-job rollback and unchanged invoice count. Retained workflow job reads delivered after browser confirmation/reload. Full parity 3,410 cells / 1,119 grants byte-identical. No role grants changed.
+- [x] Saved consent reopened with correct clinic; Print & save opens a correct-clinic print window. Blank structured fields remain unfilled and are not certified. 243 tests pass; latest application result build OK.
+- [x] Remaining blockers investigated and recorded in docs/readiness-pending-followup.md; not full readiness certification.
+- [ ] Payment reconciliation: dedicated money change required. Two separate writes leave a receipt behind when draft→partially_paid is refused. Preserve state machine and historical bills; atomic posting plus reviewed mismatch repair needed.
+- [ ] Consent signatures: dedicated access/signing change required. signed_consents has no Data API grants; existing Sign only marks a draft status and the signature dialog has no caller. Must connect verifiable signature persistence without bypassing OTP/guardian rules.
+- [ ] Dispatch-role write proof: existing production_jobs UPDATE excludes dispatch; invoker transaction fails closed. Do not widen access within this delivery change.
+- [ ] Broad go-live proof: all-role transactions, shared media revocation, offline recovery, monitoring and restore drills remain open. Email/MIME/retention/legal configuration and catalogue eligibility decisions require user input; no invented configuration.
 
 ## Current request — continue (19 Oct 08:30 UTC)
 - [x] Consent identity corrected on Render and Generate: linked clinic/doctor/lab, patient-scoped plans/options, no platform fallback. Four tests failed before/passed after; 241 tests passed; administrator Render/Generate/save and SQL readback show ZZ Test Clinic. Historical drafts unchanged. Reopen/print/full-field proof remains unverified. See docs/consent-identity-verification.md.
-- [ ] Remaining isolated fixes: receipt reconciliation, delivery propagation, signature persistence. Full readiness remains unconfirmed.
+- [ ] Remaining isolated fixes: receipt reconciliation and signature persistence. Delivery corrected in the current request; full readiness remains unconfirmed.
 
 ## Current request — proper readiness fixes (19 Oct 07:27 UTC)
 - [x] Dispatch billing corrected (0056): no duplicate fulfilment invoices. Two rolled-back live dispatch tests failed before and passed after; original seller/bill signed-in readback passed; 237 tests pass. See docs/db-direct/2026-10-19-dispatch-billing.md.

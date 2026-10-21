@@ -15,4 +15,4 @@ The shared consent resolver now reads the active project and its typed clinic, d
 
 ## Limitations
 
-Saved draft reopening, print and complete structured-field round-trip are not certified. Browser reached the project's clinical records, but the final reopen check was interrupted by temporary sandbox files disappearing. Receipt reconciliation, delivery propagation and signature persistence remain unresolved, alongside the broader roadmap readiness gates. No money, permissions, grants or memberships changed in this correction.
+Follow-up browser proof: the latest test draft reopened via Clinical → Plans → Edit → HTML with ZZ Test Clinic and no platform substitution. Print & save opened a printable window with the same correct clinic. Complete structured-field round-trip is still not certified; those blanks were not filled. Delivery propagation is now repaired; receipt reconciliation and signature persistence remain unresolved alongside broader roadmap gates. Historical consent wording was not regenerated.
