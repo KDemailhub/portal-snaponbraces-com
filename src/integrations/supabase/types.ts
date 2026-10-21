@@ -9403,6 +9403,10 @@ export type Database = {
         Args: { _item_id: string; _qty: number }
         Returns: number
       }
+      deliver_shipment: {
+        Args: { _delivery_date?: string; _shipment_id: string }
+        Returns: Json
+      }
       dispatch_charge_selftest: { Args: never; Returns: Json }
       effective_module_access: {
         Args: { _user: string }
