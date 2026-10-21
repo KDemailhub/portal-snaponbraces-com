@@ -1,0 +1,1 @@
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.receipt_posting_selftest(boolean)'::regprocedure) INTO definition; definition := replace(replace(definition,'''Kenya''','''KE'''),'''United States''','''US'''); EXECUTE definition; END $$;
