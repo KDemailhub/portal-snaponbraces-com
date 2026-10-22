@@ -442,6 +442,13 @@
       "when": 1792559065910,
       "tag": "0062_receipt_proof_country_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1792648021377,
+      "tag": "0063_atomic_consent_signature_finalisation",
+      "breakpoints": true
     }
   ]
 }
