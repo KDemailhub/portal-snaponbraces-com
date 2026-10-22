@@ -1,7 +1,7 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — complete remaining (22 Oct 05:38 UTC)
-- [ ] Repair consent finalisation atomically, bind OTP verification to caller/project/document, retain guardian enforcement, and prove doctor write/read. This is the single access change for this turn.
+- [x] Atomic consent signing: doctor witnessed signature saved/read back, linked draft signed, public verification accurate; missing witness/invalid OTP/status-only signing/content edits rejected. Project/permission parity unchanged. 250 tests pass. Email delivery and signed-print role read remain open.
 - [ ] Continue dispatch permissions and historical reconciliation in separate turns; do not combine access and financial changes.
 - [ ] Broader role/revocation/recovery checks remain evidence-gated; service classification and retention require user decisions.
 
@@ -15,7 +15,7 @@
 - [x] Saved consent reopened with correct clinic; Print & save opens a correct-clinic print window. Blank structured fields remain unfilled and are not certified. 243 tests pass; latest application result build OK.
 - [x] Remaining blockers investigated and recorded in docs/readiness-pending-followup.md; not full readiness certification.
 - [ ] Historical payment reconciliation: atomic new posting repaired, but retained SB-2026-0002 still has stored $30 versus receipt-derived $25. Reviewed exact-ID correction and non-admin writer role walk remain open; no bulk historical changes.
-- [ ] Consent signatures: dedicated access/signing change required. signed_consents has no Data API grants; existing Sign only marks a draft status and the signature dialog has no caller. Must connect verifiable signature persistence without bypassing OTP/guardian rules.
+- [x] Consent signature persistence repaired above. Earlier missing-grants diagnosis was incorrect; signed-print visibility across roles remains unverified.
 - [ ] Dispatch-role write proof: existing production_jobs UPDATE excludes dispatch; invoker transaction fails closed. Do not widen access within this delivery change.
 - [ ] Broad go-live proof: all-role transactions, shared media revocation, offline recovery, monitoring and restore drills remain open. Email/MIME/retention/legal configuration and catalogue eligibility decisions require user input; no invented configuration.
 

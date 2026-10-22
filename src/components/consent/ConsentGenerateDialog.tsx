@@ -155,10 +155,7 @@ export default function ConsentGenerateDialog({
       const nowIso = new Date().toISOString();
       let persistedId: string | null = rowId;
       if (rowId) {
-        const { error } = await supabase.from('patient_consents').update(signedRecord ? {
-          printed_by: user?.id || null,
-          printed_at: nowIso,
-        } : {
+        const { error } = await supabase.from('patient_consents').update({
           editable_html: html,
           generated_html: html,
           fields_response: fieldsResponse as any,
@@ -198,7 +195,10 @@ export default function ConsentGenerateDialog({
       // Persist a consent snapshot (insert if new, update if reopened).
       let persistedId = rowId;
       if (persistedId) {
-        const { error } = await supabase.from('patient_consents').update({
+        const { error } = await supabase.from('patient_consents').update(signedRecord ? {
+          printed_by: user?.id || null,
+          printed_at: nowIso,
+        } : {
           editable_html: html,
           generated_html: html,
           fields_response: fieldsResponse as any,

@@ -1,7 +1,7 @@
 # Pending readiness follow-up
 
 ## Verdict
-Not fully use-ready. New receipt posting and delivery are repaired under existing caller RLS. Historical receipt reconciliation, signature persistence, dispatch-role access and operational proofs remain open. No historical invoices, prices, permissions or memberships were rewritten.
+Not fully use-ready. New receipt posting, delivery and witnessed signature persistence are repaired. Historical receipt reconciliation, signed-print role visibility, dispatch-role access and operational proofs remain open. Historical invoices remain untouched.
 
 ## Delivery proof
 - `deliver_shipment` runs with invoker RLS, locks shipment and jobs in stable order, refuses missing/deleted/stale/NULL-stage jobs, updates all jobs and shipment together, and supports already-delivered retry repair.
@@ -23,8 +23,14 @@ Live invoice 7fc04d40-6b11-4985-a66b-7dd3ca8407cb still has amount_usd=30, balan
 - Two simultaneous RPC payments ($2/$3) both persisted. Two simultaneous retries of the $2 key returned `replayed=true` and the same receipt ID. Readback returned exactly three receipts ($5/$2/$3), draft, balance $20; refreshed UI and screenshot matched.
 - 245 tests across 36 files pass; latest observed application build OK. Non-admin money writer role walk remains unverified. Historical exact-ID balance reconciliation remains separate; no bulk backfill or silent draft issuance.
 
-## Consent diagnosis, unchanged
-Live signed_consents has zero table grants; INSERT and SELECT policies both use can_access_patient. No unrestricted/admin bypass was added. `ConsentSignDialog` exists but has no component caller; the visible ConsentFormEditor Sign only sets patient_consents.status/signed_at, not a signature record. Required: wire the real signing flow, bind successful persistence to its draft, keep guardian and verification controls, and prove write/read as the authorised clinical role. Do not equate status-only marking with e-signature.
+## Consent signing verification — 22 October
+The earlier zero-grants diagnosis was incorrect. Atomic finalization now authenticates the caller and binds email challenges to caller/project/content/signer, or requires a named witness. Guardian enforcement remains database-backed. Direct signature writes are revoked; signed draft status requires persisted signature.
+
+- Test doctor saved signature `876c6aba-13bf-4d32-a08d-c36005020ea5` linked to draft `2301133b-b969-4755-8d7d-e2ec2af970eb`; doctor readback and live SQL confirmed persistence and signed status.
+- Public verification correctly reads “Witnessed signature — no email verification”. Missing witness, invalid OTP, status-only signing and signed content modification all rejected in authenticated browser calls; untouched test draft remained draft.
+- Project parity: 210 cells/33 grants, fingerprint `d7d8f13a3d218ee1a836b02587fd1ddb`; permission parity: 3,045 cells/1,086 grants, fingerprint `2f0dcb76ecf9553ca59c3689300bc13b`, unchanged from baseline. These do not measure table DML grants, which deliberately changed.
+- Signed-print metadata exception added without permitting wording edits. Printing now includes stored signature when readable and fails closed otherwise. Follow-up administrator browser lookup returned no signature row despite privileged SQL confirming one; role visibility/print proof remains open, not certified.
+- 250 tests pass across 38 files. Email delivery and full guardian/witness identity validation remain unverified. Three Project monitoring findings remain pending for separate investigations.
 
 Administrator reopened latest saved test consent 7f798513-113d-4b49-99c2-0d69d8a413b3 from Clinical → Plans and printed it. The print window shows ZZ Test Clinic, matching saved wording; live readback confirms printed_at and printed_by with correct_clinic=true. Earlier draft b9b42f5a-3e92-447f-91dd-d59d7699d701 remains unprinted. Structured answers remain blank; physical printing, full-field round-trip and OTP delivery remain unverified.
 
