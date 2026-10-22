@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — complete remaining (22 Oct 05:38 UTC)
+- [ ] Repair consent finalisation atomically, bind OTP verification to caller/project/document, retain guardian enforcement, and prove doctor write/read. This is the single access change for this turn.
+- [ ] Continue dispatch permissions and historical reconciliation in separate turns; do not combine access and financial changes.
+- [ ] Broader role/revocation/recovery checks remain evidence-gated; service classification and retention require user decisions.
+
 ## Current request — complete all remaining (21 Oct 04:25 UTC)
 - [x] Repair atomic receipt posting (0060–0062): legacy proof fails, atomic proof passes with rollback; administrator UI $5 save/reload and concurrent $2/$3 payments plus duplicate retries yield exactly three receipts/$20 balance on isolated SB-2026-0003. Draft issuance and historical documents preserved; 245 tests pass/build OK. Non-admin writer walk remains open.
 - [ ] Complete consent signing and dispatch-role access in separate isolated turns under the binding one-money/access-change rule.

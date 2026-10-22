@@ -2093,31 +2093,40 @@ export type Database = {
         Row: {
           channel: string
           code_hash: string
+          content_hash: string | null
           created_at: string
+          created_by: string | null
           destination: string
           expires_at: string
           id: string
           patient_id: string
+          signer_name: string | null
           used_at: string | null
         }
         Insert: {
           channel: string
           code_hash: string
+          content_hash?: string | null
           created_at?: string
+          created_by?: string | null
           destination: string
           expires_at?: string
           id?: string
           patient_id: string
+          signer_name?: string | null
           used_at?: string | null
         }
         Update: {
           channel?: string
           code_hash?: string
+          content_hash?: string | null
           created_at?: string
+          created_by?: string | null
           destination?: string
           expires_at?: string
           id?: string
           patient_id?: string
+          signer_name?: string | null
           used_at?: string | null
         }
         Relationships: [
@@ -7783,6 +7792,7 @@ export type Database = {
         Row: {
           asp_provider: string | null
           asp_reference: string | null
+          consent_id: string | null
           content_hash: string
           created_at: string
           guardian_id_proof: string | null
@@ -7807,10 +7817,12 @@ export type Database = {
           template_id: string | null
           template_name: string
           tier: number
+          witness_name: string | null
         }
         Insert: {
           asp_provider?: string | null
           asp_reference?: string | null
+          consent_id?: string | null
           content_hash: string
           created_at?: string
           guardian_id_proof?: string | null
@@ -7835,10 +7847,12 @@ export type Database = {
           template_id?: string | null
           template_name: string
           tier?: number
+          witness_name?: string | null
         }
         Update: {
           asp_provider?: string | null
           asp_reference?: string | null
+          consent_id?: string | null
           content_hash?: string
           created_at?: string
           guardian_id_proof?: string | null
@@ -7863,8 +7877,16 @@ export type Database = {
           template_id?: string | null
           template_name?: string
           tier?: number
+          witness_name?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "signed_consents_consent_id_fkey"
+            columns: ["consent_id"]
+            isOneToOne: false
+            referencedRelation: "patient_consents"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "signed_consents_patient_id_fkey"
             columns: ["patient_id"]
@@ -9477,6 +9499,7 @@ export type Database = {
         Args: { _mode?: string; _option_id: string; _plan_id?: string }
         Returns: Json
       }
+      finalize_consent_signature: { Args: { _payload: Json }; Returns: Json }
       get_asset_access_policy: {
         Args: { _user_id: string }
         Returns: {
