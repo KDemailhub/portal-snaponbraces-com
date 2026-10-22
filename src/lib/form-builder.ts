@@ -112,20 +112,42 @@ export function normalizeFields(raw: unknown): BuilderSection[] {
           : [],
       }));
   }
-  // Legacy flat shape — wrap each element into a single-element section
-  // whose title mirrors the element's label so renaming still works.
-  return (raw as any[])
-    .filter((f) => f && typeof f === 'object')
-    .map((f) => {
-      const el = normalizeElement(f);
-      return {
-        id: `sec_${el.id}`,
-        kind: 'section' as const,
-        title: el.label,
-        elements: [el],
-      };
-    });
+  // Legacy flat shape — clinical elements are grouped under their category
+  // section (Feasibility, Images, Analysis, Simulation, Table…) so element
+  // labels become sub-sections, never top-level tabs. Other elements keep a
+  // single-element section titled by their label.
+  const grouped = new Map<string, BuilderSection>();
+  const out: BuilderSection[] = [];
+  for (const f of raw as any[]) {
+    if (!f || typeof f !== 'object') continue;
+    const el = normalizeElement(f);
+    const cat = LEGACY_CATEGORY[el.type];
+    if (cat) {
+      let sec = grouped.get(cat);
+      if (!sec) {
+        sec = { id: `sec_cat_${cat.toLowerCase().replace(/\s+/g, '_')}`, kind: 'section', title: cat, elements: [] };
+        grouped.set(cat, sec);
+      }
+      sec.elements.push(el);
+    } else {
+      out.push({ id: `sec_${el.id}`, kind: 'section', title: el.label, elements: [el] });
+    }
+  }
+  const ordered = LEGACY_CATEGORY_ORDER.map((c) => grouped.get(c)).filter(Boolean) as BuilderSection[];
+  return [...ordered, ...out];
 }
+
+/** Category section for legacy flat clinical elements. */
+export const LEGACY_CATEGORY: Partial<Record<string, string>> = {
+  feasibility: 'Feasibility',
+  ipr_data: 'IPR Data', ipr_only: 'IPR Data', ipr_combined: 'IPR Data',
+  tooth_movement: 'Tooth Movement', movement_only: 'Tooth Movement',
+  image: 'Images', images: 'Images', gallery: 'Images',
+  model_analysis: 'Analysis', cephalometric: 'Analysis',
+  video: 'Simulation',
+  table: 'Table', key_value_table: 'Table',
+};
+const LEGACY_CATEGORY_ORDER = ['Feasibility', 'IPR Data', 'Tooth Movement', 'Images', 'Analysis', 'Simulation', 'Table'];
 
 function normalizeElement(f: any): BuilderElement {
   return {
