@@ -33,14 +33,14 @@ export async function handleSendConsentOtp(input: SendConsentOtpInput, context: 
   const { data: access, error: accessError } = await context.supabase.rpc('can_access_patient', { _user_id: context.userId, _patient_id: input.patientId });
   const results = await Promise.all([
     context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' }),
-    context.supabase.rpc('has_permission', { _user_id: context.userId, _module: 'clinical', _action: 'approve' }),
-    context.supabase.rpc('has_permission', { _user_id: context.userId, _module: 'clinical', _action: 'edit', _resource: 'consents' }),
-    context.supabase.rpc('has_permission', { _user_id: context.userId, _module: 'clinical', _action: 'edit' }),
+    context.supabase.rpc('has_permission', { _user: context.userId, _module: 'clinical', _action: 'approve' }),
+    context.supabase.rpc('has_permission', { _user: context.userId, _module: 'clinical', _action: 'edit', _resource: 'consents' }),
+    context.supabase.rpc('has_permission', { _user: context.userId, _module: 'clinical', _action: 'edit' }),
   ]);
   if (accessError || access !== true || !results.some(r => !r.error && r.data === true)) throw new Error('Consent signing is not permitted');
   // Non-admin mail is restricted to the linked, RLS-readable patient contact.
-  const { data: patient, error: patientError } = await context.supabase.from('patients').select('patient_email').eq('id', input.patientId).eq('is_deleted', false).single();
-  if (patientError || !patient || (results[0]?.data !== true && patient.patient_email?.toLowerCase() !== input.destination.toLowerCase())) throw new Error('Use the project patient’s saved email');
+  const { data: patient, error: patientError } = await context.supabase.from('patients').select('contact_email').eq('id', input.patientId).is('archived_at', null).single();
+  if (patientError || !patient || (results[0]?.data !== true && patient.contact_email?.toLowerCase() !== input.destination.toLowerCase())) throw new Error('Use the project patient’s saved email');
   const supabase = supabaseAdmin;
   const random = crypto.getRandomValues(new Uint32Array(1));
   const code = String(100000 + (random[0] ?? 0) % 900000);
