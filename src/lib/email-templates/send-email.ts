@@ -2,9 +2,17 @@ import * as React from 'react'
 import { render } from '@react-email/render'
 import { EmailAPIError, sendLovableEmail } from '@lovable.dev/email-js'
 import { TEMPLATES } from './registry'
-import { FROM_ADDRESS, SENDER_DOMAIN } from './brand'
 
 // Server-only: reads LOVABLE_API_KEY. Never import from client components.
+
+// Configuration baked in at scaffold time
+const SITE_NAME = "portal-snaponbraces-com"
+// SENDER_DOMAIN is the verified sender subdomain FQDN (e.g., "notify.example.com").
+// It MUST match the subdomain delegated to Lovable's nameservers. NEVER use the root domain.
+const SENDER_DOMAIN = "info.portal.snaponbraces.com"
+// FROM_DOMAIN is the domain shown in the From: header (e.g., "example.com").
+// Can be the root domain when display_from_root is enabled — this is cosmetic only.
+const FROM_DOMAIN = "info.portal.snaponbraces.com"
 
 export type SendTemplateEmailResult =
   | { sent: true }
@@ -61,7 +69,7 @@ export async function sendTemplateEmail(
     await sendLovableEmail(
       {
         to: recipient,
-        from: FROM_ADDRESS,
+        from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
         sender_domain: SENDER_DOMAIN,
         subject,
         html,
@@ -69,7 +77,7 @@ export async function sendTemplateEmail(
         purpose: 'transactional',
         label: templateName,
         idempotency_key: options.idempotencyKey || crypto.randomUUID(),
-        reply_to: options.replyTo,
+        ...(options.replyTo ? { reply_to: options.replyTo } : {}),
       },
       { apiKey, sendUrl: process.env['LOVABLE_SEND_URL'] }
     )
