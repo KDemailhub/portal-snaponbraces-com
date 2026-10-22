@@ -83,7 +83,7 @@ export default function ConsentGenerateDialog({
       if (consentId) {
         const { data: row } = await supabase
           .from('patient_consents')
-          .select('id, editable_html, generated_html, fields_response, author_id, printed_by, printed_at, created_at, updated_at')
+          .select('id, status, editable_html, generated_html, fields_response, author_id, printed_by, printed_at, created_at, updated_at')
           .eq('id', consentId)
           .maybeSingle();
         if (!alive) return;
@@ -91,6 +91,7 @@ export default function ConsentGenerateDialog({
         const { data: signature, error: signatureError } = await supabase.from('signed_consents')
           .select('id, signature_image_url, signer_name, otp_method').eq('consent_id', consentId).maybeSingle();
         if (signatureError) throw signatureError;
+        if (r?.status === 'signed' && !signature) throw new Error('The stored signature is unavailable to this account. Signed consent printing is blocked.');
         if (!alive) return;
         setSignedRecord(signature);
         setHtml(r?.editable_html || r?.generated_html || (() => {
@@ -194,7 +195,10 @@ export default function ConsentGenerateDialog({
       // Persist a consent snapshot (insert if new, update if reopened).
       let persistedId = rowId;
       if (persistedId) {
-        const { error } = await supabase.from('patient_consents').update({
+        const { error } = await supabase.from('patient_consents').update(signedRecord ? {
+          printed_by: user?.id || null,
+          printed_at: nowIso,
+        } : {
           editable_html: html,
           generated_html: html,
           fields_response: fieldsResponse as any,
