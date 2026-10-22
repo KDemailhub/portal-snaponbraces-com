@@ -5,4 +5,4 @@ import { validateSendConsentOtp, handleSendConsentOtp } from '@/lib/send-consent
 export const sendConsentOtp = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => validateSendConsentOtp(d))
-  .handler(({ data }) => handleSendConsentOtp(data));
+  .handler(({ data, context }) => handleSendConsentOtp(data, context));

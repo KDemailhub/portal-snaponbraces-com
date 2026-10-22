@@ -21,6 +21,7 @@ interface Verified {
   signed_at: string;
   content_hash: string;
   tier: number;
+  otp_method?: string;
   verified: true;
 }
 
@@ -77,8 +78,8 @@ export default function PublicConsentVerify() {
         <dl className="text-sm space-y-2 border-t pt-4">
           <Row label="Document" value={data.template_name} />
           <Row label="Signed by" value={data.signed_by_guardian ? `${data.signer_name} (${data.guardian_relationship || 'parent / guardian'}, on the patient's behalf)` : data.signer_name} />
-          <Row label="Signed on" value={format(new Date(data.signed_at), 'dd MMM yyyy, HH:mm')} />
-          <Row label="Tier" value={data.tier === 1 ? 'Tier 1 — Drawn signature + OTP (IT Act §3, §65B)' : 'Tier 2 — Aadhaar e-Sign (CCA)'} />
+          <Row label="Signed on" value={format(new Date(data.signed_at), 'dd/MM/yyyy HH:mm')} />
+          <Row label="Verification" value={data.otp_method === 'email' ? 'Email code verified' : data.otp_method === 'none' ? 'Witnessed signature — no email verification' : 'Legacy verification method not established'} />
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">Content hash (SHA-256)</dt>
             <dd className="font-mono text-[11px] break-all bg-muted p-2 rounded mt-1">{data.content_hash}</dd>
