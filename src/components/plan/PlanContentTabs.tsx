@@ -156,8 +156,16 @@ function sectionContentLabel(section: PlanContentSection): string {
   return parts.elementLabel || parts.sectionTitle || TYPE_LABELS[section.section_type] || section.section_type;
 }
 
+/** Top-level tab (section) per content type; item captions stay sub-section titles. */
+const TAB_LABELS: Record<string, string> = {
+  feasibility: 'Feasibility', ipr: 'IPR Data', movement: 'Tooth Movement',
+  image: 'Images', model_analysis: 'Analysis', cephalometric: 'Analysis',
+  video: 'Simulation', table: 'Table',
+};
+const TAB_ORDER = ['Feasibility', 'IPR Data', 'Tooth Movement', 'Images', 'Analysis', 'Simulation', 'Table'];
+
 function tabFallback(sectionType: string): string {
-  return TYPE_LABELS[sectionType] || sectionType.replace(/_/g, ' ');
+  return TAB_LABELS[sectionType] || TYPE_LABELS[sectionType] || sectionType.replace(/_/g, ' ');
 }
 
 function readonlyValue(value: any) {
@@ -242,10 +250,13 @@ export default function PlanContentTabs({
     // Sort by preset section order when we have an overlay. Groups whose labels
     // don't appear in the preset go after preset-ordered groups, preserving
     // their first-encounter order.
-    if (overlay.hasPreset && overlay.orderedTitles.length > 0) {
+    {
+      const titles = overlay.hasPreset && overlay.orderedTitles.length > 0 ? overlay.orderedTitles : [];
       const orderIdx = (label: string) => {
-        const i = overlay.orderedTitles.findIndex((t) => norm(t) === norm(label));
-        return i === -1 ? overlay.orderedTitles.length + 1 : i;
+        const i = titles.findIndex((t) => norm(t) === norm(label));
+        if (i !== -1) return i;
+        const c = TAB_ORDER.findIndex((t) => norm(t) === norm(label));
+        return titles.length + (c === -1 ? TAB_ORDER.length : c);
       };
       list.sort((a, b) => orderIdx(a.label) - orderIdx(b.label));
     }
