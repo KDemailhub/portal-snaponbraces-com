@@ -22,6 +22,7 @@
 - Global Shop edits use SQL can_manage_catalogue (admin or non-client storefront.manage); client role lists cannot grant catalogue writes.
 - Pending Shop photos stay private; approval alone copies selected photos to the public catalogue, preventing unapproved publication.
 - Non-admin transactional email may only target addresses the caller can read via RLS (profiles, entity contacts, patient contacts); administrators may email anyone, so the app cannot be used as an open mail relay.
+- App email uses the managed sender and existing template registry; load server environment without client defines, preserving secrets and platform-managed delivery.
 - Setup screens show effective access from SQL effective_module_access, never browser re-derivation, so display matches enforcement.
 - Stock lives in stockrooms: inventory_items.org_id NULL = central lab, otherwise the clinic organisation; clinic rows link to a central item via master_item_id, and access goes through SQL can_use_inventory — so lab jobs consume only lab stock and clinic procedures consume only the patient's clinic stock.
 - Migrations 0001–0007 are replay no-ops; originals: docs/db-direct/replayed-migrations/. New DDL uses the migration tool to avoid policy overwrite.

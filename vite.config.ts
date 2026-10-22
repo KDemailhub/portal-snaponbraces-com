@@ -9,6 +9,7 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
@@ -156,7 +157,13 @@ const pwaPlugin = VitePWA({
 });
 
 export default defineConfig({
-  plugins: [mcpPlugin(), pwaPlugin],
+  plugins: [mcpPlugin(), pwaPlugin, {
+    name: "server-email-environment",
+    config: (_config, { mode }) => {
+      // Server-only environment: never add these values to client defines.
+      Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
+    },
+  }],
   vite: {
     resolve: {
       alias: {
