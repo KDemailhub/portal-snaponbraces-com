@@ -433,7 +433,10 @@ export async function convertCaseToProject(
 
   // ── 8. Single draft invoice with one line per item ───────────────────────
   let invoiceId: string | undefined;
-  if (workItems.some(w => w.rate > 0 || w.qty > 0)) {
+  // Bill only when the seller gate judged the request billable and resolved a
+  // seller; non-billable requests convert without a bill instead of crashing
+  // half-way (which left them marked converted and impossible to retry).
+  if (labSeller && workItems.some(w => w.rate > 0 || w.qty > 0)) {
     // Catalogue service prices are USD, so the generated invoice is USD (rate 1).
     const invoiceFx = await resolveFxAtSave('USD', 0, '', getLiveFxRates);
     const billingOverrides = (dyn.billing_overrides) as { discount_pct?: number; tax_pct?: number } | undefined;
