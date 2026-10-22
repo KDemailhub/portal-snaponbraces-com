@@ -1,7 +1,7 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — complete all remaining (21 Oct 04:25 UTC)
-- [ ] Repair atomic receipt posting and prove persisted balances, retries, rollback and concurrent saves; preserve draft issuance and historical documents.
+- [x] Repair atomic receipt posting (0060–0062): legacy proof fails, atomic proof passes with rollback; administrator UI $5 save/reload and concurrent $2/$3 payments plus duplicate retries yield exactly three receipts/$20 balance on isolated SB-2026-0003. Draft issuance and historical documents preserved; 245 tests pass/build OK. Non-admin writer walk remains open.
 - [ ] Complete consent signing and dispatch-role access in separate isolated turns under the binding one-money/access-change rule.
 - [ ] Reconcile remaining workflow, monitoring and recovery gates; retain explicit user decisions and do not certify untested flows.
 
@@ -9,7 +9,7 @@
 - [x] Delivery repaired via atomic invoker-RLS transaction (0057–0059). Legacy write test fails; atomic test passes for two projects, retry, stale-job rollback and unchanged invoice count. Retained workflow job reads delivered after browser confirmation/reload. Full parity 3,410 cells / 1,119 grants byte-identical. No role grants changed.
 - [x] Saved consent reopened with correct clinic; Print & save opens a correct-clinic print window. Blank structured fields remain unfilled and are not certified. 243 tests pass; latest application result build OK.
 - [x] Remaining blockers investigated and recorded in docs/readiness-pending-followup.md; not full readiness certification.
-- [ ] Payment reconciliation: dedicated money change required. Two separate writes leave a receipt behind when draft→partially_paid is refused. Preserve state machine and historical bills; atomic posting plus reviewed mismatch repair needed.
+- [ ] Historical payment reconciliation: atomic new posting repaired, but retained SB-2026-0002 still has stored $30 versus receipt-derived $25. Reviewed exact-ID correction and non-admin writer role walk remain open; no bulk historical changes.
 - [ ] Consent signatures: dedicated access/signing change required. signed_consents has no Data API grants; existing Sign only marks a draft status and the signature dialog has no caller. Must connect verifiable signature persistence without bypassing OTP/guardian rules.
 - [ ] Dispatch-role write proof: existing production_jobs UPDATE excludes dispatch; invoker transaction fails closed. Do not widen access within this delivery change.
 - [ ] Broad go-live proof: all-role transactions, shared media revocation, offline recovery, monitoring and restore drills remain open. Email/MIME/retention/legal configuration and catalogue eligibility decisions require user input; no invented configuration.

@@ -1,7 +1,7 @@
 # Pending readiness follow-up
 
 ## Verdict
-Not fully use-ready. Delivery is repaired for callers whose existing RLS permits every linked job update; remaining money and signature defects require separate isolated turns. No historical invoices, prices, permissions or memberships were rewritten.
+Not fully use-ready. New receipt posting and delivery are repaired under existing caller RLS. Historical receipt reconciliation, signature persistence, dispatch-role access and operational proofs remain open. No historical invoices, prices, permissions or memberships were rewritten.
 
 ## Delivery proof
 - `deliver_shipment` runs with invoker RLS, locks shipment and jobs in stable order, refuses missing/deleted/stale/NULL-stage jobs, updates all jobs and shipment together, and supports already-delivered retry repair.
@@ -13,10 +13,15 @@ Not fully use-ready. Delivery is repaired for callers whose existing RLS permits
 - Existing dispatch-role production_jobs UPDATE policy does not grant dispatch. This repair deliberately does not bypass it. Dispatch-role end-to-end write remains blocked pending its own approved access correction and role walk.
 - All-jobs-delivered plan-completion reaction is asynchronous and remains unverified. No approved-plan content changed.
 
-## Payment diagnosis, unchanged
+## Payment repair and remaining historical reconciliation
 Live invoice 7fc04d40-6b11-4985-a66b-7dd3ca8407cb still has amount_usd=30, balance_due=30, status=draft despite the retained $5 receipt. Detail computes $25 separately.
 
-`src/services/billing.ts:recordReceipt` inserts receipt then separately updates invoice. Live `invoices_enforce_transitions` allows draft→sent/cancelled/retired, not draft→partially_paid. A failed second request cannot roll back the receipt. Detail and proposal callers compute different draft-payment states. Needed: one authorised transaction, server-derived balance, concurrency/idempotency proof, an explicit draft-payment contract preserving legal issuance guards, and reviewed exact-ID historical reconciliation. Do not silently enable draft→paid or bulk backfill.
+`src/services/billing.ts:recordReceipt` now calls invoker-RLS `record_invoice_receipt` (0060). It locks the invoice, inserts the receipt and recomputes receipt/credit-derived balance in one transaction; FX inherits the invoice snapshot. Drafts stay draft, including full prepayment, preserving legal issuance guards. UI and clinical proposal callers consume the authoritative result rather than choosing invoice payment state. No receipt/invoice table policies changed.
+
+- Legacy `receipt_posting_selftest(false)` fails the $30 draft/$5 receipt balance check; atomic `receipt_posting_selftest(true)` passes. Fixtures roll back. Covers retries, mismatched retries, invalid zero amount, draft prepayment, negative overpayment, KES FX, issued settlement, credits and forced rollback.
+- Administrator saved $5 through Record Payment on isolated SB-2026-0003 (`1b57d6db-eb9b-4424-a3f9-175218c01ecb`); reload showed $25 balance and the receipt.
+- Two simultaneous RPC payments ($2/$3) both persisted. Two simultaneous retries of the $2 key returned `replayed=true` and the same receipt ID. Readback returned exactly three receipts ($5/$2/$3), draft, balance $20; refreshed UI and screenshot matched.
+- 245 tests across 36 files pass; latest observed application build OK. Non-admin money writer role walk remains unverified. Historical exact-ID balance reconciliation remains separate; no bulk backfill or silent draft issuance.
 
 ## Consent diagnosis, unchanged
 Live signed_consents has zero table grants; INSERT and SELECT policies both use can_access_patient. No unrestricted/admin bypass was added. `ConsentSignDialog` exists but has no component caller; the visible ConsentFormEditor Sign only sets patient_consents.status/signed_at, not a signature record. Required: wire the real signing flow, bind successful persistence to its draft, keep guardian and verification controls, and prove write/read as the authorised clinical role. Do not equate status-only marking with e-signature.
