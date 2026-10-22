@@ -20,7 +20,7 @@
 - Client permission checks distinguish explicit user overrides from role grants and follow live has_permission precedence: resource override, module override, then role union; otherwise offered actions disagree with enforced access.
 
 - Global Shop edits use SQL can_manage_catalogue (admin or non-client storefront.manage); client role lists cannot grant catalogue writes.
-- Pending shop-request photos live in the private shop-request-images bucket as paths and are read through signed links; only photos chosen at approval are copied to the public catalogue, so unapproved uploads never become public.
+- Pending Shop photos stay private; approval alone copies selected photos to the public catalogue, preventing unapproved publication.
 - Non-admin transactional email may only target addresses the caller can read via RLS (profiles, entity contacts, patient contacts); administrators may email anyone, so the app cannot be used as an open mail relay.
 - Setup screens show effective access from SQL effective_module_access, never browser re-derivation, so display matches enforcement.
 - Stock lives in stockrooms: inventory_items.org_id NULL = central lab, otherwise the clinic organisation; clinic rows link to a central item via master_item_id, and access goes through SQL can_use_inventory — so lab jobs consume only lab stock and clinic procedures consume only the patient's clinic stock.
@@ -34,4 +34,5 @@
 - Production never auto-bills: conversion owns charges; standalone Billing is explicit. Delivery uses invoker-RLS deliver_shipment atomically for all jobs; DB events cover each project, never an arbitrary first.
 - Test-record review is admin-verified, read-only, RLS-scoped; markers only nominate.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
-- Orgs: create_organisation_guided (module rows + own record); members get record AND org rows — gates read org row.
+- Orgs: guided creation includes modules/own record; memberships include record AND org rows because gates read org rows.
+- Consent signatures use atomic finalize_consent_signature; server-bound OTP or named witness, guardian guard and immutable content prevent status-only signing.

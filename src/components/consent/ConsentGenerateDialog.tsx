@@ -58,6 +58,7 @@ export default function ConsentGenerateDialog({
   const [fieldsResponse, setFieldsResponse] = useState<Record<string, unknown>>({});
   const [authorLabel, setAuthorLabel] = useState<string>('');
   const [printerLabel, setPrinterLabel] = useState<string>('');
+  const [signedRecord, setSignedRecord] = useState<{ id: string; signature_image_url: string | null; signer_name: string; otp_method: string | null } | null>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   /** Set once the wording is hand-edited, so typed blanks stop rewriting it. */
   const [handEdited, setHandEdited] = useState(false);
@@ -71,6 +72,7 @@ export default function ConsentGenerateDialog({
     setHtml('');
     setSavedAt(null); setPrintedAt(null);
     setFieldsResponse({});
+    setSignedRecord(null);
     setAuthorLabel(''); setPrinterLabel('');
     (async () => {
       const printedByName = user?.email || '';
@@ -86,6 +88,11 @@ export default function ConsentGenerateDialog({
           .maybeSingle();
         if (!alive) return;
         const r = row as any;
+        const { data: signature, error: signatureError } = await supabase.from('signed_consents')
+          .select('id, signature_image_url, signer_name, otp_method').eq('consent_id', consentId).maybeSingle();
+        if (signatureError) throw signatureError;
+        if (!alive) return;
+        setSignedRecord(signature);
         setHtml(r?.editable_html || r?.generated_html || (() => {
           const out = applyPlaceholders(template.body_html, ctx.values);
           const g = ctx.values.guardian_signature_block || '';
@@ -109,7 +116,7 @@ export default function ConsentGenerateDialog({
           ...buildFillValues(template.fields, {}),
         }));
       }
-      setMode('edit');
+      setMode('preview');
       setResolving(false);
     })().catch((error: unknown) => {
       if (!alive) return;
@@ -141,7 +148,7 @@ export default function ConsentGenerateDialog({
   const printGuard = useSubmitGuard();
 
   const saveDraft = () => draftGuard.run(async (setStage) => {
-    if (!template || !html) return;
+    if (!template || !html || signedRecord) return;
     setStage('Saving draft…');
     try {
       const nowIso = new Date().toISOString();
@@ -236,6 +243,7 @@ export default function ConsentGenerateDialog({
       const w = window.open('', '_blank');
       if (w) {
         const formHtml = renderFormToHtml(templateSections, fieldsResponse);
+        const signatureBlock = signedRecord ? `<section><h3>Stored signature</h3><img alt="Stored signature" src="${signedRecord.signature_image_url || ''}" style="max-width:300px;max-height:160px"/><p>${sanitizeHtml(signedRecord.signer_name)} · ${signedRecord.otp_method === 'email' ? 'Email code verified' : 'Witnessed signing'}</p><p>Record: ${signedRecord.id}</p></section>` : '';
         w.document.write(`<html><head><title>${template.name}</title><style>
           @page{size:A4;margin:18mm}
           body{font-family:Arial,sans-serif;color:#111;line-height:1.55;max-width:820px;margin:0 auto;padding:8px}
@@ -246,6 +254,7 @@ export default function ConsentGenerateDialog({
           <div class="brand"><span>${values.clinic_name || ''}</span><span>${values.printed_at || ''}</span></div>
           ${safeHtml}
           ${formHtml}
+          ${signatureBlock}
         </body></html>`);
         w.document.close();
         w.focus();
@@ -278,7 +287,7 @@ export default function ConsentGenerateDialog({
           <div className="min-w-0">
             <DialogTitle className="text-base truncate">
               {template?.name || 'Consent'}{' '}
-              <Badge variant="outline" className="ml-1 text-[10px]">{printedAt ? 'Printed' : 'Draft'}</Badge>
+              <Badge variant="outline" className="ml-1 text-[10px]">{signedRecord ? 'Signed' : printedAt ? 'Printed' : 'Draft'}</Badge>
             </DialogTitle>
             <p className="text-[11px] text-muted-foreground truncate">
               {values.patient_name || ''} · {values.today_date} {values.today_time}
@@ -289,15 +298,15 @@ export default function ConsentGenerateDialog({
           <div className="flex items-center gap-2">
             <Tabs value={mode} onValueChange={(v) => setMode(v as 'preview' | 'edit' | 'html')}>
               <TabsList className="h-8">
-                <TabsTrigger value="edit" className="text-xs gap-1"><Pencil className="w-3 h-3" />Edit</TabsTrigger>
+                <TabsTrigger value="edit" disabled={!!signedRecord} className="text-xs gap-1"><Pencil className="w-3 h-3" />Edit</TabsTrigger>
                 <TabsTrigger value="preview" className="text-xs gap-1"><Eye className="w-3 h-3" />Preview</TabsTrigger>
-                <TabsTrigger value="html" className="text-xs gap-1"><Code2 className="w-3 h-3" />HTML</TabsTrigger>
+                <TabsTrigger value="html" disabled={!!signedRecord} className="text-xs gap-1"><Code2 className="w-3 h-3" />HTML</TabsTrigger>
               </TabsList>
             </Tabs>
             <SubmitButton
               size="sm" variant="outline" className="gap-1"
               busy={draftGuard.busy} stage={draftGuard.stage}
-              disabled={printGuard.busy || resolving || !html}
+              disabled={!!signedRecord || printGuard.busy || resolving || !html}
               onClick={saveDraft}
             >
               Save draft
@@ -329,7 +338,8 @@ export default function ConsentGenerateDialog({
                   className="prose prose-sm sm:prose-base max-w-none"
                   dangerouslySetInnerHTML={{ __html: safeHtml }}
                 />
-                {templateSections.length > 0 && (
+                {signedRecord && <section className="border-t pt-4"><p className="text-sm font-medium">Stored signature · {signedRecord.signer_name}</p><img src={signedRecord.signature_image_url || ''} alt="Stored signature" className="max-w-72 h-40 object-contain" /></section>}
+                {templateSections.length > 0 && !signedRecord && (
                   <div className="pt-3 border-t border-border/40">
                     <BuilderForm
                       sections={templateSections}
