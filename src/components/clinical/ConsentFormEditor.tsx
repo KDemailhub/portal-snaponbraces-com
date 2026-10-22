@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
+import ConsentSignDialog from '@/components/clinical/ConsentSignDialog';
 import ConsentGenerateDialog from '@/components/consent/ConsentGenerateDialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
@@ -37,6 +38,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   const [dialogAutoPrint, setDialogAutoPrint] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [signingConsent, setSigningConsent] = useState<any>(null);
   const consentTick = usePresetsLive('consent_templates');
 
   useEffect(() => {
@@ -128,13 +130,6 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
     setConsents(prev => prev.filter(c => c.id !== deleteId));
     setDeleteId(null);
     toast.success('Draft removed');
-  };
-
-  const markSigned = async (consentId: string) => {
-    const { error } = await supabase.from('patient_consents').update({ status: 'signed', signed_at: new Date().toISOString() }).eq('id', consentId);
-    if (error) { toast.error('Failed to sign'); return; }
-    setConsents(prev => prev.map(c => c.id === consentId ? { ...c, status: 'signed', signed_at: new Date().toISOString() } : c));
-    toast.success('Consent marked as signed');
   };
 
   if (loading) return <div className="text-sm text-muted-foreground animate-pulse p-4">Loading consents...</div>;
@@ -267,7 +262,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
                         <Button size="sm" variant="outline" className="text-xs h-7 gap-1" onClick={() => openExisting(c)}>
                           <Pencil className="w-3 h-3" /> Edit
                         </Button>
-                        <Button size="sm" variant="outline" className="text-xs h-7 gap-1" onClick={() => markSigned(c.id)}>
+                        <Button size="sm" variant="outline" className="text-xs h-7 gap-1" onClick={() => setSigningConsent(c)}>
                           <CheckCircle className="w-3 h-3" /> Sign
                         </Button>
                       </>
@@ -299,6 +294,13 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
         autoPrint={dialogAutoPrint}
         onPersisted={onPersisted}
       />
+      {signingConsent && <ConsentSignDialog
+        open={true} onOpenChange={open => { if (!open) setSigningConsent(null); }}
+        patientId={patientId} consentId={signingConsent.id} templateId={signingConsent.template_id}
+        templateName={signingConsent.template_name} renderedHtml={signingConsent.editable_html || signingConsent.generated_html || ''}
+        defaultSignerName={patientName} patientAge={patientAge.trim() && Number.isFinite(Number(patientAge)) ? Number(patientAge) : null}
+        onSigned={() => { void loadData(); }}
+      />}
       <ConfirmDialog
         open={!!deleteId}
         onOpenChange={(o) => { if (!o) setDeleteId(null); }}
