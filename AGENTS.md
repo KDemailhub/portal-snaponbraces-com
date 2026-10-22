@@ -34,5 +34,5 @@
 - Production never auto-bills: conversion owns charges; standalone Billing is explicit. Delivery uses invoker-RLS deliver_shipment atomically for all jobs; DB events cover each project, never an arbitrary first.
 - Test-record review is admin-verified, read-only, RLS-scoped; markers only nominate.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
-- Orgs: guided creation writes modules and record; memberships need record AND org rows for gates.
+- Orgs: guided creation writes modules/record; memberships need record AND org rows.
 - Consent signing is atomic via finalize_consent_signature; bound OTP/witness and guardian guards protect content; missing signatures block printing.
