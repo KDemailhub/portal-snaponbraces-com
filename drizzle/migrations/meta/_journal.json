@@ -449,6 +449,13 @@
       "when": 1792648021377,
       "tag": "0063_atomic_consent_signature_finalisation",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1792651591528,
+      "tag": "0064_consent_project_archive_predicate",
+      "breakpoints": true
     }
   ]
 }

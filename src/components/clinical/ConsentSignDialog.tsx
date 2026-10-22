@@ -12,10 +12,9 @@
  */
 import { useRef, useState } from 'react';
 import SignatureCanvas from 'react-signature-canvas';
-import { supabase } from '@/integrations/supabase/client';
+import { finalizeConsent } from '@/services/consent';
 import { useServerFn } from '@tanstack/react-start';
 import { sendConsentOtp } from '@/lib/send-consent-otp.functions';
-import { verifyConsentOtp } from '@/lib/verify-consent-otp.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,7 +24,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Eraser, ShieldCheck } from 'lucide-react';
-import { logStateChange } from '@/lib/state-change';
 import { getPublicUrl } from '@/lib/share-utils';
 
 interface Props {
@@ -33,6 +31,7 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   patientId: string;
   templateId?: string;
+  consentId?: string;
   templateName: string;
   renderedHtml: string;
   defaultSignerName?: string;
@@ -44,21 +43,15 @@ interface Props {
 
 type Step = 'sign' | 'otp' | 'done';
 
-async function sha256Hex(s: string) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
 export default function ConsentSignDialog({
-  open, onOpenChange, patientId, templateId, templateName,
+  open, onOpenChange, patientId, templateId, consentId, templateName,
   renderedHtml, defaultSignerName = '', defaultEmail = '', patientAge = null, onSigned,
 }: Props) {
   const sigRef = useRef<SignatureCanvas | null>(null);
   const sendConsentOtpFn = useServerFn(sendConsentOtp);
-  const verifyConsentOtpFn = useServerFn(verifyConsentOtp);
   const [step, setStep] = useState<Step>('sign');
   const [signerName, setSignerName] = useState(defaultSignerName);
-  const [channel, setChannel] = useState<'email' | 'sms' | 'none'>('email');
+  const [channel, setChannel] = useState<'email' | 'none'>('email');
   const [destination, setDestination] = useState(defaultEmail);
   const [otpId, setOtpId] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -71,93 +64,52 @@ export default function ConsentSignDialog({
   const [gRel, setGRel] = useState('');
   const [gPhone, setGPhone] = useState('');
   const [gId, setGId] = useState('');
-  const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  const [witnessName, setWitnessName] = useState('');
+  const [signature, setSignature] = useState('');
 
   const reset = () => {
     sigRef.current?.clear(); setStep('sign'); setOtpId(null);
     setGName(''); setGRel(''); setGPhone(''); setGId(''); setByGuardian(isMinor);
-    setCode(''); setSignedId(null); setBusy(false);
+    setCode(''); setSignedId(null); setBusy(false); setSignature(''); setWitnessName('');
   };
 
   const handleSendOtp = async () => {
     if (guardianOn && (!gName.trim() || !gRel)) { toast.error('Enter the parent / guardian name and relationship'); return; }
     if (!guardianOn && !signerName.trim()) { toast.error('Enter signer name'); return; }
-    if (sigRef.current?.isEmpty()) { toast.error('Please sign first'); return; }
+    if (!sigRef.current || sigRef.current.isEmpty()) { toast.error('Please sign first'); return; }
     if (channel !== 'none' && !destination.trim()) { toast.error('Enter contact for OTP'); return; }
+    if (channel === 'none' && !witnessName.trim()) { toast.error('Enter witness name'); return; }
+    setSignature(sigRef.current.getCanvas().toDataURL('image/png'));
     setBusy(true);
     if (channel === 'none') { setStep('otp'); setBusy(false); return; }
     try {
-      const data = await sendConsentOtpFn({ data: { patientId, channel: channel as 'email' | 'sms', destination: destination.trim(), signerName: (guardianOn ? gName : signerName).trim() } });
+      const data = await sendConsentOtpFn({ data: { patientId, channel, destination: destination.trim(), signerName: (guardianOn ? gName : signerName).trim(), renderedHtml } });
       setBusy(false);
       setOtpId((data as any).otpId);
       setStep('otp');
       toast.success(`OTP sent via ${channel}`);
     } catch {
       setBusy(false);
-      toast.error('Could not send OTP. Try a different channel.');
+      toast.error('Email verification unavailable. Check the saved patient email and sender setup.');
     }
   };
 
   const handleVerifyAndSign = async () => {
     setBusy(true);
-    let otpVerifiedAt: string | null = null;
-    if (otpId) {
-      try {
-        await verifyConsentOtpFn({ data: { otpId, code: code.trim() } });
-      } catch {
-        setBusy(false); toast.error('Invalid or expired OTP.'); return;
-      }
-      otpVerifiedAt = new Date().toISOString();
-    }
-
-    const sigDataUrl = sigRef.current?.getCanvas().toDataURL('image/png') || '';
-    const finalSigner = guardianOn ? gName.trim() : signerName.trim();
-    const guardianBlock = guardianOn
-      ? `<div class="guardian-block" style="margin-top:24px;border-top:1px solid #ccc;padding-top:12px"><p><strong>Signed by parent / guardian on behalf of ${escapeHtml(defaultSignerName || 'the patient')}${isMinor ? ' (a minor)' : ''}</strong></p><p>Name: ${escapeHtml(gName.trim())}<br/>Relationship: ${escapeHtml(gRel)}${gPhone.trim() ? `<br/>Phone: ${escapeHtml(gPhone.trim())}` : ''}${gId.trim() ? `<br/>ID: ${escapeHtml(gId.trim())}` : ''}</p></div>`
-      : '';
-    const finalHtml = renderedHtml + guardianBlock;
-    const contentHash = await sha256Hex(finalHtml + '\n--SIG--\n' + sigDataUrl + '\n' + finalSigner + '\n' + Date.now());
-
-    const { data: ins, error: insErr } = await supabase.from('signed_consents').insert({
-      patient_id: patientId,
-      template_id: templateId,
-      template_name: templateName,
-      rendered_html: finalHtml,
-      signature_image_url: sigDataUrl,
-      signer_name: finalSigner,
-      signed_by_guardian: guardianOn,
-      patient_is_minor: isMinor,
-      guardian_name: guardianOn ? gName.trim() : null,
-      guardian_relationship: guardianOn ? gRel : null,
-      guardian_phone: guardianOn ? (gPhone.trim() || null) : null,
-      guardian_id_proof: guardianOn ? (gId.trim() || null) : null,
-      signer_email: channel === 'email' ? destination.trim() : null,
-      signer_phone: channel === 'sms' ? destination.trim() : null,
-      otp_method: channel,
-      otp_verified_at: otpVerifiedAt,
-      content_hash: contentHash,
-      signed_ua: navigator.userAgent.slice(0, 240),
-      tier: 1,
-    }).select('id').single();
-
-    setBusy(false);
-    if (insErr || !ins) { toast.error(insErr?.message?.includes('guardian') ? insErr.message : 'Could not save signature.'); return; }
-    setSignedId(ins.id);
-    setStep('done');
-    onSigned?.(ins.id);
-    toast.success('Consent signed and verified.');
-    // Surface on the patient/plan timeline as a state-change chip.
     try {
-      await logStateChange({
-        entity_type: 'consent',
-        entity_id: ins.id,
-        patient_id: patientId,
-        action: 'consent.signed',
-        reason: `${templateName} signed by ${finalSigner}${guardianOn ? ` (${gRel}, on behalf of patient)` : ''}`,
-        new_value: 'signed',
-        link: `/patient/${patientId}?tab=consents`,
+      const id = await finalizeConsent({
+        consent_id: consentId, patient_id: patientId, template_id: templateId,
+        rendered_html: renderedHtml, signature, signer_name: guardianOn ? gName.trim() : signerName.trim(),
+        method: channel, otp_id: otpId, code: code.trim(), witness_name: witnessName.trim(),
+        signed_by_guardian: guardianOn, guardian_name: guardianOn ? gName.trim() : null,
+        guardian_relationship: guardianOn ? gRel : null, guardian_phone: guardianOn ? gPhone.trim() : null,
+        guardian_id_proof: guardianOn ? gId.trim() : null, user_agent: navigator.userAgent,
       });
-    } catch (e) { console.warn('logStateChange consent.signed failed', e); }
+      setSignedId(id); setStep('done'); onSigned?.(id);
+      toast.success(channel === 'email' ? 'Consent signed with email verification.' : 'Witnessed consent signature saved.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save signature');
+    } finally { setBusy(false); }
   };
 
   const verifyUrl = signedId ? getPublicUrl(`/v/${signedId}`) : '';
@@ -219,7 +171,7 @@ export default function ConsentSignDialog({
                 <SignatureCanvas
                   ref={sigRef}
                   penColor="black"
-                  canvasProps={{ className: 'w-full h-40 rounded-md', style: { touchAction: 'none' } }}
+                  canvasProps={{ 'aria-label': 'Draw signature', className: 'w-full h-40 rounded-md', style: { touchAction: 'none' } }}
                 />
               </div>
               <Button type="button" size="sm" variant="ghost" onClick={() => sigRef.current?.clear()} className="text-xs h-7 gap-1">
@@ -228,19 +180,19 @@ export default function ConsentSignDialog({
             </div>
             <div className="space-y-2">
               <Label className="text-xs">Verification channel</Label>
-              <RadioGroup value={channel} onValueChange={(v) => setChannel(v as any)} className="flex gap-3 text-xs">
+              <RadioGroup value={channel} onValueChange={(v) => { if (v === 'email' || v === 'none') setChannel(v); }} className="flex gap-3 text-xs">
                 <label className="flex items-center gap-1"><RadioGroupItem value="email" /> Email OTP</label>
-                <label className="flex items-center gap-1"><RadioGroupItem value="sms" /> SMS / Verbal</label>
                 <label className="flex items-center gap-1"><RadioGroupItem value="none" /> Witnessed (no OTP)</label>
               </RadioGroup>
               {channel !== 'none' && (
                 <Input
-                  placeholder={channel === 'email' ? 'patient@example.com' : 'With country code, e.g. +254 …'}
+                  placeholder="Patient's saved email"
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
                   className="text-base"
                 />
               )}
+              {channel === 'none' && <Input aria-label="Witness name" placeholder="Witness full name" value={witnessName} onChange={e => setWitnessName(e.target.value)} />}
             </div>
             <DialogFooter>
               <Button onClick={handleSendOtp} disabled={busy} className="gap-1">
@@ -255,7 +207,6 @@ export default function ConsentSignDialog({
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">
               {channel === 'email' && `Enter the 6-digit code sent to ${destination}`}
-              {channel === 'sms' && `Enter the 6-digit code (dictate to patient if no SMS gateway is configured)`}
               {channel === 'none' && `Witnessed signing — confirm to record.`}
             </p>
             {otpId && (
