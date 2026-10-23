@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import BackButton from '@/components/BackButton';
 import EntityRail from '@/components/EntityRail';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
