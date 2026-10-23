@@ -79,6 +79,9 @@ export default function ConsentSignDialog({
     if (!sigRef.current || sigRef.current.isEmpty()) { toast.error('Please sign first'); return; }
     if (channel !== 'none' && !destination.trim()) { toast.error('Enter contact for OTP'); return; }
     if (channel === 'none' && !witnessName.trim()) { toast.error('Enter witness name'); return; }
+    if (channel === 'none' && witnessName.trim().toLowerCase() === (guardianOn ? gName : signerName).trim().toLowerCase()) {
+      toast.error('The witness must be a different person from the signer'); return;
+    }
     setSignature(sigRef.current.getCanvas().toDataURL('image/png'));
     setBusy(true);
     if (channel === 'none') { setStep('otp'); setBusy(false); return; }
