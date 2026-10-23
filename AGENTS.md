@@ -39,3 +39,4 @@
 - Consent signing is atomic via finalize_consent_signature; bound OTP/witness and guardian guards protect content; missing signatures block printing.
 - Practice reports use SQL practice_analytics, which decides scope (admin/org owner-admin = whole clinic, others = own procedures and commission) per organisation, so clinics and doctors never see each other's figures.
 - Catalogue pickers load presets through fetchAllRows pagination, because the backend caps responses at 1,000 rows and insurer-specific price rows would otherwise silently disappear.
+- Patient portal logins are created only via patient-portal-login.server.ts (admin, or clinical.edit + can_access_patient); they hold only the patient role plus one project assignment and sign in by emailed link, so a patient login can never reach other records.

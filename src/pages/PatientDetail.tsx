@@ -5,7 +5,8 @@ import CasePulse from '@/components/pulse/CasePulse';
 import OwnerChips from '@/components/OwnerChips';
 import EntityRail from '@/components/EntityRail';
 import { Dialog as QRDialog, DialogContent as QRDialogContent, DialogHeader as QRDialogHeader, DialogTitle as QRDialogTitle } from '@/components/ui/dialog';
-import { QrCode } from 'lucide-react';
+import { QrCode, KeyRound } from 'lucide-react';
+import PatientLoginDialog from '@/components/PatientLoginDialog';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
@@ -284,6 +285,7 @@ export default function PatientDetail() {
   // gated here — only copying links and opening link settings.
   const { can: canPerm } = usePermissions();
   const canManageShareLinks = isAdmin || canPerm('sharing', 'manage');
+  const [loginOpen, setLoginOpen] = useState(false);
   // Treat external client roles (user / clinic / lab) as read-only stakeholders that still
   // need visibility into the case workbench, clinical content, assets and billing.
   const isExternalClient = isUser || isClinic || isLab;
@@ -1047,6 +1049,14 @@ export default function PatientDetail() {
             <Button variant="outline" size="sm" title="Show printable Snap QR sticker for this project" onClick={() => setQrOpen(true)}>
               <QrCode className="w-3 h-3 mr-1" /> Snap QR
             </Button>
+            {patient && (isAdmin || canPerm('clinical', 'edit')) && (
+              <Button variant="outline" size="sm" title="Give the patient their own portal login" onClick={() => setLoginOpen(true)}>
+                <KeyRound className="w-3 h-3 mr-1" /> Patient login
+              </Button>
+            )}
+            {patient && loginOpen && (
+              <PatientLoginDialog open={loginOpen} onOpenChange={setLoginOpen} patientId={patient.id} patientName={patient.patient_name} defaultEmail={(patient as any).contact_email} />
+            )}
           </div>
           {/* Mobile chip rail */}
           <div className="md:hidden relative -mx-4 px-4">
