@@ -5,7 +5,8 @@ import CasePulse from '@/components/pulse/CasePulse';
 import OwnerChips from '@/components/OwnerChips';
 import EntityRail from '@/components/EntityRail';
 import { Dialog as QRDialog, DialogContent as QRDialogContent, DialogHeader as QRDialogHeader, DialogTitle as QRDialogTitle } from '@/components/ui/dialog';
-import { QrCode } from 'lucide-react';
+import { QrCode, KeyRound } from 'lucide-react';
+import PatientLoginDialog from '@/components/PatientLoginDialog';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
@@ -284,6 +285,7 @@ export default function PatientDetail() {
   // gated here — only copying links and opening link settings.
   const { can: canPerm } = usePermissions();
   const canManageShareLinks = isAdmin || canPerm('sharing', 'manage');
+  const [loginOpen, setLoginOpen] = useState(false);
   // Treat external client roles (user / clinic / lab) as read-only stakeholders that still
   // need visibility into the case workbench, clinical content, assets and billing.
   const isExternalClient = isUser || isClinic || isLab;
