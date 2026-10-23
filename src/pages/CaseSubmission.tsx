@@ -1652,10 +1652,11 @@ export default function CaseSubmission() {
             {/* File Upload */}
             <div className="space-y-2">
               <Label>Attachments</Label>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
                 <label className="flex-1 flex flex-col items-center justify-center h-24 border-2 border-dashed rounded-lg cursor-pointer hover:bg-accent/50 transition-colors">
                   <FileUp className="w-6 h-6 text-muted-foreground mb-1" />
-                  <span className="text-xs text-muted-foreground">Drop files or click to upload</span>
+                  <span className="text-sm font-medium">Upload from this computer or phone</span>
+                  <span className="text-xs text-muted-foreground">Click to browse, or drag files here — scans, X-rays, photos, PDFs</span>
                   <input type="file" className="hidden" multiple onChange={e => {
                     const picked = e.target.files ? Array.from(e.target.files) : [];
                     e.target.value = '';
@@ -1663,9 +1664,9 @@ export default function CaseSubmission() {
                   }} />
                   {stagingFiles && <span className="text-[10px] text-muted-foreground mt-1">Reading files…</span>}
                 </label>
-                <Button type="button" variant="outline" className="h-24 w-24 flex-col gap-1" onClick={() => setAssetPickerOpen(true)}>
-                  <Library className="w-5 h-5" />
-                  <span className="text-[10px]">Library</span>
+                <Button type="button" variant="link" size="sm" className="self-start h-auto p-0 text-xs" onClick={() => setAssetPickerOpen(true)}>
+                  <Library className="w-3.5 h-3.5 mr-1" />
+                  Or reuse a file already saved in this portal
                 </Button>
               </div>
               {(files.length > 0 || existingAttachments.length > 0) && (
@@ -1739,16 +1740,19 @@ export default function CaseSubmission() {
                 busy={draftGuard.busy || isSubmitting} stage={draftGuard.stage}
                 onClick={() => draftGuard.run(async (setStage) => { setStage('Saving draft…'); await handleSubmit(false); })}
               >
-                Save Draft
+                Save draft (not sent yet)
               </SubmitButton>
               <SubmitButton
                 className="w-full sm:w-auto"
                 busy={submitGuard.busy || isSubmitting} stage={submitGuard.stage}
-                onClick={() => submitGuard.run(async (setStage) => { setStage('Submitting case…'); await handleSubmit(true); })}
+                onClick={() => submitGuard.run(async (setStage) => { setStage('Sending case…'); await handleSubmit(true); })}
               >
-                Submit for Review
+                Send case to lab
               </SubmitButton>
             </div>
+            <p className="text-xs text-muted-foreground">
+              A draft is only kept for you. The lab sees the case only after you press <strong>Send case to lab</strong>.
+            </p>
           </CardContent>
         </Card>
 
