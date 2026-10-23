@@ -1047,6 +1047,14 @@ export default function PatientDetail() {
             <Button variant="outline" size="sm" title="Show printable Snap QR sticker for this project" onClick={() => setQrOpen(true)}>
               <QrCode className="w-3 h-3 mr-1" /> Snap QR
             </Button>
+            {patient && (isAdmin || canPerm('clinical', 'edit')) && (
+              <Button variant="outline" size="sm" title="Give the patient their own portal login" onClick={() => setLoginOpen(true)}>
+                <KeyRound className="w-3 h-3 mr-1" /> Patient login
+              </Button>
+            )}
+            {patient && loginOpen && (
+              <PatientLoginDialog open={loginOpen} onOpenChange={setLoginOpen} patientId={patient.id} patientName={patient.patient_name} defaultEmail={(patient as any).contact_email} />
+            )}
           </div>
           {/* Mobile chip rail */}
           <div className="md:hidden relative -mx-4 px-4">
