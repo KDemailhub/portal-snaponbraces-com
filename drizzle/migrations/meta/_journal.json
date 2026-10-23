@@ -463,6 +463,13 @@
       "when": 1792652075743,
       "tag": "0065_signed_consent_print_metadata_only",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1792745519463,
+      "tag": "0066_practice_analytics_scoped",
+      "breakpoints": true
     }
   ]
 }
