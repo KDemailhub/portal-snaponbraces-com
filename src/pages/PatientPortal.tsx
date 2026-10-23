@@ -754,6 +754,16 @@ export default function PatientPortal() {
         </TabsContent>
       </Tabs>
 
+      {signingConsent && (
+        <PortalConsentSignDialog
+          open={!!signingConsent}
+          onOpenChange={(v) => { if (!v) setSigningConsent(null); }}
+          consentId={signingConsent.id}
+          templateName={signingConsent.template_name || "Consent form"}
+          defaultName={patients[0]?.patient_name || ""}
+          onSigned={() => handleSignConsent(signingConsent.id)}
+        />
+      )}
       <AppointmentRescheduleDialog
         appt={rescheduleAppt}
         open={!!rescheduleAppt}

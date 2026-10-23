@@ -979,10 +979,10 @@ export default function Billing() {
                 )}
                 <CancelExitButton to="/billing" />
                 <Button variant="outline" size="sm" onClick={() => saveInvoice()} disabled={saving}>
-                  {saving ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Save className="w-3 h-3 mr-1" />} Save Draft
+                  {saving ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Save className="w-3 h-3 mr-1" />} Save as Draft
                 </Button>
                 <Button size="sm" onClick={() => saveInvoice('sent')} disabled={saving}>
-                  {saving ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Save className="w-3 h-3 mr-1" />} Save & Publish
+                  {saving ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Save className="w-3 h-3 mr-1" />} Issue Invoice
                 </Button>
               </>
             )}
@@ -1165,10 +1165,10 @@ export default function Billing() {
                   </div>
                 )}
                 <div className="md:col-span-2">
-                  <Label className="text-xs">Place of Supply</Label>
+                  <Label className="text-xs">Tax location (optional)</Label>
                   <Input value={placeOfSupply} onChange={e => setPlaceOfSupply(e.target.value)} placeholder="e.g. Maharashtra, Dubai" disabled={!isEditable} />
                 </div>
-                <div><Label className="text-xs">GST Number</Label><Input value={gstNumber} onChange={e => setGstNumber(e.target.value)} placeholder="GSTIN" disabled={!isEditable} /></div>
+                <div><Label className="text-xs">Tax ID</Label><Input value={gstNumber} onChange={e => setGstNumber(e.target.value)} placeholder="Tax registration no." disabled={!isEditable} /></div>
               </CardContent>
             </Card>
 
@@ -1190,11 +1190,11 @@ export default function Billing() {
               <CardContent className="space-y-2">
                 <div className="hidden sm:grid grid-cols-12 gap-2 text-[10px] font-medium text-muted-foreground uppercase tracking-wider px-1">
                   <div className="col-span-3">Description</div>
-                  <div className="col-span-1">HSN</div>
+                  <div className="col-span-1">Tax code</div>
                   <div className="col-span-1">Qty</div>
                   <div className="col-span-2">Rate</div>
                   <div className="col-span-1">Disc%</div>
-                  <div className="col-span-1">GST%</div>
+                  <div className="col-span-1">Tax %</div>
                   <div className="col-span-2 text-right">Amount</div>
                   <div className="col-span-1"></div>
                 </div>
@@ -1226,11 +1226,11 @@ export default function Billing() {
                           <div><Label className="text-[10px] text-muted-foreground">Amount</Label><div className="h-8 flex items-center justify-end text-sm font-medium tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(amt).toFixed(2)}</div></div>
                         </div>
                         <details className="text-xs">
-                          <summary className="cursor-pointer text-muted-foreground">HSN, Disc%, GST%</summary>
+                          <summary className="cursor-pointer text-muted-foreground">Tax code, Disc%, Tax %</summary>
                           <div className="grid grid-cols-3 gap-2 mt-1">
-                            <div><Label className="text-[10px] text-muted-foreground">HSN</Label><Input className="h-8 text-xs" value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} disabled={!isEditable} /></div>
+                            <div><Label className="text-[10px] text-muted-foreground">Tax code</Label><Input className="h-8 text-xs" value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} disabled={!isEditable} /></div>
                             <div><Label className="text-[10px] text-muted-foreground">Disc%</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
-                            <div><Label className="text-[10px] text-muted-foreground">GST%</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
+                            <div><Label className="text-[10px] text-muted-foreground">Tax %</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
                           </div>
                         </details>
                         {isEditable && <Button variant="ghost" size="sm" className="text-xs text-destructive" onClick={() => removeItem(i)}><Trash2 className="w-3 h-3 mr-1" /> Remove</Button>}
@@ -1275,7 +1275,7 @@ export default function Billing() {
                   <div className="flex justify-between text-sm"><span className="text-muted-foreground">Discount</span><span className="text-destructive tabular-nums whitespace-nowrap">-{currencySymbol}{safeNum(totals.totalDiscount).toFixed(2)}</span></div>
                 )}
                 <div className="flex justify-between text-sm"><span className="text-muted-foreground">Taxable Amount</span><span className="tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(totals.taxableAmount).toFixed(2)}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-muted-foreground">GST</span><span className="tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(totals.totalTax).toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Tax</span><span className="tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(totals.totalTax).toFixed(2)}</span></div>
                 <Separator />
                 <div className="flex justify-between text-lg font-bold"><span>Grand Total</span><span className="tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(totals.grandTotal).toFixed(2)}</span></div>
                 {currency === 'INR' && <p className="text-[10px] text-muted-foreground italic">{numberToWords(totals.grandTotal)}</p>}
@@ -1471,7 +1471,7 @@ export default function Billing() {
             <p className="text-sm"><strong>Invoice #:</strong> {invoiceNumber || '—'}</p>
             <p className="text-sm"><strong>Date:</strong> {invoiceDate ? format(new Date(invoiceDate), 'dd MMM yyyy') : '—'}</p>
             {dueDate && <p className="text-sm"><strong>Due Date:</strong> {format(new Date(dueDate), 'dd MMM yyyy')}</p>}
-            {placeOfSupply && <p className="text-sm"><strong>Place of Supply:</strong> {placeOfSupply}</p>}
+            {placeOfSupply && <p className="text-sm"><strong>Tax location:</strong> {placeOfSupply}</p>}
           </div>
           <div className="text-right">
             <p className="text-sm font-semibold">Bill To:</p>
@@ -1487,11 +1487,11 @@ export default function Billing() {
             <tr className="border-b-2 border-foreground">
               <th className="text-left py-2 px-1">#</th>
               <th className="text-left py-2 px-1">Description</th>
-              <th className="text-center py-2 px-1">HSN</th>
+              <th className="text-center py-2 px-1">Tax code</th>
               <th className="text-center py-2 px-1">Qty</th>
               <th className="text-right py-2 px-1">Rate</th>
               <th className="text-center py-2 px-1">Disc%</th>
-              <th className="text-center py-2 px-1">GST%</th>
+              <th className="text-center py-2 px-1">Tax %</th>
               <th className="text-right py-2 px-1">Amount</th>
             </tr>
           </thead>
@@ -1522,7 +1522,7 @@ export default function Billing() {
             <div className="flex justify-between"><span>Subtotal</span><span>{currencySymbol}{safeNum(totals.subtotal).toFixed(2)}</span></div>
             {totals.totalDiscount > 0 && <div className="flex justify-between"><span>Discount</span><span>-{currencySymbol}{safeNum(totals.totalDiscount).toFixed(2)}</span></div>}
             <div className="flex justify-between"><span>Taxable Amount</span><span>{currencySymbol}{safeNum(totals.taxableAmount).toFixed(2)}</span></div>
-            <div className="flex justify-between"><span>GST</span><span>{currencySymbol}{safeNum(totals.totalTax).toFixed(2)}</span></div>
+            <div className="flex justify-between"><span>Tax</span><span>{currencySymbol}{safeNum(totals.totalTax).toFixed(2)}</span></div>
             <div className="flex justify-between border-t-2 border-foreground pt-1 font-bold text-base"><span>Grand Total</span><span>{currencySymbol}{safeNum(totals.grandTotal).toFixed(2)}</span></div>
           </div>
         </div>
