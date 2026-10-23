@@ -79,7 +79,7 @@ export default function PublicConsentVerify() {
           <Row label="Document" value={data.template_name} />
           <Row label="Signed by" value={data.signed_by_guardian ? `${data.signer_name} (${data.guardian_relationship || 'parent / guardian'}, on the patient's behalf)` : data.signer_name} />
           <Row label="Signed on" value={format(new Date(data.signed_at), 'dd/MM/yyyy HH:mm')} />
-          <Row label="Verification" value={data.otp_method === 'email' ? 'Email code verified' : data.otp_method === 'none' ? 'Witnessed signature — no email verification' : 'Legacy verification method not established'} />
+          <Row label="Verification" value={data.otp_method === 'email' ? 'Email code verified' : data.otp_method === 'none' ? 'Witnessed signature — no email verification' : data.otp_method === 'portal' ? 'Signed by the patient in their own portal login' : 'Legacy verification method not established'} />
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">Content hash (SHA-256)</dt>
             <dd className="font-mono text-[11px] break-all bg-muted p-2 rounded mt-1">{data.content_hash}</dd>

@@ -28,6 +28,7 @@ import NextStepsCard from '@/components/portal/NextStepsCard';
 import PortalNotificationsFlyout from '@/components/portal/PortalNotificationsFlyout';
 import AppointmentRescheduleDialog from '@/components/portal/AppointmentRescheduleDialog';
 import { sanitizeHtml } from '@/lib/sanitize';
+import PortalConsentSignDialog from '@/components/portal/PortalConsentSignDialog';
 
 // Heavy widget — only mount when user opens its tab.
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
@@ -60,6 +61,7 @@ export default function PatientPortal() {
   const [activeTab, setActiveTab] = useState('today');
   const [alignerDue, setAlignerDue] = useState<{ treatment_id: string; aligner_number: number; due_date: string } | null>(null);
   const [rescheduleAppt, setRescheduleAppt] = useState<any | null>(null);
+  const [signingConsent, setSigningConsent] = useState<any | null>(null);
 
   // Slot booking
   const [providers, setProviders] = useState<{ user_id: string; display_name: string }[]>([]);
@@ -226,13 +228,9 @@ export default function PatientPortal() {
     toast.success('Checked in successfully!'); loadData();
   };
 
+  // Called after PortalConsentSignDialog stored the signature.
   const handleSignConsent = async (consentId: string) => {
     const consent = consents.find(c => c.id === consentId);
-    const { error } = await supabase.from('patient_consents').update({
-      status: 'signed', signed_at: new Date().toISOString(),
-    }).eq('id', consentId);
-    if (error) { toast.error('Failed to sign consent'); return; }
-    toast.success('Consent signed successfully');
     if (consent && patients.length > 0) {
       sendNotification({
         eventType: 'consent_signed',
@@ -647,7 +645,7 @@ export default function PatientPortal() {
                     </div>
                   </div>
                   {c.status === 'draft' && (
-                    <Button size="sm" className="h-9 text-xs gap-1" onClick={() => handleSignConsent(c.id)}>
+                    <Button size="sm" className="h-9 text-xs gap-1" onClick={() => setSigningConsent(c)}>
                       <CheckCircle className="w-3 h-3" /> I Agree & Sign
                     </Button>
                   )}
@@ -756,6 +754,16 @@ export default function PatientPortal() {
         </TabsContent>
       </Tabs>
 
+      {signingConsent && (
+        <PortalConsentSignDialog
+          open={!!signingConsent}
+          onOpenChange={(v) => { if (!v) setSigningConsent(null); }}
+          consentId={signingConsent.id}
+          templateName={signingConsent.template_name || "Consent form"}
+          defaultName={patients[0]?.patient_name || ""}
+          onSigned={() => handleSignConsent(signingConsent.id)}
+        />
+      )}
       <AppointmentRescheduleDialog
         appt={rescheduleAppt}
         open={!!rescheduleAppt}

@@ -9843,6 +9843,7 @@ export type Database = {
       org_role_rank: { Args: { _role: string }; Returns: number }
       organisation_delete_preview: { Args: { _org: string }; Returns: Json }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
+      patient_sign_own_consent: { Args: { _payload: Json }; Returns: Json }
       plan_aligner_lots: {
         Args: { _batch_size?: number; _treatment_id: string }
         Returns: number
