@@ -268,18 +268,31 @@ export default function SubmittedCases() {
   };
 
   const statusBadge = (status: string) => {
-    const map: Record<string, string> = { draft: 'secondary', pending: 'default', accepted: 'default', rejected: 'destructive', in_progress: 'default', on_hold: 'secondary', completed: 'default', discarded: 'destructive' };
-    return <Badge variant={map[status] as any || 'outline'} className="text-[10px]">{status.replace('_', ' ')}</Badge>;
+    if (status === 'draft') {
+      return <Badge variant="outline" className="text-[10px] border-warning text-warning">Draft — not sent to lab</Badge>;
+    }
+    const map: Record<string, string> = { pending: 'default', accepted: 'default', rejected: 'destructive', in_progress: 'default', on_hold: 'secondary', completed: 'default', discarded: 'destructive' };
+    const label = status === 'pending' ? 'sent — awaiting lab' : status.replace('_', ' ');
+    return <Badge variant={map[status] as any || 'outline'} className="text-[10px]">{label}</Badge>;
   };
+  const draftCount = cases.filter(c => c.status === 'draft').length;
 
   return (
     <div className="min-h-screen bg-background">
       <main className="container mx-auto px-4 py-6">
         <PageHeader
-          title="Submitted Cases"
-          description="Review and manage incoming case requests."
-          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Submitted Cases' }]}
+          title="Case Requests"
+          description="Cases sent to the lab and drafts you have not sent yet."
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Case Requests' }]}
         />
+        {draftCount > 0 && filterStatus !== 'draft' && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+            <span>
+              <strong>{draftCount} draft{draftCount > 1 ? 's' : ''} not sent to the lab.</strong> The lab cannot see a draft until you open it and press "Send case to lab".
+            </span>
+            <Button size="sm" variant="outline" onClick={() => setFilterStatus('draft')}>Show drafts</Button>
+          </div>
+        )}
         <div className="mb-2">
           <SavedViewsBar
             views={savedViews.views}
