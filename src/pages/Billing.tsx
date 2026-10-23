@@ -1190,7 +1190,7 @@ export default function Billing() {
               <CardContent className="space-y-2">
                 <div className="hidden sm:grid grid-cols-12 gap-2 text-[10px] font-medium text-muted-foreground uppercase tracking-wider px-1">
                   <div className="col-span-3">Description</div>
-                  <div className="col-span-1">Tax code</div>
+                  <div className="col-span-1">HSN</div>
                   <div className="col-span-1">Qty</div>
                   <div className="col-span-2">Rate</div>
                   <div className="col-span-1">Disc%</div>
@@ -1226,9 +1226,9 @@ export default function Billing() {
                           <div><Label className="text-[10px] text-muted-foreground">Amount</Label><div className="h-8 flex items-center justify-end text-sm font-medium tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(amt).toFixed(2)}</div></div>
                         </div>
                         <details className="text-xs">
-                          <summary className="cursor-pointer text-muted-foreground">Tax code, Disc%, Tax %</summary>
+                          <summary className="cursor-pointer text-muted-foreground">HSN, Disc%, Tax %</summary>
                           <div className="grid grid-cols-3 gap-2 mt-1">
-                            <div><Label className="text-[10px] text-muted-foreground">Tax code</Label><Input className="h-8 text-xs" value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} disabled={!isEditable} /></div>
+                            <div><Label className="text-[10px] text-muted-foreground">HSN</Label><Input className="h-8 text-xs" value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} disabled={!isEditable} /></div>
                             <div><Label className="text-[10px] text-muted-foreground">Disc%</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
                             <div><Label className="text-[10px] text-muted-foreground">Tax %</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
                           </div>
@@ -1487,7 +1487,7 @@ export default function Billing() {
             <tr className="border-b-2 border-foreground">
               <th className="text-left py-2 px-1">#</th>
               <th className="text-left py-2 px-1">Description</th>
-              <th className="text-center py-2 px-1">Tax code</th>
+              <th className="text-center py-2 px-1">HSN</th>
               <th className="text-center py-2 px-1">Qty</th>
               <th className="text-right py-2 px-1">Rate</th>
               <th className="text-center py-2 px-1">Disc%</th>

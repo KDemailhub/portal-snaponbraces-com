@@ -382,3 +382,4 @@
 - [ ] Doctor-only and clinic-owner walks of Practice reports need a signed-in doctor/owner session.
 - [ ] Positive guardian signing not run on real data (signed records cannot be deleted).
 - [ ] The Esthetic Zone has no currency set.
+- [ ] Patient portal login: create from patient page, restricted to authorised staff; test end-to-end
