@@ -9,6 +9,7 @@
  * new RLS, no new event types.
  */
 import { applyProjectPrices } from '@/lib/org-prices';
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -62,15 +63,17 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
   useEffect(() => {
     if (!open) return;
     if (presets.length > 0 && presetTick === 0) return;
-    supabase
+    fetchAllRows<ProcedurePresetOption>((from, to) => supabase
       .from('presets')
       .select('id, name, code, unit_price, specialty_group')
       .in('type', ['procedure', 'fee', 'item'])
       .eq('active', true)
       .eq('is_deleted', false)
       .order('code', { ascending: true })
-      .limit(1000)
-      .then(async ({ data }) => setPresets(await applyProjectPrices(patientId, (data as ProcedurePresetOption[] | null) || [])));
+      .order('id', { ascending: true })
+      .range(from, to) as any)
+      .then(async (data) => setPresets(await applyProjectPrices(patientId, data)))
+      .catch(() => toast.error('Could not load the procedure list'));
   }, [open, presetTick, patientId]);
 
   // Reset form whenever the dialog reopens for a fresh entry.

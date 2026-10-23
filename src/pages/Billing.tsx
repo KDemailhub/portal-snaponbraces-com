@@ -267,9 +267,10 @@ export default function Billing() {
     return () => { alive = false; };
   }, [rawPresets, patientId]);
   useEffect(() => {
-    supabase.from('presets').select('*').eq('is_deleted', false).order('name').limit(2000).then(({ data }) => {
-      setRawPresets((data || []) as unknown as Preset[]);
-    });
+    fetchAllRows<any>((from, to) => supabase.from('presets').select('*').eq('is_deleted', false)
+      .order('name').order('id').range(from, to) as any)
+      .then((data) => setRawPresets(data as unknown as Preset[]))
+      .catch(() => toast.error('Could not load the price list'));
 
     // Pre-fill from query params (bill from phase/plan)
     const prefillPatientId = searchParams.get('patientId');

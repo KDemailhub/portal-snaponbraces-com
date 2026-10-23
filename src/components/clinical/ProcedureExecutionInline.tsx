@@ -100,14 +100,16 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   useEffect(() => {
     if (!adHocOpen) return;
     if (presets.length > 0 && presetTick === 0) return;
-    supabase.from('presets')
+    fetchAllRows<any>((from, to) => supabase.from('presets')
       .select('id, name, code, unit_price, specialty_group')
       .in('type', ['procedure', 'fee', 'item'])
       .eq('active', true)
       .eq('is_deleted', false)
       .order('code', { ascending: true })
-      .limit(1000)
-      .then(async ({ data }) => setPresets((await applyProjectPrices(patientId, (data || []) as any)) as any));
+      .order('id', { ascending: true })
+      .range(from, to) as any)
+      .then(async (data) => setPresets((await applyProjectPrices(patientId, data)) as any))
+      .catch(() => {});
   }, [adHocOpen, presetTick, patientId]);
   const applyPreset = (id: string) => {
     const p = presets.find(x => x.id === id);
