@@ -470,6 +470,13 @@
       "when": 1792745519463,
       "tag": "0066_practice_analytics_scoped",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1792745605313,
+      "tag": "0067_practice_analytics_profile_names",
+      "breakpoints": true
     }
   ]
 }
