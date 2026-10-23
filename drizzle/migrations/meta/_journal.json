@@ -463,6 +463,27 @@
       "when": 1792652075743,
       "tag": "0065_signed_consent_print_metadata_only",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1792745519463,
+      "tag": "0066_practice_analytics_scoped",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1792745605313,
+      "tag": "0067_practice_analytics_profile_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1792745783610,
+      "tag": "0068_consent_guardian_witness_identity",
+      "breakpoints": true
     }
   ]
 }

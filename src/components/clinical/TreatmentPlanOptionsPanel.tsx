@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { applyProjectPrices } from '@/lib/org-prices';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -171,12 +172,14 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   const loadPresets = async () => {
     // Pull both fee + procedure presets so plan rows can map to CDT catalog with prices.
-    const { data } = await supabase.from('presets')
+    const data = await fetchAllRows<any>((from, to) => supabase.from('presets')
       .select('id, name, description, unit_price, unit, code')
       .eq('is_deleted', false)
       .in('type', ['fee', 'procedure', 'item'])
-      .order('name');
-    setPresets((await applyProjectPrices(patientId, (data || []) as any)) as any);
+      .order('name')
+      .order('id')
+      .range(from, to) as any);
+    setPresets((await applyProjectPrices(patientId, data)) as any);
   };
 
   const addProcedureRow = () => {

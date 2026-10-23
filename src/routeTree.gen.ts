@@ -34,6 +34,7 @@ import { Route as ShellMessagesRouteImport } from './routes/_shell/messages'
 import { Route as ShellMyOrdersRouteImport } from './routes/_shell/my-orders'
 import { Route as ShellNotificationSettingsRouteImport } from './routes/_shell/notification-settings'
 import { Route as ShellNotificationsRouteImport } from './routes/_shell/notifications'
+import { Route as ShellPracticeReportsRouteImport } from './routes/_shell/practice-reports'
 import { Route as ShellPresetFormsRouteImport } from './routes/_shell/preset-forms'
 import { Route as ShellProfileRouteImport } from './routes/_shell/profile'
 import { Route as ShellSearchRouteImport } from './routes/_shell/search'
@@ -255,6 +256,11 @@ const ShellNotificationSettingsRoute =
 const ShellNotificationsRoute = ShellNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellPracticeReportsRoute = ShellPracticeReportsRouteImport.update({
+  id: '/practice-reports',
+  path: '/practice-reports',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellPresetFormsRoute = ShellPresetFormsRouteImport.update({
@@ -770,6 +776,7 @@ export interface FileRoutesByFullPath {
   '/my-orders': typeof ShellMyOrdersRoute
   '/notification-settings': typeof ShellNotificationSettingsRoute
   '/notifications': typeof ShellNotificationsRoute
+  '/practice-reports': typeof ShellPracticeReportsRoute
   '/preset-forms': typeof ShellPresetFormsRoute
   '/profile': typeof ShellProfileRoute
   '/search': typeof ShellSearchRoute
@@ -890,6 +897,7 @@ export interface FileRoutesByTo {
   '/my-orders': typeof ShellMyOrdersRoute
   '/notification-settings': typeof ShellNotificationSettingsRoute
   '/notifications': typeof ShellNotificationsRoute
+  '/practice-reports': typeof ShellPracticeReportsRoute
   '/preset-forms': typeof ShellPresetFormsRoute
   '/profile': typeof ShellProfileRoute
   '/search': typeof ShellSearchRoute
@@ -1013,6 +1021,7 @@ export interface FileRoutesById {
   '/_shell/my-orders': typeof ShellMyOrdersRoute
   '/_shell/notification-settings': typeof ShellNotificationSettingsRoute
   '/_shell/notifications': typeof ShellNotificationsRoute
+  '/_shell/practice-reports': typeof ShellPracticeReportsRoute
   '/_shell/preset-forms': typeof ShellPresetFormsRoute
   '/_shell/profile': typeof ShellProfileRoute
   '/_shell/search': typeof ShellSearchRoute
@@ -1137,6 +1146,7 @@ export interface FileRouteTypes {
     | '/my-orders'
     | '/notification-settings'
     | '/notifications'
+    | '/practice-reports'
     | '/preset-forms'
     | '/profile'
     | '/search'
@@ -1257,6 +1267,7 @@ export interface FileRouteTypes {
     | '/my-orders'
     | '/notification-settings'
     | '/notifications'
+    | '/practice-reports'
     | '/preset-forms'
     | '/profile'
     | '/search'
@@ -1379,6 +1390,7 @@ export interface FileRouteTypes {
     | '/_shell/my-orders'
     | '/_shell/notification-settings'
     | '/_shell/notifications'
+    | '/_shell/practice-reports'
     | '/_shell/preset-forms'
     | '/_shell/profile'
     | '/_shell/search'
@@ -1686,6 +1698,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof ShellNotificationsRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/practice-reports': {
+      id: '/_shell/practice-reports'
+      path: '/practice-reports'
+      fullPath: '/practice-reports'
+      preLoaderRoute: typeof ShellPracticeReportsRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/preset-forms': {
@@ -2371,6 +2390,7 @@ interface ShellRouteChildren {
   ShellMyOrdersRoute: typeof ShellMyOrdersRoute
   ShellNotificationSettingsRoute: typeof ShellNotificationSettingsRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
+  ShellPracticeReportsRoute: typeof ShellPracticeReportsRoute
   ShellPresetFormsRoute: typeof ShellPresetFormsRoute
   ShellProfileRoute: typeof ShellProfileRoute
   ShellSearchRoute: typeof ShellSearchRoute
@@ -2463,6 +2483,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellMyOrdersRoute: ShellMyOrdersRoute,
   ShellNotificationSettingsRoute: ShellNotificationSettingsRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,
+  ShellPracticeReportsRoute: ShellPracticeReportsRoute,
   ShellPresetFormsRoute: ShellPresetFormsRoute,
   ShellProfileRoute: ShellProfileRoute,
   ShellSearchRoute: ShellSearchRoute,

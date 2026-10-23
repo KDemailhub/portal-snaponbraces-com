@@ -37,3 +37,5 @@
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.
 - Orgs: guided creation writes modules/record; memberships need record AND org rows.
 - Consent signing is atomic via finalize_consent_signature; bound OTP/witness and guardian guards protect content; missing signatures block printing.
+- Practice reports use SQL practice_analytics, which decides scope (admin/org owner-admin = whole clinic, others = own procedures and commission) per organisation, so clinics and doctors never see each other's figures.
+- Catalogue pickers load presets through fetchAllRows pagination, because the backend caps responses at 1,000 rows and insurer-specific price rows would otherwise silently disappear.
