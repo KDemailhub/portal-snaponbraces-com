@@ -374,3 +374,11 @@
 - [x] Workspace Setup → Organisations now shows the "New organisation" button (was hidden when embedded); Org Profile moved below as "Platform letterhead and support contact" with an explanation that it is not an organisation and not the bill issuer.
 - [x] Removed "Clinic + Lab" from New organisation: organisations.kind check refuses clinic_lab, so it always failed.
 - [ ] DB fix (needs approval, one change): create_organisation should accept 'company' (distributor) and drop 'clinic_lab'; org_default_modules uses an old module list (no case_planning / aligner_tracking / aligner_manufacturing / storefront), so new orgs start with the wrong module switches — review in Modules tab after creating until fixed.
+
+## Current request — clinic readiness gaps (23 Oct 08:45 UTC)
+- [x] Insurance fees as bracket-suffixed rows in the same price list; pickers now load past 1,000 rows.
+- [x] Practice reports (doctor/service/monthly, commission) scoped in the database; verified as admin with temporary data, removed after.
+- [x] Guardian/witness identity rules enforced in signing; five refusal cases verified, nothing saved.
+- [ ] Doctor-only and clinic-owner walks of Practice reports need a signed-in doctor/owner session.
+- [ ] Positive guardian signing not run on real data (signed records cannot be deleted).
+- [ ] The Esthetic Zone has no currency set.
