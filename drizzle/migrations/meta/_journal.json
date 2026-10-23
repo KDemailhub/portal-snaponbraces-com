@@ -484,6 +484,13 @@
       "when": 1792745783610,
       "tag": "0068_consent_guardian_witness_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1792778453517,
+      "tag": "0069_patient_portal_consent_signature",
+      "breakpoints": true
     }
   ]
 }
