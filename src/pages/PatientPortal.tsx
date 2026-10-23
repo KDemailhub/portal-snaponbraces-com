@@ -112,7 +112,11 @@ export default function PatientPortal() {
       supabase.from('assets').select('*').in('case_id', pIds).contains('tags', ['patient-upload']).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
     ]);
-    const receiptsRes: any = await supabase.from('receipts' as any).select('*').in('patient_id', pIds).order('created_at', { ascending: false });
+    // Receipts belong to bills, not directly to a project.
+    const invoiceIds = (invoicesRes.data || []).map((i: any) => i.id);
+    const receiptsRes: any = invoiceIds.length === 0
+      ? { data: [], error: null }
+      : await supabase.from('receipts' as any).select('*').in('invoice_id', invoiceIds).eq('is_deleted', false).order('created_at', { ascending: false });
 
     // A patient must never be shown an empty portal because a read failed —
     // treatment, consent and money would silently look like "nothing here".
