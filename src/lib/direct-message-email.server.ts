@@ -252,7 +252,11 @@ export async function handleSendDirectMessageEmails(
     attachments: unknown; recipient_ids: unknown; case_id: string | null;
   };
 
-  const { recipients, skipped } = await resolveRecipients(row.recipient_ids, row.sender_id);
+  // The sender also gets a copy of what they sent (no sender exclusion).
+  const withSender = Array.isArray(row.recipient_ids) && row.sender_id
+    ? [...(row.recipient_ids as unknown[]), row.sender_id]
+    : row.recipient_ids;
+  const { recipients, skipped } = await resolveRecipients(withSender, null);
   result.skipped_no_email = skipped;
   if (recipients.length === 0) return result;
 
