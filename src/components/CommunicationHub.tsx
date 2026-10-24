@@ -266,7 +266,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
             eventType: 'mention',
             placeholders: {
               sender_name: profiles[user.id] || user.email || '',
-              message_text: newMessage.trim().slice(0, 100),
+              message_text: newMessage.trim(),
             },
             link: `/patient/${caseId}`,
             to: { userIds: [mentionedProfile.user_id as string] },

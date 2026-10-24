@@ -125,7 +125,7 @@ export const addPlanRemark = async (input: {
     placeholders: {
       patient_name: ctx.patientName,
       plan_name: ctx.planName,
-      remark_text: text.substring(0, 100),
+      remark_text: text,
       user_name: input.userName,
     },
     link: `/patient/${ctx.patientId}`,
