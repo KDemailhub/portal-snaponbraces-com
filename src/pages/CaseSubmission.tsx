@@ -59,6 +59,8 @@ import { usePresetsLive } from '@/hooks/usePresetsLive';
 import CancelExitButton from '@/components/CancelExitButton';
 import DownloadAllButton from '@/components/case-submission/DownloadAllButton';
 import { notifyCaseSubmitted } from '@/lib/request-notify.functions';
+import { openAttachment, downloadAttachment } from '@/lib/attachment-download';
+import { SignedImage } from '@/components/SignedImage';
 
 const normalizePresetForCaseRequest = (preset: any): Preset => ({
   ...preset,
