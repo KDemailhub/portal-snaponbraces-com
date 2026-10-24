@@ -25,7 +25,7 @@ export async function loadPracticeAnalytics(orgId: string, rangeDays: number): P
 
 export async function listMyOrganisations(isAdmin: boolean): Promise<{ id: string; name: string }[]> {
   if (isAdmin) {
-    const { data, error } = await supabase.from('organisations').select('id, name, is_internal').is('archived_at', null).order('name');
+    const { data, error } = await supabase.from('organisations').select('id, name, is_internal').is('archived_at', null).order('name').limit(1000);
     if (error) throw error;
     return (data || []).filter((o: any) => !o.is_internal).map((o: any) => ({ id: o.id, name: o.name }));
   }
