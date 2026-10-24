@@ -59,6 +59,8 @@ import { usePresetsLive } from '@/hooks/usePresetsLive';
 import CancelExitButton from '@/components/CancelExitButton';
 import DownloadAllButton from '@/components/case-submission/DownloadAllButton';
 import { notifyCaseSubmitted } from '@/lib/request-notify.functions';
+import { openAttachment, downloadAttachment } from '@/lib/attachment-download';
+import { SignedImage } from '@/components/SignedImage';
 
 const normalizePresetForCaseRequest = (preset: any): Preset => ({
   ...preset,
@@ -1195,7 +1197,7 @@ export default function CaseSubmission() {
                     <div key={i} className="flex items-center gap-3 p-3 rounded-lg border border-border/50 hover:bg-accent/50 cursor-pointer transition-colors"
                       onClick={() => setPreviewFile(file)}>
                       {file.type.startsWith('image/') ? (
-                        <img src={file.url} alt={file.name} className="w-16 h-16 rounded-lg object-cover shrink-0" />
+                        <SignedImage src={file.url} alt={file.name} className="w-16 h-16 rounded-lg object-cover shrink-0" />
                       ) : (
                         <div className="w-16 h-16 rounded-lg bg-muted/50 flex items-center justify-center shrink-0">
                           {getFileIcon(file.type)}
@@ -1206,11 +1208,11 @@ export default function CaseSubmission() {
                         <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
                       </div>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={e => { e.stopPropagation(); window.open(file.url, '_blank'); }}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" title="Open" onClick={e => { e.stopPropagation(); openAttachment(file.url); }}>
                           <ExternalLink className="w-3 h-3" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" asChild onClick={e => e.stopPropagation()}>
-                          <a href={file.url} download={file.name}><Download className="w-3 h-3" /></a>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" title="Download" onClick={e => { e.stopPropagation(); downloadAttachment(file.url, file.name); }}>
+                          <Download className="w-3 h-3" />
                         </Button>
                       </div>
                     </div>
