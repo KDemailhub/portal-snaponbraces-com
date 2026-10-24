@@ -57,7 +57,7 @@ export async function handleCreatePatientLogin(
   let userId = existing?.user_id as string | undefined;
   let created = false;
   if (userId) {
-    const { data: roles } = await admin.from('user_roles').select('role').eq('user_id', userId);
+    const { data: roles } = await admin.from('user_roles').select('role').eq('user_id', userId).limit(100);
     const r = (roles ?? []).map((x) => String(x.role));
     if (r.some((x) => x !== 'patient')) {
       throw new Error('This email belongs to a staff account. Use a different email for the patient.');
