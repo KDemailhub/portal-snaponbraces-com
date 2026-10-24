@@ -272,11 +272,27 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
       });
     }
 
-    // Suppress the triggering actor unless the template asked to include them.
-    let finalRecipients = [...new Set(recipientIds)];
-    if (actorUserId && !notifyActor) {
-      finalRecipients = finalRecipients.filter((id) => id !== actorUserId);
+    // The person who triggered the event: explicit, else the signed-in user.
+    let actorId = actorUserId ?? null;
+    if (!actorId) {
+      try {
+        const { data: s } = await supabase.auth.getSession();
+        actorId = s.session?.user?.id ?? null;
+      } catch { /* no session */ }
     }
+    // Include the actor (a copy of their own action) only when the template asks.
+    if (notifyActor && actorId) recipientIds.push(actorId);
+    let finalRecipients = [...new Set(recipientIds)];
+    if (actorId && !notifyActor) {
+      finalRecipients = finalRecipients.filter((id) => id !== actorId);
+    }
+
+    // Email layouts read the message under their own field names.
+    const fullText = resolvedPlaceholders.message_text || resolvedPlaceholders.remark_text || '';
+    if (fullText && !resolvedPlaceholders.message_paragraphs) {
+      (resolvedPlaceholders as any).message_paragraphs = fullText.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    }
+    if (!resolvedPlaceholders.remark_by && resolvedPlaceholders.user_name) resolvedPlaceholders.remark_by = resolvedPlaceholders.user_name;
 
     const uniqueRecipients = finalRecipients;
     let title = applyPlaceholders(titleTemplate);
