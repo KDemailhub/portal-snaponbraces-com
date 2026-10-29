@@ -491,6 +491,13 @@
       "when": 1792778453517,
       "tag": "0069_patient_portal_consent_signature",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1793281868040,
+      "tag": "0070_portal_consent_sign_uses_assignment",
+      "breakpoints": true
     }
   ]
 }
