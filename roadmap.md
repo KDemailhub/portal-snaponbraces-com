@@ -1,6 +1,7 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — messaging improvements (29 Oct 2026)
+- [ ] Configure requested sender domain notify.portal.snaponbraces.com (added 18:15 UTC).
 - [ ] Step 1: return from an open conversation without losing the list filters, on desktop and phone.
 - [ ] Step 2: scoped bulk inbox organisation and reversible cleanup; preserve clinical history and confirm deletion/retention decisions.
 - [ ] Step 3: inspect incoming-email support and implement only supported, authenticated protection; external mailbox routing and retention need confirmation.

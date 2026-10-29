@@ -14,6 +14,9 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { SearchableSelect } from '@/components/ui/searchable-select';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,6 +34,9 @@ import { findOrCreateMessageContact } from '@/lib/message-contact.functions';
 
 
 interface ConversationItem {
+  messageIds: string[];
+  archived?: boolean;
+  tags?: string[];
   case_id: string | null;
   patient_name: string;
   related_type: string;
@@ -68,6 +74,19 @@ export default function Messages() {
   const [filter, setFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('project');
+  const [inboxOrgs, setInboxOrgs] = useState<{ id: string; name: string; can_manage: boolean }[]>([]);
+  const [inboxOrg, setInboxOrg] = useState('');
+  const [checkedThreads, setCheckedThreads] = useState<string[]>([]);
+  const [tagFilter, setTagFilter] = useState('');
+  const [inboxBusy, setInboxBusy] = useState(false);
+  const threadKey = (conv: ConversationItem) => `${conv.case_id || 'direct'}:${conv.related_id}`;
+  const canManageInbox = inboxOrgs.some(o => o.id === inboxOrg && o.can_manage);
+  useEffect(() => {
+    supabase.rpc('message_inbox_orgs').then(({ data, error }) => {
+      if (error) toast.error('Organisation inboxes could not be loaded');
+      else setInboxOrgs(data || []);
+    });
+  }, [effectiveUserId]);
 
   // New Message dialog
   const [newMsgOpen, setNewMsgOpen] = useState(false);
@@ -114,7 +133,7 @@ export default function Messages() {
       fetchConversations();
       loadProfiles();
     }
-  }, [scopeLoading]);
+  }, [scopeLoading, inboxOrg]);
 
   const loadProfiles = async () => {
     const [{ data: profiles }, { data: assignments }, { data: entities }] = await Promise.all([
@@ -164,7 +183,8 @@ export default function Messages() {
     setLoadError(null);
     const { data: comms, error: commsError } = await supabase
       .from('communications')
-      .select('case_id, content, created_at, related_type, related_id, subject, recipient_ids, sender_id, type')
+      .select('id, case_id, content, created_at, related_type, related_id, subject, recipient_ids, sender_id, type')
+      .or('is_deleted.is.null,is_deleted.eq.false')
       .not('type', 'in', `(${SYSTEM_TYPES.join(',')})`)
       .order('created_at', { ascending: false })
       .limit(500);
@@ -176,8 +196,16 @@ export default function Messages() {
       return;
     }
 
-    const projectComms = comms.filter(c => c.case_id);
-    const directComms = comms.filter(c => !c.case_id);
+    let inboxRows: { communication_id: string; archived_at: string | null; tag: string }[] = [];
+    if (inboxOrg && comms.length) {
+      const { data, error } = await supabase.rpc('message_inbox_list', { _org: inboxOrg, _ids: comms.map(c => c.id) });
+      if (error) { setLoadError('This organisation inbox could not be loaded'); setLoading(false); return; }
+      inboxRows = data || [];
+    }
+    const inboxMap = new Map(inboxRows.map(r => [r.communication_id, r]));
+    const visibleComms = inboxOrg ? comms.filter(c => inboxMap.has(c.id)) : comms;
+    const projectComms = visibleComms.filter(c => c.case_id);
+    const directComms = visibleComms.filter(c => !c.case_id);
 
     const caseIds = [...new Set(projectComms.map(c => c.case_id!))];
     const { data: patients } = caseIds.length > 0
@@ -196,11 +224,13 @@ export default function Messages() {
       const key = `${c.case_id}-${c.related_id || 'case'}`;
       if (!convMap.has(key)) {
         convMap.set(key, {
+          messageIds: [],
           case_id: c.case_id, patient_name: patientMap[c.case_id!] || 'Unknown',
           related_type: c.related_type || 'case', related_id: c.related_id || c.case_id!,
           last_message: c.content || '', last_at: c.created_at, unread: false, unread_count: 0,
         });
       }
+      convMap.get(key)?.messageIds.push(c.id);
     });
 
     // Direct threads are identified by their subject — the same value the
@@ -216,7 +246,7 @@ export default function Messages() {
     directComms.forEach(c => {
       const key = directKey(c.subject);
       const people = threadPeople.get(key) || new Map<string, string>();
-      const entries: unknown[] = Array.isArray(c.recipient_ids) ? c.recipient_ids : [];
+      const entries: unknown[] = Array.isArray(c.recipient_ids) ? [...c.recipient_ids] : [];
       if (c.sender_id) entries.push(c.sender_id);
       for (const raw of entries) {
         if (typeof raw === 'string') { people.set(raw, ''); loginIds.add(raw); continue; }
@@ -226,12 +256,14 @@ export default function Messages() {
       threadPeople.set(key, people);
       if (!directMap.has(key)) {
         directMap.set(key, {
+          messageIds: [],
           case_id: null, patient_name: c.subject || 'Direct Message',
           related_type: 'direct', related_id: key,
           last_message: c.content || '', last_at: c.created_at,
           unread: false, unread_count: 0, subject: c.subject || '', isDirect: true,
         });
       }
+      directMap.get(key)?.messageIds.push(c.id);
     });
 
     if (loginIds.size > 0) {
@@ -278,8 +310,29 @@ export default function Messages() {
       });
     }
 
-    setConversations([...allConvs, ...directConvsList]);
+    const result = [...allConvs, ...directConvsList];
+    result.forEach(conv => {
+      conv.archived = conv.messageIds.every(id => !!inboxMap.get(id)?.archived_at);
+      conv.tags = [...new Set(conv.messageIds.map(id => inboxMap.get(id)?.tag || '').filter(Boolean))];
+    });
+    setConversations(result);
     setLoading(false);
+  };
+
+  const manageInbox = async (action: 'archive' | 'restore' | 'tag', tag = '', targets = checkedThreads) => {
+    if (!inboxOrg || !canManageInbox || inboxBusy) return;
+    const ids = [...new Set(conversations.filter(c => targets.includes(threadKey(c))).flatMap(c => c.messageIds))];
+    if (!ids.length) return;
+    if (action === 'archive' && !window.confirm('Archive these conversations for this organisation? Message history will remain available.')) return;
+    setInboxBusy(true);
+    try {
+      const { error } = await supabase.rpc('manage_message_inbox', { _org: inboxOrg, _ids: ids, _action: action, _tag: tag });
+      if (error) throw error;
+      setCheckedThreads([]); setSelected(null);
+      await fetchConversations();
+      toast.success(action === 'archive' ? 'Conversations archived' : action === 'restore' ? 'Conversations restored' : 'Tags updated');
+    } catch { toast.error('Inbox changes could not be saved'); }
+    finally { setInboxBusy(false); }
   };
 
   const markAsRead = (conv: ConversationItem) => {
@@ -392,6 +445,8 @@ export default function Messages() {
   const directConvs = conversations.filter(c => c.isDirect);
 
   const filteredConversations = (activeTab === 'project' ? projectConvs : directConvs).filter(c => {
+    if (inboxOrg && (filter === 'archived' ? !c.archived : c.archived)) return false;
+    if (tagFilter && !c.tags?.includes(tagFilter)) return false;
     if (filter === 'unread' && !c.unread) return false;
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -404,7 +459,7 @@ export default function Messages() {
     <div className="min-h-screen bg-background">
       <Header title="Messages" />
       <main className="container mx-auto px-4 py-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
+        <div className="flex flex-wrap items-start sm:items-center gap-3 mb-4">
           <Tabs value={activeTab} onValueChange={value => { setActiveTab(value); setSelected(null); }}>
             <TabsList>
               <TabsTrigger value="project" className="text-xs">Project ({projectConvs.length})</TabsTrigger>
@@ -414,6 +469,7 @@ export default function Messages() {
           <Tabs value={filter} onValueChange={setFilter}>
             <TabsList>
               <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
+              {inboxOrg && <TabsTrigger value="archived" className="text-xs">Archived</TabsTrigger>}
               <TabsTrigger value="unread" className="text-xs">
                 Unread {conversations.filter(c => c.unread).length > 0 && (
                   <span className="ml-1 bg-destructive text-destructive-foreground text-[9px] rounded-full px-1.5">{conversations.filter(c => c.unread).length}</span>
@@ -428,6 +484,23 @@ export default function Messages() {
           <Button size="sm" className="gap-1" onClick={() => setNewMsgOpen(true)}>
             <Plus className="w-3 h-3" /> New Message
           </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <SearchableSelect aria-label="Organisation inbox" className="w-full sm:w-64" value={inboxOrg || 'all'} onValueChange={value => { setInboxOrg(value === 'all' ? '' : value); setCheckedThreads([]); setSelected(null); setFilter('all'); }} options={[{ value: 'all', label: 'All accessible messages' }, ...inboxOrgs.map(o => ({ value: o.id, label: o.name }))]} />
+          {inboxOrg && <Select value={tagFilter || 'all'} onValueChange={value => setTagFilter(value === 'all' ? '' : value)}>
+            <SelectTrigger aria-label="Filter message tags" className="w-40"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="all">All tags</SelectItem>{['Clinical','Logistics','Billing','Urgent'].map(tag => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}</SelectContent>
+          </Select>}
+          {canManageInbox && <>
+            <Button variant="outline" size="sm" onClick={() => setCheckedThreads(filteredConversations.map(threadKey))}>Select all</Button>
+            <Button variant="outline" size="sm" disabled={!checkedThreads.length || inboxBusy} onClick={() => void manageInbox(filter === 'archived' ? 'restore' : 'archive')}>{filter === 'archived' ? 'Restore selected' : 'Archive selected'} ({checkedThreads.length})</Button>
+            <Select value="" disabled={!checkedThreads.length || inboxBusy} onValueChange={value => void manageInbox('tag', value)}>
+              <SelectTrigger aria-label="Tag selected conversations" className="w-40"><SelectValue placeholder="Tag selected" /></SelectTrigger>
+              <SelectContent>{['Clinical','Logistics','Billing','Urgent'].map(tag => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}</SelectContent>
+            </Select>
+            <Button variant="ghost" size="sm" disabled={inboxBusy} onClick={() => void manageInbox('archive', '', directConvs.filter(c => !c.archived && Date.now() - new Date(c.last_at).getTime() > 90 * 86400000).map(threadKey))}>Archive direct threads older than 90 days</Button>
+          </>}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -450,6 +523,10 @@ export default function Messages() {
                 <Card key={i} className={`cursor-pointer hover:shadow-md transition-shadow ${selected?.related_id === conv.related_id ? 'ring-2 ring-primary' : ''} ${conv.unread ? 'border-primary/40' : ''}`}
                   onClick={() => { markAsRead(conv); setSelected(current => current?.case_id === conv.case_id && current?.related_id === conv.related_id ? null : conv); }}>
                   <CardContent className="p-3">
+                    {canManageInbox && <div className="mb-2" onClick={e => e.stopPropagation()}>
+                      <Checkbox aria-label={`Select ${conv.patient_name}`} checked={checkedThreads.includes(threadKey(conv))} onCheckedChange={value => setCheckedThreads(prev => value ? [...new Set([...prev, threadKey(conv)])] : prev.filter(k => k !== threadKey(conv)))} />
+                    </div>}
+                    {conv.tags?.map(tag => <Badge key={tag} variant="secondary" className="mr-1 mb-1">{tag}</Badge>)}
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
