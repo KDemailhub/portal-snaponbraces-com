@@ -15,7 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { NativeSelect } from '@/components/ui/native-select';
+import { SearchableSelect } from '@/components/ui/searchable-select';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -486,21 +487,18 @@ export default function Messages() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 mb-4">
-          <NativeSelect aria-label="Organisation inbox" value={inboxOrg} onChange={e => { setInboxOrg(e.target.value); setCheckedThreads([]); setSelected(null); setFilter('all'); }}>
-            <option value="">All accessible messages</option>
-            {inboxOrgs.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </NativeSelect>
-          {inboxOrg && <NativeSelect aria-label="Filter message tags" value={tagFilter} onChange={e => setTagFilter(e.target.value)}>
-            <option value="">All tags</option>
-            {['Clinical','Logistics','Billing','Urgent'].map(tag => <option key={tag}>{tag}</option>)}
-          </NativeSelect>}
+          <SearchableSelect aria-label="Organisation inbox" className="w-full sm:w-64" value={inboxOrg || 'all'} onValueChange={value => { setInboxOrg(value === 'all' ? '' : value); setCheckedThreads([]); setSelected(null); setFilter('all'); }} options={[{ value: 'all', label: 'All accessible messages' }, ...inboxOrgs.map(o => ({ value: o.id, label: o.name }))]} />
+          {inboxOrg && <Select value={tagFilter || 'all'} onValueChange={value => setTagFilter(value === 'all' ? '' : value)}>
+            <SelectTrigger aria-label="Filter message tags" className="w-40"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="all">All tags</SelectItem>{['Clinical','Logistics','Billing','Urgent'].map(tag => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}</SelectContent>
+          </Select>}
           {canManageInbox && <>
             <Button variant="outline" size="sm" onClick={() => setCheckedThreads(filteredConversations.map(threadKey))}>Select all</Button>
             <Button variant="outline" size="sm" disabled={!checkedThreads.length || inboxBusy} onClick={() => void manageInbox(filter === 'archived' ? 'restore' : 'archive')}>{filter === 'archived' ? 'Restore selected' : 'Archive selected'} ({checkedThreads.length})</Button>
-            <NativeSelect aria-label="Tag selected conversations" value="" disabled={!checkedThreads.length || inboxBusy} onChange={e => void manageInbox('tag', e.target.value)}>
-              <option value="" disabled>Tag selected</option>
-              {['Clinical','Logistics','Billing','Urgent'].map(tag => <option key={tag}>{tag}</option>)}
-            </NativeSelect>
+            <Select value="" disabled={!checkedThreads.length || inboxBusy} onValueChange={value => void manageInbox('tag', value)}>
+              <SelectTrigger aria-label="Tag selected conversations" className="w-40"><SelectValue placeholder="Tag selected" /></SelectTrigger>
+              <SelectContent>{['Clinical','Logistics','Billing','Urgent'].map(tag => <SelectItem key={tag} value={tag}>{tag}</SelectItem>)}</SelectContent>
+            </Select>
             <Button variant="ghost" size="sm" disabled={inboxBusy} onClick={() => void manageInbox('archive', '', directConvs.filter(c => !c.archived && Date.now() - new Date(c.last_at).getTime() > 90 * 86400000).map(threadKey))}>Archive direct threads older than 90 days</Button>
           </>}
         </div>
