@@ -2,7 +2,6 @@ import { SubmitButton } from '@/components/ui/submit-button';
 import { useSubmitGuard } from '@/lib/submit-guard';
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -61,7 +60,6 @@ export default function Messages() {
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const { canAccessPatient, isAdmin: scopeAdmin, loading: scopeLoading } = useUserScope();
-  const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,18 +68,6 @@ export default function Messages() {
   const [filter, setFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('project');
-
-  useEffect(() => {
-    if (!selected || newMsgOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (event.key === 'Escape' && !target?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) {
-        setSelected(null);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selected, newMsgOpen]);
 
   // New Message dialog
   const [newMsgOpen, setNewMsgOpen] = useState(false);
@@ -98,6 +84,16 @@ export default function Messages() {
   const sendGuard = useSubmitGuard();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const recipientBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!selected || newMsgOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.key === 'Escape' && !target?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) setSelected(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selected, newMsgOpen]);
 
   // Close the recipient list on any click outside it (B2).
   useEffect(() => {
