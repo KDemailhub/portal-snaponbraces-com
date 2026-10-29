@@ -421,6 +421,8 @@ export default function CRMHub({ initialTypeFilter }: { initialTypeFilter?: stri
               <div className="p-2 space-y-0.5">
                 {loading ? (
                   <p className="text-sm text-muted-foreground text-center py-6">Loading...</p>
+                ) : filtered.length === 0 && typeFilter === 'vendor' ? (
+                  <EmptyState icon={Users} title="No vendors yet" description={isAdmin ? 'Add vendors under Settings → Records → Vendors.' : 'Ask an administrator to add vendors under Settings → Vendors.'} className="py-6" />
                 ) : filtered.length === 0 ? (
                   <EmptyState icon={Users} title="No entities found" description="Try a different filter or add a new contact." className="py-6" />
                 ) : filtered.map(entity => (
