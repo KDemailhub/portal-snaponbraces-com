@@ -57,7 +57,9 @@ interface CRMEntity {
   clinic_name?: string; // for user profiles
 }
 
-export default function CRMHub() {
+// initialTypeFilter lets deep links (e.g. /crm?kind=vendor from the sidebar's
+// "Vendors" entry) open the hub with a type chip already selected.
+export default function CRMHub({ initialTypeFilter }: { initialTypeFilter?: string }) {
   const { user } = useAuth();
   const { isAdmin, isAccounts } = useRole();
   const { can } = usePermissions();
@@ -67,7 +69,11 @@ export default function CRMHub() {
   const [entities, setEntities] = useState<CRMEntity[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [typeFilter, setTypeFilter] = useState<string>(
+    initialTypeFilter && ['all', 'user', 'clinic', 'lab', 'company', 'doctor', 'vendor'].includes(initialTypeFilter)
+      ? initialTypeFilter
+      : 'all'
+  );
   const [selected, setSelected] = useState<CRMEntity | null>(null);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState<Partial<CRMEntity>>({});
@@ -415,6 +421,8 @@ export default function CRMHub() {
               <div className="p-2 space-y-0.5">
                 {loading ? (
                   <p className="text-sm text-muted-foreground text-center py-6">Loading...</p>
+                ) : filtered.length === 0 && typeFilter === 'vendor' ? (
+                  <EmptyState icon={Users} title="No vendors yet" description={isAdmin ? 'Add vendors under Settings → Records → Vendors.' : 'Ask an administrator to add vendors under Settings → Vendors.'} className="py-6" />
                 ) : filtered.length === 0 ? (
                   <EmptyState icon={Users} title="No entities found" description="Try a different filter or add a new contact." className="py-6" />
                 ) : filtered.map(entity => (

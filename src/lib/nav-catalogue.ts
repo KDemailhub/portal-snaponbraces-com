@@ -43,6 +43,8 @@ const MODULES: NavEntry[] = [
     suggests: ['r.financial', 'r.aligner-adherence', 'r.production-throughput'] },
   { id: 'm.vendor-performance', label: 'Vendor Performance', keywords: ['vendor', 'vendors', 'supplier', 'suppliers', 'vendor performance', 'lab performance'],
     route: '/analytics/vendors', group: 'module', icon: 'analytics' },
+  { id: 'm.vendors', label: 'Vendors', keywords: ['vendor', 'vendors', 'supplier', 'suppliers', 'subcontractor', 'outsource', 'add vendor', 'setup vendor'],
+    route: '/crm?kind=vendor', group: 'module', icon: 'module' },
   { id: 'm.practice-reports', label: 'Practice Reports', keywords: ['practice reports', 'doctor wise', 'doctor report', 'service wise', 'service report', 'commission report', 'clinic trends'],
     route: '/practice-reports', group: 'module', icon: 'analytics' },
   { id: 'm.admin-share-audit', label: 'Share Link Audit', keywords: ['share audit', 'share link audit', 'shared link views', 'audit shares'],

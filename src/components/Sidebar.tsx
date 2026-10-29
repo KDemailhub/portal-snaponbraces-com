@@ -225,7 +225,10 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // People / communications
   const peopleLinks = [
     { to: '/messages', icon: MessageSquare, label: 'Messages', show: gate(true, 'communications'), badge: messagesUnread, badgeTone: 'destructive' as const },
-    { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
+  // "Vendors" is a deep link into CRM Hub with the vendor chip preselected —
+  // vendor entities live in CRM, so this keeps them discoverable in nav.
+  { to: '/crm?kind=vendor', icon: Truck, label: 'Vendors', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
+  { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
   ];
 
   // Admin links grouped into sub-sections to reduce clutter. Routes & permissions
