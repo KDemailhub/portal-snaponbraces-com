@@ -24,7 +24,7 @@ import { MessageAttachment, linkAssetToMessage } from '@/lib/message-attachments
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import { formatDistanceToNow } from 'date-fns';
-import { MessageSquare, Search, Plus, X } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Search, Plus, X } from 'lucide-react';
 import { commKey, getAllReadMap, markRead } from '@/lib/comm-read-state';
 import { sendDirectMessageEmails } from '@/lib/direct-message-email.functions';
 import { findOrCreateMessageContact } from '@/lib/message-contact.functions';
@@ -70,6 +70,18 @@ export default function Messages() {
   const [filter, setFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('project');
+
+  useEffect(() => {
+    if (!selected || newMsgOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.key === 'Escape' && !target?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) {
+        setSelected(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selected, newMsgOpen]);
 
   // New Message dialog
   const [newMsgOpen, setNewMsgOpen] = useState(false);
@@ -392,14 +404,12 @@ export default function Messages() {
     return true;
   });
 
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-
   return (
     <div className="min-h-screen bg-background">
       <Header title="Messages" />
       <main className="container mx-auto px-4 py-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <Tabs value={activeTab} onValueChange={value => { setActiveTab(value); setSelected(null); }}>
             <TabsList>
               <TabsTrigger value="project" className="text-xs">Project ({projectConvs.length})</TabsTrigger>
               <TabsTrigger value="direct" className="text-xs">Direct ({directConvs.length})</TabsTrigger>
@@ -425,7 +435,7 @@ export default function Messages() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className={`space-y-2 ${selected && !isMobile ? 'md:col-span-1' : 'md:col-span-3'} ${selected && isMobile ? 'hidden' : ''}`}>
+          <div className={`space-y-2 ${selected ? 'hidden md:block md:col-span-1' : 'md:col-span-3'}`}>
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-10">Loading...</p>
             ) : loadError ? (
@@ -442,7 +452,7 @@ export default function Messages() {
             ) : (
               filteredConversations.map((conv, i) => (
                 <Card key={i} className={`cursor-pointer hover:shadow-md transition-shadow ${selected?.related_id === conv.related_id ? 'ring-2 ring-primary' : ''} ${conv.unread ? 'border-primary/40' : ''}`}
-                  onClick={() => { markAsRead(conv); if (isMobile && conv.case_id) navigate(`/patient/${conv.case_id}`); else setSelected(conv); }}>
+                  onClick={() => { markAsRead(conv); setSelected(current => current?.case_id === conv.case_id && current?.related_id === conv.related_id ? null : conv); }}>
                   <CardContent className="p-3">
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 flex-1">
@@ -455,11 +465,11 @@ export default function Messages() {
                         {conv.subject && <p className="text-[10px] text-muted-foreground truncate">📌 {conv.subject}</p>}
                         {conv.isDirect && (conv.participants?.length ?? 0) > 0 && (
                           <div className="flex flex-wrap gap-1 mt-0.5">
-                            {conv.participants!.slice(0, 3).map(p => (
+                            {conv.participants?.slice(0, 3).map(p => (
                               <Badge key={p} variant="secondary" className="text-[9px] font-normal">{p}</Badge>
                             ))}
-                            {conv.participants!.length > 3 && (
-                              <Badge variant="outline" className="text-[9px] font-normal">+{conv.participants!.length - 3}</Badge>
+                            {(conv.participants?.length ?? 0) > 3 && (
+                              <Badge variant="outline" className="text-[9px] font-normal">+{(conv.participants?.length ?? 0) - 3}</Badge>
                             )}
                           </div>
                         )}
@@ -476,13 +486,16 @@ export default function Messages() {
           </div>
 
           {selected && (
-            <div className={`${isMobile ? 'col-span-1' : 'md:col-span-2'}`}>
+            <div className="min-w-0 md:col-span-2">
               <Card><CardContent className="p-0">
-                <div className="p-3 border-b border-border/50 flex items-center justify-between">
+                <div className="p-3 border-b border-border/50 flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="ghost" className="shrink-0 gap-1" onClick={() => setSelected(null)}>
+                    <ArrowLeft className="h-4 w-4" /> All conversations
+                  </Button>
                   {selected.case_id ? (
                     <RelationalChip
                       type="patient"
-                      id={(selected as any).patient_id ?? selected.case_id!}
+                      id={selected.case_id}
                       label={selected.patient_name}
                     />
                   ) : (
@@ -493,7 +506,9 @@ export default function Messages() {
                       ))}
                     </div>
                   )}
-                  <button className="text-xs text-muted-foreground md:hidden" onClick={() => setSelected(null)}>← Back</button>
+                  <Button size="icon" variant="ghost" className="ml-auto shrink-0" aria-label="Close conversation" title="Close conversation" onClick={() => setSelected(null)}>
+                    <X className="h-4 w-4" />
+                  </Button>
                 </div>
                 {selected.case_id ? (
                   <CommunicationHub caseId={selected.case_id} relatedType={selected.related_type as any} relatedId={selected.related_id} />

@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — messaging improvements (29 Oct 2026)
+- [ ] Step 1: return from an open conversation without losing the list filters, on desktop and phone.
+- [ ] Step 2: scoped bulk inbox organisation and reversible cleanup; preserve clinical history and confirm deletion/retention decisions.
+- [ ] Step 3: inspect incoming-email support and implement only supported, authenticated protection; external mailbox routing and retention need confirmation.
+
 ## Current request — complete remaining (22 Oct 05:38 UTC)
 - [x] Atomic consent signing: doctor witnessed signature saved/read back, linked draft signed, public verification accurate; missing witness/invalid OTP/status-only signing/content edits rejected. Project/permission parity unchanged. 250 tests pass. Email delivery and signed-print role read remain open.
 - [ ] Continue dispatch permissions and historical reconciliation in separate turns; do not combine access and financial changes.
