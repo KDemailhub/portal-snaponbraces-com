@@ -2035,6 +2035,48 @@ export type Database = {
           },
         ]
       }
+      communication_inbox_state: {
+        Row: {
+          archived_at: string | null
+          communication_id: string
+          org_id: string
+          tag: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          archived_at?: string | null
+          communication_id: string
+          org_id: string
+          tag?: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          archived_at?: string | null
+          communication_id?: string
+          org_id?: string
+          tag?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "communication_inbox_state_communication_id_fkey"
+            columns: ["communication_id"]
+            isOneToOne: false
+            referencedRelation: "communications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "communication_inbox_state_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       communications: {
         Row: {
           attachments: Json | null
@@ -9305,6 +9347,10 @@ export type Database = {
         Args: { _clinic?: string; _id: string; _kind: string }
         Returns: string
       }
+      communication_belongs_to_org: {
+        Args: { _message: string; _org: string }
+        Returns: boolean
+      }
       companion_access: {
         Args: { _pin?: string; _token: string }
         Returns: Json
@@ -9712,9 +9758,29 @@ export type Database = {
         }
         Returns: undefined
       }
+      manage_message_inbox: {
+        Args: { _action: string; _ids: string[]; _org: string; _tag?: string }
+        Returns: number
+      }
       mark_vendor_received: {
         Args: { _notes?: string; _vendor_order_id: string }
         Returns: undefined
+      }
+      message_inbox_list: {
+        Args: { _ids: string[]; _org: string }
+        Returns: {
+          archived_at: string
+          communication_id: string
+          tag: string
+        }[]
+      }
+      message_inbox_orgs: {
+        Args: never
+        Returns: {
+          can_manage: boolean
+          id: string
+          name: string
+        }[]
       }
       message_platform_admins: {
         Args: { _body: string; _subject: string }
