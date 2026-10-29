@@ -1,10 +1,11 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — messaging improvements (29 Oct 2026)
-- [ ] Configure requested sender domain notify.portal.snaponbraces.com (added 18:15 UTC).
-- [ ] Step 1: return from an open conversation without losing the list filters, on desktop and phone.
-- [ ] Step 2: scoped bulk inbox organisation and reversible cleanup; preserve clinical history and confirm deletion/retention decisions.
-- [ ] Step 3: inspect incoming-email support and implement only supported, authenticated protection; external mailbox routing and retention need confirmation.
+- [ ] Sender info.portal.snaponbraces.com setup initiated; blocked on DNS verification (up to 72 hours). No further provisioning changes while pending.
+- [x] Step 1 implemented: All conversations, Close, Escape and selected-card toggle; phone threads stay in Messages. Latest checks pass; signed-in click verification remains below.
+- [x] Step 2 implemented: organisation-filtered shared archive/restore, bulk selection, tags and confirmed one-click archive of direct threads older than 90 days. No message deletion, automatic purge or new role grants. Four focused tests and query/selector checks pass; live schema exists.
+- [ ] Step 1/2 end-to-end and post-change access parity: workspace transition removed minted session. Administrator session approval now unavailable; sign in in preview to continue. Before snapshot recorded permission 1450/522/e97f5cf900727881b7639c444be58a4a, project 80/19/f69c8ac2d059e514cffb90fa84b0b2ae. Clinic-owner write/read walk still required; no full certification.
+- [ ] Step 3 inspected: existing reply buttons use scoped web links, not incoming email ingestion. Blocked on receiving mailbox/provider connection and approved retention/human-check configuration. Outbound-domain verification alone does not create an incoming mailbox; no unsafe public receiver or purge was added.
 
 ## Current request — complete remaining (22 Oct 05:38 UTC)
 - [x] Atomic consent signing: doctor witnessed signature saved/read back, linked draft signed, public verification accurate; missing witness/invalid OTP/status-only signing/content edits rejected. Project/permission parity unchanged. 250 tests pass. Email delivery and signed-print role read remain open.
