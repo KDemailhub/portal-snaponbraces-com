@@ -30,6 +30,7 @@ import { ArrowLeft, MessageSquare, Search, Plus, X } from 'lucide-react';
 import { commKey, getAllReadMap, markRead } from '@/lib/comm-read-state';
 import { sendDirectMessageEmails } from '@/lib/direct-message-email.functions';
 import { findOrCreateMessageContact } from '@/lib/message-contact.functions';
+import { updateMessageInbox } from '@/lib/message-inbox';
 
 
 
@@ -326,8 +327,7 @@ export default function Messages() {
     if (action === 'archive' && !window.confirm('Archive these conversations for this organisation? Message history will remain available.')) return;
     setInboxBusy(true);
     try {
-      const { error } = await supabase.rpc('manage_message_inbox', { _org: inboxOrg, _ids: ids, _action: action, _tag: tag });
-      if (error) throw error;
+      await updateMessageInbox(inboxOrg, ids, action, tag);
       setCheckedThreads([]); setSelected(null);
       await fetchConversations();
       toast.success(action === 'archive' ? 'Conversations archived' : action === 'restore' ? 'Conversations restored' : 'Tags updated');
