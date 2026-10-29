@@ -144,7 +144,7 @@ export default function FinanceRateCards() {
         .from('settings_entities')
         .select('id, entity_name, entity_type, org_id')
         .eq('is_deleted', false)
-        .in('entity_type', ['clinic', 'doctor', 'lab', 'company'])
+        .in('entity_type', ['clinic', 'doctor', 'lab', 'company', 'vendor'])
         .order('entity_name')
         .limit(2000),
       supabase.from('fee_schedules').select('*').order('effective_from', { ascending: false }).limit(500),

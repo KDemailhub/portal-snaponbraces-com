@@ -129,6 +129,7 @@ export const addPlanRemark = async (input: {
       user_name: input.userName,
     },
     link: `/patient/${ctx.patientId}`,
+    actorUserId: input.userId,
   });
 
   return { data, error: null, chatCopyCreated: !chatError };
