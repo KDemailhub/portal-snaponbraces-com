@@ -18,6 +18,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ExternalInbox } from '@/components/messages/ExternalInbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import RichTextEditor from '@/components/RichTextEditor';
@@ -464,6 +465,7 @@ export default function Messages() {
             <TabsList>
               <TabsTrigger value="project" className="text-xs">Project ({projectConvs.length})</TabsTrigger>
               <TabsTrigger value="direct" className="text-xs">Direct ({directConvs.length})</TabsTrigger>
+              {isAdmin && <TabsTrigger value="external" className="text-xs">Website</TabsTrigger>}
             </TabsList>
           </Tabs>
           <Tabs value={filter} onValueChange={setFilter}>
@@ -503,7 +505,8 @@ export default function Messages() {
           </>}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {activeTab === 'external' && <ExternalInbox onReply={(email, subject) => { setRecipientSearch(email); setNewMsgSubject(subject.startsWith('Re:') ? subject : `Re: ${subject}`); setNewMsgOpen(true); }} />}
+        <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 ${activeTab === 'external' ? 'hidden' : ''}`}>
           <div className={`space-y-2 ${selected ? 'hidden md:block md:col-span-1' : 'md:col-span-3'}`}>
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-10">Loading...</p>
