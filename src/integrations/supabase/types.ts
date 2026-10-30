@@ -3818,6 +3818,75 @@ export type Database = {
         }
         Relationships: []
       }
+      inbound_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          phone: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sender_email: string
+          sender_name: string
+          status: string
+          subject: string
+          verified_at: string | null
+          verify_expires_at: string | null
+          verify_token_hash: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          phone?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sender_email: string
+          sender_name: string
+          status?: string
+          subject: string
+          verified_at?: string | null
+          verify_expires_at?: string | null
+          verify_token_hash?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          phone?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sender_email?: string
+          sender_name?: string
+          status?: string
+          subject?: string
+          verified_at?: string | null
+          verify_expires_at?: string | null
+          verify_token_hash?: string | null
+        }
+        Relationships: []
+      }
+      inbound_senders: {
+        Row: {
+          email: string
+          trust: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          email: string
+          trust: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          email?: string
+          trust?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       inventory_items: {
         Row: {
           category: string | null

@@ -13,6 +13,7 @@ import { Route as ShellRouteImport } from './routes/_shell'
 import { Route as AdminActivateRouteImport } from './routes/admin-activate'
 import { Route as AlignerConfirmRouteImport } from './routes/aligner-confirm'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as InstallRouteImport } from './routes/install'
 import { Route as KioskRouteImport } from './routes/kiosk'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -120,7 +121,10 @@ import { Route as ShellToolsIndexRouteImport } from './routes/_shell/tools.index
 import { Route as ShellToolsSlugRouteImport } from './routes/_shell/tools.$slug'
 import { Route as ShellVisitAppointmentIdRouteImport } from './routes/_shell/visit.$appointmentId'
 import { Route as ShellWorkOrderIdRouteImport } from './routes/_shell/work-order.$id'
+import { Route as ApiPublicContactRouteImport } from './routes/api/public/contact'
+import { Route as ApiPublicContactVerifyRouteImport } from './routes/api/public/contact-verify'
 import { Route as ApiPublicPingRouteImport } from './routes/api/public/ping'
+import { Route as ContactVerifyTokenRouteImport } from './routes/contact.verify.$token'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as ShellBillingEstimateEstimateIdRouteImport } from './routes/_shell/billing.estimate.$estimateId'
 import { Route as ShellBillingEstimateNewRouteImport } from './routes/_shell/billing.estimate.new'
@@ -148,6 +152,11 @@ const AlignerConfirmRoute = AlignerConfirmRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InstallRoute = InstallRouteImport.update({
@@ -696,10 +705,25 @@ const ShellWorkOrderIdRoute = ShellWorkOrderIdRouteImport.update({
   path: '/work-order/$id',
   getParentRoute: () => ShellRoute,
 } as any)
+const ApiPublicContactRoute = ApiPublicContactRouteImport.update({
+  id: '/api/public/contact',
+  path: '/api/public/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicContactVerifyRoute = ApiPublicContactVerifyRouteImport.update({
+  id: '/api/public/contact-verify',
+  path: '/api/public/contact-verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPingRoute = ApiPublicPingRouteImport.update({
   id: '/api/public/ping',
   path: '/api/public/ping',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ContactVerifyTokenRoute = ContactVerifyTokenRouteImport.update({
+  id: '/verify/$token',
+  path: '/verify/$token',
+  getParentRoute: () => ContactRoute,
 } as any)
 const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
   id: '/lovable/email/events',
@@ -756,6 +780,7 @@ export interface FileRoutesByFullPath {
   '/admin-activate': typeof AdminActivateRoute
   '/aligner-confirm': typeof AlignerConfirmRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRouteWithChildren
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
   '/mcp': typeof McpRoute
@@ -849,7 +874,10 @@ export interface FileRoutesByFullPath {
   '/tools/$slug': typeof ShellToolsSlugRoute
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
+  '/api/public/contact': typeof ApiPublicContactRoute
+  '/api/public/contact-verify': typeof ApiPublicContactVerifyRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/contact/verify/$token': typeof ContactVerifyTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/analytics/': typeof ShellAnalyticsIndexRoute
   '/billing/': typeof ShellBillingIndexRoute
@@ -877,6 +905,7 @@ export interface FileRoutesByTo {
   '/admin-activate': typeof AdminActivateRoute
   '/aligner-confirm': typeof AlignerConfirmRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRouteWithChildren
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
   '/mcp': typeof McpRoute
@@ -971,7 +1000,10 @@ export interface FileRoutesByTo {
   '/tools/$slug': typeof ShellToolsSlugRoute
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
+  '/api/public/contact': typeof ApiPublicContactRoute
+  '/api/public/contact-verify': typeof ApiPublicContactVerifyRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/contact/verify/$token': typeof ContactVerifyTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/analytics': typeof ShellAnalyticsIndexRoute
   '/billing': typeof ShellBillingIndexRoute
@@ -1001,6 +1033,7 @@ export interface FileRoutesById {
   '/admin-activate': typeof AdminActivateRoute
   '/aligner-confirm': typeof AlignerConfirmRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRouteWithChildren
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
   '/mcp': typeof McpRoute
@@ -1095,7 +1128,10 @@ export interface FileRoutesById {
   '/_shell/tools/$slug': typeof ShellToolsSlugRoute
   '/_shell/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/_shell/work-order/$id': typeof ShellWorkOrderIdRoute
+  '/api/public/contact': typeof ApiPublicContactRoute
+  '/api/public/contact-verify': typeof ApiPublicContactVerifyRoute
   '/api/public/ping': typeof ApiPublicPingRoute
+  '/contact/verify/$token': typeof ContactVerifyTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/_shell/analytics/': typeof ShellAnalyticsIndexRoute
   '/_shell/billing/': typeof ShellBillingIndexRoute
@@ -1126,6 +1162,7 @@ export interface FileRouteTypes {
     | '/admin-activate'
     | '/aligner-confirm'
     | '/auth'
+    | '/contact'
     | '/install'
     | '/kiosk'
     | '/mcp'
@@ -1219,7 +1256,10 @@ export interface FileRouteTypes {
     | '/tools/$slug'
     | '/visit/$appointmentId'
     | '/work-order/$id'
+    | '/api/public/contact'
+    | '/api/public/contact-verify'
     | '/api/public/ping'
+    | '/contact/verify/$token'
     | '/lovable/email/events'
     | '/analytics/'
     | '/billing/'
@@ -1247,6 +1287,7 @@ export interface FileRouteTypes {
     | '/admin-activate'
     | '/aligner-confirm'
     | '/auth'
+    | '/contact'
     | '/install'
     | '/kiosk'
     | '/mcp'
@@ -1341,7 +1382,10 @@ export interface FileRouteTypes {
     | '/tools/$slug'
     | '/visit/$appointmentId'
     | '/work-order/$id'
+    | '/api/public/contact'
+    | '/api/public/contact-verify'
     | '/api/public/ping'
+    | '/contact/verify/$token'
     | '/lovable/email/events'
     | '/analytics'
     | '/billing'
@@ -1370,6 +1414,7 @@ export interface FileRouteTypes {
     | '/admin-activate'
     | '/aligner-confirm'
     | '/auth'
+    | '/contact'
     | '/install'
     | '/kiosk'
     | '/mcp'
@@ -1464,7 +1509,10 @@ export interface FileRouteTypes {
     | '/_shell/tools/$slug'
     | '/_shell/visit/$appointmentId'
     | '/_shell/work-order/$id'
+    | '/api/public/contact'
+    | '/api/public/contact-verify'
     | '/api/public/ping'
+    | '/contact/verify/$token'
     | '/lovable/email/events'
     | '/_shell/analytics/'
     | '/_shell/billing/'
@@ -1494,6 +1542,7 @@ export interface RootRouteChildren {
   AdminActivateRoute: typeof AdminActivateRoute
   AlignerConfirmRoute: typeof AlignerConfirmRoute
   AuthRoute: typeof AuthRoute
+  ContactRoute: typeof ContactRouteWithChildren
   InstallRoute: typeof InstallRoute
   KioskRoute: typeof KioskRoute
   McpRoute: typeof McpRoute
@@ -1514,6 +1563,8 @@ export interface RootRouteChildren {
   VIdRoute: typeof VIdRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiPublicContactRoute: typeof ApiPublicContactRoute
+  ApiPublicContactVerifyRoute: typeof ApiPublicContactVerifyRoute
   ApiPublicPingRoute: typeof ApiPublicPingRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   ApiPublicTasksAgentPulseRoute: typeof ApiPublicTasksAgentPulseRoute
@@ -1551,6 +1602,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/install': {
@@ -2302,12 +2360,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellWorkOrderIdRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/api/public/contact': {
+      id: '/api/public/contact'
+      path: '/api/public/contact'
+      fullPath: '/api/public/contact'
+      preLoaderRoute: typeof ApiPublicContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/contact-verify': {
+      id: '/api/public/contact-verify'
+      path: '/api/public/contact-verify'
+      fullPath: '/api/public/contact-verify'
+      preLoaderRoute: typeof ApiPublicContactVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ping': {
       id: '/api/public/ping'
       path: '/api/public/ping'
       fullPath: '/api/public/ping'
       preLoaderRoute: typeof ApiPublicPingRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/contact/verify/$token': {
+      id: '/contact/verify/$token'
+      path: '/verify/$token'
+      fullPath: '/contact/verify/$token'
+      preLoaderRoute: typeof ContactVerifyTokenRouteImport
+      parentRoute: typeof ContactRoute
     }
     '/lovable/email/events': {
       id: '/lovable/email/events'
@@ -2563,11 +2642,23 @@ const ShellRouteChildren: ShellRouteChildren = {
 
 const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)
 
+interface ContactRouteChildren {
+  ContactVerifyTokenRoute: typeof ContactVerifyTokenRoute
+}
+
+const ContactRouteChildren: ContactRouteChildren = {
+  ContactVerifyTokenRoute: ContactVerifyTokenRoute,
+}
+
+const ContactRouteWithChildren =
+  ContactRoute._addFileChildren(ContactRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   ShellRoute: ShellRouteWithChildren,
   AdminActivateRoute: AdminActivateRoute,
   AlignerConfirmRoute: AlignerConfirmRoute,
   AuthRoute: AuthRoute,
+  ContactRoute: ContactRouteWithChildren,
   InstallRoute: InstallRoute,
   KioskRoute: KioskRoute,
   McpRoute: McpRoute,
@@ -2589,6 +2680,8 @@ const rootRouteChildren: RootRouteChildren = {
   VIdRoute: VIdRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiPublicContactRoute: ApiPublicContactRoute,
+  ApiPublicContactVerifyRoute: ApiPublicContactVerifyRoute,
   ApiPublicPingRoute: ApiPublicPingRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   ApiPublicTasksAgentPulseRoute: ApiPublicTasksAgentPulseRoute,
