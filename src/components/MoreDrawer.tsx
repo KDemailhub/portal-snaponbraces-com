@@ -15,10 +15,11 @@ import {
   LayoutGrid, Columns3, FolderOpen, CreditCard, BarChart3,
   UserCog, Settings, Archive, History, FileText, Bell,
   User, Factory, Truck, Package, Contact, DollarSign, Receipt,
-  Calendar, ClipboardList, Sparkles, Brain, Inbox, Users, Wrench,
+  Calendar, ClipboardList, Sparkles, Brain, Inbox, Users, Wrench, MessageSquare,
 } from 'lucide-react';
 import { Badge as BadgeUI } from '@/components/ui/badge';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
+import { useNavCounts } from '@/hooks/useNavCounts';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -38,6 +39,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const { isAdmin, isStaff, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isDentist, role } = useRole();
   const { canOpen } = useRouteAccess();
   const { data: captureCount = 0 } = usePendingCaptureCount();
+  const { messagesUnread } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
 
   const go = (route: string) => {
@@ -68,6 +70,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
       label: 'General',
       items: [
         { route: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
+        { route: '/messages', icon: MessageSquare, label: 'Messages', show: true, badge: messagesUnread },
         { route: '/dashboard', icon: Users, label: 'Patients', show: true },
         { route: '/command', icon: Sparkles, label: 'Command Center', show: true },
         { route: '/admin/knowledge-base', icon: Brain, label: 'Knowledge Base', show: isAdmin },
@@ -151,11 +154,11 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
                   <Button
                     key={item.route}
                     variant="ghost"
-                    className="w-full justify-start gap-3 h-10 text-sm"
+                    className="w-full min-w-0 justify-start gap-3 h-11 text-sm"
                     onClick={() => go(item.route)}
                   >
-                    <item.icon className="h-4 w-4 text-primary" />
-                    <span className="flex-1 text-left">{item.label}</span>
+                    <item.icon className="h-4 w-4 shrink-0 text-primary" />
+                    <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
                     {item.badge && item.badge > 0 ? (
                       <BadgeUI variant="destructive" className="h-4 px-1.5 text-[10px]">{item.badge}</BadgeUI>
                     ) : null}

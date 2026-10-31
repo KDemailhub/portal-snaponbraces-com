@@ -46,35 +46,35 @@ export function ExternalInbox({ onReply }: { onReply: (email: string, subject: s
   const shown = rows.filter(r => displayStatus(r.status, r.verify_expires_at) === (view === 'pending' ? 'pending_verification' : view))
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Tabs value={view} onValueChange={v => setView(v as typeof view)}>
-          <TabsList>
+    <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-3">
+        <Tabs className="min-w-0" value={view} onValueChange={v => setView(v as typeof view)}>
+          <TabsList className="h-auto w-full sm:w-auto">
             <TabsTrigger value="inbox" className="text-xs">Inbox</TabsTrigger>
             <TabsTrigger value="junk" className="text-xs">Junk</TabsTrigger>
-            <TabsTrigger value="pending" className="text-xs">Awaiting confirmation</TabsTrigger>
+            <TabsTrigger value="pending" className="min-w-0 whitespace-normal text-xs">Awaiting confirmation</TabsTrigger>
           </TabsList>
         </Tabs>
-        <p className="text-xs text-muted-foreground">Messages sent through the public contact page ({typeof window !== 'undefined' ? window.location.origin : ''}/contact). Senders must confirm by email first.</p>
+        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Messages sent through the public contact page ({typeof window !== 'undefined' ? window.location.origin : ''}/contact). Senders must confirm by email first.</p>
       </div>
       {loading ? <p className="text-sm text-muted-foreground py-8 text-center">Loading...</p>
         : shown.length === 0 ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Nothing here</CardContent></Card>
         : shown.map(r => {
           const t = trust[r.sender_email.toLowerCase()]
           return (
-            <Card key={r.id}><CardContent className="p-4 space-y-2">
-              <button type="button" className="w-full text-left" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="font-medium truncate">{r.subject}</div>
+            <Card key={r.id} className="min-w-0"><CardContent className="min-w-0 p-3 sm:p-4 space-y-3">
+              <Button variant="ghost" type="button" aria-expanded={open === r.id} className="h-auto w-full min-w-0 flex-col items-stretch whitespace-normal p-0 text-left hover:bg-transparent" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                <div className="grid min-w-0 grid-cols-1 gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-2">
+                  <div className="min-w-0 font-medium [overflow-wrap:anywhere]">{r.subject}</div>
                   <span className="text-xs text-muted-foreground shrink-0">{format(new Date(r.created_at), 'dd/MM/yyyy HH:mm')}</span>
                 </div>
-                <div className="text-xs text-muted-foreground">{r.sender_name} · {r.sender_email}{r.phone ? ` · ${r.phone}` : ''}
+                <div className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">{r.sender_name} · {r.sender_email}{r.phone ? ` · ${r.phone}` : ''}
                   {r.verified_at ? <Badge variant="secondary" className="ml-2">Email confirmed</Badge> : <Badge variant="outline" className="ml-2">Not confirmed</Badge>}
                   {t && <Badge variant={t === 'blocked' ? 'destructive' : 'secondary'} className="ml-1">{t === 'blocked' ? 'Sender blocked' : 'Sender trusted'}</Badge>}
                 </div>
-              </button>
-              {open === r.id && <p className="text-sm whitespace-pre-wrap border-l-2 border-primary/40 pl-3">{r.body}</p>}
-              <div className="flex flex-wrap gap-2">
+              </Button>
+              {open === r.id && <div role="region" aria-label="Message body" tabIndex={0} className="max-h-96 min-w-0 overflow-y-auto overscroll-contain border-l-2 border-primary/40 pl-3"><p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{r.body}</p></div>}
+              <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>button]:max-w-full [&>button]:h-auto [&>button]:whitespace-normal [&>button]:py-2">
                 {view !== 'inbox' && <>
                   <Button size="sm" variant="outline" onClick={() => void move(r, 'inbox', null)}>Move to inbox</Button>
                   <Button size="sm" variant="outline" onClick={() => void move(r, 'inbox', 'allowed')}>Move to inbox and trust sender</Button>
