@@ -383,14 +383,14 @@ export default function Inventory() {
         </Card>
         {lowStockItems.length > 0 && (
           <Card className="border-destructive/50">
-            <CardContent className="p-4 flex items-center gap-3">
-              <AlertTriangle className="h-5 w-5 text-destructive" />
-              <div>
+            <CardContent className="p-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:flex">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-destructive">Low Stock Alert ({lowStockItems.length})</p>
                 <p className="text-xs text-muted-foreground truncate">{lowStockItems.map(i => i.name).join(', ')}</p>
               </div>
               {isClinicRoom && (
-                <Button size="sm" variant="outline" className="ml-auto shrink-0" onClick={() => navigate(`/shop?q=${encodeURIComponent(lowStockItems[0]?.name ?? '')}`)}>
+                <Button size="sm" variant="outline" className="col-span-2 ml-auto shrink-0" onClick={() => navigate(`/shop?q=${encodeURIComponent(lowStockItems[0]?.name ?? '')}`)}>
                   Order from Shop
                 </Button>
               )}
@@ -400,7 +400,7 @@ export default function Inventory() {
       </div>
 
       <Tabs defaultValue={searchParams.get('tab') || 'catalog'}>
-        <TabsList>
+        <TabsList className="h-auto w-full justify-start overflow-x-auto sm:w-auto">
           <TabsTrigger value="catalog">Catalog ({items.length})</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
           <TabsTrigger value="stocktake">Stock takes</TabsTrigger>

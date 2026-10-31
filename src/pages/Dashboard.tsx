@@ -501,9 +501,9 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
-        <div className="container mx-auto flex items-center justify-between h-16 px-4">
+        <div className="container mx-auto flex min-w-0 flex-wrap items-center justify-between gap-2 min-h-16 py-2 px-4">
           <SnaponLogo />
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-3">
             <span className="text-sm text-muted-foreground hidden sm:block">{user?.email}</span>
             <ThemeToggle />
             <NotificationBell />
