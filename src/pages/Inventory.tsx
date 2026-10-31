@@ -387,7 +387,7 @@ export default function Inventory() {
               <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-destructive">Low Stock Alert ({lowStockItems.length})</p>
-                <p className="text-xs text-muted-foreground truncate">{lowStockItems.map(i => i.name).join(', ')}</p>
+                <p className="text-xs text-muted-foreground whitespace-normal [overflow-wrap:anywhere]">{lowStockItems.map(i => i.name).join(', ')}</p>
               </div>
               {isClinicRoom && (
                 <Button size="sm" variant="outline" className="col-span-2 ml-auto shrink-0" onClick={() => navigate(`/shop?q=${encodeURIComponent(lowStockItems[0]?.name ?? '')}`)}>

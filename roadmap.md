@@ -1,9 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — mobile usability (31 Oct 2026)
-- [ ] Keep long message bodies, addresses, filters and actions within phone width.
-- [ ] Add Messages to mobile navigation and More, preserving existing access checks.
-- [ ] Check shared layouts and main screens at phone width; fix concrete presentation defects and verify message navigation.
+- [x] Long message bodies, addresses and filters constrained; website body capped with independent scrolling and reachable Reply. Browser-only long-body fixture; no records sent or saved.
+- [x] Messages added to mobile bottom bar and More with unread counts, preserving canOpen checks; signed-in navigation and real-thread back/composer verified.
+- [x] Shared shrinkable layout, dialog bounds, page action wrapping and dashboard/inventory controls corrected. Signed-in Messages, Projects, Appointments, Inventory, Billing and Vendors checked at 390px; message dialogs at 320/390/768/1280px show no horizontal overflow. 18 focused tests pass; latest checks clean. This is not an every-screen/every-role certification.
 
 ## Current request — messaging improvements (29 Oct 2026)
 - [ ] Sender info.portal.snaponbraces.com setup initiated; blocked on DNS verification (up to 72 hours). No further provisioning changes while pending.
