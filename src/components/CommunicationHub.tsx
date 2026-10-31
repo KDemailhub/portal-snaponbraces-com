@@ -344,7 +344,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   );
 
   return (
-    <div className="flex flex-col h-[500px]">
+    <div className="flex min-w-0 flex-col h-[500px]">
       <div className="p-3 border-b border-border/50">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -352,7 +352,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3">
         {loading ?
         <div className="text-center text-muted-foreground text-sm py-8">Loading...</div> :
         loadError ?
@@ -372,10 +372,10 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
 
           const hasContext = msg.related_type && msg.related_type !== 'case';
           return (
-            <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] rounded-lg border p-3 space-y-1 ${isOwn ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-muted text-foreground'}`}>
+            <div key={msg.id} className={`flex min-w-0 ${isOwn ? 'justify-end' : 'justify-start'}`}>
+                <div className={`min-w-0 max-w-[95%] sm:max-w-[80%] rounded-lg border p-3 space-y-1 ${isOwn ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-muted text-foreground'}`}>
                   <div className="flex items-center gap-2 text-xs opacity-80 flex-wrap">
-                    <span className="font-semibold">{isOwn ? 'You' : msg.sender_name}</span>
+                    <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{isOwn ? 'You' : msg.sender_name}</span>
                     {msg.type === 'internal' &&
                   <Badge variant="outline" className="text-[9px] h-4 gap-0.5"><Lock className="w-2 h-2" /> Internal</Badge>
                   }
@@ -417,7 +417,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                   {msg.attachments && msg.attachments.length > 0 &&
                 <div className="space-y-1">{msg.attachments.map((a) => renderAttachment(a, msg.sender_id))}</div>
                 }
-                  <div className="flex items-center justify-between mt-1">
+                  <div className="grid grid-cols-1 gap-1 sm:flex sm:flex-wrap sm:items-center sm:justify-between mt-1">
                     <p className="text-[10px] opacity-60">{format(new Date(msg.created_at), 'MMM d, h:mm a')}</p>
                     <div className="flex items-center gap-0.5">
                       {REACTION_EMOJIS.map((emoji) => {
@@ -449,7 +449,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="p-3 border-t border-border/50 space-y-2">
+      <div className="relative min-w-0 shrink-0 p-3 border-t border-border/50 space-y-2">
         {canInternal &&
         <div className="flex items-center gap-2">
             <Switch id="internal" checked={isInternal} onCheckedChange={setIsInternal} className="h-4 w-7" />
@@ -461,8 +461,8 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         {pendingFiles.length > 0 &&
         <div className="flex flex-wrap gap-1">
             {pendingFiles.map((f, i) =>
-          <div key={i} className="flex items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs">
-                {f.name}
+          <div key={i} className="flex min-w-0 max-w-full items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs">
+                <span className="min-w-0 truncate">{f.name}</span>
                 <button onClick={() => setPendingFiles((prev) => prev.filter((_, j) => j !== i))} className="hover:text-destructive"><X className="w-3 h-3" /></button>
               </div>
           )}
@@ -483,17 +483,17 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           )}
           </div>
         }
-        <div className="flex gap-2">
-          <Button variant="ghost" size="icon" className="shrink-0 h-9 w-9" onClick={() => fileInputRef.current?.click()}>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex">
+          <Button variant="ghost" size="icon" className="col-start-1 row-start-2 shrink-0 h-11 w-11 sm:h-9 sm:w-9" aria-label="Upload attachment" title="Upload attachment" onClick={() => fileInputRef.current?.click()}>
             <Paperclip className="w-4 h-4" />
           </Button>
-          <Button variant="ghost" size="icon" className="shrink-0 h-9 w-9" title="Pick from Library" onClick={() => setAssetPickerOpen(true)}>
+          <Button variant="ghost" size="icon" className="col-start-1 row-start-2 ml-12 sm:ml-0 shrink-0 h-11 w-11 sm:h-9 sm:w-9" aria-label="Pick from Library" title="Pick from Library" onClick={() => setAssetPickerOpen(true)}>
             <Library className="w-4 h-4" />
           </Button>
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => {if (e.target.files) setPendingFiles((prev) => [...prev, ...Array.from(e.target.files!)]);e.target.value = '';}} />
-          <Input value={newMessage} onChange={(e) => handleMessageInput(e.target.value)} placeholder="Type a message... use @ to mention" className="text-sm"
+          <Input value={newMessage} onChange={(e) => handleMessageInput(e.target.value)} placeholder="Type a message... use @ to mention" className="col-span-2 row-start-1 min-w-0 h-11 text-base sm:h-9 sm:text-sm"
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()} />
-          <SubmitButton size="icon" busy={sendGuard.busy || uploading} stage={null} busyLabel=" " onClick={() => sendGuard.run(async () => { await sendMessage(); })} disabled={!newMessage.trim() && pendingFiles.length === 0}>
+          <SubmitButton size="icon" className="col-start-2 row-start-2 shrink-0 h-11 w-11 sm:h-9 sm:w-9" aria-label="Send message" title="Send message" busy={sendGuard.busy || uploading} stage={null} busyLabel=" " onClick={() => sendGuard.run(async () => { await sendMessage(); })} disabled={!newMessage.trim() && pendingFiles.length === 0}>
             <Send className="w-4 h-4" />
           </SubmitButton>
         </div>

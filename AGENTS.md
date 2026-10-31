@@ -41,3 +41,4 @@
 - Catalogue pickers load presets through fetchAllRows pagination, because the backend caps responses at 1,000 rows and insurer-specific price rows would otherwise silently disappear.
 - Patient portal logins are created only via patient-portal-login.server.ts (admin, or clinical.edit + can_access_patient); they hold only the patient role plus one project assignment and sign in by emailed link, so a patient login can never reach other records.
 - Organisation message cleanup uses communication_inbox_state via scoped RPCs, never communications deletion; membership and existing message-read rights are both required, so archiving cannot grant access or erase clinical history.
+- Mobile message surfaces constrain rich content inside shrinkable columns and keep fixed navigation safe-area clearance; navigation links retain canOpen checks so presentation fixes never grant access.

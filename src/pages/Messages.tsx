@@ -459,16 +459,16 @@ export default function Messages() {
   return (
     <div className="min-h-screen bg-background">
       <Header title="Messages" />
-      <main className="container mx-auto px-4 py-6">
-        <div className="flex flex-wrap items-start sm:items-center gap-3 mb-4">
-          <Tabs value={activeTab} onValueChange={value => { setActiveTab(value); setSelected(null); }}>
-            <TabsList>
+      <main className="container min-w-0 mx-auto px-4 pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-6">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 mb-4 sm:flex sm:flex-wrap">
+          <Tabs className="col-span-2 min-w-0 sm:shrink-0" value={activeTab} onValueChange={value => { setActiveTab(value); setSelected(null); }}>
+            <TabsList className="w-full sm:w-auto">
               <TabsTrigger value="project" className="text-xs">Project ({projectConvs.length})</TabsTrigger>
               <TabsTrigger value="direct" className="text-xs">Direct ({directConvs.length})</TabsTrigger>
               {isAdmin && <TabsTrigger value="external" className="text-xs">Website</TabsTrigger>}
             </TabsList>
           </Tabs>
-          <Tabs value={filter} onValueChange={setFilter}>
+          <Tabs className="col-span-2 min-w-0 sm:shrink-0" value={filter} onValueChange={setFilter}>
             <TabsList>
               <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
               {inboxOrg && <TabsTrigger value="archived" className="text-xs">Archived</TabsTrigger>}
@@ -479,16 +479,16 @@ export default function Messages() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="relative flex-1 max-w-sm">
+          <div className="relative min-w-0 sm:flex-1 sm:max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input placeholder="Search conversations..." className="pl-9 h-9" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
           </div>
-          <Button size="sm" className="gap-1" onClick={() => setNewMsgOpen(true)}>
+          <Button size="sm" className="min-h-11 shrink-0 gap-1 sm:min-h-9" onClick={() => setNewMsgOpen(true)}>
             <Plus className="w-3 h-3" /> New Message
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 mb-4 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:h-auto [&>button]:min-h-11 [&>button]:py-2">
           <SearchableSelect aria-label="Organisation inbox" className="w-full sm:w-64" value={inboxOrg || 'all'} onValueChange={value => { setInboxOrg(value === 'all' ? '' : value); setCheckedThreads([]); setSelected(null); setFilter('all'); }} options={[{ value: 'all', label: 'All accessible messages' }, ...inboxOrgs.map(o => ({ value: o.id, label: o.name }))]} />
           {inboxOrg && <Select value={tagFilter || 'all'} onValueChange={value => setTagFilter(value === 'all' ? '' : value)}>
             <SelectTrigger aria-label="Filter message tags" className="w-40"><SelectValue /></SelectTrigger>
@@ -506,8 +506,8 @@ export default function Messages() {
         </div>
 
         {activeTab === 'external' && <ExternalInbox onReply={(email, subject) => { setRecipientSearch(email); setNewMsgSubject(subject.startsWith('Re:') ? subject : `Re: ${subject}`); setNewMsgOpen(true); }} />}
-        <div className={`grid grid-cols-1 md:grid-cols-3 gap-4 ${activeTab === 'external' ? 'hidden' : ''}`}>
-          <div className={`space-y-2 ${selected ? 'hidden md:block md:col-span-1' : 'md:col-span-3'}`}>
+        <div className={`grid min-w-0 grid-cols-1 md:grid-cols-3 gap-4 ${activeTab === 'external' ? 'hidden' : ''}`}>
+          <div className={`min-w-0 space-y-2 ${selected ? 'hidden md:block md:col-span-1' : 'md:col-span-3'}`}>
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-10">Loading...</p>
             ) : loadError ? (
@@ -530,7 +530,7 @@ export default function Messages() {
                       <Checkbox aria-label={`Select ${conv.patient_name}`} checked={checkedThreads.includes(threadKey(conv))} onCheckedChange={value => setCheckedThreads(prev => value ? [...new Set([...prev, threadKey(conv)])] : prev.filter(k => k !== threadKey(conv)))} />
                     </div>}
                     {conv.tags?.map(tag => <Badge key={tag} variant="secondary" className="mr-1 mb-1">{tag}</Badge>)}
-                    <div className="flex items-center justify-between">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           {conv.unread && <span className="w-2 h-2 rounded-full bg-primary shrink-0" />}
@@ -542,7 +542,7 @@ export default function Messages() {
                         {conv.isDirect && (conv.participants?.length ?? 0) > 0 && (
                           <div className="flex flex-wrap gap-1 mt-0.5">
                             {conv.participants?.slice(0, 3).map(p => (
-                              <Badge key={p} variant="secondary" className="text-[9px] font-normal">{p}</Badge>
+                              <Badge key={p} variant="secondary" className="max-w-full whitespace-normal [overflow-wrap:anywhere] text-[9px] font-normal">{p}</Badge>
                             ))}
                             {(conv.participants?.length ?? 0) > 3 && (
                               <Badge variant="outline" className="text-[9px] font-normal">+{(conv.participants?.length ?? 0) - 3}</Badge>
@@ -551,7 +551,7 @@ export default function Messages() {
                         )}
                         <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}>{conv.last_message.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}</p>
                       </div>
-                      <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
+                      <span className="max-w-20 text-right text-[10px] text-muted-foreground shrink-0">
                         {formatDistanceToNow(new Date(conv.last_at), { addSuffix: true })}
                       </span>
                     </div>
@@ -564,7 +564,7 @@ export default function Messages() {
           {selected && (
             <div className="min-w-0 md:col-span-2">
               <Card><CardContent className="p-0">
-                <div className="p-3 border-b border-border/50 flex flex-wrap items-center gap-2">
+                <div className="p-3 border-b border-border/50 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
                   <Button size="sm" variant="ghost" className="shrink-0 gap-1" onClick={() => setSelected(null)}>
                     <ArrowLeft className="h-4 w-4" /> All conversations
                   </Button>
@@ -575,14 +575,14 @@ export default function Messages() {
                       label={selected.patient_name}
                     />
                   ) : (
-                    <div className="flex flex-wrap items-center gap-1 min-w-0">
-                      <Badge variant="secondary">📌 {selected.subject || 'Direct Message'}</Badge>
+                    <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1 min-w-0 sm:flex-1">
+                      <Badge variant="secondary" className="max-w-full whitespace-normal [overflow-wrap:anywhere]">📌 {selected.subject || 'Direct Message'}</Badge>
                       {(selected.participants || []).map(p => (
-                        <Badge key={p} variant="outline" className="text-[10px] font-normal">{p}</Badge>
+                        <Badge key={p} variant="outline" className="max-w-full whitespace-normal [overflow-wrap:anywhere] text-[10px] font-normal">{p}</Badge>
                       ))}
                     </div>
                   )}
-                  <Button size="icon" variant="ghost" className="ml-auto shrink-0" aria-label="Close conversation" title="Close conversation" onClick={() => setSelected(null)}>
+                  <Button size="icon" variant="ghost" className="col-start-2 row-start-1 ml-auto shrink-0" aria-label="Close conversation" title="Close conversation" onClick={() => setSelected(null)}>
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
@@ -598,7 +598,7 @@ export default function Messages() {
 
         {/* New Message Dialog with Live Search */}
         <Dialog open={newMsgOpen} onOpenChange={setNewMsgOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
             <DialogHeader><DialogTitle className="text-sm">New Direct Message</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div className="space-y-1">
@@ -611,8 +611,8 @@ export default function Messages() {
                 {newMsgRecipients.length > 0 && (
                   <div className="flex flex-wrap gap-1 mb-1">
                     {newMsgRecipients.map(r => (
-                      <Badge key={r.user_id} variant="secondary" className="gap-1 pr-1 text-xs">
-                        {r.display_name || r.email || r.user_id.slice(0, 8)}
+                      <Badge key={r.user_id} variant="secondary" className="min-w-0 max-w-full gap-1 pr-1 text-xs">
+                        <span className="min-w-0 truncate">{r.display_name || r.email || r.user_id.slice(0, 8)}</span>
                         <button onClick={() => removeRecipient(r.user_id)} className="hover:text-destructive ml-0.5">
                           <X className="w-3 h-3" />
                         </button>

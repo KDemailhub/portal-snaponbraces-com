@@ -44,7 +44,7 @@ export default function RichTextEditor({ value, onChange, placeholder, minHeight
     editorProps: {
       attributes: {
         class: cn(
-          'prose prose-sm max-w-none focus:outline-hidden px-3 py-2',
+          'prose prose-sm min-w-0 max-w-none [overflow-wrap:anywhere] focus:outline-hidden px-3 py-2',
           '[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5',
           '[&_a]:text-primary [&_a]:underline',
         ),
@@ -88,7 +88,7 @@ export default function RichTextEditor({ value, onChange, placeholder, minHeight
   );
 
   return (
-    <div className={cn('rounded-md border border-input bg-background overflow-hidden', className)}>
+    <div className={cn('min-w-0 rounded-md border border-input bg-background overflow-hidden', className)}>
       {!disabled && (
         <div className="flex items-center gap-0.5 border-b border-border/50 px-1 py-0.5 bg-muted/30 flex-wrap">
           {btn(editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), <Bold className="w-3.5 h-3.5" />, 'Bold')}
