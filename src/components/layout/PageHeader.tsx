@@ -40,7 +40,7 @@ export function PageHeader({
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1 text-xs text-muted-foreground"
+          className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
         >
           {breadcrumbs.map((c, i) => (
             <span key={`${c.label}-${i}`} className="flex items-center gap-1">
@@ -57,14 +57,14 @@ export function PageHeader({
         </nav>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:flex sm:flex-wrap sm:justify-between">
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
           {description && (
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           )}
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:shrink-0 [&>button]:max-w-full [&>button]:whitespace-normal">{actions}</div>}
       </div>
 
       {toolbar && <div className="flex flex-wrap items-center gap-2">{toolbar}</div>}
