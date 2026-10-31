@@ -32,7 +32,8 @@ export default function RichTextView({ html, className, plainFallback = true }: 
   return (
     <div
       className={cn(
-        'prose prose-sm max-w-none text-foreground',
+        'prose prose-sm min-w-0 max-w-full overflow-x-auto [overflow-wrap:anywhere] text-foreground',
+        '[&_pre]:max-w-full [&_pre]:overflow-x-auto [&_img]:max-w-full [&_video]:max-w-full',
         '[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5',
         '[&_a]:text-primary [&_a]:underline',
         '[&>p:last-child]:mb-0',
