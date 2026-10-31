@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — mobile usability (31 Oct 2026)
+- [ ] Keep long message bodies, addresses, filters and actions within phone width.
+- [ ] Add Messages to mobile navigation and More, preserving existing access checks.
+- [ ] Check shared layouts and main screens at phone width; fix concrete presentation defects and verify message navigation.
+
 ## Current request — messaging improvements (29 Oct 2026)
 - [ ] Sender info.portal.snaponbraces.com setup initiated; blocked on DNS verification (up to 72 hours). No further provisioning changes while pending.
 - [x] Step 1 implemented: All conversations, Close, Escape and selected-card toggle; phone threads stay in Messages. Latest checks pass; signed-in click verification remains below.
