@@ -25,7 +25,7 @@ export default function Layout() {
         <Sidebar />
       </div>
 
-      <main className="flex-1 overflow-auto w-full relative pb-[calc(7rem+var(--tabbar-h,0px))] md:pb-[calc(3rem+var(--tabbar-h,0px))]">
+      <main className="min-w-0 flex-1 overflow-auto w-full relative pb-[calc(7rem+env(safe-area-inset-bottom)+var(--tabbar-h,0px))] md:pb-[calc(3rem+var(--tabbar-h,0px))]">
         <ModuleAccentStrip />
         {/* Recents pill row scrolls inline with content (was previously a top-level
             sibling that floated above all pages and overlapped CommandHub shortcuts). */}
