@@ -78,12 +78,15 @@
   }
 }
 
-/* v3 shadcn container behaviour (center + 2rem padding + 1400px cap) */
+/* Phone-friendly container, retaining desktop spacing and width cap. */
 @utility container {
   width: 100%;
   margin-inline: auto;
-  padding-inline: 2rem;
+  padding-inline: 1rem;
   max-width: 1400px;
+  @media (min-width: 640px) {
+    padding-inline: 2rem;
+  }
 }
 
 :root {

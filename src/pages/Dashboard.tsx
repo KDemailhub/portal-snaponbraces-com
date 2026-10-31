@@ -603,7 +603,7 @@ export default function Dashboard() {
             <h1 className="text-2xl font-bold">Projects</h1>
             <p className="text-muted-foreground text-sm">{filtered.length} project{filtered.length !== 1 ? 's' : ''}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <BulkImportDialog onImported={fetchData} />
             <Button onClick={() => navigate('/patient/new')} className="dental-gradient gap-2">
               <Plus className="w-4 h-4" /> New Project
@@ -623,11 +623,11 @@ export default function Dashboard() {
 
         {/* Search + Controls */}
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative min-w-0 flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input placeholder="Search name, ID, doctor, clinic, lab..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
           </div>
-          <div className="flex gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             <Button variant="outline" size="icon" onClick={() => setShowFilters(!showFilters)} className={showFilters ? 'bg-accent' : ''}>
               <Filter className="w-4 h-4" />
             </Button>
