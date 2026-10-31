@@ -21,7 +21,7 @@ const defaultTabs: TabDef[] = [
   { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
   { id: 'patients', label: 'Patients', icon: Users, route: '/dashboard' },
   { id: 'new', label: 'New', icon: PlusCircle, route: null },
-  { id: 'cases', label: 'Cases', icon: FolderOpen, route: '/submitted-cases' },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
   { id: 'more', label: 'More', icon: Menu, route: null },
 ];
 
@@ -96,17 +96,19 @@ function BottomNavMobile() {
 
   return (
     <>
-      <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-background border-t h-14 pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-center justify-around h-full max-w-lg mx-auto">
+      <nav aria-label="Mobile navigation" className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-background border-t h-[calc(3.5rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]">
+        <div className="flex items-center justify-around h-14 max-w-lg mx-auto">
           {tabs.map(tab => {
             const isActive = activeTab === tab.id;
             const isNew = tab.id === 'new';
             const count = badgeFor(tab.id);
             return (
-              <button
+              <Button
                 key={tab.id}
+                variant="ghost"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => handleTab(tab)}
-                className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full relative transition-colors
+                className={`flex min-w-0 flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-none px-1 relative transition-colors
                   ${isActive ? 'text-primary' : 'text-muted-foreground'}
                   ${isNew ? '' : 'hover:text-primary/80'}
                 `}
@@ -126,7 +128,7 @@ function BottomNavMobile() {
                   </>
                 )}
                 <span className="text-[10px] leading-none">{tab.label}</span>
-              </button>
+              </Button>
             );
           })}
         </div>
