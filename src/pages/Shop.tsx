@@ -28,6 +28,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useCanManageCatalogue } from '@/hooks/useCanManageCatalogue';
 import ShareShopLinkDialog from '@/components/shop/ShareShopLinkDialog';
 import ShopItemRequestDialog from '@/components/shop/ShopItemRequestDialog';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   listCategories, listProducts, listVariants, effectivePrice,
   type Product, type ProductCategory, type ProductVariant,
@@ -61,6 +62,7 @@ export default function Shop() {
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [basketOpen, setBasketOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -115,7 +117,7 @@ export default function Shop() {
       if (found) return prev.map(l => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
       return [...prev, { key, product, variant, qty: 1 }];
     });
-    toast.success('Added to basket');
+    toast.success('Added to basket', { action: { label: 'View basket', onClick: () => setBasketOpen(true) } });
   };
 
   const setQty = (key: string, qty: number) =>
@@ -158,166 +160,178 @@ export default function Shop() {
     }
   };
 
+
+  const itemCount = basket.reduce((n, l) => n + l.qty, 0);
+
   return (
-    <div className="container mx-auto px-3 sm:px-4 py-4 space-y-4">
-      <div className="flex items-start justify-between gap-2 flex-wrap">
-        <div>
+    <div className="container mx-auto px-3 sm:px-4 py-4 space-y-3 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-24">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:flex sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold">Shop</h1>
-          <p className="text-xs text-muted-foreground">
-            Choose items and quantities. Sending the basket creates an estimate you can approve or reject.
+          <p className="text-xs text-muted-foreground hidden sm:block">
+            Add items, then open the basket to send it as an estimate you can approve or reject.
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           {can('storefront', 'create') && (
-            <Button size="sm" variant="outline" className="gap-1" onClick={() => setRequestOpen(true)}>
-              <PackagePlus className="h-3.5 w-3.5" /> Request an item
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setRequestOpen(true)} aria-label="Request an item">
+              <PackagePlus className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Request an item</span>
             </Button>
           )}
           <Button asChild size="sm" variant="outline" className="gap-1">
-            <Link to="/my-orders"><Receipt className="h-3.5 w-3.5" /> My orders</Link>
+            <Link to="/my-orders" aria-label="My orders"><Receipt className="h-3.5 w-3.5" /> <span className="hidden sm:inline">My orders</span></Link>
           </Button>
           {catalogue.allowed && (
-            <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)}>
-              <Share2 className="h-3.5 w-3.5" /> Share price list
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setShareOpen(true)} aria-label="Share price list">
+              <Share2 className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Share price list</span>
             </Button>
           )}
+          <Button size="sm" className="gap-1 hidden md:inline-flex" onClick={() => setBasketOpen(true)}>
+            <ShoppingCart className="h-3.5 w-3.5" /> Basket
+            {itemCount > 0 && <Badge variant="secondary" className="ml-1">{itemCount}</Badge>}
+          </Button>
         </div>
       </div>
       <ShareShopLinkDialog open={shareOpen} onOpenChange={setShareOpen} />
       <ShopItemRequestDialog open={requestOpen} onOpenChange={setRequestOpen} categories={categories} />
 
-
-      <div className="flex items-center gap-2 flex-wrap">
-        <div className="relative flex-1 min-w-[220px]">
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1 min-w-0">
           <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <Input className="pl-8" placeholder="Search items…" value={q} onChange={e => setQ(e.target.value)} />
         </div>
-        <div className="flex border rounded overflow-hidden">
-          <Button size="icon" variant={viewMode === 'grid' ? 'secondary' : 'ghost'} aria-label="Compact grid view" title="Compact grid" onClick={() => setViewMode('grid')}><LayoutGrid className="h-4 w-4" /></Button>
-          <Button size="icon" variant={viewMode === 'list' ? 'secondary' : 'ghost'} aria-label="List view" title="List view" onClick={() => setViewMode('list')}><List className="h-4 w-4" /></Button>
+        <div className="flex border rounded overflow-hidden shrink-0">
+          <Button size="icon" variant={viewMode === 'grid' ? 'secondary' : 'ghost'} aria-label="Grid view" title="Grid" onClick={() => setViewMode('grid')}><LayoutGrid className="h-4 w-4" /></Button>
+          <Button size="icon" variant={viewMode === 'list' ? 'secondary' : 'ghost'} aria-label="List view" title="List" onClick={() => setViewMode('list')}><List className="h-4 w-4" /></Button>
         </div>
-        <Button size="sm" variant={categoryId === null ? 'default' : 'outline'} onClick={() => setCategoryId(null)}>All</Button>
+      </div>
+      <div className="-mx-3 px-3 sm:mx-0 sm:px-0 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Categories">
+        <Button size="sm" className="h-7 shrink-0 rounded-full text-xs" variant={categoryId === null ? 'default' : 'outline'} onClick={() => setCategoryId(null)}>All</Button>
         {categories.map(c => (
-          <Button key={c.id} size="sm" variant={categoryId === c.id ? 'default' : 'outline'} onClick={() => setCategoryId(c.id)}>
+          <Button key={c.id} size="sm" className="h-7 shrink-0 rounded-full text-xs" variant={categoryId === c.id ? 'default' : 'outline'} onClick={() => setCategoryId(c.id)}>
             {c.name}
           </Button>
         ))}
       </div>
+      {!loading && !readError && <p className="text-xs text-muted-foreground">{visible.length} item{visible.length === 1 ? '' : 's'}</p>}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-        <div>
-          {loading ? (
-            <div className="py-16 flex justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>
-          ) : readError ? (
-            <ReadFailure what="the shop" detail={readError} onRetry={() => { setLoading(true); load(); }} />
-          ) : visible.length === 0 ? (
-            <Card className="p-10 text-center text-sm text-muted-foreground space-y-3">
-              <p>No items match.</p>
-              {can('storefront', 'create') && (
-                <Button size="sm" variant="outline" className="gap-1" onClick={() => setRequestOpen(true)}>
-                  <PackagePlus className="h-3.5 w-3.5" /> Can't find it? Request it
-                </Button>
-              )}
-            </Card>
-          ) : (
-            <div className={viewMode === 'grid' ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-2"}>
-              {visible.map(p => {
-                const variants = variantsByProduct[p.id] ?? [];
-                const base = priceOf(p, null);
-                return (
-                  <Card key={p.id} className="p-3 space-y-2 min-w-0 overflow-hidden">
-                    <ProductGallery name={p.name} images={p.images} variants={variants} />
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-medium text-sm break-words">{p.name}</div>
-                        {p.description && <div className="text-xs text-muted-foreground line-clamp-2">{p.description}</div>}
-                      </div>
-                      <Badge variant="outline" className="capitalize shrink-0">{p.kind}</Badge>
-                    </div>
-                    {variants.length === 0 ? (
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold tabular-nums">{formatMoney(base.unit_price, 'USD')}</span>
-                        <Button size="sm" className="gap-1" onClick={() => add(p, null)}>
-                          <Plus className="h-3.5 w-3.5" /> Add
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        {variants.map(v => {
-                          const price = priceOf(p, v);
-                          return (
-                            <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1">
-                              <span className="text-xs break-words">{v.name}</span>
-                              <span className="flex items-center gap-2 shrink-0">
-                                <span className="text-xs font-semibold tabular-nums">{formatMoney(price.unit_price, 'USD')}</span>
-                                <Button size="sm" variant="outline" className="h-7 gap-1" onClick={() => add(p, v)}>
-                                  <Plus className="h-3 w-3" /> Add
-                                </Button>
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </Card>
-                );
-              })}
-            </div>
+      {loading ? (
+        <div className="py-16 flex justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>
+      ) : readError ? (
+        <ReadFailure what="the shop" detail={readError} onRetry={() => { setLoading(true); load(); }} />
+      ) : visible.length === 0 ? (
+        <Card className="p-10 text-center text-sm text-muted-foreground space-y-3">
+          <p>No items match.</p>
+          {can('storefront', 'create') && (
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setRequestOpen(true)}>
+              <PackagePlus className="h-3.5 w-3.5" /> Can't find it? Request it
+            </Button>
           )}
-        </div>
-
-        <Card className="p-3 space-y-3 h-fit lg:sticky lg:top-4">
-          <div className="flex items-center gap-2">
-            <ShoppingCart className="h-4 w-4" />
-            <span className="font-medium text-sm">Basket</span>
-            <Badge variant="secondary">{basket.length}</Badge>
-          </div>
-          {basket.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Nothing added yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {basket.map(l => {
-                const price = priceOf(l.product, l.variant);
-                return (
-                  <div key={l.key} className="space-y-1 border-b pb-2 last:border-0">
-                    <div className="text-xs font-medium">
-                      {l.product.name}{l.variant ? ` — ${l.variant.name}` : ''}
+        </Card>
+      ) : (
+        <div className={viewMode === 'grid' ? 'grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4' : 'grid gap-2'}>
+          {visible.map(p => {
+            const variants = variantsByProduct[p.id] ?? [];
+            const base = priceOf(p, null);
+            const inBasket = basket.filter(l => l.product.id === p.id).reduce((n, l) => n + l.qty, 0);
+            return (
+              <Card key={p.id} className={`p-2.5 min-w-0 overflow-hidden flex gap-3 ${viewMode === 'list' ? 'items-center' : 'items-start'}`}>
+                <ProductGallery compact name={p.name} images={p.images} variants={variants} />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium text-sm leading-snug line-clamp-2 break-words" title={p.name}>{p.name}</div>
+                      {p.description && <div className="text-xs text-muted-foreground line-clamp-1" title={p.description}>{p.description}</div>}
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1">
-                        <Button size="icon" variant="outline" className="h-6 w-6" onClick={() => setQty(l.key, l.qty - 1)}>
-                          <Minus className="h-3 w-3" />
-                        </Button>
-                        <Input
-                          className="h-6 w-14 text-center"
-                          type="number"
-                          min={1}
-                          value={l.qty}
-                          onChange={e => setQty(l.key, Number(e.target.value))}
-                        />
-                        <Button size="icon" variant="outline" className="h-6 w-6" onClick={() => setQty(l.key, l.qty + 1)}>
-                          <Plus className="h-3 w-3" />
-                        </Button>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <span className="text-xs tabular-nums">
-                          {formatMoney(l.qty * (price.unit_price + price.freight_per_unit), 'USD')}
-                        </span>
-                        <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => remove(l.key)}>
-                          <Trash2 className="h-3 w-3 text-destructive" />
-                        </Button>
-                      </span>
-                    </div>
+                    {inBasket > 0 && <Badge variant="secondary" className="shrink-0" aria-label={`${inBasket} in basket`}>{inBasket} in basket</Badge>}
                   </div>
-                );
-              })}
-              <div className="flex items-center justify-between pt-1 text-sm font-semibold">
+                  {variants.length === 0 ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold tabular-nums">{formatMoney(base.unit_price, 'USD')}</span>
+                      <Button size="sm" className="h-8 gap-1" onClick={() => add(p, null)} aria-label={`Add ${p.name}`}>
+                        <Plus className="h-3.5 w-3.5" /> Add
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="divide-y rounded border">
+                      {variants.map(v => {
+                        const price = priceOf(p, v);
+                        return (
+                          <div key={v.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-2 py-1">
+                            <span className="text-xs truncate" title={v.name}>{v.name}</span>
+                            <span className="text-xs font-semibold tabular-nums">{formatMoney(price.unit_price, 'USD')}</span>
+                            <Button size="sm" variant="outline" className="h-7 w-9 p-0" onClick={() => add(p, v)} aria-label={`Add ${p.name} ${v.name}`}>
+                              <Plus className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Floating basket bar: always reachable, sits above the mobile bottom navigation. */}
+      {itemCount > 0 && (
+        <div className="fixed inset-x-3 z-30 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6 md:left-auto md:right-24 md:w-80">
+          <Button className="w-full h-12 justify-between gap-2 shadow-lg" onClick={() => setBasketOpen(true)}>
+            <span className="flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> View basket · {itemCount} item{itemCount === 1 ? '' : 's'}</span>
+            <span className="tabular-nums">{formatMoney(basketTotal, 'USD')}</span>
+          </Button>
+        </div>
+      )}
+
+      <Sheet open={basketOpen} onOpenChange={setBasketOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-md p-0 flex flex-col gap-0">
+          <SheetHeader className="p-4 border-b">
+            <SheetTitle className="flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> Basket <Badge variant="secondary">{itemCount}</Badge></SheetTitle>
+            <SheetDescription>Sending creates an estimate you can approve or reject.</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            {basket.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing added yet.</p>
+            ) : basket.map(l => {
+              const price = priceOf(l.product, l.variant);
+              return (
+                <div key={l.key} className="space-y-1.5 border-b pb-2 last:border-0">
+                  <div className="text-sm font-medium break-words">
+                    {l.product.name}{l.variant ? ` — ${l.variant.name}` : ''}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1">
+                      <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Decrease quantity" onClick={() => setQty(l.key, l.qty - 1)}>
+                        <Minus className="h-3.5 w-3.5" />
+                      </Button>
+                      <Input className="h-8 w-14 text-center" type="number" min={1} aria-label="Quantity" value={l.qty}
+                        onChange={e => setQty(l.key, Number(e.target.value))} />
+                      <Button size="icon" variant="outline" className="h-8 w-8" aria-label="Increase quantity" onClick={() => setQty(l.key, l.qty + 1)}>
+                        <Plus className="h-3.5 w-3.5" />
+                      </Button>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="text-sm tabular-nums">{formatMoney(l.qty * (price.unit_price + price.freight_per_unit), 'USD')}</span>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Remove item" onClick={() => remove(l.key)}>
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {basket.length > 0 && (
+            <div className="border-t p-4 space-y-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <div className="flex items-center justify-between text-sm font-semibold">
                 <span>Before tax</span>
                 <span className="tabular-nums">{formatMoney(basketTotal, 'USD')}</span>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="shop-note" className="text-xs">Message for the team (optional)</Label>
-                <Textarea id="shop-note" value={note} onChange={e => setNote(e.target.value)} rows={3} />
+                <Textarea id="shop-note" value={note} onChange={e => setNote(e.target.value)} rows={2} />
               </div>
               <Button className="w-full gap-1" disabled={sending} onClick={send}>
                 {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
@@ -329,8 +343,8 @@ export default function Shop() {
               </p>
             </div>
           )}
-        </Card>
-      </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
