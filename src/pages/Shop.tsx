@@ -117,7 +117,7 @@ export default function Shop() {
       if (found) return prev.map(l => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
       return [...prev, { key, product, variant, qty: 1 }];
     });
-    toast.success('Added to basket', { action: { label: 'View basket', onClick: () => setBasketOpen(true) } });
+    toast.success("Added to basket", { duration: 1500, action: { label: 'View basket', onClick: () => setBasketOpen(true) } });
   };
 
   const setQty = (key: string, qty: number) =>
@@ -277,7 +277,7 @@ export default function Shop() {
 
       {/* Floating basket bar: always reachable, sits above the mobile bottom navigation. */}
       {itemCount > 0 && (
-        <div className="fixed inset-x-3 z-30 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6 md:left-auto md:right-24 md:w-80">
+        <div className="fixed inset-x-3 z-30 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:hidden">
           <Button className="w-full h-12 justify-between gap-2 shadow-lg" onClick={() => setBasketOpen(true)}>
             <span className="flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> View basket · {itemCount} item{itemCount === 1 ? '' : 's'}</span>
             <span className="tabular-nums">{formatMoney(basketTotal, 'USD')}</span>
