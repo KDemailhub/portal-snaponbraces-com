@@ -452,7 +452,7 @@ export default function KnowledgeBase() {
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Module</Label>
+                    <Label>Area</Label>
                     <Select value={form.module_tag} onValueChange={(v) => setForm({ ...form, module_tag: v })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>

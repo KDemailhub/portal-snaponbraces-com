@@ -291,7 +291,7 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
       if (dest.kind === 'asset') {
         const allAtts = captures.flatMap((c) => (c.quick_capture_attachments ?? []).map((a) => ({ ...a, capture: c })));
         if (!allAtts.length && !captures.some((c) => c.body_text)) {
-          toast.error('Nothing to attach as an asset.');
+          toast.error('There is nothing here to attach as a file.');
           setBusy(false); return;
         }
         const rows = allAtts.map((a) => {
@@ -611,14 +611,14 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
           )}
 
           <div className="space-y-1">
-            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">All destinations</span>
+            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Where to add this</span>
             <ScrollArea className="max-h-72 rounded-md border">
               <div className="p-1 space-y-0.5">
                 <Button
                   variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" disabled={!suggestedPatient || busy}
                   onClick={() => suggestedPatient && performAttach({ kind: 'asset', patient_id: suggestedPatient.id, patient_name: suggestedPatient.patient_name })}
                 >
-                  <FolderOpen className="h-3.5 w-3.5" /> Add as Asset on patient {suggestedPatient ? `(${suggestedPatient.patient_name})` : '— pick a patient'}
+                  <FolderOpen className="h-3.5 w-3.5" /> Add to patient files {suggestedPatient ? `(${suggestedPatient.patient_name})` : '— pick a patient'}
                 </Button>
                 <Button
                   variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" disabled={!suggestedPatient || busy}

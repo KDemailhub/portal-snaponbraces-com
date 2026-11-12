@@ -8,7 +8,7 @@ interface Cell { label: string; count: number; capacity: number; }
 
 export function CapacityHeatmap({ data, className }: { data: Cell[]; className?: string }) {
   if (!data?.length) {
-    return <p className="text-sm text-muted-foreground">No active assignees.</p>;
+    return <p className="text-sm text-muted-foreground">No team members assigned yet.</p>;
   }
   return (
     <div className={cn('grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2', className)}>

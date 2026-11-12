@@ -572,7 +572,7 @@ export default function PatientPortal() {
                     {p.description && <p className="text-xs text-muted-foreground">{p.description}</p>}
                     {p.total_estimate && <p className="text-xs font-medium mt-1">Estimate: ${p.total_estimate?.toLocaleString()}</p>}
                   </div>
-                  <Badge variant={p.status === 'approved' ? 'default' : 'outline'} className="text-xs capitalize">{p.status}</Badge>
+                  <Badge variant={p.status === 'approved' ? 'default' : 'outline'} className="text-xs capitalize">{String(p.status ?? '').replace(/_/g, ' ')}</Badge>
                 </div>
                 <div className="flex gap-1 flex-wrap">
                   {((p.procedures as any[]) || []).map((proc: any, i: number) => (
@@ -625,7 +625,7 @@ export default function PatientPortal() {
                     <span className="text-[10px] text-muted-foreground">{format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm')}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs capitalize">{proc.status}</Badge>
+                    <Badge variant="outline" className="text-xs capitalize">{String(proc.status ?? '').replace(/_/g, ' ')}</Badge>
                     {proc.fee > 0 && <span className="text-xs font-medium">${proc.fee.toLocaleString()}</span>}
                   </div>
                 </div>
@@ -644,7 +644,7 @@ export default function PatientPortal() {
                   <div>
                     <p className="text-sm font-medium">{c.template_name}</p>
                     <div className="flex items-center gap-2 mt-1">
-                      <Badge variant={c.status === 'signed' ? 'default' : 'secondary'} className="text-[9px]">{c.status}</Badge>
+                      <Badge variant={c.status === 'signed' ? 'default' : 'secondary'} className="text-[9px] capitalize">{String(c.status ?? '').replace(/_/g, ' ')}</Badge>
                       {c.signed_at && <span className="text-[10px] text-muted-foreground">{format(new Date(c.signed_at), 'dd/MM/yyyy HH:mm')}</span>}
                     </div>
                   </div>
@@ -675,7 +675,7 @@ export default function PatientPortal() {
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-bold">${(inv.amount_usd || 0).toLocaleString()}</p>
-                    <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-[9px] capitalize">{inv.status}</Badge>
+                    <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-[9px] capitalize">{String(inv.status ?? '').replace(/_/g, ' ')}</Badge>
                     {inv.balance_due > 0 && <p className="text-[10px] text-destructive">Balance: ${inv.balance_due.toLocaleString()}</p>}
                   </div>
                 </div>

@@ -151,7 +151,7 @@ export default function Notifications() {
       <Header title="Notifications" leftActions={<BackButton fallback="/" />} />
       <main className="container mx-auto px-4 py-6 max-w-2xl">
         <PageHeader
-          title="Notification Center"
+          title="Notifications"
           description={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
           actions={<Button variant="outline" size="sm" onClick={markAllRead} className="text-xs">Mark all read</Button>}
         />
@@ -162,7 +162,7 @@ export default function Notifications() {
             <TabsTrigger value="unread" className="text-xs">Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}</TabsTrigger>
             <TabsTrigger value="cases" className="text-xs">Cases{casesCount > 0 ? ` (${casesCount})` : ''}</TabsTrigger>
               {canViewBilling && <TabsTrigger value="billing" className="text-xs">Billing{billingCount > 0 ? ` (${billingCount})` : ''}</TabsTrigger>}
-            <TabsTrigger value="messages" className="text-xs">Msgs{messagesCount > 0 ? ` (${messagesCount})` : ''}</TabsTrigger>
+            <TabsTrigger value="messages" className="text-xs">Messages{messagesCount > 0 ? ` (${messagesCount})` : ''}</TabsTrigger>
           </TabsList>
         </Tabs>
 

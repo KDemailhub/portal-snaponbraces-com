@@ -136,7 +136,7 @@ export default function GlobalAssets() {
     setAssets(prev => prev.filter(a => a.id !== deleteTarget.id));
     setSelectedIds(prev => { const n = new Set(prev); n.delete(deleteTarget.id); return n; });
     setDeleteTarget(null);
-    toast.success('Asset permanently deleted. Any linked reports will show a placeholder.');
+    toast.success('File permanently deleted. Any report that used it will show that it is missing.');
   };
 
   const bulkDelete = async () => {
@@ -157,7 +157,7 @@ export default function GlobalAssets() {
   };
 
   const shareToCompanion = async (asset: AssetRow) => {
-    if (!asset.patient_id) { toast.error('No project linked to this asset.'); return; }
+    if (!asset.patient_id) { toast.error('This file is not linked to a project.'); return; }
     // Derive kind + mime so the companion portal renders the correct media element.
     const lower = (asset.original_name || asset.file_url || '').toLowerCase();
     const kind =
@@ -530,9 +530,9 @@ export default function GlobalAssets() {
     <div className="min-h-screen bg-background">
       <main className="container mx-auto px-4 py-6">
         <PageHeader
-          title="Global Assets"
+          title="All Files"
           description="All files, plan sections, and case attachments across projects."
-          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Global Assets' }]}
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'All Files' }]}
         />
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -576,14 +576,14 @@ export default function GlobalAssets() {
               )}
               <Button
                 variant="outline" size="sm" className="text-xs h-8"
-                title="Permission switch — makes every file in the current filter viewable"
+                title="Let people view every file shown here"
                 onClick={() => setBulkFlag('viewable')}
               >
                 <Eye className="w-3 h-3 mr-1" /> Mark all viewable
               </Button>
               <Button
                 variant="outline" size="sm" className="text-xs h-8"
-                title="Permission switch — makes every file in the current filter downloadable"
+                title="Let people download every file shown here"
                 onClick={() => setBulkFlag('downloadable')}
               >
                 <Eye className="w-3 h-3 mr-1" /> Mark all downloadable
@@ -632,7 +632,7 @@ export default function GlobalAssets() {
         ) : filtered.length === 0 ? (
           <Card className="p-12 text-center">
             <FileText className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-muted-foreground">No assets found</p>
+            <p className="text-muted-foreground">No files found</p>
           </Card>
 
         ) : viewMode === 'grid' ? (
@@ -826,7 +826,7 @@ export default function GlobalAssets() {
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Permanently Delete Asset?</AlertDialogTitle>
+            <AlertDialogTitle>Permanently Delete File?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently remove "{deleteTarget?.original_name || deleteTarget?.category}" from storage. 
               Any linked reports or plans will show a "content removed" placeholder instead. This action cannot be undone.
@@ -845,7 +845,7 @@ export default function GlobalAssets() {
       <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {selectedIds.size} Assets Permanently?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {selectedIds.size} Files Permanently?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently remove {selectedIds.size} file{selectedIds.size !== 1 ? 's' : ''} from storage.
               Any linked reports, plans, or journey links will show a "content removed" placeholder. This action cannot be undone.
@@ -864,7 +864,7 @@ export default function GlobalAssets() {
       <AlertDialog open={bulkTagOpen} onOpenChange={setBulkTagOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Add Tag to {selectedIds.size} Assets</AlertDialogTitle>
+            <AlertDialogTitle>Add Tag to {selectedIds.size} Files</AlertDialogTitle>
             <AlertDialogDescription>
               Enter one or more tags (comma-separated) to add to the selected assets.
             </AlertDialogDescription>

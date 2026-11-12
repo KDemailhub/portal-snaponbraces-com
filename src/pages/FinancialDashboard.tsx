@@ -178,7 +178,7 @@ export default function FinancialDashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Financial Ledger" />
+      <Header title="Finance Overview" />
       <BillingTabs />
       <main className="container mx-auto px-4 py-6 space-y-6">
         <RoleDashboardOverview />
@@ -220,7 +220,7 @@ export default function FinancialDashboard() {
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="aging">Payment Aging</TabsTrigger>
-            <TabsTrigger value="clients">Client Ledger</TabsTrigger>
+            <TabsTrigger value="clients">Client Accounts</TabsTrigger>
             <TabsTrigger value="expenses">Expense Breakdown</TabsTrigger>
           </TabsList>
 
@@ -270,7 +270,7 @@ export default function FinancialDashboard() {
 
           <TabsContent value="clients" className="space-y-4 mt-4">
             <Card>
-              <CardHeader><CardTitle className="text-base">Client Ledger</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-base">Client Accounts</CardTitle></CardHeader>
               <CardContent>
                 {clientLedger.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-6">No client data yet</p>
@@ -310,7 +310,7 @@ export default function FinancialDashboard() {
                                     >
                                       <ExternalLink className="w-3 h-3 text-muted-foreground shrink-0" />
                                       <span className="font-mono">{inv.invoice_number || inv.id.slice(0, 8)}</span>
-                                      <Badge variant="outline" className="text-[9px] px-1 py-0 capitalize shrink-0">{inv.status}</Badge>
+                                      <Badge variant="outline" className="text-[9px] px-1 py-0 capitalize shrink-0">{String(inv.status ?? '').replace(/_/g, ' ')}</Badge>
                                       {inv.currency_local && inv.currency_local !== 'USD' && (
                                         <span className="text-muted-foreground shrink-0">{inv.currency_local}</span>
                                       )}

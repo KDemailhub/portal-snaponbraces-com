@@ -154,13 +154,13 @@ export default function AuditLogs() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Audit Logs" />
+      <Header title="Activity History" />
       <main className="container mx-auto px-4 py-6">
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between flex-wrap gap-2">
               <CardTitle className="flex items-center gap-2"><History className="w-5 h-5 text-primary" /> System Activity Logs</CardTitle>
-              <ExportMenu title="Audit Logs" rows={filteredLogs as any} columns={auditColumns as any} />
+              <ExportMenu title="Activity History" rows={filteredLogs as any} columns={auditColumns as any} />
             </div>
           </CardHeader>
           <CardContent>

@@ -140,23 +140,23 @@ export default function ContributionLedger() {
 
   return (
     <div className="space-y-6 pb-16">
-      <Header title="Contribution ledger" />
+      <Header title="Earnings & Shares" />
 
       <div className="px-4 space-y-6">
         <Alert>
           <Info className="h-4 w-4" />
-          <AlertTitle>Shadow mode — nothing here is payable</AlertTitle>
+          <AlertTitle>Preview only — nothing here is paid out</AlertTitle>
           <AlertDescription>
-            Figures are calculated automatically from invoices and cleared payments using the rate card
-            effective on each invoice&apos;s date. Historical records are never re-priced, corrections are
-            posted as counter-entries, and no payout can be made from this screen.
+            Shares are worked out from invoices and payments received, using the share rate that applied on
+            each invoice date. Past figures never change; corrections are added as new lines. No payment can
+            be made from this screen.
           </AlertDescription>
         </Alert>
 
         {cardCount === 0 && (
           <Alert>
             <Layers className="h-4 w-4" />
-            <AlertTitle>No active rate cards yet</AlertTitle>
+            <AlertTitle>No share rates set up yet</AlertTitle>
             <AlertDescription>
               Until a rate card exists for a consultant or clinic, nothing is recorded at all — which is why
               this ledger is empty. Add rate cards to start observing shadow figures.

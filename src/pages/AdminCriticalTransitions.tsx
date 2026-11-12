@@ -34,7 +34,7 @@ const TYPE_TO_ENTITY: Record<string, EntityType> = {
 };
 
 export default function AdminCriticalTransitions() {
-  useDocumentTitle('Critical Transitions · Admin');
+  useDocumentTitle('Important Status Changes · Admin');
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
@@ -77,7 +77,7 @@ export default function AdminCriticalTransitions() {
       <header className="flex items-center gap-3">
         <ShieldAlert className="w-6 h-6 text-warning" />
         <div>
-          <h1 className="text-2xl font-bold">Critical Transitions</h1>
+          <h1 className="text-2xl font-bold">Important Status Changes</h1>
           <p className="text-xs text-muted-foreground">
             Every reasoned state change in the system — pauses, cancellations, voids, returns, no-shows, and backward kanban moves.
           </p>

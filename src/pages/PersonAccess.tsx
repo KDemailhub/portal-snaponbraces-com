@@ -149,7 +149,7 @@ export default function PersonAccess() {
       <PageHeader
         title={name}
         description="One place to see what this person can see, what they can do, and why."
-        breadcrumbs={[{ label: 'Workspace Setup', to: '/workspace-setup' }, { label: 'People', to: '/team' }, { label: name }]}
+        breadcrumbs={[{ label: 'Organisations & Team', to: '/workspace-setup' }, { label: 'People', to: '/team' }, { label: name }]}
         actions={isAdmin && user ? <Button variant="outline" onClick={() => setPermissionsOpen(true)}><ShieldCheck className="mr-2 h-4 w-4" />Adjust permissions</Button> : undefined}
       />
 

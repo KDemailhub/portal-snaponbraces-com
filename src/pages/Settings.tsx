@@ -428,7 +428,7 @@ export default function Settings() {
                   <FolderOpen className="w-4 h-4 text-primary" />
                   <div className="text-left">
                     <div className="text-xs font-medium">Export Data</div>
-                    <div className="text-[10px] text-muted-foreground">Bulk DB snapshot</div>
+                    <div className="text-[10px] text-muted-foreground">Download all saved data</div>
                   </div>
                 </Button>
                 <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/archives')}>
@@ -441,7 +441,7 @@ export default function Settings() {
                 <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/preset-forms')}>
                   <SlidersHorizontal className="w-4 h-4 text-primary" />
                   <div className="text-left">
-                    <div className="text-xs font-medium">Presets</div>
+                    <div className="text-xs font-medium">Forms & lists</div>
                     <div className="text-[10px] text-muted-foreground">Forms & templates</div>
                   </div>
                 </Button>
@@ -484,14 +484,14 @@ export default function Settings() {
                   {downloadingHandbook ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <FileDown className="w-4 h-4 text-primary" />}
                   <div className="text-left">
                     <div className="text-xs font-medium">Admin Handbook</div>
-                    <div className="text-[10px] text-muted-foreground">Live PDF snapshot</div>
+                    <div className="text-[10px] text-muted-foreground">Current PDF copy</div>
                   </div>
                 </Button>
                 <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/admin/health')}>
                   <HeartPulse className="w-4 h-4 text-primary" />
                   <div className="text-left">
                     <div className="text-xs font-medium">System Health</div>
-                    <div className="text-[10px] text-muted-foreground">Backend & queue status</div>
+                    <div className="text-[10px] text-muted-foreground">Is everything running?</div>
                   </div>
                 </Button>
                 <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/admin/permissions-matrix')}>
@@ -540,7 +540,7 @@ export default function Settings() {
             <CardContent className="space-y-4">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="space-y-1">
-                  <p className="text-sm font-medium">Seed demo role users</p>
+                  <p className="text-sm font-medium">Add demo users</p>
                   <p className="text-xs text-muted-foreground max-w-md">
                     Creates one user per role (doctor, lab, accounts, dispatch, reception, etc.) with password{' '}
                     <code className="px-1 py-0.5 bg-muted rounded text-[10px]">Demo@2024!</code>. Existing users are refreshed.
@@ -549,7 +549,7 @@ export default function Settings() {
                 </div>
                 <Button onClick={seedDemoUsers} disabled={seeding} className="gap-1.5">
                   {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
-                  {seeding ? 'Seeding…' : 'Seed demo users'}
+                  {seeding ? 'Adding…' : 'Add demo users'}
                 </Button>
               </div>
               {seedResults && (
@@ -573,7 +573,7 @@ export default function Settings() {
       <ConfirmDialog
         open={seedConfirmOpen}
         onOpenChange={setSeedConfirmOpen}
-        title="Seed Demo Users?"
+        title="Add Demo Users?"
         description="Create / refresh demo users for every role. Password will be reset to Demo@2024!"
         confirmLabel="Seed Users"
         onConfirm={doSeedDemoUsers}

@@ -478,7 +478,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   if (treatments.length === 0) return (
     <div className="text-sm text-muted-foreground space-y-2">
       <p>No active aligner treatment found for {patientName || 'this patient'}.</p>
-      <p className="text-xs">Use <strong>Start Aligners</strong> from the Command Hub to begin tracking.</p>
+      <p className="text-xs">Use <strong>Start Aligners</strong> from Search &amp; Ask to begin tracking.</p>
     </div>
   );
   if (!treatment) return null;
@@ -533,7 +533,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               ) : (
                 canManageSchedule && (
                   <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent border-dashed"
-                    onClick={() => setPlanDialogOpen(true)} title="Link a workbench plan">
+                    onClick={() => setPlanDialogOpen(true)} title="Link a treatment plan">
                     <Link2 className="h-3 w-3" /> Link plan
                   </Badge>
                 )
@@ -898,7 +898,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               <p className="text-xs text-muted-foreground">
                 Photos, scans and notes attached to aligner change events for this series.
                 Files also appear in the patient's <button onClick={() => navigate(`/patient/${treatment.patient_id}?tab=assets`)} className="underline">Files tab</button> and
-                {' '}<button onClick={() => navigate(`/assets`)} className="underline">Global Assets</button>.
+                {' '}<button onClick={() => navigate(`/assets`)} className="underline">All Files</button>.
               </p>
             </div>
             {treatmentAssets.length === 0 ? (

@@ -72,7 +72,7 @@ export default function LotFinancialsBadge({ lotId, lotKind, patientId }: Props)
         type="button"
         onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-[10px] hover:bg-accent transition"
-        title="Lot financials"
+        title="Batch costs"
       >
         <Wallet className="h-3 w-3" />
         <span>Cost {fmt(fin.vendor_cost_total + fin.shipping_cost_total)}</span>
@@ -86,7 +86,7 @@ export default function LotFinancialsBadge({ lotId, lotKind, patientId }: Props)
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
           <SheetHeader>
-            <SheetTitle>Lot financials</SheetTitle>
+            <SheetTitle>Batch costs</SheetTitle>
             <SheetDescription className="capitalize">{fin.device_type} · {fin.lot_status.replace(/_/g, ' ')}</SheetDescription>
           </SheetHeader>
           <FinancialsDrawerBody lotId={lotId} lotKind={lotKind} patientId={patientId} fin={fin} onChanged={loadFin} />
@@ -160,14 +160,14 @@ function FinancialsDrawerBody({
 
       {/* Vendor orders */}
       <div>
-        <div className="text-xs font-semibold text-muted-foreground mb-2">Vendor orders</div>
+        <div className="text-xs font-semibold text-muted-foreground mb-2">Outsourced orders</div>
         {ordersError ? (
           <div className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
-            Vendor orders could not be loaded — this is not an empty list.
+            Outsourced orders could not be loaded. Please try again.
             <Button size="sm" variant="outline" className="ml-2 h-6 text-[10px]" onClick={load}>Try again</Button>
           </div>
         ) : orders.length === 0 ? (
-          <div className="text-xs text-muted-foreground">No vendor orders for this lot.</div>
+          <div className="text-xs text-muted-foreground">No outsourced orders for this batch.</div>
         ) : (
           <div className="space-y-1">
             {orders.map((o) => (
@@ -195,9 +195,9 @@ function FinancialsDrawerBody({
           <div className="text-xs font-semibold">Add billable line to invoice</div>
           <div className="grid grid-cols-1 gap-2">
             <div>
-              <Label className="text-[10px]">Vendor order</Label>
+              <Label className="text-[10px]">Outsourced order</Label>
               <Select value={pickedOrder} onValueChange={setPickedOrder}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Pick vendor order" /></SelectTrigger>
+                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Choose outsourced order" /></SelectTrigger>
                 <SelectContent>
                   {orders.filter((o) => (o as any).cost_amount > 0).map((o) => (
                     <SelectItem key={o.id} value={o.id}>{o.vendor_name} — {fmt((o as any).cost_amount)}</SelectItem>
@@ -219,7 +219,7 @@ function FinancialsDrawerBody({
               </Select>
             </div>
             <div>
-              <Label className="text-[10px]">Override price (optional)</Label>
+              <Label className="text-[10px]">Special price (optional)</Label>
               <Input value={overridePrice} onChange={(e) => setOverridePrice(e.target.value)} placeholder="Defaults to vendor cost" className="h-8 text-xs" />
             </div>
             <Button size="sm" disabled={!pickedOrder || !pickedInvoice} onClick={handleLink}>

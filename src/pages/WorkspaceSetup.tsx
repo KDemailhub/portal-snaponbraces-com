@@ -29,7 +29,7 @@ const CirclesTab = lazy(() => import('@/components/circles/CirclesTab'));
 type TabKey = 'organisations' | 'pricing' | 'people' | 'advanced';
 
 export default function WorkspaceSetup() {
-  useDocumentTitle('Workspace Setup');
+  useDocumentTitle('Organisations & Team');
   const { isAdmin } = useRole();
   const { memberships } = useOrgRole();
   // Circles are managed by platform admins and by owner/admin/manager of an
@@ -46,7 +46,7 @@ export default function WorkspaceSetup() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Workspace Setup"
+        title="Organisations & Team"
         description="Organisation, its owner, its people and their access — in that order."
       />
 
@@ -98,10 +98,10 @@ export default function WorkspaceSetup() {
               <div className="grid gap-3 md:grid-cols-2">
                 {isAdmin && <AdvancedLink icon={ShieldCheck} title="Roles and permissions" description="Set role defaults, compare the matrix, or adjust one person's exceptions." to="/admin/roles" />}
                 {isAdmin && <AdvancedLink icon={BookUser} title="Records catalogue" description="Manage clinic, lab, company, doctor and vendor records across the platform." to="/settings" />}
-                {isAdmin && <AdvancedLink icon={Link2} title="Identity links" description="Review and repair links between organisations, records and historical work." to="/admin/identity" />}
+                {isAdmin && <AdvancedLink icon={Link2} title="Unmatched names" description="Match typed clinic, doctor and lab names to the right records." to="/admin/identity" />}
                 {isAdmin && <AdvancedLink icon={ShieldCheck} title="Permissions matrix" description="Compare every role and permission side by side." to="/admin/permissions-matrix" />}
               </div>
-              <CollapsibleSection label="Circles" count={null} summary="Membership, shared resources and projects" defaultOpen={false} storageKey="workspace-advanced-circles">
+              <CollapsibleSection label="Groups" count={null} summary="Who shares which projects and files" defaultOpen={false} storageKey="workspace-advanced-circles">
                 <div className="pt-2"><CirclesTab /></div>
               </CollapsibleSection>
             </TabsContent>

@@ -45,7 +45,7 @@ export function WidgetProjection({ intent, entities, confidence, onClose }: Prop
           <div className="flex items-center gap-1">
             {fullRoute && (
               <Button variant="ghost" size="sm" onClick={() => { navigate(fullRoute); onClose(); }}>
-                <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open full module
+                <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open full page
               </Button>
             )}
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close widget">
@@ -63,7 +63,7 @@ export function WidgetProjection({ intent, entities, confidence, onClose }: Prop
           ) : (
             <div className="text-sm text-muted-foreground">
               No projectable widget for <code>{intent}</code>.
-              {fullRoute && ' Use "Open full module" to continue in the classic view.'}
+              {fullRoute && ' Use "Open full page" to see everything.'}
             </div>
           )}
         </div>

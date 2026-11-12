@@ -63,7 +63,7 @@ export function IntentBar({ role, onClassified, onPickEntity, patientContext, cl
       onClassified(data as ClassifiedIntent, utterance);
       setText('');
     } catch (e: any) {
-      toast.error(e?.message || 'Could not classify intent');
+      toast.error(e?.message || 'Sorry, we could not understand that. Please try again.');
     } finally {
       setThinking(false);
     }

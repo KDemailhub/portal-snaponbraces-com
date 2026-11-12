@@ -49,7 +49,7 @@ const RING_META: Record<Ring, { color: string; icon: LucideIcon; route: string; 
   production: { color: 'hsl(var(--chart-4, 30 80% 55%))',           icon: Factory,      route: '/production', label: 'Production' },
   billing:    { color: 'hsl(var(--chart-5, 0 70% 55%))',            icon: Receipt,      route: '/billing',    label: 'Billing'    },
   inventory:  { color: 'hsl(var(--chart-3, 160 60% 45%))',          icon: Package,      route: '/inventory',  label: 'Inventory'  },
-  inbox:      { color: 'hsl(var(--muted-foreground))',              icon: InboxIcon,    route: '/inbox',      label: 'Inbox'      },
+  inbox:      { color: 'hsl(var(--muted-foreground))',              icon: InboxIcon,    route: '/inbox',      label: 'My To-Do'   },
 };
 
 const PER_RING = 14;

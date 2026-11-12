@@ -11,10 +11,10 @@ import { Button } from '@/components/ui/button';
 const SEEN_KEY = 'kanban:helpSeen';
 
 const LEGEND: Array<{ icon: any; label: string; meaning: string }> = [
-  { icon: ArrowRightCircle, label: 'Move',     meaning: 'Transfer card to another lane / module' },
-  { icon: Link2,            label: 'Link',     meaning: 'Derive or attach a related entity (plan ⇆ job ⇆ invoice)' },
+  { icon: ArrowRightCircle, label: 'Move',     meaning: 'Move this card to another stage or area' },
+  { icon: Link2,            label: 'Link',     meaning: 'Create or link a related plan, job or invoice' },
   { icon: History,          label: 'History',  meaning: 'View status changes, who moved it, and when' },
-  { icon: ExternalLink,     label: 'Open',     meaning: 'Open the full record in its module' },
+  { icon: ExternalLink,     label: 'Open',     meaning: 'Open the full details' },
   { icon: Share2,           label: 'Share',    meaning: 'Generate a public share link for this card' },
 ];
 
@@ -47,7 +47,7 @@ export default function KanbanHelpPopover() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-3">
-        <p className="text-xs font-semibold mb-2">Kanban actions</p>
+        <p className="text-xs font-semibold mb-2">Status Board actions</p>
         <ul className="space-y-1.5">
           {LEGEND.map(({ icon: Icon, label, meaning }) => (
             <li key={label} className="flex items-start gap-2 text-[11px]">

@@ -75,7 +75,7 @@ export default function OrgMappingOverview() {
             <TableHead>Doctor share terms</TableHead>
             <TableHead>Rate cards</TableHead>
             <TableHead>Own stock items</TableHead>
-            <TableHead>Modules on</TableHead>
+            <TableHead>Features on</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>

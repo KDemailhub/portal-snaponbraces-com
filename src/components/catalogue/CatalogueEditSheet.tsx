@@ -42,7 +42,7 @@ const KIND_LABELS: Record<CatalogKind, string> = {
   tag: 'Tag',
   item: 'Inventory item',
   consent: 'Consent template',
-  procedure_bom: 'Procedure BOM',
+  procedure_bom: 'Procedure materials',
   organisation: 'Organisation',
   record: 'Record',
   circle: 'Circle',
@@ -68,7 +68,7 @@ export default function CatalogueEditSheet({ kind, editId, open, onOpenChange, o
             {editId ? 'Edit' : 'Add'} {KIND_LABELS[kind]}
           </SheetTitle>
           <SheetDescription className="text-[11px]">
-            Changes here update the live Catalogue and every module that consumes this list.
+            Changes here update this list everywhere it is used.
           </SheetDescription>
         </SheetHeader>
         <div className="p-3">

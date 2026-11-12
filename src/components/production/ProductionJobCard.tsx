@@ -94,7 +94,7 @@ function ProductionJobCardImpl({ job, onOpen, onMove, canMove, isFirstStage, isL
           <Badge variant="outline" className="text-[9px] capitalize">{job.arch}</Badge>
           {job.material && <Badge variant="outline" className="text-[9px]">{job.material}</Badge>}
           {density === 'ledger' && (
-            <Badge variant="secondary" className="text-[9px] capitalize">{job.status}</Badge>
+            <Badge variant="secondary" className="text-[9px] capitalize">{String(job.status ?? '').replace(/_/g, ' ')}</Badge>
           )}
         </div>
         <div className="flex items-center justify-between gap-2">

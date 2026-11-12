@@ -75,7 +75,7 @@ export default function RoleWorkspace({ lens, patientId, patientName, stages, cu
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-3">
               <Stat label="Rx ready" value={stages.find((s) => s.id === 'rx')?.status === 'done' ? 'Yes' : 'No'} accent={stages.find((s) => s.id === 'rx')?.status === 'done' ? 'good' : 'warn'} />
-              <Stat label="Mfg" value={stages.find((s) => s.id === 'manufacturing')?.meta || 'Pending'} />
+              <Stat label="Production" value={stages.find((s) => s.id === 'manufacturing')?.meta || 'Pending'} />
               <Stat label="Days in stage" value={`${kpis.daysInCurrentStage}d`} accent={kpis.daysInCurrentStage > 7 ? 'bad' : undefined} />
             </div>
             <Button size="sm" onClick={() => nav('/production')}>Open production <ArrowRight className="h-3.5 w-3.5 ml-1.5" /></Button>

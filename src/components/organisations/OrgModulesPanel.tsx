@@ -107,22 +107,22 @@ export default function OrgModulesPanel({
     <>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Modules</CardTitle>
+          <CardTitle className="text-base">Features</CardTitle>
           <p className="text-sm text-muted-foreground">
-            A disabled module denies access before any permission is checked, including by direct URL. Records are hidden, never
-            deleted — switching a module back on restores them exactly.{' '}
+            When a feature is turned off, nobody in this organisation can open it. Nothing is deleted — turning it back on
+            brings everything back exactly as it was.{' '}
             {canToggle
-              ? 'Settings can never be switched off, so you can always get back here.'
-              : 'Only a platform administrator can switch these, because a disabled module also blocks administrators inside this organisation.'}
+              ? 'Settings can never be turned off, so you can always get back here.'
+              : 'Only the main administrator can change these, because turning a feature off also blocks this organisation\'s own admins.'}
           </p>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Module</TableHead>
+                <TableHead>Feature</TableHead>
                 <TableHead>State</TableHead>
-                <TableHead className="text-right">Live records</TableHead>
+                <TableHead className="text-right">Items</TableHead>
                 <TableHead>Last changed</TableHead>
                 <TableHead className="text-right">Switch</TableHead>
               </TableRow>

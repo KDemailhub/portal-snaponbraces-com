@@ -27,7 +27,7 @@ const STAGES = [
   { key: 'printing', label: 'Print' },
   { key: 'thermoforming', label: 'Form' },
   { key: 'trimming', label: 'Trim' },
-  { key: 'qc', label: 'QC' },
+  { key: 'qc', label: 'Quality check' },
   { key: 'packing', label: 'Pack' },
   { key: 'ready_dispatch', label: 'Ready' },
   { key: 'dispatched', label: 'Dispatched' },
@@ -193,7 +193,7 @@ export default function JobStageStrip({ jobId, patientId, caseRequestId, current
         onOpenChange={(open) => setReAuth(p => ({ ...p, open }))}
         onConfirmed={() => reAuth.pending?.()}
         actionLabel="Confirm & Continue"
-        description="Sending a job backward is a critical action. Please re-authenticate."
+        description="Please confirm your identity to move this job back a stage."
       />
     </div>
   );

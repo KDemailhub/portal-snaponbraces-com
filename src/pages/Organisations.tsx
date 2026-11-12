@@ -122,7 +122,7 @@ export default function Organisations({ embedded = false }: { embedded?: boolean
       ) : (
         <PageHeader
           title="Organisations"
-          description="Every tenant in this deployment, with the modules each one has enabled."
+          description="Every clinic, lab and company, and the features each one uses."
           breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations' }]}
           actions={newOrgButton}
         />
@@ -136,7 +136,7 @@ export default function Organisations({ embedded = false }: { embedded?: boolean
           <Skeleton className="h-10 w-full" />
         </div>
       ) : orgs.length === 0 ? (
-        <EmptyState icon={Building2} title="No organisations" description="No tenant records exist yet." />
+        <EmptyState icon={Building2} title="No organisations" description="No organisations have been added yet." />
       ) : (
         <Card className="overflow-hidden">
           <Table>
@@ -144,7 +144,7 @@ export default function Organisations({ embedded = false }: { embedded?: boolean
               <TableRow>
                 <TableHead>Organisation</TableHead>
                 <TableHead>Kind</TableHead>
-                <TableHead>Modules enabled</TableHead>
+                <TableHead>Features turned on</TableHead>
                 <TableHead>People</TableHead>
                 <TableHead>Next step</TableHead>
                 <TableHead className="w-56 text-right">Actions</TableHead>
@@ -155,7 +155,7 @@ export default function Organisations({ embedded = false }: { embedded?: boolean
               {orgs.map((o) => {
                 const m = modules[o.id];
                 const ready = readiness[o.id];
-                const next = !ready?.owner ? { label: 'Name owner', tab: 'people' } : ready.people < 2 ? { label: 'Add people', tab: 'people' } : ready.zeroAccess > 0 ? { label: `Fix ${ready.zeroAccess} with no access`, tab: 'people' } : !m ? { label: 'Choose modules', tab: 'modules' } : null;
+                const next = !ready?.owner ? { label: 'Name owner', tab: 'people' } : ready.people < 2 ? { label: 'Add people', tab: 'people' } : ready.zeroAccess > 0 ? { label: `Fix ${ready.zeroAccess} with no access`, tab: 'people' } : !m ? { label: 'Choose features', tab: 'modules' } : null;
                 return (
                   <TableRow key={o.id} className="cursor-pointer">
                     <TableCell>

@@ -284,7 +284,7 @@ export default function Inbox() {
                   <EmptyState
                     icon={InboxIcon}
                     title="Nothing here yet"
-                    description="Use the + Capture button (bottom-right) to dump notes, photos, or teeth charts."
+                    description="Use the + Capture button (bottom right) to save notes, photos or teeth charts."
                   />
                 )}
                 {groups.map((g) => {
@@ -363,7 +363,7 @@ export default function Inbox() {
         open={!!pendingDeleteId}
         onOpenChange={(o) => !o && setPendingDeleteId(null)}
         title="Delete this capture?"
-        description="This will permanently remove the capture from your inbox."
+        description="This will permanently delete this capture."
         confirmLabel="Delete"
         destructive
         onConfirm={async () => { if (pendingDeleteId) await deleteCapture.mutateAsync(pendingDeleteId); setPendingDeleteId(null); }}

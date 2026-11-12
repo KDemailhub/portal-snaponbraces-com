@@ -21,6 +21,7 @@ import { companionCounterRespond } from '@/lib/appointment-companion-counter-res
 import { mintCompanionBookingLink } from '@/lib/appointment-companion-mint-booking-link.functions';
 import { portalPhotoUpload, portalSignPaths } from '@/lib/portal-photo-upload.functions';
 import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
+import { friendlyError } from '@/lib/friendly-error';
 
 interface AlignerStage {
   aligner_number: number;
@@ -357,7 +358,7 @@ export default function PatientPortalPublic() {
         <Card className="max-w-md w-full p-8 text-center space-y-3">
           <AlertCircle className="h-12 w-12 text-destructive mx-auto" />
           <h1 className="text-xl font-semibold">Unable to open portal</h1>
-          <p className="text-muted-foreground text-sm">{error}</p>
+          <p className="text-muted-foreground text-sm">{friendlyError(error)}</p>
         </Card>
       </main>
     );
@@ -404,7 +405,7 @@ export default function PatientPortalPublic() {
           <Card className="p-5 bg-primary/5 border-primary/20">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">{t.current}</p>
             <p className="text-lg font-semibold mt-1">{phase.name}</p>
-            <p className="text-xs text-muted-foreground mt-1 capitalize">Status: {phase.status}</p>
+            <p className="text-xs text-muted-foreground mt-1 capitalize">Status: {String(phase.status ?? '').replace(/_/g, ' ')}</p>
           </Card>
         )}
 

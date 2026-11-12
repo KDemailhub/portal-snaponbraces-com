@@ -64,7 +64,7 @@ export default function ShareBookingLinkDialog({
       });
       toast.success('Booking link created');
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to mint link');
+      toast.error(e?.message || 'Could not create the link');
     } finally {
       setBusy(false);
     }
@@ -96,15 +96,15 @@ export default function ShareBookingLinkDialog({
         {!issued ? (
           <div className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">Scope</Label>
+              <Label className="text-xs">Who is this link for?</Label>
               <select
                 className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                 value={scope}
                 onChange={e => setScope(e.target.value as any)}
               >
-                <option value="clinic_share">Clinic share (general)</option>
-                <option value="patient_companion">Patient companion</option>
-                <option value="lead_capture">Lead capture</option>
+                <option value="clinic_share">Anyone (general clinic link)</option>
+                <option value="patient_companion">One patient or their carer</option>
+                <option value="lead_capture">New patient enquiries</option>
               </select>
               <p className="text-[10px] text-muted-foreground leading-snug">
                 {scope === 'clinic_share' && 'Public link for any patient/lead. Requester fills name & phone; lands in your Inbox as pending.'}

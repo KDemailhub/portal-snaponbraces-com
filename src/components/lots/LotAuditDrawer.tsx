@@ -68,7 +68,7 @@ export default function LotAuditDrawer({ lotId, lotKind }: Props) {
     <>
       <Button
         size="sm" variant="ghost" className="h-7 px-2 text-[10px]"
-        onClick={() => setOpen(true)} title="View audit trail"
+        onClick={() => setOpen(true)} title="View activity history"
       >
         <History className="h-3 w-3 mr-1" /> Audit
       </Button>
@@ -77,7 +77,7 @@ export default function LotAuditDrawer({ lotId, lotKind }: Props) {
         <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
           <SheetHeader>
             <SheetTitle className="text-sm flex items-center gap-2">
-              <History className="h-4 w-4" /> Lot audit trail
+              <History className="h-4 w-4" /> Batch activity history
             </SheetTitle>
           </SheetHeader>
 
@@ -85,7 +85,7 @@ export default function LotAuditDrawer({ lotId, lotKind }: Props) {
             {loading && <div className="text-xs text-muted-foreground">Loading…</div>}
             {!loading && entries.length === 0 && (
               <div className="text-xs text-muted-foreground p-3 text-center">
-                No audit entries yet.
+                No activity yet.
               </div>
             )}
             {entries.map((e) => (

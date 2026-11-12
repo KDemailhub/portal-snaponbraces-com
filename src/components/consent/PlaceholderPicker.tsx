@@ -19,11 +19,11 @@ export default function PlaceholderPicker({ onInsert, compact }: Props) {
     <Popover>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" size={compact ? 'sm' : 'default'} className="gap-1">
-          <Braces className="w-3.5 h-3.5" /> Insert placeholder
+          <Braces className="w-3.5 h-3.5" /> Insert detail
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[360px] p-3 max-h-[60vh] overflow-y-auto" align="start">
-        <p className="text-[10px] text-muted-foreground mb-2">Click to insert <code>{'{{token}}'}</code> at cursor.</p>
+        <p className="text-[10px] text-muted-foreground mb-2">Choose a detail to insert where your cursor is.</p>
         <div className="space-y-3">
           {Object.entries(groups).map(([group, items]) => (
             <div key={group}>
@@ -46,7 +46,7 @@ export default function PlaceholderPicker({ onInsert, compact }: Props) {
         </div>
         <div className="mt-3 pt-2 border-t flex flex-wrap gap-1">
           <Badge variant="outline" className="text-[9px]">Tip</Badge>
-          <span className="text-[10px] text-muted-foreground">Unknown tokens render as blanks.</span>
+          <span className="text-[10px] text-muted-foreground">Details that are not recognised are left blank.</span>
         </div>
       </PopoverContent>
     </Popover>

@@ -445,10 +445,10 @@ export default function EstimateBuilder() {
                 onChange={e => { fx.setRate(parseFloat(e.target.value) || 0); fx.setSource('entered manually'); }}
                 disabled={!canOverrideFx} />
               <p className="text-[10px] text-muted-foreground mt-0.5">
-                {fx.source ? `Source: ${fx.source}. ` : ''}Frozen when saved; carried to the invoice.{!canOverrideFx ? ' Only accounts / finance roles can change it.' : ''}
+                {fx.source ? `Source: ${fx.source}. ` : ''}Rate saved with the estimate and used on the invoice.{!canOverrideFx ? ' Only accounts staff can change it.' : ''}
               </p>
               {!isEdit && currency !== defaultCurrency && (
-                <p className="text-[10px] text-muted-foreground mt-0.5">Enter custom FX rate or click Save with live rate fetch</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Type an exchange rate, or save to use today’s rate</p>
               )}
             </div>
           )}

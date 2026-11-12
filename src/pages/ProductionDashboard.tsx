@@ -166,7 +166,7 @@ export default function ProductionDashboard() {
       <RoleDashboardOverview />
       <Tabs value={tab} onValueChange={(v) => setTab(v as 'pipeline' | 'shipments')}>
         <TabsList>
-          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
+          <TabsTrigger value="pipeline">Job Stages</TabsTrigger>
           <TabsTrigger value="shipments">Shipments</TabsTrigger>
         </TabsList>
         <TabsContent value="shipments" className="mt-4">
@@ -180,7 +180,7 @@ export default function ProductionDashboard() {
           <p className="text-sm text-muted-foreground">
             {isDesigner && access === 'domain' ? 'Design workflow overview' :
              isExternalView ? 'Production status overview' :
-             'Overview of all production jobs and pipeline status'}
+             'Track production jobs and their progress'}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -213,7 +213,7 @@ export default function ProductionDashboard() {
                 <List className="h-4 w-4 mr-1" /> List
               </Button>
               <Button variant={view === 'kanban' ? 'default' : 'ghost'} size="sm" className="rounded-none h-full px-3" onClick={() => setView('kanban')}>
-                <Columns3 className="h-4 w-4 mr-1" /> Kanban
+                <Columns3 className="h-4 w-4 mr-1" /> Board
               </Button>
             </div>
           )}
@@ -342,7 +342,7 @@ export default function ProductionDashboard() {
                 </div>
                 <div className="text-right shrink-0">
                   <Badge variant={job.status === 'completed' ? 'default' : job.status === 'cancelled' ? 'destructive' : 'secondary'} className="text-[10px]">
-                    {job.status}
+                    {String(job.status ?? '').replace(/_/g, ' ')}
                   </Badge>
                   {job.expected_ship_date && (
                     <p className={`text-[10px] mt-1 ${new Date(job.expected_ship_date) < new Date() ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
@@ -361,7 +361,7 @@ export default function ProductionDashboard() {
                 <EmptyState
                   icon={Factory}
                   title={searchQuery ? 'No matching jobs' : 'No production jobs yet'}
-                  description={searchQuery ? 'Try a different search or clear filters.' : 'Create your first job to start tracking work through the pipeline.'}
+                  description={searchQuery ? 'Try a different search or clear filters.' : 'Create a job to start tracking its progress.'}
                   action={!searchQuery ? <Button size="sm" onClick={() => navigate('/production/new')}><Plus className="h-3.5 w-3.5 mr-1" />New job</Button> : undefined}
                 />
               </div>

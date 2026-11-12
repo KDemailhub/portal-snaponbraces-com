@@ -53,7 +53,7 @@ export function TagManagerSheet({ allTags, assets, isDeletable, onRename, onDele
   };
 
   const deleteTag = async (tag: string) => {
-    if (!confirm(`Remove tag "${tag}" from all assets?`)) return;
+    if (!confirm(`Remove tag "${tag}" from all files?`)) return;
     const toUpdate = assets.filter(a => (a.tags || []).includes(tag) && isDeletable(a.id));
     for (const a of toUpdate) {
       const newTags = (a.tags || []).filter(t => t !== tag);
@@ -141,7 +141,7 @@ export function TagManagerSheet({ allTags, assets, isDeletable, onRename, onDele
                 : partitioned.sys.map(t => <Fragment key={t}>{Row({ tag: t })}</Fragment>)
             )}
             {!showSystem && (
-              <p className="text-[10px] text-muted-foreground px-2">Hidden by default — these are auto-generated IDs and source markers.</p>
+              <p className="text-[10px] text-muted-foreground px-2">Added automatically to help sort files. Hidden by default.</p>
             )}
           </div>
         </div>

@@ -171,7 +171,7 @@ export default function AdminRolePermissions() {
         <ShieldCheck className="w-6 h-6 text-primary" />
         <div className="flex-1">
           <h1 className="text-2xl font-bold">Roles & Permissions</h1>
-          <p className="text-xs text-muted-foreground">Edit what each role can do by default. User-level overrides live on the Team page.</p>
+          <p className="text-xs text-muted-foreground">Choose what each role can do. To change access for one person, use the Team page.</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => setNewRoleOpen(true)}>
           <Plus className="w-4 h-4 mr-1" /> New custom role
@@ -227,7 +227,7 @@ export default function AdminRolePermissions() {
                 <table className="w-full text-xs border-collapse">
                   <thead className="sticky top-0 bg-muted z-10">
                     <tr>
-                      <th className="text-left px-3 py-2 sticky left-0 bg-muted">Module</th>
+                      <th className="text-left px-3 py-2 sticky left-0 bg-muted">Area</th>
                       <th className="text-left px-3 py-2">Permission</th>
                       <th className="text-center px-3 py-2 w-20">Granted</th>
                     </tr>

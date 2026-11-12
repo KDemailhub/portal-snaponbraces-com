@@ -345,7 +345,7 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
           <div className="flex gap-2">
             {isAdmin && (
               <Button asChild size="sm" variant="outline" className="gap-1">
-                <Link to="/admin/catalog?tab=consent"><FileSpreadsheet className="w-3 h-3" /> Bulk edit (Excel)</Link>
+                <Link to="/admin/catalog?tab=consent"><FileSpreadsheet className="w-3 h-3" /> Edit in Excel</Link>
               </Button>
             )}
             <Button size="sm" onClick={openNew} className="gap-1"><Plus className="w-3 h-3" /> New Template</Button>

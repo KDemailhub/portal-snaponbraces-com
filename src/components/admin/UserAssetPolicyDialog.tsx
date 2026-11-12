@@ -79,7 +79,7 @@ export default function UserAssetPolicyDialog({ open, onOpenChange, userId, user
         if (error) throw error;
       }
       clearAssetPolicyCache();
-      toast.success('Asset policy override saved');
+      toast.success('Special file access saved');
       onOpenChange(false);
     } catch (e: any) { toast.error(e?.message || 'Save failed'); }
     setSaving(false);
@@ -90,7 +90,7 @@ export default function UserAssetPolicyDialog({ open, onOpenChange, userId, user
     try {
       await supabase.from('asset_access_policies').delete().eq('scope', 'user').eq('scope_id', userId);
       clearAssetPolicyCache();
-      toast.success('Override cleared — using role default');
+      toast.success('Special setting removed — using their role settings');
       onOpenChange(false);
     } catch (e: any) { toast.error(e?.message || 'Reset failed'); }
     setSaving(false);
@@ -112,7 +112,7 @@ export default function UserAssetPolicyDialog({ open, onOpenChange, userId, user
         <DialogHeader>
           <DialogTitle>Asset access — {userName}</DialogTitle>
           <DialogDescription>
-            Override the role default for this user. Clear the override to fall back to the role policy.
+            Set special file access for this person. Clear it to go back to their role settings.
           </DialogDescription>
         </DialogHeader>
         {loading ? (
@@ -129,7 +129,7 @@ export default function UserAssetPolicyDialog({ open, onOpenChange, userId, user
               </div>
             ))}
             {!hasOverride && (
-              <p className="text-[11px] text-muted-foreground italic">No override yet — currently using role default.</p>
+              <p className="text-[11px] text-muted-foreground italic">Using this person's role settings.</p>
             )}
           </div>
         )}
@@ -138,7 +138,7 @@ export default function UserAssetPolicyDialog({ open, onOpenChange, userId, user
             <Button variant="ghost" onClick={reset} disabled={saving}>Use role default</Button>
           )}
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
-          <Button onClick={save} disabled={saving || loading}>{saving ? 'Saving...' : 'Save override'}</Button>
+          <Button onClick={save} disabled={saving || loading}>{saving ? 'Saving...' : 'Save special setting'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

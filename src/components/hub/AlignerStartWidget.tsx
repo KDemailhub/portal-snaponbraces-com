@@ -57,7 +57,7 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
   const [notifyPatient, setNotifyPatient] = useState(true);
   const [notifyDoctor, setNotifyDoctor] = useState(true);
 
-  // Workbench plan link
+  // Treatment plan link
   const [planId, setPlanId] = useState<string | null>(typeof e.plan_id === 'string' ? (e.plan_id as string) : null);
   const [planOptions, setPlanOptions] = useState<Array<{ id: string; plan_name: string; status: string | null }>>([]);
 
@@ -237,11 +237,11 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
         </div>
       </CardContent></Card>
 
-      {/* Workbench plan link */}
+      {/* Treatment plan link */}
       <Card><CardContent className="p-4 space-y-2">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Workbench plan</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Treatment plan</p>
             <p className="text-[11px] text-muted-foreground">
               Link this aligner series to a treatment plan so feasibility, notes, and refinements stay in one story.
             </p>

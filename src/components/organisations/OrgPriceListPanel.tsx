@@ -115,7 +115,7 @@ export default function OrgPriceListPanel({ orgId, currency, canEdit }: { orgId:
       <CardHeader>
         <CardTitle className="text-base">Procedure prices</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Organisation price overrides, in {currency}. Standard prices use the current available exchange rate.
+          Special prices for this organisation, in {currency}. Standard prices use the current exchange rate.
           Commissions are worked out as shares of what is actually billed, so they follow these prices automatically.
         </p>
       </CardHeader>

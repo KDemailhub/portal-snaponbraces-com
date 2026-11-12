@@ -67,14 +67,14 @@ export default function AdminActivate() {
         <div className="text-center flex flex-col items-center gap-2">
           <SnaponLogo size={48} showText={false} />
           <h1 className="text-2xl font-bold">Admin Activation</h1>
-          <p className="text-muted-foreground text-sm">Enter your license token to activate admin access</p>
+          <p className="text-muted-foreground text-sm">Enter your licence code to turn on admin access</p>
         </div>
 
         <Card className="border-border/50 shadow-lg">
           <CardHeader className="pb-4">
             <CardTitle className="text-lg flex items-center gap-2">
               <Shield className="w-5 h-5 text-primary" />
-              License Token
+              Licence Code
             </CardTitle>
             <CardDescription>
               Paste the license token generated for your email ({user.email})
@@ -82,11 +82,11 @@ export default function AdminActivate() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>License Token</Label>
+              <Label>Licence Code</Label>
               <Input
                 value={licenseToken}
                 onChange={e => setLicenseToken(e.target.value)}
-                placeholder="Paste your license token here..."
+                placeholder="Paste your licence code here..."
                 className="font-mono text-xs"
               />
             </div>

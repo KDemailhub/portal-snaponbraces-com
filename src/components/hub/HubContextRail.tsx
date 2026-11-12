@@ -70,13 +70,13 @@ export function HubContextRail({ entity, onUnpin, onAction, className }: Props) 
 
       <div className="grid grid-cols-2 gap-2">
         <RailButton icon={Activity} label="Start aligners" onClick={() => onAction('start_aligners')} />
-        <RailButton icon={Activity} label="Aligner manage" onClick={() => onAction('aligner_manage')} />
+        <RailButton icon={Activity} label="Manage aligners" onClick={() => onAction('aligner_manage')} />
         <RailButton icon={Stethoscope} label="Log finding" onClick={() => onAction('log_finding')} />
         <RailButton icon={Receipt} label="New invoice" onClick={() => onAction('create_invoice')} />
-        <RailButton icon={FileText} label="Open journey" onClick={openJourney} />
+        <RailButton icon={FileText} label="Care steps" onClick={openJourney} />
         <RailButton icon={MessageSquare} label="Messages" onClick={() => navigate(`/messages?patient=${entity.id}`)} />
-        <RailButton icon={ImageIcon} label="Assets" onClick={() => navigate(`/assets?patient=${entity.id}`)} />
-        <RailButton icon={Map} label="Workbench" onClick={() => navigate(`/patient/${entity.id}`)} />
+        <RailButton icon={ImageIcon} label="Files" onClick={() => navigate(`/assets?patient=${entity.id}`)} />
+        <RailButton icon={Map} label="Overview" onClick={() => navigate(`/patient/${entity.id}`)} />
       </div>
     </Card>
   );

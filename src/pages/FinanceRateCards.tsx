@@ -284,15 +284,15 @@ export default function FinanceRateCards() {
 
   return (
     <div className="space-y-6 pb-16">
-      <Header title="Rate cards & settlement terms" />
+      <Header title="Share Rates & Terms" />
 
       <div className="px-4 space-y-6">
         <Alert>
           <Info className="h-4 w-4" />
-          <AlertTitle>Rates are effective-dated and frozen onto each claim</AlertTitle>
+          <AlertTitle>Each share keeps the rate that applied on its invoice date</AlertTitle>
           <AlertDescription>
-            A card applies only to invoices dated on or after its effective date, so changing a rate never
-            re-prices past work. The ledger stays in shadow mode: nothing here creates a payment.
+            A rate applies only to invoices dated on or after its start date, so changing a rate never changes
+            past work. This is a preview: nothing here makes a payment.
           </AlertDescription>
         </Alert>
 
@@ -437,15 +437,15 @@ export default function FinanceRateCards() {
                           <TableCell className="font-medium">{entityName(t.party_entity_id)}</TableCell>
                           <TableCell className="text-muted-foreground">{orgName(t.org_id)}</TableCell>
                           <TableCell>
-                            {t.share_model}
+                            {String(t.share_model ?? '').replace(/_/g, ' ')}
                             {t.flat_percent != null ? ` · ${t.flat_percent}%` : ''}
                           </TableCell>
-                          <TableCell className="text-muted-foreground">{t.accrual_grain}</TableCell>
+                          <TableCell className="text-muted-foreground">{String(t.accrual_grain ?? '').replace(/_/g, ' ')}</TableCell>
                           <TableCell className="text-muted-foreground">
-                            TDS {t.tds_percent ?? 0}% {t.tds_timing} · GST {t.gst_liability}
+                            TDS {t.tds_percent ?? 0}% {String(t.tds_timing ?? '').replace(/_/g, ' ')} · GST {String(t.gst_liability ?? '').replace(/_/g, ' ')}
                           </TableCell>
                           <TableCell className="text-muted-foreground">
-                            {t.cost_treatment} · {t.material_attribution}
+                            {String(t.cost_treatment ?? '').replace(/_/g, ' ')} · {String(t.material_attribution ?? '').replace(/_/g, ' ')}
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {t.credit_expiry_days ?? '—'}d · {t.advance_refundable_to}
@@ -615,7 +615,7 @@ export default function FinanceRateCards() {
                 />
               </div>
               <div>
-                <Label>Accrual grain</Label>
+                <Label>Count shares per</Label>
                 <Select value={tf.accrual_grain} onValueChange={(v) => setTf({ ...tf, accrual_grain: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>

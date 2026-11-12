@@ -1155,12 +1155,12 @@ export default function Billing() {
                     <Input type="number" step="0.0001" min="0" value={exchangeRate} onChange={e => { setExchangeRate(parseFloat(e.target.value) || 0); setFxSource('entered manually'); }} disabled={!isEditable || !canOverrideFx} title={canOverrideFx ? undefined : 'Only accounts / finance roles can change the rate'} />
                     {fxSource && <p className="text-[10px] text-muted-foreground mt-0.5">Source: {fxSource}</p>}
                     {isNew && currency !== defaultCurrency && (
-                      <p className="text-[10px] text-muted-foreground mt-0.5">Enter custom FX rate or click Save with live rate fetch</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">Type an exchange rate, or save to use today’s rate</p>
                     )}
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       {totals.grandTotal > 0 && exchangeRate > 0
                         ? `${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)} ≈ $${(totals.grandTotal / exchangeRate).toFixed(2)} USD`
-                        : 'Frozen at save. Past totals never change if rate is updated later.'}
+                        : 'Rate saved with this bill. Later rate changes do not change it.'}
                     </p>
                   </div>
                 )}

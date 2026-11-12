@@ -61,7 +61,7 @@ export default function AdminPermissionsMatrix() {
         <table className="w-full text-xs border-collapse">
           <thead className="sticky top-0 bg-muted z-10">
             <tr>
-              <th className="text-left px-2 py-2 sticky left-0 bg-muted">Module · action · resource</th>
+              <th className="text-left px-2 py-2 sticky left-0 bg-muted">Area · action · item</th>
               {roles.map(r => (
                 <th key={r} className="px-2 py-2 capitalize whitespace-nowrap">{r}</th>
               ))}

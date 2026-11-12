@@ -177,7 +177,7 @@ export default function BookingRequestsPanel({ onChange }: { onChange?: () => vo
       <Dialog open={!!rejectFor} onOpenChange={(o) => !o && setRejectFor(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Reject booking request</DialogTitle></DialogHeader>
-          <Label className="text-xs">Reason (sent to requester audit)</Label>
+          <Label className="text-xs">Reason (saved with the request)</Label>
           <Textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={3} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejectFor(null)}>Cancel</Button>

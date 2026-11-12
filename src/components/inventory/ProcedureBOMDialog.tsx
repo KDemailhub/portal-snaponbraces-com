@@ -77,9 +77,9 @@ export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenC
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Materials (BOM) — {presetName || 'Procedure'}</DialogTitle>
+          <DialogTitle>Materials used — {presetName || 'Procedure'}</DialogTitle>
           <DialogDescription>
-            Map inventory items consumed each time this procedure is completed. Stock is auto-deducted on completion.
+            Choose the materials used each time this procedure is done. Stock goes down automatically when it is completed.
           </DialogDescription>
         </DialogHeader>
 
@@ -149,7 +149,7 @@ export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenC
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <SubmitButton onClick={save} busy={saving}>Save BOM</SubmitButton>
+          <SubmitButton onClick={save} busy={saving}>Save materials</SubmitButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

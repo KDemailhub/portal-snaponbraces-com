@@ -342,7 +342,7 @@ export default function Profile() {
                     Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.):
                   </p>
                   <div className="flex justify-center">
-                    <img src={qrCode} alt="MFA QR Code" className="w-48 h-48 rounded-lg border" />
+                    <img src={qrCode} alt="QR code for two-step sign-in" className="w-48 h-48 rounded-lg border" />
                   </div>
                   {(mfaSecret || mfaUri) && (
                     <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-xs">
@@ -360,7 +360,7 @@ export default function Profile() {
                       )}
                       {mfaUri && (
                         <div className="flex items-center gap-2">
-                          <a href={mfaUri} className="flex-1 truncate text-primary underline" title={mfaUri}>otpauth link</a>
+                          <a href={mfaUri} className="flex-1 truncate text-primary underline" title={mfaUri}>Open in authenticator app</a>
                           <Button type="button" size="sm" variant="outline"
                             onClick={() => { navigator.clipboard.writeText(mfaUri); toast.success('Link copied'); }}>
                             Copy

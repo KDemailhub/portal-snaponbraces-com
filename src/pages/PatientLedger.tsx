@@ -38,7 +38,7 @@ interface ModuleSpec { key: ModuleKey; label: string; route: (id: string) => str
 const MODULES: ModuleSpec[] = [
   { key: 'findings',     label: 'Findings',     route: (id) => `/patient/${id}#findings` },
   { key: 'plans',        label: 'Plans',        route: (id) => `/patient/${id}#plans` },
-  { key: 'execution',    label: 'Execution',    route: (id) => `/patient/${id}#execution` },
+  { key: 'execution',    label: 'Procedures done', route: (id) => `/patient/${id}#execution` },
   { key: 'aligners',     label: 'Aligners',     route: (id) => `/patient/${id}#aligners` },
   { key: 'production',   label: 'Production',   route: (id) => `/production?patientId=${id}` },
   { key: 'dispatch',     label: 'Dispatch',     route: (id) => `/dispatch?patientId=${id}` },
@@ -156,13 +156,13 @@ export default function PatientLedger() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Project Ledger" />
+      <Header title="Status Board" />
       <main className="container mx-auto px-4 py-4">
         <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
           <div>
-            <h1 className="text-base font-semibold">Project Ledger</h1>
+            <h1 className="text-base font-semibold">Status Board</h1>
             <p className="text-[11px] text-muted-foreground">
-              Each project (patient) ticks the modules it touches. Click a module to open its Kanban filtered to that project.
+              A tick shows what each project has going on. Click one to open it for that project.
             </p>
           </div>
           <div className="flex items-center gap-1.5">

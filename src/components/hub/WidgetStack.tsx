@@ -111,8 +111,8 @@ export function WidgetStack({ cards, onClose, onTogglePin, onFocus, maxDesktop =
                   <Button
                     variant="ghost" size="icon" className="h-7 w-7"
                     onClick={(e) => { e.stopPropagation(); navigate(fullRoute); onClose(card.id); }}
-                    aria-label="Open full module"
-                    title="Open full module"
+                    aria-label="Open full page"
+                    title="Open full page"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Button>
@@ -136,7 +136,7 @@ export function WidgetStack({ cards, onClose, onTogglePin, onFocus, maxDesktop =
               ) : (
                 <div className="text-sm text-muted-foreground">
                   No projectable widget for <code>{card.intent}</code>.
-                  {fullRoute && ' Use Open full module above.'}
+                  {fullRoute && ' Use Open full page above.'}
                 </div>
               )}
             </div>

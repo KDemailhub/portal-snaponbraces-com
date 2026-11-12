@@ -384,7 +384,7 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
     </div>
   );
 
-  const tabLabel = activeTab === 'findings' ? 'Findings' : activeTab === 'plans' ? 'Plan' : 'Execution';
+  const tabLabel = activeTab === 'findings' ? 'Findings' : activeTab === 'plans' ? 'Plan' : 'Procedures done';
   const tabIcon =
     activeTab === 'findings' ? <Stethoscope className="w-3 h-3" /> :
     activeTab === 'plans' ? <ClipboardList className="w-3 h-3" /> :
@@ -692,7 +692,7 @@ const ToothPopoverBody: React.FC<{
     <div className="space-y-1.5">
       <div className="flex items-center justify-between pb-1 border-b">
         <div className="text-[11px] font-semibold">{teethLabel}</div>
-        <Badge variant="outline" className="text-[9px]">{activeTab === 'plans' ? 'Plan' : activeTab === 'execution' ? 'Execution' : 'Findings'}</Badge>
+        <Badge variant="outline" className="text-[9px]">{activeTab === 'plans' ? 'Plan' : activeTab === 'execution' ? 'Procedures done' : 'Findings'}</Badge>
       </div>
 
       {activeTab === 'findings' && (

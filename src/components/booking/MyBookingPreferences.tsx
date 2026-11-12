@@ -85,7 +85,7 @@ export default function MyBookingPreferences() {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-base">My booking preferences</CardTitle>
-        <p className="text-xs text-muted-foreground">Used by your shareable booking links and patient companion calendars.</p>
+        <p className="text-xs text-muted-foreground">Sets when patients can book with you through shared links.</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
@@ -117,15 +117,15 @@ export default function MyBookingPreferences() {
             <Input type="number" min={5} max={240} value={slot} onChange={e => setSlot(Number(e.target.value) || 30)} />
           </div>
           <div>
-            <Label className="text-xs">Lead time (mins)</Label>
+            <Label className="text-xs">Minimum notice (mins)</Label>
             <Input type="number" min={0} value={lead} onChange={e => setLead(Number(e.target.value) || 0)} />
           </div>
           <div>
-            <Label className="text-xs">Booking horizon (days)</Label>
+            <Label className="text-xs">How far ahead patients can book (days)</Label>
             <Input type="number" min={1} max={120} value={horizon} onChange={e => setHorizon(Number(e.target.value) || 21)} />
           </div>
           <div>
-            <Label className="text-xs">Default appt type</Label>
+            <Label className="text-xs">Default appointment type</Label>
             <Input value={defType} onChange={e => setDefType(e.target.value)} />
           </div>
           <div>

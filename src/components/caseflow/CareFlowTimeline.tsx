@@ -21,7 +21,7 @@ export default function CareFlowTimeline({ stages, currentStageId, selectedStage
   return (
     <div className="h-full overflow-y-auto p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold tracking-tight">CareFlow</h3>
+        <h3 className="text-sm font-semibold tracking-tight">Project Timeline</h3>
         <Badge variant="outline" className="text-[10px]">{stages.filter(s => s.status === 'done').length}/{stages.length}</Badge>
       </div>
       <ol className="relative space-y-1.5 border-l border-border ml-3">
@@ -52,7 +52,7 @@ export default function CareFlowTimeline({ stages, currentStageId, selectedStage
                   {slaWarn && (
                     <span
                       className="text-[10px] text-destructive font-semibold"
-                      title={`Over SLA: ${s.daysInStage}d (target ${s.slaTarget}d)`}
+                      title={`Past target time: ${s.daysInStage} days (target ${s.slaTarget} days)`}
                     >
                       ⚠ {s.daysInStage! - (s.slaTarget || 0)}d over
                     </span>

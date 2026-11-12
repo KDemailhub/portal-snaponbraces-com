@@ -70,7 +70,7 @@ export default function VendorTrackingPanel({ lotKind, lotId }: Props) {
   const handleReceive = async (id: string, notes: string) => {
     try {
       await markReceived(id, notes || undefined);
-      toast({ title: 'Marked received', description: 'Lot back in internal pipeline.' });
+      toast({ title: 'Marked received', description: 'Batch returned to the lab.' });
     } catch (e: any) { toast({ title: 'Failed', description: e.message, variant: 'destructive' }); }
   };
 
@@ -96,11 +96,11 @@ export default function VendorTrackingPanel({ lotKind, lotId }: Props) {
                 {canManage && o.status !== 'received' && o.status !== 'cancelled' && (
                   <Button
                     size="sm" variant="ghost" className="h-6 w-6 p-0"
-                    title="Cancel vendor order"
+                    title="Cancel outsourced order"
                     onClick={async () => {
                       const reason = window.prompt('Cancel reason (optional)') ?? undefined;
                       if (reason === null) return;
-                      try { await cancelVendorOrder(o.id, reason); toast({ title: 'Vendor order cancelled' }); }
+                      try { await cancelVendorOrder(o.id, reason); toast({ title: 'Outsourced order cancelled' }); }
                       catch (e: any) { toast({ title: 'Failed', description: e.message, variant: 'destructive' }); }
                     }}
                   ><X className="h-3 w-3" /></Button>
@@ -212,7 +212,7 @@ function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => voi
         order.id, Number(amount || 0), currency, billable, visible,
         isForeign ? Number(fx || 0) : 1,
       );
-      toast({ title: 'Vendor cost updated', description: 'Rate frozen on the record; linked expense synced.' });
+      toast({ title: 'Vendor cost updated', description: 'Rate saved and the linked expense updated.' });
       onSaved();
     } catch (e: any) {
       toast({ title: 'Failed', description: e.message, variant: 'destructive' });

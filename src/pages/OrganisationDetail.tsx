@@ -202,7 +202,7 @@ export default function OrganisationDetail() {
   if (!org) {
     return (
       <div className="p-4 md:p-6 max-w-6xl mx-auto">
-        <EmptyState icon={Building2} title="Organisation not found" description="This tenant does not exist or has been removed." />
+        <EmptyState icon={Building2} title="Organisation not found" description="This organisation does not exist or has been removed." />
       </div>
     );
   }
@@ -275,7 +275,7 @@ export default function OrganisationDetail() {
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
       <PageHeader
         title={org.name}
-        description={<span className="capitalize">{org.kind} tenant{org.is_default ? ' · default' : ''} · created {fmt(org.created_at)}</span>}
+        description={<span className="capitalize">{org.kind} organisation{org.is_default ? ' · default' : ''} · created {fmt(org.created_at)}</span>}
         breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations', to: '/organisations' }, { label: org.name }]}
         actions={
           <div className="flex items-center gap-2">
@@ -284,7 +284,7 @@ export default function OrganisationDetail() {
             </Badge>
             {!isAdmin && (
               <Badge variant="outline" className="gap-1">
-                <Eye className="h-3 w-3" /> Profile & modules read-only
+                <Eye className="h-3 w-3" /> Profile & features view only
               </Badge>
             )}
             {mayAdministerPeople && (
@@ -319,7 +319,7 @@ export default function OrganisationDetail() {
           <div className="text-xs text-muted-foreground">3 · Project visibility</div><div className="text-sm font-medium">{zeroAccessCount ? `${zeroAccessCount} need attention` : 'Everyone has access'}</div>
         </Link>
         <Link to={`/organisations/${orgId}?tab=modules`} className="rounded-md p-2 hover:bg-background">
-          <div className="text-xs text-muted-foreground">4 · Modules</div><div className="text-sm font-medium">{modules.length ? `${modules.filter((module) => module.enabled).length} of ${modules.length} enabled` : 'Choose modules'}</div>
+          <div className="text-xs text-muted-foreground">4 · Features</div><div className="text-sm font-medium">{modules.length ? `${modules.filter((module) => module.enabled).length} of ${modules.length} turned on` : 'Choose features'}</div>
         </Link>
       </nav>
 
@@ -340,7 +340,7 @@ export default function OrganisationDetail() {
           <TabsTrigger value="access">Access</TabsTrigger>
           <TabsTrigger value="records">Records</TabsTrigger>
           <TabsTrigger value="finance">Finance</TabsTrigger>
-          <TabsTrigger value="modules">Modules</TabsTrigger>
+          <TabsTrigger value="modules">Features</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
         </TabsList>
 
@@ -379,7 +379,7 @@ export default function OrganisationDetail() {
                 <EmptyState
                   icon={Users}
                   title="No one is linked to this organisation"
-                  description="Membership records do not exist yet, so nobody resolves through this tenant. Linking people arrives with provisioning in a later step."
+                  description="No people are linked to this organisation yet."
                 />
               ) : (
                 <Table>
@@ -685,7 +685,7 @@ export default function OrganisationDetail() {
                           <TableCell className="text-right">
                             {i.remedy === 'finish' && (
                               <Button size="sm" className="gap-1" disabled={fixing === i.invite_id} onClick={() => void finish(i.invite_id)}>
-                                <Wrench className="h-3 w-3" /> Finish provisioning
+                                <Wrench className="h-3 w-3" /> Finish setup
                               </Button>
                             )}
                             {i.remedy === 'cancel' && (

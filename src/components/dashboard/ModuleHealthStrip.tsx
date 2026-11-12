@@ -21,7 +21,7 @@ export default function ModuleHealthStrip() {
   if (!p) return null;
 
   const pills: Pill[] = ([
-    { label: 'Inbox', count: p.inbox_items ?? 0, to: '/inbox', visible: true, tone: ((p.inbox_items ?? 0) > 0 ? 'warn' : 'default') as Pill['tone'] },
+    { label: 'My To-Do', count: p.inbox_items ?? 0, to: '/inbox', visible: true, tone: ((p.inbox_items ?? 0) > 0 ? 'warn' : 'default') as Pill['tone'] },
     { label: 'Today', count: p.upcoming_appointments_24h ?? 0, to: '/appointments', visible: p.upcoming_appointments_24h != null },
     { label: 'Findings', count: p.pending_findings ?? 0, to: '/clinical-notes', visible: p.pending_findings != null, tone: (p.pending_findings ?? 0) > 0 ? 'warn' : 'default' },
     { label: 'Consents', count: p.pending_consents ?? 0, to: '/consent-forms', visible: p.pending_consents != null },

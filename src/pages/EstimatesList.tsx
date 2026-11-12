@@ -163,7 +163,7 @@ export default function EstimatesList() {
                         {r.is_dynamic && <Badge variant="outline">Dynamic</Badge>}
                         {r.child && (
                           <Badge variant="secondary" className="gap-1">
-                            Converted → {r.child.invoice_number} ({r.child.status})
+                            Converted → {r.child.invoice_number} ({String(r.child.status ?? '').replace(/_/g, ' ')})
                           </Badge>
                         )}
                       </div>

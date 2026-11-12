@@ -101,7 +101,7 @@ export default function InventoryImportDialog({ onImported }: Props) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Bulk Import Inventory</DialogTitle>
+          <DialogTitle>Import Stock Items</DialogTitle>
           <DialogDescription>
             Upload a CSV with columns: {HEADERS.join(', ')}. Decimal stock values are allowed.
           </DialogDescription>

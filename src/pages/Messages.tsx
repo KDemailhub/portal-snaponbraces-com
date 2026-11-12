@@ -513,7 +513,7 @@ export default function Messages() {
             ) : loadError ? (
               <Card><CardContent className="p-8 text-center space-y-2">
                 <p className="text-sm font-medium text-destructive">Couldn't load your conversations.</p>
-                <p className="text-xs text-muted-foreground">This is a read failure, not an empty inbox.</p>
+                <p className="text-xs text-muted-foreground">Your messages are safe — they just did not load. Please try again.</p>
                 <Button size="sm" variant="outline" onClick={() => { setLoading(true); fetchConversations(); }}>Try again</Button>
               </CardContent></Card>
             ) : filteredConversations.length === 0 ? (

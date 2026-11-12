@@ -127,7 +127,7 @@ export default function AdminAutomation() {
   const retryEvent = async (id: string) => {
     const { error } = await supabase.rpc('retry_event' as never, { _event_id: id } as never);
     if (error) { toast.error(error.message); return; }
-    toast.success('Event re-queued');
+    toast.success('Event will be tried again');
     await load();
   };
 
@@ -208,7 +208,7 @@ export default function AdminAutomation() {
           <TabsTrigger value="rules"><SettingsIcon className="h-4 w-4 mr-1" /> Rules ({reactions.length})</TabsTrigger>
           <TabsTrigger value="events"><Inbox className="h-4 w-4 mr-1" /> Events ({events.length})</TabsTrigger>
           <TabsTrigger value="runs"><Activity className="h-4 w-4 mr-1" /> Runs ({runs.length})</TabsTrigger>
-          <TabsTrigger value="dead"><AlertCircle className="h-4 w-4 mr-1" /> Dead-letter ({dead.length})</TabsTrigger>
+          <TabsTrigger value="dead"><AlertCircle className="h-4 w-4 mr-1" /> Failed ({dead.length})</TabsTrigger>
           <TabsTrigger value="keys"><KeyRound className="h-4 w-4 mr-1" /> Keys ({keys.length})</TabsTrigger>
         </TabsList>
 
@@ -241,7 +241,7 @@ export default function AdminAutomation() {
             <CardHeader>
               <CardTitle className="text-base">Recent events</CardTitle>
               <div className="flex gap-2 mt-2 flex-wrap">
-                <Input placeholder="Filter by event_type / aggregate / patient_id" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-sm" />
+                <Input placeholder="Search by event, record or patient" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-sm" />
                 <div className="flex gap-1">
                   {(['all', 'pending', 'processed', 'failed', 'dead'] as const).map((s) => (
                     <Button key={s} size="sm" variant={statusFilter === s ? 'default' : 'outline'} onClick={() => setStatusFilter(s)}>
@@ -293,12 +293,12 @@ export default function AdminAutomation() {
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-destructive" />
-                Dead-letter queue
+                Failed events
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-1">Events that failed all retry attempts. Inspect, fix the root cause, then retry or resolve.</p>
             </CardHeader>
             <CardContent className="space-y-1">
-              {dead.length === 0 && <div className="text-sm text-muted-foreground py-6 text-center flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4 text-success" /> Queue is clean.</div>}
+              {dead.length === 0 && <div className="text-sm text-muted-foreground py-6 text-center flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4 text-success" /> No failed events.</div>}
               {dead.map((ev) => (
                 <EventRow key={ev.id} ev={ev} onRetry={retryEvent} onResolve={resolveEvent} expandedDefault />
               ))}
@@ -309,7 +309,7 @@ export default function AdminAutomation() {
         <TabsContent value="keys" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Notification key reconciliation</CardTitle>
+              <CardTitle className="text-base">Notification checks</CardTitle>
               <p className="text-xs text-muted-foreground mt-1">
                 Every notification key across templates, reaction rules, emitted events and the alias registry.
                 Red means an event fires with nothing to say. Amber means a template or rule is waiting for an

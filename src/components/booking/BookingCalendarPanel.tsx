@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { findNextSlot } from '@/lib/find-next-slot';
 import { bookingLinkResolve } from '@/lib/booking-link-resolve.functions';
 import { bookingRequestSubmit } from '@/lib/booking-request-submit.functions';
+import { friendlyError } from '@/lib/friendly-error';
 
 interface Slot { start: string; end: string }
 interface Loaded {
@@ -190,7 +191,7 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
       <div className="py-10 text-center space-y-2">
         <AlertCircle className="w-8 h-8 mx-auto text-destructive" />
         <h2 className="font-semibold">Unable to open booking</h2>
-        <p className="text-sm text-muted-foreground">{error}</p>
+        <p className="text-sm text-muted-foreground">{friendlyError(error)}</p>
         {onClose && <Button variant="outline" size="sm" onClick={onClose}>Close</Button>}
       </div>
     );
@@ -201,7 +202,7 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
         <div className="text-center space-y-1">
           <KeyRound className="w-5 h-5 mx-auto text-muted-foreground" />
           <h2 className="font-semibold text-base">Enter PIN</h2>
-          <p className="text-xs text-muted-foreground">Your clinic shared a PIN to access this booking link.</p>
+          <p className="text-xs text-muted-foreground">Enter the PIN your clinic gave you.</p>
         </div>
         <Input value={pinValue} onChange={e => setPinValue(e.target.value)} maxLength={12}
           className="font-mono text-center text-lg tracking-widest" placeholder="••••" />
@@ -244,7 +245,7 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
       )}
 
       {(data?.slots || []).length === 0 ? (
-        <p className="text-sm text-muted-foreground py-6 text-center">No open slots in the coming days.</p>
+        <p className="text-sm text-muted-foreground py-6 text-center">No appointment times are free in the coming days.</p>
       ) : (
         <>
         <div className="flex justify-end">
@@ -317,12 +318,12 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
               <Input value={email} onChange={e => setEmail(e.target.value)} className="h-9" inputMode="email" />
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground">Provide at least phone or email so the clinic can confirm.</p>
+          <p className="text-[10px] text-muted-foreground">Add your phone number or email so the clinic can confirm.</p>
           <div className="space-y-1">
             <Label className="text-xs">Reason / notes (optional)</Label>
             <Textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="text-sm" />
           </div>
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {error && <p className="text-xs text-destructive">{friendlyError(error)}</p>}
           <Button onClick={submit} disabled={busy || !name.trim() || (!phone.trim() && !email.trim())}
             className="w-full">
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Request booking'}

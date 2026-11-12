@@ -223,7 +223,7 @@ export default function GlobalNetwork() {
           <div className="inline-flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
             <NetworkIcon className="h-3.5 w-3.5" /> Workspace Network
           </div>
-          <h1 className="text-2xl font-semibold">Everything, connected</h1>
+          <h1 className="text-2xl font-semibold">Connections Map</h1>
           <p className="text-sm text-muted-foreground">
             One map of your projects, people, production and money. Click any node to jump straight to it.
           </p>
@@ -359,7 +359,7 @@ export default function GlobalNetwork() {
               </button>
             );
           })}
-          <div className="ml-auto text-muted-foreground">Filtered by your role &amp; RLS · Click = preview · Shift-click = open · Drag to pan · Wheel to zoom</div>
+          <div className="ml-auto text-muted-foreground">Shows only what you can see · Click to preview · Shift-click to open · Drag to move · Scroll to zoom</div>
         </div>
       </div>
     </div>

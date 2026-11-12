@@ -48,7 +48,7 @@ const ALL_PIPELINE_STAGES = [
   { key: 'printing', label: 'Printing', color: 'bg-primary/10', group: 'production' },
   { key: 'thermoforming', label: 'Thermoforming', color: 'bg-destructive/10', group: 'production' },
   { key: 'trimming', label: 'Trimming', color: 'bg-warning/10', group: 'production' },
-  { key: 'qc', label: 'QC', color: 'bg-warning/10', group: 'production' },
+  { key: 'qc', label: 'Quality Check', color: 'bg-warning/10', group: 'production' },
   { key: 'packing', label: 'Packing', color: 'bg-success/10', group: 'post' },
   { key: 'ready_dispatch', label: 'Ready', color: 'bg-success/10', group: 'post' },
 ];
@@ -199,7 +199,7 @@ export default function PipelineKanban({ filterPriority = 'all', filterType = 'a
   }), [jobs, filterPriority, filterType, searchQuery]);
 
   if (loading) {
-    return <div className="p-6 flex items-center justify-center"><div className="animate-pulse text-muted-foreground text-sm">Loading pipeline…</div></div>;
+    return <div className="p-6 flex items-center justify-center"><div className="animate-pulse text-muted-foreground text-sm">Loading jobs…</div></div>;
   }
 
   return (
@@ -256,7 +256,7 @@ export default function PipelineKanban({ filterPriority = 'all', filterType = 'a
         onOpenChange={(open) => setReAuthDialog(prev => ({ ...prev, open }))}
         onConfirmed={() => { reAuthDialog.pendingAction?.(); }}
         actionLabel="Confirm & Continue"
-        description="Sending a job backward is a critical action. Please re-authenticate to continue."
+        description="Please confirm your identity to move this job back a stage."
       />
     </>
   );

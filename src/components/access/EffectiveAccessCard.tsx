@@ -108,7 +108,7 @@ export default function EffectiveAccessCard({ userId }: { userId: string }) {
             <div className="mt-3 rounded-md border p-3 text-sm space-y-2">
               <div className="font-medium">{LABELS[r.module] ?? r.module}</div>
               {!r.org_enabled ? (
-                <p className="text-xs text-muted-foreground">Their organisation has this area switched off, so no role or exception can open it. Turn it on in the organisation's Modules tab.</p>
+                <p className="text-xs text-muted-foreground">Their organisation has this area turned off, so nobody there can open it. Turn it on in the organisation's Features tab.</p>
               ) : !hasGrid ? (
                 <p className="text-xs text-muted-foreground">This is a service switch: it is on for their organisation, and what they can do inside it follows the related areas (for example Case planning follows Projects and Shop).</p>
               ) : (

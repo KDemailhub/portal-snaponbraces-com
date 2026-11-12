@@ -59,7 +59,7 @@ export default function OutsourceDialog({ lotId, deviceLabel, open, onOpenChange
 
   const submit = async () => {
     if (!vendorId) {
-      toast({ title: 'Pick a vendor record', description: 'Outsourcing requires a vendor entity (Settings → Vendors).', variant: 'destructive' });
+      toast({ title: 'Pick a vendor record', description: 'Add or choose a vendor first (Vendors in the menu).', variant: 'destructive' });
       return;
     }
     setSaving(true);

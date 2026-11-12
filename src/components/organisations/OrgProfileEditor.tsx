@@ -186,7 +186,7 @@ export default function OrgProfileEditor({
             </p>
           </div>
           <div className="space-y-1.5">
-            <Label>Default tenant</Label>
+            <Label>Default organisation</Label>
             <div className="flex items-center gap-2 h-9">
               <Switch checked={isDefault} disabled={!canEdit || org.is_default} onCheckedChange={setIsDefault} />
               <span className="text-sm text-muted-foreground">
@@ -214,7 +214,7 @@ export default function OrgProfileEditor({
 
         <div className="grid gap-3 sm:grid-cols-2 text-sm border-t pt-3">
           <div><div className="text-muted-foreground text-xs">People linked</div>{peopleCount}</div>
-          <div><div className="text-muted-foreground text-xs">Modules enabled</div>{modulesEnabled} of {modulesTotal}</div>
+          <div><div className="text-muted-foreground text-xs">Features turned on</div>{modulesEnabled} of {modulesTotal}</div>
         </div>
 
         <div className="flex justify-end">

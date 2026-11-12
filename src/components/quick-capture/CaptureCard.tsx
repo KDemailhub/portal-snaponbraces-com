@@ -115,7 +115,7 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
           <Button
             size="sm" variant="outline" className="h-7 text-xs gap-1"
             onClick={() => { setEngine('rule'); setReviewOpen(true); }}
-            title="Review — reads this capture with your practice vocabulary. No AI credits."
+            title="Review — checks this capture using your clinic's own words. No AI credits used."
           >
             <Sparkles className="h-3 w-3" /> {appliedKeys.length ? 'Open review' : 'Review'}
           </Button>

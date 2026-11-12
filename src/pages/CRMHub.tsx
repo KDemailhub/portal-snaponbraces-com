@@ -368,9 +368,9 @@ export default function CRMHub({ initialTypeFilter }: { initialTypeFilter?: stri
     <div className="min-h-screen bg-background">
       <main className="container mx-auto px-4 py-6">
         <PageHeader
-          title="CRM Hub"
+          title="Contacts"
           description="Manage contacts, clinics, labs, companies, vendors, and users."
-          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'CRM Hub' }]}
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Contacts' }]}
           actions={
             <>
               {(isAdmin || isAccounts) && (

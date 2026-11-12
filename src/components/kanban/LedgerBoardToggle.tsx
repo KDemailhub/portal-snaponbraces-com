@@ -27,14 +27,14 @@ export default function LedgerBoardToggle({ active }: { active: KanbanView }) {
 
   const base = 'inline-flex items-center gap-1 px-2.5 h-7 text-[11px] rounded-md transition-colors';
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border bg-muted/40 p-0.5" role="tablist" aria-label="Kanban view">
+    <div className="inline-flex items-center gap-0.5 rounded-md border bg-muted/40 p-0.5" role="tablist" aria-label="Status Board view">
       <Link
         to="/kanban"
         role="tab"
         aria-selected={active === 'ledger'}
         className={cn(base, active === 'ledger' ? 'bg-background shadow-xs font-medium' : 'text-muted-foreground hover:text-foreground')}
       >
-        <LayoutList className="w-3 h-3" /> Ledger
+        <LayoutList className="w-3 h-3" /> By project
       </Link>
       <Link
         to={loc.search?.includes('view=') ? `/kanban/board${loc.search}` : '/kanban/board'}
@@ -42,7 +42,7 @@ export default function LedgerBoardToggle({ active }: { active: KanbanView }) {
         aria-selected={active === 'board'}
         className={cn(base, active === 'board' ? 'bg-background shadow-xs font-medium' : 'text-muted-foreground hover:text-foreground')}
       >
-        <Columns3 className="w-3 h-3" /> Board
+        <Columns3 className="w-3 h-3" /> By stage
       </Link>
     </div>
   );

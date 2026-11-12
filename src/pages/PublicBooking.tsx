@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Calendar, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
+import { friendlyError } from '@/lib/friendly-error';
 
 interface Slot { start_at: string; duration: number }
 interface Loaded {
@@ -123,7 +124,7 @@ export default function PublicBooking() {
         <CardContent className="py-8 text-center space-y-2">
           <AlertCircle className="w-8 h-8 mx-auto text-destructive" />
           <h1 className="text-lg font-semibold">Unable to open booking</h1>
-          <p className="text-sm text-muted-foreground">{error}</p>
+          <p className="text-sm text-muted-foreground">{friendlyError(error)}</p>
         </CardContent>
       </Card>
     </div>
@@ -136,7 +137,7 @@ export default function PublicBooking() {
           <CardTitle className="flex items-center gap-2 text-base">
             <KeyRound className="w-4 h-4" /> Enter PIN
           </CardTitle>
-          <CardDescription className="text-xs">Your clinic shared a PIN to access this booking link.</CardDescription>
+          <CardDescription className="text-xs">Enter the PIN your clinic gave you.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <Input value={pin} onChange={e => setPin(e.target.value)} maxLength={12}
@@ -178,7 +179,7 @@ export default function PublicBooking() {
           </CardHeader>
           <CardContent>
             {groupedByDay.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">No open slots in the coming days.</p>
+              <p className="text-sm text-muted-foreground py-6 text-center">No appointment times are free in the coming days.</p>
             ) : (
               <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
                 {groupedByDay.map(([day, slots]) => (
@@ -229,12 +230,12 @@ export default function PublicBooking() {
                   <Input value={email} onChange={e => setEmail(e.target.value)} className="h-9" inputMode="email" />
                 </div>
               </div>
-              <p className="text-[10px] text-muted-foreground">Provide at least phone or email so the clinic can confirm.</p>
+              <p className="text-[10px] text-muted-foreground">Add your phone number or email so the clinic can confirm.</p>
               <div className="space-y-1">
                 <Label className="text-xs">Reason / notes (optional)</Label>
                 <Textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="text-sm" />
               </div>
-              {error && <p className="text-xs text-destructive">{error}</p>}
+              {error && <p className="text-xs text-destructive">{friendlyError(error)}</p>}
               <Button onClick={submit} disabled={busy || !name.trim() || (!phone.trim() && !email.trim())}
                 className="w-full">
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Request booking'}

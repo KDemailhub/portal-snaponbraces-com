@@ -57,7 +57,7 @@ export default function Install() {
             <Smartphone className="h-8 w-8 text-primary" />
           </div>
           <h1 className="text-3xl font-bold">Install Snap-on</h1>
-          <p className="text-muted-foreground">Get the full-screen, app-like experience on your phone or tablet.</p>
+          <p className="text-muted-foreground">Add it to your home screen and open it like an app on your phone or tablet.</p>
         </header>
 
         {!isIOS && (

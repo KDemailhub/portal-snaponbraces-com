@@ -691,7 +691,7 @@ export default function BillingList() {
                     </div>
                     <div className="text-right">
                       <p className="font-medium text-xs">{formatMoney(i.amount_usd, (i as any).currency_local || "USD")}</p>
-                      <Badge className={`text-[9px] ${statusColor(i.status)}`}>{i.status}</Badge>
+                      <Badge className={`text-[9px] ${statusColor(i.status)}`}>{String(i.status ?? '').replace(/_/g, ' ')}</Badge>
                     </div>
                   </div>
                 ))}

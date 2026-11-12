@@ -128,11 +128,11 @@ export default function Analytics() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Analytics" />
+      <Header title="Business Overview" />
       <main className="container mx-auto px-4 py-6 space-y-4">
         <PageHeader
-          breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Analytics' }]}
-          title="Holistic Analytics"
+          breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Business Overview' }]}
+          title="Business Overview"
           description={data ? `Last ${data.range_days} days · refreshed ${formatProjectDateTime(data.generated_at)}` : 'Loading…'}
           actions={
             <>

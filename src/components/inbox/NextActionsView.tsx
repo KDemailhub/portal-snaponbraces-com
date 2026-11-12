@@ -134,7 +134,7 @@ export default function NextActionsView() {
         <Card>
           <CardContent className="p-6 text-center space-y-2">
             <AlertTriangle className="h-6 w-6 text-destructive mx-auto" />
-            <p className="text-sm">Couldn't load your inbox.</p>
+            <p className="text-sm">Couldn't load your to-do list.</p>
             <Button size="sm" variant="outline" onClick={() => refetch()}>Retry</Button>
           </CardContent>
         </Card>

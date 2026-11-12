@@ -135,7 +135,7 @@ export default function KioskCheckIn() {
             <p className="text-xl text-muted-foreground mt-2">{checkedInAppt.patient_name}</p>
           </div>
           <div className="text-lg text-muted-foreground">
-            <p>You are checked in for your <span className="font-medium capitalize">{checkedInAppt.type}</span></p>
+            <p>You are checked in for your <span className="font-medium capitalize">{String(checkedInAppt.type ?? '').replace(/_/g, ' ')}</span></p>
             <p className="mt-1">at <span className="font-bold">{checkedInAppt.start_time?.substring(0, 5)}</span>
               {checkedInAppt.room && <> in <span className="font-bold">Room {checkedInAppt.room}</span></>}
             </p>

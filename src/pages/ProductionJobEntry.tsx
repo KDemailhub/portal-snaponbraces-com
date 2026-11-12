@@ -228,7 +228,7 @@ export default function ProductionJobEntry() {
       {isEdit && id && !isExternalView && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Stage Pipeline</CardTitle>
+            <CardTitle className="text-sm">Job Stages</CardTitle>
           </CardHeader>
           <CardContent>
             <JobStageStrip
@@ -389,14 +389,14 @@ export default function ProductionJobEntry() {
         </Card>
       )}
 
-      {/* Execution Lifecycle — unified cross-module narrative for this project */}
+      {/* Project Progress — unified cross-module narrative for this project */}
       {isEdit && id && !isExternalView && patientId && (
         <>
           <Separator />
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Activity className="h-4 w-4" /> Execution Lifecycle
+                <Activity className="h-4 w-4" /> Project Progress
               </CardTitle>
             </CardHeader>
             <CardContent>

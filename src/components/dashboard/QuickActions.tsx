@@ -26,7 +26,7 @@ export default function QuickActions() {
     { label: 'New appointment', to: '/appointments?action=new', icon: CalendarPlus, show: isAdmin || isCoordinator || isDoctor || isCustomerAgent || can('appointments', 'create') },
     { label: 'Add expense',     to: '/billing/expenses',    icon: Receipt,      show: isAdmin || isAccounts || isCoordinator },
     { label: 'New job',         to: '/production/new',      icon: Wrench,       show: isAdmin || isProduction || isDispatch || can('production', 'create') },
-    { label: 'Inbox',           to: '/inbox',               icon: Inbox,        show: true },
+    { label: 'My To-Do',         to: '/inbox',               icon: Inbox,        show: true },
     { label: 'Clinical notes',  to: '/clinical-notes',      icon: ClipboardList, show: isAdmin || isDoctor || isCoordinator },
     { label: 'Scan QR',         to: '/scan',                icon: QrCode,       show: true },
   ].filter(a => a.show);

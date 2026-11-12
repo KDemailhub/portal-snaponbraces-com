@@ -417,7 +417,7 @@ export default function NotificationSettings() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Notification Templates" />
+      <Header title="Email & Alert Templates" />
       <main className="container mx-auto px-4 py-6 max-w-2xl space-y-6">
         {/* Test email target - prominent */}
         <Card className="border-primary/30 bg-primary/5">

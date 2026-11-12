@@ -108,7 +108,7 @@ function GuideRow({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[10px]">Module tag</Label>
+              <Label className="text-[10px]">Area</Label>
               <Select
                 value={local.module_tag}
                 onValueChange={(v) => setLocal((p) => ({ ...p, module_tag: v }))}

@@ -106,9 +106,9 @@ export default function LotsTracker({ patientId }: Props) {
     } finally { setBulkBusy(false); }
   };
 
-  if (loading) return <div className="text-xs text-muted-foreground p-3">Loading lots…</div>;
+  if (loading) return <div className="text-xs text-muted-foreground p-3">Loading batches…</div>;
   if (lots.length === 0) {
-    return <div className="text-xs text-muted-foreground p-3">No production lots yet.</div>;
+    return <div className="text-xs text-muted-foreground p-3">No production batches yet.</div>;
   }
 
   return (
@@ -116,7 +116,7 @@ export default function LotsTracker({ patientId }: Props) {
       <CardHeader className="pb-3 sticky top-0 bg-card z-10 border-b">
         <CardTitle className="text-sm flex items-center justify-between gap-2 flex-wrap">
           <span className="flex items-center gap-2">
-            <Factory className="h-4 w-4" /> Production lots
+            <Factory className="h-4 w-4" /> Production batches
             <Badge variant="outline" className="text-[10px]">{lots.length}</Badge>
           </span>
           {canManage && selected.size > 0 && (
@@ -147,7 +147,7 @@ export default function LotsTracker({ patientId }: Props) {
                 else setSelected(new Set());
               }}
             />
-            <label htmlFor="select-all-lots" className="cursor-pointer">Select all device lots</label>
+            <label htmlFor="select-all-lots" className="cursor-pointer">Select all device batches</label>
           </div>
         )}
 

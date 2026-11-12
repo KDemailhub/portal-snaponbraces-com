@@ -21,7 +21,7 @@ export default function TestDataReviewPanel() {
     </Button>
     {error && <Notice tone="error">Check failed. Results are unknown; please retry.</Notice>}
     {data && <>
-      <Notice tone={data.rows.length ? 'warning' : 'info'}>{data.rows.length ? 'Review candidates before cleanup. Archived and retired records may need retention.' : 'No candidates found within the checked scope.'}</Notice>
+      <Notice tone={data.rows.length ? 'warning' : 'info'}>{data.rows.length ? 'Review candidates before cleanup. Archived and retired records may need retention.' : 'Nothing to review was found.'}</Notice>
       <p className="text-xs text-muted-foreground">{data.scope}. Checked {new Date(data.checkedAt).toLocaleString('en-GB', { hour12: false })}.</p>
       {data.cappedTables.length > 0 && <Notice tone="warning">Partial results: more than 100 matches in {data.cappedTables.join(', ')}.</Notice>}
       <div className="overflow-x-auto"><table className="w-full text-left text-xs">

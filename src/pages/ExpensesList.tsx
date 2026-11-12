@@ -429,11 +429,11 @@ export default function ExpensesList() {
                       <div className="h-8 flex items-center text-xs font-medium">{formatMoney(1, baseCurrency)} · {baseCurrency}</div>
                     </div>
                     <div>
-                      <Label className="text-[10px]">FX rate (1 {baseCurrency} = ? {currency})</Label>
+                      <Label className="text-[10px]">Exchange rate (1 {baseCurrency} = ? {currency})</Label>
                       <Input type="number" step="0.0001" className="h-8 text-xs" value={fxRate}
                         onChange={e => { setFxRate(e.target.value); setFxSource('entered manually'); }} />
                     </div>
-                    {currency !== defaultCurrency && <p className="col-span-2 text-[10px] text-muted-foreground">Enter custom FX rate or click Save with live rate fetch</p>}
+                    {currency !== defaultCurrency && <p className="col-span-2 text-[10px] text-muted-foreground">Type an exchange rate, or save to use today’s rate</p>}
                     {fxSource && <p className="col-span-2 text-[10px] text-muted-foreground">Source: {fxSource}</p>}
                     {currency === baseCurrency || Number(fxRate) > 0 ? (
                       <div className="col-span-2 text-[10px] text-muted-foreground">

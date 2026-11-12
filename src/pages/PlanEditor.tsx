@@ -362,7 +362,7 @@ export default function PlanEditor() {
     setToothChartSections((prev) => overlay(prev, 'tooth_chart'));
     setTableSections((prev) => overlay(prev, 'table'));
     setEmbedSections((prev) => overlay(prev, 'embed'));
-    toast.success('Section names synced — click Save to persist');
+    toast.success('Section names updated — click Save to keep them');
   };
 
   const builderMetaFor = (f: any) => ({
@@ -1819,7 +1819,7 @@ export default function PlanEditor() {
                 ) : planLocked ? (
                   <>Revision {planRevision} — approved and locked. Changes are made in a new revision with <strong>Start revision</strong>; this approved version stays unchanged.</>
                 ) : (
-                  <>Read-only{planRevision > 1 ? ` — revision ${planRevision}` : ''} — this plan is <Badge variant="outline" className="mx-1 text-[10px]">{planStatus}</Badge>. Use <strong>Edit</strong> above to make changes.</>
+                  <>View only{planRevision > 1 ? ` — revision ${planRevision}` : ''} — this plan is <Badge variant="outline" className="mx-1 text-[10px] capitalize">{String(planStatus ?? '').replace(/_/g, ' ')}</Badge>. Use <strong>Edit</strong> above to make changes.</>
                 )}
               </div>
             </CardContent>
@@ -1844,12 +1844,12 @@ export default function PlanEditor() {
           <Card className="border-primary/20 bg-primary/5">
             <CardContent className="p-3 flex items-center gap-3">
               <BookTemplate className="w-4 h-4 text-primary shrink-0" />
-              <span className="text-xs font-medium text-muted-foreground">Load Preset:</span>
+              <span className="text-xs font-medium text-muted-foreground">Use Saved Form:</span>
               <SearchableSelect
                 value={selectedPresetId || '__none__'}
                 onValueChange={v => { if (v !== '__none__') loadPresetById(v); }}
                 className="h-8 text-xs w-48"
-                placeholder="Select preset..."
+                placeholder="Select saved form..."
                 searchPlaceholder="Search presets…"
                 options={[{ value: '__none__', label: 'None' }, ...planPresets.map(p => ({ value: p.id, label: p.name }))]}
               />
@@ -1857,7 +1857,7 @@ export default function PlanEditor() {
                 <Badge variant="secondary" className="text-[10px]">Active: {planPresets.find(p => p.id === selectedPresetId)?.name}</Badge>
               )}
               {selectedPresetId && !isNew && (
-                <Button size="sm" variant="outline" className="h-7 text-[10px] ml-auto" onClick={syncSectionTitlesFromPreset} title="Update section tab labels from the latest preset names">
+                <Button size="sm" variant="outline" className="h-7 text-[10px] ml-auto" onClick={syncSectionTitlesFromPreset} title="Use the latest section names from the saved form">
                   Sync section names
                 </Button>
               )}

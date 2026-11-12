@@ -170,7 +170,7 @@ export default function AssetLibraryPicker({ open, onOpenChange, caseId, exclude
         </div>
         <div className="max-h-[50vh] overflow-y-auto">
           {loading && <div className="p-6 text-center text-muted-foreground"><Loader2 className="w-4 h-4 mx-auto animate-spin" /></div>}
-          {!loading && visible.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">No matching assets</p>}
+          {!loading && visible.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">No matching files</p>}
           {!loading && visible.length > 0 && view === 'grid' && (
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 p-1">
               {visible.map(r => {

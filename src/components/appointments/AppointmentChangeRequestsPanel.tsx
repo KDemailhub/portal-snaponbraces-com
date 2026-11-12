@@ -266,7 +266,7 @@ export default function AppointmentChangeRequestsPanel({ onChange, patientId }: 
       <Dialog open={!!rejectFor} onOpenChange={(o) => !o && setRejectFor(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Reject change request</DialogTitle></DialogHeader>
-          <Label className="text-xs">Reason (visible in audit / notification)</Label>
+          <Label className="text-xs">Reason (shown in the history and the notification)</Label>
           <Textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} rows={3} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejectFor(null)}>Cancel</Button>

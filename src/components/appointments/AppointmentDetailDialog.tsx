@@ -139,7 +139,7 @@ export default function AppointmentDetailDialog({ appt, patientName, canEdit, on
         </div>
 
         <DialogFooter className="flex-wrap gap-2">
-          <Button size="sm" className="gap-1" title="Open the visit workspace for this appointment"
+          <Button size="sm" className="gap-1" title="Open this appointment's visit page"
             onClick={() => { onClose(); navigate(`/visit/${appt.id}`); }}>
             <Activity className="w-3 h-3" /> Open visit
           </Button>

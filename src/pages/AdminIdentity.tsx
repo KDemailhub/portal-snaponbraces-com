@@ -142,9 +142,9 @@ export default function AdminIdentity() {
 
   return (
     <div className="space-y-4">
-      <WorkspaceSetupBanner tab="identity" label="Identity Links" />
+      <WorkspaceSetupBanner tab="identity" label="Unmatched Names" />
       <PageHeader
-        title="Identity links"
+        title="Unmatched names"
         description="Every clinic, doctor and lab reference should point at a real record — not just a typed name."
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
@@ -192,7 +192,7 @@ export default function AdminIdentity() {
       <Card className="p-0 overflow-hidden">
         <div className="px-4 py-3 border-b flex items-center gap-2">
           <Link2 className="h-4 w-4 text-muted-foreground" />
-          <div className="text-sm font-medium">Review queue</div>
+          <div className="text-sm font-medium">Names to review</div>
           <Badge variant="secondary" className="ml-auto">{queue.length}</Badge>
         </div>
 

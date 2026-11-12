@@ -144,7 +144,7 @@ const checks: Check[] = [
   },
   {
     key: 'invoice_reconciliation',
-    title: 'Invoices that do not reconcile',
+    title: 'Invoices whose totals do not match',
     description:
       'Standing money rule: amount − credit notes − payments − balance due must equal 0.00 for every invoice. Deliberate overpayment is excluded (it is reported separately below), so a non-zero drift here means a duplicate or missing receipt, or a balance edited out of step with the payments behind it.',
     severity: 'critical',
@@ -344,7 +344,7 @@ const checks: Check[] = [
 
 checks.push({
   key: 'circle_orphans',
-  title: 'Circle rows pointing at something deleted',
+  title: 'Groups linked to something deleted',
   description:
     'Circle members and Circle resources reference their target by id without a database foreign key (the same row can point at a user, an entity or a project). This check reports any row whose target no longer exists, so a stale reference is visible rather than silent.',
   severity: 'warning',

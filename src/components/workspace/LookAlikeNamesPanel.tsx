@@ -92,7 +92,7 @@ export default function LookAlikeNamesPanel() {
         ) : failed ? (
           <ReadFailure what="look-alike names" detail={failed} onRetry={() => setReloadKey((k) => k + 1)} />
         ) : groups.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No duplicated names. Nothing to reconcile.</p>
+          <p className="text-sm text-muted-foreground">No duplicate names to check.</p>
         ) : (
           <div className="divide-y rounded-md border">
             {groups.map((g) => (

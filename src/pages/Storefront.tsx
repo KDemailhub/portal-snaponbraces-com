@@ -48,8 +48,8 @@ export default function Storefront() {
     <div className="p-4 space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Storefront</h1>
-          <p className="text-xs text-muted-foreground">Sellable products, variants, and pricing for estimates & invoices.</p>
+          <h1 className="text-xl font-semibold">Shop Products</h1>
+          <p className="text-xs text-muted-foreground">Products, options and prices people can order from the Shop.</p>
         </div>
         <Button asChild size="sm" variant="outline" className="gap-1">
           <Link to="/billing/estimate/new"><FileText className="h-3.5 w-3.5" /> New Estimate</Link>

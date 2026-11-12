@@ -412,9 +412,9 @@ export default function GlobalKanban() {
     <div className="min-h-screen bg-background">
       <main className="p-4">
         <PageHeader
-          title="Kanban Board"
-          description="Visual workflow for plans, case queue, and aligners."
-          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Kanban Board' }]}
+          title="Status Board"
+          description="Track plans, case requests and aligners by stage."
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Status Board' }]}
           actions={
             <>
               <LedgerBoardToggle active="board" />
@@ -426,7 +426,7 @@ export default function GlobalKanban() {
           <Tabs value={activeView} onValueChange={setActiveView} className="w-auto">
             <TabsList className="flex-wrap h-auto">
               <TabsTrigger value="plans" className="text-xs">Plans</TabsTrigger>
-              <TabsTrigger value="cases" className="text-xs">Case Queue</TabsTrigger>
+              <TabsTrigger value="cases" className="text-xs">Case Requests</TabsTrigger>
               <TabsTrigger value="aligners" className="text-xs">Aligners</TabsTrigger>
               {WORKFLOW_LANES.filter((l) => can(l.view.module, l.view.action)).map((l) => (
                 <TabsTrigger key={l.id} value={l.id} className="text-xs">{l.label}</TabsTrigger>
@@ -640,7 +640,7 @@ export default function GlobalKanban() {
                                       {/* SLA Progress */}
                                       <div className="space-y-0.5">
                                         <div className="flex items-center justify-between text-[9px] text-muted-foreground">
-                                          <span>SLA</span>
+                                          <span>Target time</span>
                                           <span>{sla.daysLeft}d left</span>
                                         </div>
                                         <Progress value={sla.pct} className="h-1" />

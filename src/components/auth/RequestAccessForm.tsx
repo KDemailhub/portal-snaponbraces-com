@@ -120,7 +120,7 @@ export default function RequestAccessForm() {
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs">Organization (optional)</Label>
+        <Label className="text-xs">Organisation (optional)</Label>
         <Input value={organization} onChange={e => setOrganization(e.target.value)} placeholder="Clinic / Lab name" />
       </div>
 

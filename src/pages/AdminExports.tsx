@@ -87,12 +87,12 @@ const DATASETS: DatasetSpec[] = [
   { table: 'invoices', label: 'Invoices', group: 'Billing' },
   { table: 'receipts', label: 'Receipts (payments)', group: 'Billing' },
   { table: 'expenses', label: 'Expenses', group: 'Billing' },
-  { table: 'presets', label: 'Presets (rate cards)', group: 'Billing' },
+  { table: 'presets', label: 'Procedure & fee lists', group: 'Billing' },
 
   { table: 'profiles', label: 'User profiles', group: 'Admin' },
   { table: 'user_roles', label: 'User roles', group: 'Admin' },
   { table: 'user_assignments', label: 'User assignments', group: 'Admin' },
-  { table: 'audit_logs', label: 'Audit logs', group: 'Admin' },
+  { table: 'audit_logs', label: 'Activity history', group: 'Admin' },
   { table: 'edit_history', label: 'Edit history', group: 'Admin' },
 
   { table: 'communications', label: 'Communications', group: 'Comms' },

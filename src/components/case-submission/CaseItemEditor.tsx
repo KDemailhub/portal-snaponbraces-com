@@ -278,7 +278,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
               <button
                 type="button"
                 className="text-primary hover:text-primary/80"
-                title="Sync qty to chart selection"
+                title="Match quantity to selected teeth"
                 onClick={(e) => { e.stopPropagation(); onChange(item.id, { qtyLocked: false }); }}
               >
                 <RotateCcw className="h-2.5 w-2.5" />
@@ -400,7 +400,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                   return (
                     <TabsContent key={t} value={t} className="pt-2 space-y-2">
                       {fields.length === 0 ? (
-                        <p className="text-[10px] text-muted-foreground italic">No fields configured for this tab.</p>
+                        <p className="text-[10px] text-muted-foreground italic">No fields added here yet.</p>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{fields.map(renderField)}</div>
                       )}
