@@ -24,7 +24,7 @@ export default function ExecutionLifecycle({ patientId, jobId }: Props) {
   // production_job events fan out with patient_id when present.
   if (patientId) {
     return (
-      <Suspense fallback={<div className="p-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading lifecycle…</div>}>
+      <Suspense fallback={<div className="p-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading progress…</div>}>
         <LifecycleTimeline patientId={patientId} />
       </Suspense>
     );

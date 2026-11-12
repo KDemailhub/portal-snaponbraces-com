@@ -401,7 +401,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                 column on every breakpoint. Findings/Plans stay on the right
                 aside on xl+ (or in the dock/sheet below xl). */}
             <div className="border rounded-lg p-3 bg-card">
-              <p className="text-xs font-semibold mb-2">Procedures &amp; Ledger</p>
+              <p className="text-xs font-semibold mb-2">Procedures &amp; Charges</p>
               <ProceduresAndLedgerPanel
                 patientId={patientId}
                 patientName={patientName}

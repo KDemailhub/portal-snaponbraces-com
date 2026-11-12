@@ -94,7 +94,7 @@ export default function ClinicalNotes() {
           <h1 className="text-xl font-bold">SOAP View</h1>
           <p className="text-sm text-muted-foreground">
             <Link to={`/patient/${patientId}`} className="hover:underline text-primary">{patientName}</Link>
-            <span className="ml-2 text-[11px]">— composed from history, findings, plans & execution. Add notes from those modules.</span>
+            <span className="ml-2 text-[11px]">— brings together history, findings, plans and completed procedures. Add notes in those areas.</span>
           </p>
         </div>
         <div className="ml-auto">
@@ -176,7 +176,7 @@ export default function ClinicalNotes() {
                   )}
                 </div>
                 <div>
-                  <p className="font-medium mb-1">P — Plan / Execution</p>
+                  <p className="font-medium mb-1">P — Plan / Procedures</p>
                   {e.procs.length === 0 ? <p className="text-muted-foreground">No procedures.</p> : (
                     <ul className="space-y-1">
                       {e.procs.map(p => (

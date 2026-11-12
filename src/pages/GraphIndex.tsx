@@ -75,14 +75,14 @@ export default function GraphIndex() {
             <Link
               to={`/network/${r.id}`}
               className="inline-flex items-center gap-1 text-xs rounded-md border px-2 py-1 hover:bg-accent hover:text-accent-foreground"
-              title="Open relationship network"
+              title="Open Connections Map"
             >
               <Network className="h-3.5 w-3.5" /> Network
             </Link>
             <Link
               to={`/case/${r.id}`}
               className="inline-flex items-center gap-1 text-xs rounded-md border px-2 py-1 hover:bg-accent hover:text-accent-foreground"
-              title="Open CareFlow timeline"
+              title="Open Project Timeline"
             >
               <Workflow className="h-3.5 w-3.5" /> CareFlow
               <ArrowRight className="h-3 w-3 ml-0.5" />

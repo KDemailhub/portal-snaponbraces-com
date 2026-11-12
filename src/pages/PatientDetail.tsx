@@ -912,14 +912,14 @@ export default function PatientDetail() {
           <div className="container mx-auto flex items-center h-14 px-4 gap-3">
             <BackButton fallback="/" />
             <SnaponLogo size={24} />
-            <span className="font-semibold text-sm">New Case</span>
+            <span className="font-semibold text-sm">New Project</span>
           </div>
         </header>
         <main className="container mx-auto px-4 py-6 max-w-3xl">
           <Card>
             <CardHeader>
-              <CardTitle>Case Information</CardTitle>
-              <CardDescription>Add a new case record with all details</CardDescription>
+              <CardTitle>Project Information</CardTitle>
+              <CardDescription>Add the details for a new project</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -999,10 +999,10 @@ export default function PatientDetail() {
           </div>
           {/* Desktop: 2 primary + Share dropdown. Mobile: swipeable chip rail. */}
           <div className="hidden md:flex items-center gap-2 shrink-0">
-            <Button variant="outline" size="sm" onClick={() => navigate(`/case/${id}`)} title="Open in CaseGraph workspace">
+            <Button variant="outline" size="sm" onClick={() => navigate(`/case/${id}`)} title="Open Project Timeline">
               <Activity className="w-3 h-3 mr-1" /> CaseGraph
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate(`/network/${id}`)} title="Open relationship network">
+            <Button variant="outline" size="sm" onClick={() => navigate(`/network/${id}`)} title="Open Connections Map">
               <NetworkIcon className="w-3 h-3 mr-1" /> Network
             </Button>
             {patient?.share_token && canManageShareLinks && (
@@ -1014,10 +1014,10 @@ export default function PatientDetail() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => copyShareLink(patient.share_token!, 'journey')}>
-                    <Share2 className="w-3 h-3 mr-2" /> Copy Journey timeline link
+                    <Share2 className="w-3 h-3 mr-2" /> Copy care steps link
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
-                    <ExternalLink className="w-3 h-3 mr-2" /> View Journey
+                    <ExternalLink className="w-3 h-3 mr-2" /> View care steps
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => {
                     const url = getPublicUrl(`/p/${patient.share_token}`);
@@ -1031,7 +1031,7 @@ export default function PatientDetail() {
                     <Calendar className="w-3 h-3 mr-2" /> Share booking link (appointments)
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { setShareSettingsTarget({ target: 'patient', id: id! }); setShareSettingsOpen(true); }}>
-                    <ShieldCheck className="w-3 h-3 mr-2" /> Sharing &amp; links (journey, phase, plan)
+                    <ShieldCheck className="w-3 h-3 mr-2" /> Sharing &amp; links
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1069,7 +1069,7 @@ export default function PatientDetail() {
               </Button>
               {patient?.share_token && canManageShareLinks && <>
                 <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
-                  <Share2 className="w-3 h-3 mr-1" /> Journey
+                  <Share2 className="w-3 h-3 mr-1" /> Care steps
                 </Button>
                 <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
                   <ExternalLink className="w-3 h-3 mr-1" /> View
@@ -1133,8 +1133,8 @@ export default function PatientDetail() {
           <div className="overflow-x-auto mb-6 sticky top-14 z-[9] bg-background pb-2 pt-2 -mt-2" style={{ scrollSnapType: 'x mandatory' }}>
             <TabsList className="inline-flex w-auto min-w-full md:w-auto">
               {(isAdmin || isCoordinator || isExternalClient) && (
-                <TabsTrigger value="workbench" aria-label="Workbench" title="Workbench" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">
-                  <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Workbench</span>
+                <TabsTrigger value="workbench" aria-label="Workbench" title="Overview" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">
+                  <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Overview</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator || isPatient) && (
@@ -1143,8 +1143,8 @@ export default function PatientDetail() {
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator || isDesigner || isExternalClient || isPatient) && (
-                <TabsTrigger value="assets" aria-label="Assets" title="Assets" className="gap-1.5 text-xs sm:text-sm">
-                  <ImageIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Assets</span>
+                <TabsTrigger value="assets" aria-label="Assets" title="Files" className="gap-1.5 text-xs sm:text-sm">
+                  <ImageIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Files</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient || isExternalClient) && (
@@ -1196,7 +1196,7 @@ export default function PatientDetail() {
                   )}
                   {(isAdmin || isDoctor || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('lifecycle')}>
-                      <Activity className="w-4 h-4 mr-2" /> Lifecycle
+                      <Activity className="w-4 h-4 mr-2" /> Progress
                     </DropdownMenuItem>
                   )}
                   {(isDoctor || isAdmin) && (
@@ -1638,7 +1638,7 @@ export default function PatientDetail() {
           {/* ===== TAB 2: ASSETS WITH PERMISSIONS ===== */}
           <TabsContent value="assets" className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Files & Assets</h2>
+              <h2 className="text-lg font-bold">Files</h2>
               {isAdmin && assets.length > 0 &&
               <div className="flex gap-2">
                   <Button variant="outline" size="sm" className="text-xs" onClick={async () => {
@@ -1894,11 +1894,11 @@ export default function PatientDetail() {
 
           {/* ===== TAB: LIFECYCLE (Events / Activity / Clinical merged) ===== */}
           <TabsContent value="lifecycle" className="space-y-4">
-            <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Lifecycle</h2>
+            <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Progress</h2>
             <Tabs defaultValue="timeline" className="w-full">
               <TabsList className="w-full sm:w-auto">
                 <TabsTrigger value="timeline" className="text-xs">Timeline</TabsTrigger>
-                <TabsTrigger value="snapshot" className="text-xs">Snapshot</TabsTrigger>
+                <TabsTrigger value="snapshot" className="text-xs">Summary</TabsTrigger>
               </TabsList>
 
               <TabsContent value="timeline" className="mt-4 space-y-2">
@@ -1913,7 +1913,7 @@ export default function PatientDetail() {
               </TabsContent>
 
               <TabsContent value="snapshot" className="mt-4">
-                <Suspense fallback={<div className="text-sm text-muted-foreground py-8 text-center animate-pulse">Loading clinical snapshot…</div>}>
+                <Suspense fallback={<div className="text-sm text-muted-foreground py-8 text-center animate-pulse">Loading clinical summary…</div>}>
                   <ClinicalExecutionDashboard patientId={id!} />
                 </Suspense>
               </TabsContent>
@@ -1958,7 +1958,7 @@ export default function PatientDetail() {
                             {(inv.balance_due || 0) > 0 && <span className="text-[10px] text-destructive ml-2">Due {formatMoney(inv.balance_due, inv.currency_local || 'USD')}</span>}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
-                            <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-xs">{inv.status}</Badge>
+                            <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-xs capitalize">{String(inv.status ?? '').replace(/_/g, ' ')}</Badge>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-7 w-7" title="Actions" onClick={e => e.stopPropagation()}>
@@ -2090,7 +2090,7 @@ export default function PatientDetail() {
               {isAdmin &&
               <Card className="lg:col-span-3">
                   <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2"><History className="w-4 h-4" /> Activity Log</CardTitle>
+                    <CardTitle className="text-base flex items-center gap-2"><History className="w-4 h-4" /> Activity History</CardTitle>
                   </CardHeader>
                   <CardContent>
                     {auditLogs.length === 0 ?
@@ -2312,7 +2312,7 @@ function ProductionJobsTab({ patientId, navigate }: { patientId: string; navigat
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-base capitalize truncate">{job.job_type || 'Job'}</span>
-                        <Badge variant="secondary" className="text-[10px] capitalize">{job.status}</Badge>
+                        <Badge variant="secondary" className="text-[10px] capitalize">{String(job.status ?? '').replace(/_/g, ' ')}</Badge>
                         {job.priority && job.priority !== 'normal' && (
                           <Badge variant="outline" className="text-[10px] capitalize">{job.priority}</Badge>
                         )}
@@ -2339,7 +2339,7 @@ function ProductionJobsTab({ patientId, navigate }: { patientId: string; navigat
                     onChanged={() => fetchJobs()}
                   />
                   <div className="border-t pt-3">
-                    <h4 className="text-xs font-semibold text-muted-foreground mb-2">Job Lifecycle</h4>
+                    <h4 className="text-xs font-semibold text-muted-foreground mb-2">Job Progress</h4>
                     <ExecutionLifecycle patientId={patientId} jobId={job.id} />
                   </div>
                   <div className="flex justify-end">

@@ -18,13 +18,13 @@ interface Props {
 }
 
 const ROLE_META: Record<LensRole, { title: string; icon: React.ElementType; tagline: string }> = {
-  receptionist: { title: 'Front Desk lens', icon: CalendarDays, tagline: 'Conversion & scheduling friction' },
-  doctor: { title: 'Clinician lens', icon: Stethoscope, tagline: 'Diagnosis, plan & consent' },
-  orthodontist: { title: 'Orthodontist lens', icon: Activity, tagline: 'Staging, IPR, QC & refinement' },
-  technician: { title: 'Lab / Production lens', icon: Factory, tagline: 'Rx, queue & materials' },
-  accounts: { title: 'Accounts lens', icon: DollarSign, tagline: 'Estimates & collections' },
-  owner: { title: 'Owner lens', icon: BarChart3, tagline: 'Capacity, profit & bottlenecks' },
-  patient: { title: 'Patient lens', icon: User, tagline: 'My case, simply' },
+  receptionist: { title: 'Front Desk', icon: CalendarDays, tagline: 'Bookings and scheduling' },
+  doctor: { title: 'Clinician', icon: Stethoscope, tagline: 'Diagnosis, plan & consent' },
+  orthodontist: { title: 'Orthodontist', icon: Activity, tagline: 'Stages, IPR, quality checks & revisions' },
+  technician: { title: 'Lab / Production', icon: Factory, tagline: 'Prescriptions, jobs & materials' },
+  accounts: { title: 'Accounts', icon: DollarSign, tagline: 'Estimates & collections' },
+  owner: { title: 'Owner', icon: BarChart3, tagline: 'Workload, profit & delays' },
+  patient: { title: 'Patient', icon: User, tagline: 'My treatment progress' },
 };
 
 const Stat = ({ label, value, accent }: { label: string; value: string | number; accent?: 'good' | 'warn' | 'bad' }) => {
@@ -78,7 +78,7 @@ export default function RoleWorkspace({ lens, patientId, patientName, stages, cu
               <Stat label="Mfg" value={stages.find((s) => s.id === 'manufacturing')?.meta || 'Pending'} />
               <Stat label="Days in stage" value={`${kpis.daysInCurrentStage}d`} accent={kpis.daysInCurrentStage > 7 ? 'bad' : undefined} />
             </div>
-            <Button size="sm" onClick={() => nav('/production')}>Open production queue <ArrowRight className="h-3.5 w-3.5 ml-1.5" /></Button>
+            <Button size="sm" onClick={() => nav('/production')}>Open production <ArrowRight className="h-3.5 w-3.5 ml-1.5" /></Button>
           </div>
         );
       case 'accounts':

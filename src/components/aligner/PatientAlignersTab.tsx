@@ -116,7 +116,7 @@ export default function PatientAlignersTab({ patientId, patientName, canManage, 
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Start aligner treatment · {patientName}</DialogTitle>
-            <DialogDescription>Configure arch counts, intervals and team for a new aligner series. Upper and lower can be tracked independently.</DialogDescription>
+            <DialogDescription>Set the aligner counts, timing and team. Upper and lower can be tracked separately.</DialogDescription>
           </DialogHeader>
           <AlignerStartWidget
             entities={{ patient_id: patientId, patient_name: patientName }}

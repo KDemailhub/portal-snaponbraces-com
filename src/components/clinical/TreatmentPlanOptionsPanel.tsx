@@ -461,8 +461,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                       value={null}
                       onValueChange={(v) => applyPreset(idx, v)}
                       className="h-6 text-[10px] w-full sm:w-48"
-                      placeholder="Apply preset..."
-                      searchPlaceholder="Search presets…"
+                      placeholder="Choose procedure..."
+                      searchPlaceholder="Search procedures…"
                       options={presets.map(pr => ({ value: pr.id, label: pr.name, hint: pr.unit_price ? `$${pr.unit_price}` : undefined }))}
                     />
                   )}
@@ -493,7 +493,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     </div>
                   </div>
                   {!p.fee && p.procedure_name && (
-                    <p className="text-[9px] text-warning">⚠ Fee is 0 — pick a preset or set a price, otherwise the invoice line will be $0.</p>
+                    <p className="text-[9px] text-warning">⚠ Fee is 0. Choose a procedure or enter a price, otherwise this invoice line will be 0.</p>
                   )}
                 </div>
               ))}

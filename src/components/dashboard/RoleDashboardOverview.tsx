@@ -54,7 +54,7 @@ export default function RoleDashboardOverview() {
       push('jobs', <KpiTile label="Active jobs" value={p.active_jobs} icon={Wrench} to="/production" />);
     }
     if (p.my_design_queue != null) {
-      push('design', <KpiTile label="My design queue" value={p.my_design_queue} icon={ListChecks} to="/production?lane=design" />);
+      push('design', <KpiTile label="My design jobs" value={p.my_design_queue} icon={ListChecks} to="/production?lane=design" />);
     }
     if (p.overdue_jobs != null && p.overdue_jobs > 0) {
       push('overduejobs', <KpiTile label="Overdue jobs" value={p.overdue_jobs} icon={AlertTriangle} tone="bad" to="/production?filter=overdue" />);
@@ -72,9 +72,9 @@ export default function RoleDashboardOverview() {
       push('drafts', <KpiTile label="Draft invoices" value={p.drafts} icon={FileText} to="/billing?filter=draft" />);
     }
     if (p.monthly_revenue != null) {
-      push('rev', <KpiTile label="Revenue (MTD)" value={formatBase(p.monthly_revenue)} icon={Wallet} tone="good" to="/finance" />);
+      push('rev', <KpiTile label="Revenue this month" value={formatBase(p.monthly_revenue)} icon={Wallet} tone="good" to="/finance" />);
     }
-    push('inbox', <KpiTile label="Inbox items" value={p.inbox_items ?? 0} icon={InboxIcon} to="/inbox" />);
+    push('inbox', <KpiTile label="My To-Do" value={p.inbox_items ?? 0} icon={InboxIcon} to="/inbox" />);
     return rows;
   })();
 

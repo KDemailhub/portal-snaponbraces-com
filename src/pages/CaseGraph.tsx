@@ -141,7 +141,7 @@ export default function CaseGraph() {
 
         <div className="flex-1 min-w-0">
           <h1 className="text-base sm:text-lg font-semibold truncate">{patientName}</h1>
-          <p className="text-[11px] sm:text-xs text-muted-foreground truncate">CaseGraph • {snapshot.stages.find(s => s.id === snapshot.currentStageId)?.label}</p>
+          <p className="text-[11px] sm:text-xs text-muted-foreground truncate">Project Timeline • {snapshot.stages.find(s => s.id === snapshot.currentStageId)?.label}</p>
         </div>
 
         <Button

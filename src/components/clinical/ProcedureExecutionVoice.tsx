@@ -180,7 +180,7 @@ export default function ProcedureExecutionVoice({ patientId, onApplied }: Props)
             </p>
             <p className="text-[10px] text-muted-foreground truncate">
               {recording ? 'Speak: which procedures started/completed, teeth, materials'
-                : 'Dictate execution updates — AI proposes status changes for you to approve'}
+                : 'Speak your procedure updates, then review the suggested changes'}
             </p>
           </div>
           {!recording ? (
@@ -206,7 +206,7 @@ export default function ProcedureExecutionVoice({ patientId, onApplied }: Props)
               {transcript && (
                 <p className="text-[11px] text-muted-foreground bg-muted/40 rounded p-2 whitespace-pre-wrap">{transcript}</p>
               )}
-              {updates.length === 0 && <p className="text-xs text-muted-foreground text-center py-4">No execution updates detected.</p>}
+              {updates.length === 0 && <p className="text-xs text-muted-foreground text-center py-4">No procedure updates found.</p>}
               {updates.map((u, i) => (
                 <div key={i} className={`rounded-md border p-2 space-y-1 ${picks[i] ? 'bg-primary/5 border-primary/40' : 'bg-card'} ${!u.matchedId ? 'opacity-60' : ''}`}>
                   <label className="flex items-center gap-2 cursor-pointer">

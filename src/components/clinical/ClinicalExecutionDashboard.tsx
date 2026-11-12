@@ -186,7 +186,7 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
     : 0;
 
   if (loading) {
-    return <p className="text-center py-10 text-sm text-muted-foreground">Loading execution snapshot…</p>;
+    return <p className="text-center py-10 text-sm text-muted-foreground">Loading procedure summary…</p>;
   }
 
   if (readError) {

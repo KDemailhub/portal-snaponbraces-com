@@ -760,7 +760,7 @@ const ToothPopoverBody: React.FC<{
               </button>
             ))}
             {servicePresets.length === 0 && (
-              <div className="text-[10px] text-muted-foreground px-2 py-2 italic">No services configured. Add them in Preset Management.</div>
+              <div className="text-[10px] text-muted-foreground px-2 py-2 italic">No services added yet. Add them in Forms & lists.</div>
             )}
           </div>
           <button className={`${rowCls} border-t mt-1 text-primary`} onClick={onOpenFullForm}>

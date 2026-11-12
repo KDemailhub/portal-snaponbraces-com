@@ -255,7 +255,7 @@ export default function StageDetailDrawer({ patientId, stage, onClose }: Props) 
               ))}
               {openHref && (
                 <Button asChild variant="outline" className="w-full mt-3">
-                  <Link to={openHref} onClick={onClose}>Open module →</Link>
+                  <Link to={openHref} onClick={onClose}>Open details →</Link>
                 </Button>
               )}
             </div>

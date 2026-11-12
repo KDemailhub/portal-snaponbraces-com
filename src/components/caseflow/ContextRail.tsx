@@ -33,7 +33,7 @@ export default function ContextRail({ data }: { data: RailData }) {
   return (
     <div className="h-full overflow-y-auto p-3 space-y-3">
       <Card className="p-2">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground px-2 pb-1">Case context</p>
+        <p className="text-[10px] uppercase tracking-wider text-muted-foreground px-2 pb-1">Project details</p>
         <Row icon={ClipboardList} label="Findings" value={data.findingsCount} onClick={() => nav(`/clinical-notes/${patientId}`)} />
         <Row icon={FileText} label="Plans" value={data.plansCount} onClick={() => nav(`/patient/${patientId}`)} />
         <Row icon={DollarSign} label="Balance" value={data.invoiceBalance > 0 ? `$${safeNum(data.invoiceBalance).toFixed(0)}` : 'Paid'} accent={data.invoiceBalance > 0} onClick={() => nav('/billing')} />

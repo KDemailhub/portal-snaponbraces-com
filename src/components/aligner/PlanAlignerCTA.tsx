@@ -106,7 +106,7 @@ export default function PlanAlignerCTA({ planId, phaseId, planStatus, upperCount
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Start aligner tracking · {openArch === 'upper' ? 'Upper' : 'Lower'} · {archCount} stages</DialogTitle>
-            <DialogDescription>Pre-filled from this plan's feasibility. Adjust counts, team and notifications, then start the series.</DialogDescription>
+            <DialogDescription>Filled in from this plan. Check the counts, team and notifications, then start the series.</DialogDescription>
           </DialogHeader>
           {openArch && (
             <AlignerStartWidget

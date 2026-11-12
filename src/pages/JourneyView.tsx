@@ -161,7 +161,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
 
   const docTitle = shareType === 'phase'
     ? 'Snap-on Braces — Treatment Phase'
-    : 'Snap-on Braces — Patient Journey';
+    : 'Snap-on Braces — Care Steps';
   useDocumentTitle(
     patient ? `${patient.patient_name} · ${docTitle}` : docTitle,
     'Secure clinical report shared by Snap-on Braces.',
@@ -234,7 +234,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
               {totalPlans} plan{totalPlans !== 1 ? 's' : ''} across {phases.length} phase{phases.length !== 1 ? 's' : ''}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-primary-foreground/70">{shareType === 'phase' ? `Phase: ${phases[0]?.phase_name || 'Treatment Phase'}` : 'Treatment Journey'}</p>
+          <p className="mt-1 text-sm text-primary-foreground/70">{shareType === 'phase' ? `Phase: ${phases[0]?.phase_name || 'Treatment Phase'}` : 'Treatment Steps'}</p>
         </div>
       </header>
 

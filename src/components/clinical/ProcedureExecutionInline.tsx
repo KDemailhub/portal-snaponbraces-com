@@ -412,7 +412,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       {!embedded && (
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <CardTitle className="text-sm">Procedure Execution</CardTitle>
+            <CardTitle className="text-sm">Record Procedures</CardTitle>
             <div className="flex items-center gap-2">
               {unbilledTotal > 0 && (
                 <Badge className="bg-warning/15 text-warning gap-1">

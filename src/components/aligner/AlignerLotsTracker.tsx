@@ -71,9 +71,9 @@ export default function AlignerLotsTracker({ treatmentId, arch, canManage = true
     return () => { supabase.removeChannel(ch); };
   }, [treatmentId, refresh]);
 
-  if (loading) return <div className="text-xs text-muted-foreground p-3">Loading lots…</div>;
+  if (loading) return <div className="text-xs text-muted-foreground p-3">Loading batches…</div>;
   if (lots.length === 0) {
-    return <div className="text-xs text-muted-foreground p-3">No lots planned yet.</div>;
+    return <div className="text-xs text-muted-foreground p-3">No batches planned yet.</div>;
   }
 
   const pendingAction = lots.filter(l =>
@@ -168,7 +168,7 @@ export default function AlignerLotsTracker({ treatmentId, arch, canManage = true
       )}
       {ackLot && (
         <SimpleNotesDialog
-          title={`Acknowledge receipt — Lot ${ackLot.lot_number}`}
+          title={`Confirm delivery — Batch ${ackLot.lot_number}`}
           desc="Confirm the lot was physically received at the clinic. The patient will be notified that aligners are ready for pickup."
           onClose={() => setAckLot(null)}
           onSubmit={async (notes) => { await acknowledgeLot(ackLot.id, notes); setAckLot(null); refresh(); toast({ title: 'Acknowledged' }); }}
@@ -176,7 +176,7 @@ export default function AlignerLotsTracker({ treatmentId, arch, canManage = true
       )}
       {handLot && (
         <SimpleNotesDialog
-          title={`Mark handed over — Lot ${handLot.lot_number}`}
+          title={`Mark handed over — Batch ${handLot.lot_number}`}
           desc="Confirm the patient has collected this lot."
           onClose={() => setHandLot(null)}
           onSubmit={async (notes) => { await handoverLot(handLot.id, notes); setHandLot(null); refresh(); toast({ title: 'Handed over' }); }}
@@ -208,7 +208,7 @@ function ApproveDialog({ lot, onClose, onDone }: { lot: AlignerLot; onClose: () 
         vendor_email: external ? vendorEmail : undefined,
         vendor_message: external ? vendorMessage : undefined,
       });
-      toast({ title: 'Production approved', description: external ? 'External vendor message logged to chat.' : 'Job created in production queue.' });
+      toast({ title: 'Production approved', description: external ? 'External vendor message logged to chat.' : 'Production job created.' });
       onDone();
       onClose();
     } catch (e) {
@@ -230,7 +230,7 @@ function ApproveDialog({ lot, onClose, onDone }: { lot: AlignerLot; onClose: () 
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <Checkbox id="ext" checked={external} onCheckedChange={(v) => setExternal(!!v)} />
-            <Label htmlFor="ext" className="text-sm cursor-pointer">Manufacture via external vendor</Label>
+            <Label htmlFor="ext" className="text-sm cursor-pointer">Use an outside lab</Label>
           </div>
           {external && (
             <div className="space-y-2 pl-6 border-l-2 border-primary/20">
