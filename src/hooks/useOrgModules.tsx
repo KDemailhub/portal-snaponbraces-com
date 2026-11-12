@@ -111,6 +111,26 @@ export function OrgModulesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // Reload when the signed-in person changes. The provider mounts once at the
+  // root, so without this a sign-in from /auth kept the signed-out result
+  // (nothing disabled) until a page refresh, briefly showing menu items the
+  // person's clinic has switched off. Token refreshes keep the same user and
+  // are ignored to avoid needless reloads.
+  useEffect(() => {
+    let lastUserId: string | null | undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const uid = session?.user?.id ?? null;
+      if (lastUserId === undefined) { lastUserId = uid; return; }
+      if (uid === lastUserId) return;
+      lastUserId = uid;
+      setLoading(true);
+      // Defer so the auth callback never awaits database reads (avoids an
+      // auth-client deadlock).
+      setTimeout(() => { load(); }, 0);
+    });
+    return () => subscription.unsubscribe();
+  }, [load]);
+
   useEffect(() => {
     const ch = supabase
       .channel('org-modules')
