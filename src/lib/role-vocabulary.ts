@@ -8,20 +8,20 @@ export type RoleDefinition = {
 };
 
 export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
-  { value: 'user', label: 'User', description: 'General external collaborator', group: 'External' },
-  { value: 'patient', label: 'Patient', description: 'Patient portal access only', group: 'External' },
+  { value: 'user', label: 'User', description: 'Outside helper with limited access', group: 'External' },
+  { value: 'patient', label: 'Patient', description: 'Sees only their own care through the patient portal', group: 'External' },
   { value: 'doctor', label: 'Doctor / Dentist', description: 'Clinical care and treatment work', group: 'External' },
-  { value: 'clinic', label: 'Clinic', description: 'Clinic operations and linked projects', group: 'External' },
-  { value: 'lab', label: 'Lab', description: 'Partner lab work and linked projects', group: 'External' },
-  { value: 'coordinator', label: 'Coordinator', description: 'Operational coordination across projects', group: 'Internal staff' },
+  { value: 'clinic', label: 'Clinic', description: 'Runs the clinic and its projects', group: 'External' },
+  { value: 'lab', label: 'Lab', description: 'Partner lab and its projects', group: 'External' },
+  { value: 'coordinator', label: 'Coordinator', description: 'Keeps projects moving and organised', group: 'Internal staff' },
   { value: 'receptionist', label: 'Receptionist', description: 'Appointments and front-desk work', group: 'Internal staff' },
   { value: 'customer_agent', label: 'Customer agent', description: 'Case and client support', group: 'Internal staff' },
   { value: 'accounts', label: 'Accounts', description: 'Billing and financial work', group: 'Internal staff' },
-  { value: 'sales', label: 'Sales', description: 'CRM and sales work', group: 'Internal staff' },
-  { value: 'production', label: 'Production', description: 'Manufacturing and production stages', group: 'Internal staff' },
-  { value: 'dispatch', label: 'Dispatch', description: 'Shipping and logistics', group: 'Internal staff' },
+  { value: 'sales', label: 'Sales', description: 'Sales and client contacts', group: 'Internal staff' },
+  { value: 'production', label: 'Production', description: 'Makes the lab work, stage by stage', group: 'Internal staff' },
+  { value: 'dispatch', label: 'Dispatch', description: 'Packing, sending and delivery', group: 'Internal staff' },
   { value: 'designer', label: 'Designer', description: 'Design work and approvals', group: 'Internal staff' },
-  { value: 'admin', label: 'Admin', description: 'Full platform administration', group: 'Administration' },
+  { value: 'admin', label: 'Admin', description: 'Full control of the whole system', group: 'Administration' },
 ] as const;
 
 export const ROLE_GROUPS = ['External', 'Internal staff', 'Administration'].map((label) => ({
@@ -42,11 +42,20 @@ export const INTERNAL_ROLE_KEYS: readonly AppRole[] = [
 export const roleDefinition = (role: string) =>
   ROLE_DEFINITIONS.find((definition) => definition.value === role);
 
+/** Friendly display name for a role key ("customer_agent" → "Customer agent"). */
+export const roleLabel = (role: string | null | undefined): string => {
+  if (!role) return 'User';
+  const known = roleDefinition(role)?.label;
+  if (known) return known;
+  const words = role.replace(/[_-]+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'User';
+};
+
 /** Record kind changes the records offered, never the roles offered. */
 export const rolesForRecordKind = (_recordKind?: string | null) => ROLE_DEFINITIONS;
 
 export const RECORD_KIND_ROLE_EXPLANATION =
-  'The record kind changes which records you can attach, not which roles are available.';
+  'The type of record only changes what you can link to, not which roles are available.';
 
 /** Badge tints per role — shared so every people list reads the same. */
 export const ROLE_COLORS: Record<string, string> = {

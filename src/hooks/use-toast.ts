@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { ToastActionElement, ToastProps } from "@/components/ui/toast";
+import { friendlyToastText } from "@/lib/friendly-error";
 
 const TOAST_LIMIT = 1;
 const TOAST_REMOVE_DELAY = 1000000;
@@ -136,6 +137,11 @@ type Toast = Omit<ToasterToast, "id">;
 
 function toast({ ...props }: Toast) {
   const id = genId();
+  // Error pop-ups read in plain words even when raised with raw error text.
+  if (props.variant === "destructive") {
+    props.title = friendlyToastText(props.title);
+    props.description = friendlyToastText(props.description);
+  }
 
   const update = (props: ToasterToast) =>
     dispatch({

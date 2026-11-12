@@ -35,10 +35,10 @@ const AllUsersCapturesView = lazy(() => import('@/components/inbox/AllUsersCaptu
 type View = 'next' | 'actions' | 'captures' | 'all';
 
 const TITLES: Record<View, { label: string; icon: typeof InboxIcon }> = {
-  next:     { label: 'Next on your plate', icon: ListTodo },
-  actions:  { label: 'Action Center',       icon: Bell },
-  captures: { label: 'Quick Capture Inbox', icon: InboxIcon },
-  all:      { label: 'Inbox — All Users',   icon: UsersIcon },
+  next:     { label: 'Your to-do list', icon: ListTodo },
+  actions:  { label: 'Approvals & mentions', icon: Bell },
+  captures: { label: 'Your Quick Captures', icon: InboxIcon },
+  all:      { label: "Everyone's Quick Captures", icon: UsersIcon },
 };
 
 export default function Inbox() {
@@ -199,10 +199,10 @@ export default function Inbox() {
           <HeaderIcon className="h-4 w-4 text-primary" />
           <span className="font-semibold text-sm truncate">{TITLES[view].label}</span>
           <div className="ml-auto flex items-center gap-1 rounded-md border p-0.5 bg-muted/40">
-            {tabBtn('next', 'Next', ListTodo, nextCount)}
-            {tabBtn('actions', 'Actions', Bell)}
-            {tabBtn('captures', 'Captures', InboxIcon, pendingCount)}
-            {isAdmin && tabBtn('all', 'All', UsersIcon)}
+            {tabBtn('next', 'To do', ListTodo, nextCount)}
+            {tabBtn('actions', 'Approvals', Bell)}
+            {tabBtn('captures', 'Quick Captures', InboxIcon, pendingCount)}
+            {isAdmin && tabBtn('all', 'Everyone', UsersIcon)}
           </div>
         </div>
       </header>

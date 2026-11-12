@@ -1,5 +1,9 @@
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, toast } from "sonner";
+import { installFriendlyErrorToasts } from "@/lib/friendly-error";
+
+// Every error pop-up reads in plain words, wherever it is raised.
+installFriendlyErrorToasts(toast);
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 

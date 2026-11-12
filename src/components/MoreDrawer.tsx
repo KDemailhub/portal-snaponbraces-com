@@ -25,6 +25,7 @@ import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useRouteAccess } from '@/hooks/useRouteAccess';
 import ThemeToggle from './ThemeToggle';
+import { roleLabel } from '@/lib/role-vocabulary';
 
 interface MoreDrawerProps {
   open: boolean;
@@ -69,17 +70,17 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
     {
       label: 'General',
       items: [
-        { route: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
+        { route: '/', icon: LayoutGrid, label: 'Home', show: true },
         { route: '/messages', icon: MessageSquare, label: 'Messages', show: true, badge: messagesUnread },
-        { route: '/dashboard', icon: Users, label: 'Patients', show: true },
-        { route: '/command', icon: Sparkles, label: 'Command Center', show: true },
+        { route: '/dashboard', icon: Users, label: 'Projects', show: true },
+        { route: '/command', icon: Sparkles, label: 'Search & Ask', show: true },
         { route: '/admin/knowledge-base', icon: Brain, label: 'Knowledge Base', show: isAdmin },
-        { route: '/kanban', icon: Columns3, label: 'Kanban Board', show: gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
-        { route: '/inbox', icon: Inbox, label: 'Quick Capture Inbox', show: true, badge: captureCount },
-        { route: '/inbox/all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin },
-        { route: '/submitted-cases', icon: FolderOpen, label: 'Submitted Cases', show: true },
-        { route: '/crm', icon: Contact, label: 'CRM Hub', show: showCRM },
-        { route: '/assets', icon: FolderOpen, label: 'Global Assets', show: gate(true, 'assets') },
+        { route: '/kanban', icon: Columns3, label: 'Status Board', show: gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
+        { route: '/inbox', icon: Inbox, label: 'My To-Do', show: true, badge: captureCount },
+        { route: '/inbox/all', icon: Inbox, label: "Everyone's To-Do", show: isAdmin },
+        { route: '/submitted-cases', icon: FolderOpen, label: 'Case Requests', show: true },
+        { route: '/crm', icon: Contact, label: 'Contacts', show: showCRM },
+        { route: '/assets', icon: FolderOpen, label: 'All Files', show: gate(true, 'assets') },
         { route: '/tools', icon: Wrench, label: 'Tools', show: true },
       ],
     },
@@ -104,18 +105,18 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         { route: '/billing', icon: CreditCard, label: 'Invoices', show: gate(true, 'invoicing') },
         { route: '/billing/expenses', icon: DollarSign, label: 'Expenses', show: gate(isAdmin || isAccounts || isCoordinator, 'invoicing') },
         { route: '/billing/receipts', icon: Receipt, label: 'Receipts', show: gate(true, 'invoicing') },
-        { route: '/finance', icon: BarChart3, label: 'Financial Ledger', show: showFinance },
+        { route: '/finance', icon: BarChart3, label: 'Finance Overview', show: showFinance },
       ],
     },
     {
       label: 'Settings',
       items: [
         { route: '/team', icon: UserCog, label: 'Team', show: isAdmin },
-        { route: '/preset-forms', icon: FileText, label: 'Presets', show: isAdmin },
-        { route: '/notification-settings', icon: Bell, label: 'Notification Templates', show: isAdmin },
+        { route: '/preset-forms', icon: FileText, label: 'Forms & Lists', show: isAdmin },
+        { route: '/notification-settings', icon: Bell, label: 'Email & Alert Templates', show: isAdmin },
         { route: '/settings', icon: Settings, label: 'Settings', show: isAdmin },
-        { route: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
-        { route: '/audit-logs', icon: History, label: 'Activity Logs', show: isAdmin || isStaff },
+        { route: '/archives', icon: Archive, label: 'Archived Items', show: isAdmin },
+        { route: '/audit-logs', icon: History, label: 'Activity History', show: isAdmin || isStaff },
       ],
     },
     {
@@ -137,7 +138,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{email}</p>
-            <Badge variant="secondary" className="text-[10px] mt-0.5">{role || 'user'}</Badge>
+            <Badge variant="secondary" className="text-[10px] mt-0.5">{roleLabel(role)}</Badge>
           </div>
         </div>
 

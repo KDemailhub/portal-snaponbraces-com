@@ -19,7 +19,7 @@ interface TabDef {
 
 const defaultTabs: TabDef[] = [
   { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
-  { id: 'patients', label: 'Patients', icon: Users, route: '/dashboard' },
+  { id: 'patients', label: 'Projects', icon: Users, route: '/dashboard' },
   { id: 'new', label: 'New', icon: PlusCircle, route: null },
   { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
   { id: 'more', label: 'More', icon: Menu, route: null },
@@ -34,7 +34,7 @@ const patientTabs: TabDef[] = [
 
 const receptionistTabs: TabDef[] = [
   { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
-  { id: 'appointments', label: 'Appts', icon: CalendarDays, route: '/appointments' },
+  { id: 'appointments', label: 'Calendar', icon: CalendarDays, route: '/appointments' },
   { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
   { id: 'more', label: 'More', icon: Menu, route: null },
 ];
@@ -148,8 +148,8 @@ function BottomNavMobile() {
               }}
             >
               <PlusCircle className="h-6 w-6" />
-              <span className="text-xs font-semibold">Quick Capture (voice / photo / note)</span>
-              <span className="text-[10px] opacity-80 -mt-1">AI sorts it later — fastest entry</span>
+              <span className="text-xs font-semibold">Quick Capture (voice, photo or note)</span>
+              <span className="text-[10px] opacity-80 -mt-1">Save it now, sort it later</span>
             </Button>}
             {mayCreateCase && <Button
               variant="outline"
@@ -157,24 +157,16 @@ function BottomNavMobile() {
               onClick={() => { setNewSheetOpen(false); navigate('/case-submission'); }}
             >
               <LayoutGrid className="h-5 w-5 text-primary" />
-              <span className="text-[11px] font-medium">New Project</span>
+              <span className="text-[11px] font-medium">Send a new case</span>
             </Button>}
             {mayCreateInvoice && <Button
               variant="outline"
               className="flex flex-col items-center gap-2 h-auto py-4"
-              onClick={() => { setNewSheetOpen(false); navigate('/case-submission'); }}
-            >
-              <FolderOpen className="h-5 w-5 text-primary" />
-              <span className="text-[11px] font-medium">New Case</span>
-            </Button>}
-            <Button
-              variant="outline"
-              className="flex flex-col items-center gap-2 h-auto py-4 col-span-2"
               onClick={() => { setNewSheetOpen(false); navigate('/billing/new'); }}
             >
-              <MessageSquare className="h-5 w-5 text-primary" />
-              <span className="text-[11px] font-medium">New Invoice</span>
-            </Button>
+              <FolderOpen className="h-5 w-5 text-primary" />
+              <span className="text-[11px] font-medium">New invoice</span>
+            </Button>}
           </div>
         </SheetContent>
       </Sheet>

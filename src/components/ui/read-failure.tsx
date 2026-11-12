@@ -34,7 +34,7 @@ export function ReadFailure({ what, detail, onRetry, className }: Props) {
       </div>
       <p className="text-sm font-medium text-destructive">Couldn&apos;t load {what}</p>
       <p className="mt-1 text-xs text-muted-foreground max-w-sm">
-        This is not an empty list — something went wrong reading the data. Nothing has been changed.
+        There may be items here — they just didn&apos;t load. Nothing has been changed.
       </p>
       {detail && <p className="mt-2 text-[11px] text-muted-foreground/80 max-w-sm break-words">{detail}</p>}
       {onRetry && (

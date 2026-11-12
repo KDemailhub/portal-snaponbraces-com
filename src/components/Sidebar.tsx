@@ -180,10 +180,10 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // Always-visible top section
   const homeLinks = [
     { to: '/', icon: LayoutGrid, label: 'Home', show: true },
-    { to: '/command', icon: Sparkles, label: 'Command Center', show: !isPatient },
+    { to: '/command', icon: Sparkles, label: 'Search & Ask', show: !isPatient },
     // Inbox badge = exactly what this page holds for me: my next actions plus
     // my captures awaiting triage. Nothing here is counted by another badge.
-    { to: '/inbox', icon: Inbox, label: 'Inbox', show: true, badge: nextActionsCount + pendingCaptureCount, badgeTone: 'warning' as const },
+    { to: '/inbox', icon: Inbox, label: 'My To-Do', show: true, badge: nextActionsCount + pendingCaptureCount, badgeTone: 'warning' as const },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true, badge: notificationsUnread, badgeTone: 'destructive' as const },
     { to: '/tools', icon: Wrench, label: 'Tools', show: true },
     { to: '/profile', icon: User, label: 'My Profile', show: true },
@@ -192,11 +192,11 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // Projects / case work
   const projectsLinks = [
     { to: '/dashboard', icon: Users, label: 'Projects', show: !isPatient && (isModuleEnabled('clinical') || isModuleEnabled('case_planning') || isModuleEnabled('aligner_tracking')) },
-    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
-    { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
-    ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'Case Graph', show: true }] : []),
-    { to: '/network', icon: NetworkIcon, label: 'Workspace Network', show: !isPatient },
-    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && gate(see('assets'), 'assets') },
+    { to: '/kanban', icon: Columns3, label: 'Status Board', show: !isPatient && gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
+    { to: '/submitted-cases', icon: Inbox, label: 'Case Requests', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
+    ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'Project Timeline', show: true }] : []),
+    { to: '/network', icon: NetworkIcon, label: 'Connections Map', show: !isPatient },
+    { to: '/assets', icon: FolderOpen, label: 'All Files', show: !isPatient && gate(see('assets'), 'assets') },
   ];
 
   // Schedule
@@ -216,7 +216,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/production', icon: Factory, label: 'Production Board', show: gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
     { to: '/inventory', icon: Package, label: 'Inventory', show: gate(true, 'inventory'), badge: lowStockCount, badgeTone: 'destructive' as const },
-    { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: see('vendor-performance') },
+    { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Reports', show: see('vendor-performance') },
   ];
 
   // Finance (Billing has its own expandable below this list)
@@ -228,34 +228,34 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // "Vendors" is a deep link into CRM Hub with the vendor chip preselected —
   // vendor entities live in CRM, so this keeps them discoverable in nav.
   { to: '/crm?kind=vendor', icon: Truck, label: 'Vendors', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
-  { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
+  { to: '/crm', icon: Contact, label: 'Contacts', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
   ];
 
   // Admin links grouped into sub-sections to reduce clutter. Routes & permissions
   // unchanged — purely a visual reorganisation.
   const adminGroups: Array<{ label: string; links: Array<{ to: string; icon: any; label: string; show: boolean; badge?: number; badgeTone?: 'destructive'|'warning'|'info' }> }> = [
-    { label: 'Workspace', links: [
+    { label: 'Setup', links: [
       // One surface for the whole setup path: Organisation → owner → people →
       // access → records. An organisation owner/admin reaches their OWN
       // organisation here on an ordinary global role; every tab scopes itself.
       // Team, Organisations, Roles, Settings and Identity Links keep their own
       // routes as deep links, so existing bookmarks still work.
-      { to: '/workspace-setup', icon: Building2, label: 'Workspace Setup', show: isAdmin || isAnyOrgLead },
+      { to: '/workspace-setup', icon: Building2, label: 'Organisations & Team', show: isAdmin || isAnyOrgLead },
       // Settings was reachable only through the More menu, which hid feature
       // switches and currency defaults from administrators looking for them.
       { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
-      { to: '/admin/signup-requests', icon: UserCog, label: 'Signup Requests', show: isAdmin, badge: pendingSignupRequests, badgeTone: 'warning' as const },
-      { to: '/admin/identity', icon: Link2, label: 'Identity Links', show: isAdmin, badge: identityReviewsOpen, badgeTone: 'warning' as const },
-      { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
+      { to: '/admin/signup-requests', icon: UserCog, label: 'Sign-up Requests', show: isAdmin, badge: pendingSignupRequests, badgeTone: 'warning' as const },
+      { to: '/admin/identity', icon: Link2, label: 'Unmatched Names', show: isAdmin, badge: identityReviewsOpen, badgeTone: 'warning' as const },
+      { to: '/inbox?view=all', icon: Inbox, label: "Everyone's To-Do", show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
     ] },
-    { label: 'Catalogue & Templates', links: [
-      { to: '/admin/catalog', icon: Database, label: 'Catalogue (Bulk I/O)', show: isAdmin },
+    { label: 'Price Lists & Templates', links: [
+      { to: '/admin/catalog', icon: Database, label: 'Import / Export Price Lists', show: isAdmin },
       // "Presets" sidebar entry removed — Catalogue is now the single home
       // for managing every preset/inventory/consent row (Add/Edit happen in
       // a right-side sheet without leaving the page). The /preset-forms
       // route is preserved as a deep-link / fallback editor.
-      { to: '/notification-settings', icon: Bell, label: 'Notif. Templates', show: isAdmin },
-      { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
+      { to: '/notification-settings', icon: Bell, label: 'Email & Alert Templates', show: isAdmin },
+      { to: '/admin/visual-guides', icon: ImageIcon, label: 'Picture Guides', show: isAdmin },
     ] },
     { label: 'Knowledge', links: [
       // One governed library. The old ingestion page is retired — its URL now
@@ -263,18 +263,18 @@ export default function Sidebar({ onClose }: SidebarProps) {
       { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: see('knowledge-base') && isAdmin },
       // Internal machinery: prompts, indexing health, retrieval diagnostics.
       // Deliberately NOT offered to ordinary organisation administrators.
-      { to: '/admin/knowledge-ops', icon: Brain, label: 'AI & Knowledge Ops', show: isAdmin },
+      { to: '/admin/knowledge-ops', icon: Brain, label: 'AI Settings', show: isAdmin },
     ] },
-    { label: 'Monitoring', links: [
+    { label: 'Checks', links: [
       { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
-      { to: '/admin/data-quality', icon: ShieldAlert, label: 'Data Quality', show: isAdmin },
-      { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: see('critical-transitions') },
-      { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
+      { to: '/admin/data-quality', icon: ShieldAlert, label: 'Data Checks', show: isAdmin },
+      { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Important Status Changes', show: see('critical-transitions') },
+      { to: '/audit-logs', icon: History, label: 'Activity History', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
     ] },
-    { label: 'Data', links: [
+    { label: 'Backups & Archive', links: [
       { to: '/admin/exports', icon: FolderOpen, label: 'Backup & Restore', show: isAdmin },
-      { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
-      { to: '/admin/tools', icon: Wrench, label: 'Tools Library', show: isAdmin },
+      { to: '/archives', icon: Archive, label: 'Archived Items', show: isAdmin },
+      { to: '/admin/tools', icon: Wrench, label: 'Manage Tools', show: isAdmin },
     ] },
   ];
   const hasAnyAdmin = adminGroups.some(g => g.links.some(l => l.show));
@@ -282,7 +282,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   if (isCollapsed) {
     return (
       <div className="w-12 border-r bg-background h-screen flex-col items-center py-4 hidden md:flex">
-        <Button variant="ghost" size="icon" onClick={() => setIsCollapsed(false)} title="Expand">
+        <Button variant="ghost" size="icon" onClick={() => setIsCollapsed(false)} title="Show menu" aria-label="Show menu">
           <PanelLeftOpen className="h-5 w-5 text-muted-foreground" />
         </Button>
       </div>
@@ -314,9 +314,9 @@ export default function Sidebar({ onClose }: SidebarProps) {
       <div className="w-64 border-r bg-background h-screen flex flex-col">
         <div className="p-3 border-b space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-sm">Navigation</span>
+            <span className="font-semibold text-sm">Menu</span>
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="h-6 w-6 hidden md:flex" onClick={() => setIsCollapsed(true)}>
+              <Button variant="ghost" size="icon" className="h-6 w-6 hidden md:flex" onClick={() => setIsCollapsed(true)} title="Hide menu" aria-label="Hide menu">
                 <PanelLeftClose className="h-4 w-4 text-muted-foreground" />
               </Button>
               <Button variant="ghost" size="icon" className="h-6 w-6 md:hidden" onClick={onClose}>
@@ -420,7 +420,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
                 </span>
                 <span className="flex items-center gap-1">
                   {billingOpenCount > 0 && (
-                    <Badge variant="destructive" className="h-5 px-1.5 text-[10px]" title="Unpaid / partially paid / overdue invoices">
+                    <Badge variant="destructive" className="h-5 px-1.5 text-[10px]" title="Invoices not fully paid yet">
                       {billingOpenCount > 99 ? '99+' : billingOpenCount}
                     </Badge>
                   )}
@@ -430,14 +430,14 @@ export default function Sidebar({ onClose }: SidebarProps) {
               {isBillingExpanded && (
                 <div className="ml-2 mt-1 space-y-0.5 border-l pl-3" style={{ borderColor: 'hsl(var(--mod-billing) / 0.3)' }}>
                   {openable('/billing') && renderNavLink({ to: '/billing', icon: FileText, label: 'Invoices' })}
-                  {openable('/billing') && awaitingReceptionCount > 0 && renderNavLink({ to: '/billing?awaiting=1', icon: FileText, label: `Awaiting reception (${awaitingReceptionCount})` })}
+                  {openable('/billing') && awaitingReceptionCount > 0 && renderNavLink({ to: '/billing?awaiting=1', icon: FileText, label: `Waiting at reception (${awaitingReceptionCount})` })}
                   {openable('/billing/expenses') && renderNavLink({ to: '/billing/expenses', icon: DollarSign, label: 'Expenses' })}
                   {openable('/billing/receipts') && renderNavLink({ to: '/billing/receipts', icon: Receipt, label: 'Receipts' })}
                   {see('estimates') && openable('/billing/estimates') && renderNavLink({ to: '/billing/estimates', icon: FilePlus, label: 'Estimates' })}
-                  {see('storefront') && openable('/storefront') && renderNavLink({ to: '/storefront', icon: Package, label: 'Storefront' })}
-                  {(isAdmin || isAccounts || isCoordinator) && openable('/finance') && renderNavLink({ to: '/finance', icon: BarChart3, label: 'Financial Ledger' })}
-                  {(isAdmin || isAccounts) && openable('/finance/ledger') && renderNavLink({ to: '/finance/ledger', icon: BarChart3, label: 'Contribution Ledger' })}
-                  {(isAdmin || isAccounts) && openable('/finance/rate-cards') && renderNavLink({ to: '/finance/rate-cards', icon: BarChart3, label: 'Rate Cards' })}
+                  {see('storefront') && openable('/storefront') && renderNavLink({ to: '/storefront', icon: Package, label: 'Shop Products' })}
+                  {(isAdmin || isAccounts || isCoordinator) && openable('/finance') && renderNavLink({ to: '/finance', icon: BarChart3, label: 'Finance Overview' })}
+                  {(isAdmin || isAccounts) && openable('/finance/ledger') && renderNavLink({ to: '/finance/ledger', icon: BarChart3, label: 'Earnings & Shares' })}
+                  {(isAdmin || isAccounts) && openable('/finance/rate-cards') && renderNavLink({ to: '/finance/rate-cards', icon: BarChart3, label: 'Share Rates & Terms' })}
                 </div>
               )}
             </div>
@@ -466,7 +466,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
                   {/* New Case Request */}
                   {openable('/case-submission') && <Link to="/case-submission" onClick={onClose}
                     className="flex items-center gap-2 p-2 rounded-md text-sm hover:bg-muted text-primary font-medium">
-                    <FilePlus className="h-4 w-4" /> New Case Request
+                    <FilePlus className="h-4 w-4" /> Send a New Case
                   </Link>}
 
                   {/* Case Requests - label navigates, icon opens pane */}
@@ -491,7 +491,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }}
-                      title="Quick jump"
+                      title="Quick list of projects"
                       className="p-1 rounded hover:bg-muted/70"
                     >
                       <LayoutGrid className="h-3.5 w-3.5 text-muted-foreground" />
@@ -530,7 +530,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
             {/* Sign Out */}
             <button onClick={() => { onClose?.(); signOut(); }}
               className="flex items-center gap-2 p-2 rounded-md text-sm font-medium transition-colors hover:bg-muted text-destructive w-full text-left mt-2">
-              <LogOut className="h-4 w-4" /> Sign Out
+              <LogOut className="h-4 w-4" /> Sign out
             </button>
               </>
             )}
@@ -568,7 +568,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
                     <p className="font-medium truncate">{req.patient_name}</p>
                     <p className="text-[10px] text-muted-foreground">{req.request_type}</p>
                   </div>
-                  <span className="text-[9px] text-muted-foreground shrink-0 capitalize">{req.status}</span>
+                  <span className="text-[9px] text-muted-foreground shrink-0 capitalize">{String(req.status || '').replace(/_/g, ' ')}</span>
                 </Link>
               ))}
             </div>

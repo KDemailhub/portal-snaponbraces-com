@@ -5,6 +5,8 @@
  * ignores `error` renders an empty list on failure. Use this to turn either
  * shape into a short, user-safe sentence.
  */
+import { friendlyErrorText } from './friendly-error';
+
 export function readErrorMessage(e: unknown): string {
   if (!e) return 'read failed';
   if (typeof e === 'string') return e;
@@ -16,9 +18,12 @@ export function readErrorMessage(e: unknown): string {
   const text = msg || details || 'read failed';
   // Permission refusals are common and confusing when shown raw.
   if (code === '42501' || /permission denied|row-level security/i.test(text)) {
-    return 'You do not have permission to read this data.';
+    return "You don't have permission to see this. Ask your administrator if you need access.";
   }
-  return code ? `${text} (${code})` : text;
+  if (text === 'read failed') return 'This could not be loaded. Please try again.';
+  // Technical database text becomes a plain sentence; our own messages stay.
+  const friendly = friendlyErrorText(code ? `${text} (${code})` : text);
+  return friendly === (code ? `${text} (${code})` : text) ? text : friendly;
 }
 
 /** True when every supplied `{ error }` result succeeded. */
