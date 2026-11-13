@@ -38,7 +38,7 @@ export const ROLE_CHIPS: Record<string, IntentChip[]> = {
     { key: 'brain_query',     label: 'Resources',       hint: 'search resources',            icon: 'Brain' },
     { key: 'capacity_view',   label: 'Pulse Feed',      hint: 'show pulse feed',             icon: 'Activity' },
     { key: 'report_build',    label: 'Reports',         hint: 'report invoices last month',  icon: 'BarChart3' },
-    { key: 'open_graph',      label: 'Relational Graph',hint: 'show graph',                  icon: 'Network' },
+    { key: 'open_graph',      label: 'Connections Map', hint: 'show connections',                  icon: 'Network' },
     { key: 'add_patient',     label: 'Add Patient',     hint: 'add a new patient',           icon: 'UserPlus' },
     { key: 'create_invoice',  label: 'Draft Invoice',   hint: 'create a new invoice',        icon: 'Receipt' },
   ],

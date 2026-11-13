@@ -27,6 +27,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { Loader2, Check, X, Minus, ShieldCheck, Plus, Copy, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { moduleLabel } from '@/lib/module-labels';
 
 interface Perm { id: string; module: string; action: string; resource: string | null }
 interface RP { role: string; permission_id: string }
@@ -238,7 +239,7 @@ export default function AdminRolePermissions() {
                         <tr key={p.id} className="border-t hover:bg-muted/40">
                           {i === 0 && (
                             <td rowSpan={list.length} className="px-3 py-1.5 sticky left-0 bg-card font-medium capitalize align-top">
-                              {module.replace(/_/g, ' ')}
+                              {moduleLabel(module)}
                             </td>
                           )}
                           <td className="px-3 py-1.5">

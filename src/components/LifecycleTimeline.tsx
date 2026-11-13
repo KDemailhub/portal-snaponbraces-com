@@ -231,7 +231,7 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
         <Activity className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
         <p className="text-muted-foreground text-sm">No lifecycle activity yet for this project.</p>
         <p className="text-xs text-muted-foreground/70 mt-1">
-          Cross-module events and user actions will appear here as the project progresses.
+          Updates and actions will appear here as the project moves along.
         </p>
       </Card>
     );

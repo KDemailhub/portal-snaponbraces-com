@@ -13,7 +13,7 @@ export default function RolePermissionSummary({ role }: { role: string }) {
   useEffect(() => {
     let current = true;
     if (role === 'admin') {
-      setSummary('all enabled modules and administrative actions');
+      setSummary('every part of the app that is turned on, plus admin tasks');
       setFailed(false);
       return () => { current = false; };
     }

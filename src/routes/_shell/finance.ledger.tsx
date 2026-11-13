@@ -5,10 +5,10 @@ import ContributionLedger from "@/pages/ContributionLedger";
 export const Route = createFileRoute("/_shell/finance/ledger")({
   head: () => ({
     meta: [
-      { title: "Contribution Ledger — Shadow Mode | Inkd" },
-      { name: "description", content: "Read-only reconciliation of consultant and clinic contribution shares accrued on cleared cash, in shadow mode." },
-      { property: "og:title", content: "Contribution Ledger — Shadow Mode" },
-      { property: "og:description", content: "Reconcile shadow contribution shares against collected cash before anything becomes payable." },
+      { title: "Earnings & Shares — Preview | Snapon Braces" },
+      { name: "description", content: "See the doctor and clinic shares earned from payments received. Preview only." },
+      { property: "og:title", content: "Earnings & Shares — Preview" },
+      { property: "og:description", content: "Check doctor and clinic shares against payments received before anything is paid out." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

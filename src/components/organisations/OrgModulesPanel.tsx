@@ -24,17 +24,16 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Lock, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
+import { moduleLabel } from '@/lib/module-labels';
 
 export type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
 
 const FRIENDLY: Record<string, string> = {
-  case_planning: 'Case planning (send cases, view plans)',
-  aligner_manufacturing: 'Aligner manufacturing (orders, production status)',
+  case_planning: 'Case requests & plans (send cases, view plans)',
+  aligner_manufacturing: 'Aligner making (orders, production status)',
   aligner_tracking: 'Aligner tracking (wear schedule, patient link)',
-  storefront: 'Shop',
-  invoicing: 'Billing',
 };
-const label = (m: string) => FRIENDLY[m] ?? m.replace(/_/g, ' ');
+const label = (m: string) => FRIENDLY[m] ?? moduleLabel(m);
 
 export default function OrgModulesPanel({
   orgId,

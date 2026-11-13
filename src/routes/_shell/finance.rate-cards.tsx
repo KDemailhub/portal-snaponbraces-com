@@ -5,7 +5,7 @@ import FinanceRateCards from "@/pages/FinanceRateCards";
 export const Route = createFileRoute("/_shell/finance/rate-cards")({
   head: () => ({
     meta: [
-      { title: "Rate Cards & Settlement Terms | Inkd" },
+      { title: "Share Rates & Terms | Snapon Braces" },
       { name: "description", content: "Effective-dated consultant and clinic rate cards plus per-party settlement terms for the contribution ledger." },
       { property: "og:title", content: "Rate Cards & Settlement Terms" },
       { property: "og:description", content: "Set effective-dated shares, tax timing, cost treatment and credit rules per party and organisation." },

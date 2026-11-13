@@ -102,7 +102,7 @@ export default function UserMultiPicker({ value, onChange }: Props) {
         <TabsList className="grid grid-cols-4 w-full">
           <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
           <TabsTrigger value="team" className="text-xs">Team</TabsTrigger>
-          <TabsTrigger value="crm" className="text-xs">CRM</TabsTrigger>
+          <TabsTrigger value="crm" className="text-xs">Contacts</TabsTrigger>
           <TabsTrigger value="patients" className="text-xs">Patients</TabsTrigger>
         </TabsList>
       </Tabs>

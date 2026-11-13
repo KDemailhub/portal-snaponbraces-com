@@ -109,7 +109,7 @@ export default function FloatingDock() {
         >
           {toolBtn(<Search className="h-4 w-4" />, 'Find — search projects, pages & actions (⌘K)', () => window.dispatchEvent(new CustomEvent('lov:open-quick-nav')))}
           {toolBtn(<QrCode className="h-4 w-4" />, 'Scan QR', () => setScanOpen(true))}
-          {toolBtn(<Sparkles className="h-4 w-4" />, 'Command Center', () => navigate('/command'))}
+          {toolBtn(<Sparkles className="h-4 w-4" />, 'Search & Ask', () => navigate('/command'))}
           {toolBtn(<HelpCircle className="h-4 w-4" />, 'Help', () => setHelpOpen(true))}
         </div>
 

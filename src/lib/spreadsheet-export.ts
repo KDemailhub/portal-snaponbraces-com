@@ -91,7 +91,7 @@ export const SHEETS: SheetSpec[] = [
   { table: 'permissions', label: 'Permission catalogue', group: 'Access', importable: false, about: 'The list of possible permissions. Fixed by the app.' },
   { table: 'role_permissions', label: 'Role permissions', group: 'Access', importable: true, about: 'Which permissions each role gets by default.' },
   { table: 'user_permission_overrides', label: 'Permission exceptions', group: 'Access', importable: true, about: 'Per-person grants and denials on top of the role.' },
-  { table: 'org_modules', label: 'Organisation modules', group: 'Access', importable: true, about: 'Which modules are switched on per organisation.' },
+  { table: 'org_modules', label: 'Organisation features', group: 'Access', importable: true, about: 'Which features each organisation has turned on.' },
   { table: 'member_invites', label: 'Invites', group: 'Access', importable: false, about: 'Outstanding invitations.' },
 
   // Files and history

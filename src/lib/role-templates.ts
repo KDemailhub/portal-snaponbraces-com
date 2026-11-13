@@ -27,7 +27,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: 'staff_production', label: 'Production', description: 'Internal manufacturing', audience: 'internal', globalRole: 'production', orgRole: 'member' },
   { key: 'staff_dispatch', label: 'Dispatch', description: 'Internal shipping', audience: 'internal', globalRole: 'dispatch', orgRole: 'member' },
   { key: 'staff_accounts', label: 'Accounts', description: 'Internal billing', audience: 'internal', globalRole: 'accounts', orgRole: 'member' },
-  { key: 'staff_sales', label: 'Sales', description: 'Internal sales and CRM', audience: 'internal', globalRole: 'sales', orgRole: 'member' },
+  { key: 'staff_sales', label: 'Sales', description: 'Sales and client contacts', audience: 'internal', globalRole: 'sales', orgRole: 'member' },
 ];
 
 /** Client organisations (clinic/lab) get client templates; others get internal ones. */

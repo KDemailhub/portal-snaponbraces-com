@@ -136,20 +136,20 @@ export default function CommandPalette() {
     }
     if (isAdmin) {
       items.push(
-        { id: 'team', label: 'Team Management', path: '/team', icon: <Users className="w-4 h-4" /> },
-        { id: 'workspace-setup', label: 'Workspace Setup', path: '/workspace-setup', icon: <Settings className="w-4 h-4" /> },
-        { id: 'workspace-records', label: 'Workspace Setup · Records catalogue', path: '/workspace-setup?tab=advanced', icon: <ClipboardList className="w-4 h-4" /> },
-        { id: 'workspace-circles', label: 'Workspace Setup · Circles', path: '/workspace-setup?tab=advanced', icon: <Users className="w-4 h-4" /> },
-        { id: 'workspace-identity', label: 'Workspace Setup · Identity links', path: '/workspace-setup?tab=advanced', icon: <UserCog className="w-4 h-4" /> },
-        { id: 'workspace-permissions', label: 'Workspace Setup · Permissions', path: '/workspace-setup?tab=advanced', icon: <Settings className="w-4 h-4" /> },
+        { id: 'team', label: 'Team', path: '/team', icon: <Users className="w-4 h-4" /> },
+        { id: 'workspace-setup', label: 'Organisations & Team', path: '/workspace-setup', icon: <Settings className="w-4 h-4" /> },
+        { id: 'workspace-records', label: 'Organisations & Team · Records list', path: '/workspace-setup?tab=advanced', icon: <ClipboardList className="w-4 h-4" /> },
+        { id: 'workspace-circles', label: 'Organisations & Team · Groups', path: '/workspace-setup?tab=advanced', icon: <Users className="w-4 h-4" /> },
+        { id: 'workspace-identity', label: 'Organisations & Team · Unmatched names', path: '/workspace-setup?tab=advanced', icon: <UserCog className="w-4 h-4" /> },
+        { id: 'workspace-permissions', label: 'Organisations & Team · Permissions', path: '/workspace-setup?tab=advanced', icon: <Settings className="w-4 h-4" /> },
         { id: 'settings', label: 'Settings', path: '/settings', icon: <Settings className="w-4 h-4" /> },
-        { id: 'presets', label: 'Preset Forms', path: '/preset-forms', icon: <ClipboardList className="w-4 h-4" /> },
-        { id: 'archives', label: 'Archives', path: '/archives', icon: <Archive className="w-4 h-4" /> },
-        { id: 'audit', label: 'Audit Logs', path: '/audit-logs', icon: <Activity className="w-4 h-4" /> },
-        { id: 'crm', label: 'CRM Hub', path: '/crm', icon: <Users className="w-4 h-4" /> },
-        { id: 'finance', label: 'Financial Dashboard', path: '/finance', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'contribution-ledger', label: 'Contribution Ledger', path: '/finance/ledger', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'rate-cards', label: 'Rate Cards & Settlement Terms', path: '/finance/rate-cards', icon: <BarChart3 className="w-4 h-4" /> },
+        { id: 'presets', label: 'Forms & Lists', path: '/preset-forms', icon: <ClipboardList className="w-4 h-4" /> },
+        { id: 'archives', label: 'Archived Items', path: '/archives', icon: <Archive className="w-4 h-4" /> },
+        { id: 'audit', label: 'Activity History', path: '/audit-logs', icon: <Activity className="w-4 h-4" /> },
+        { id: 'crm', label: 'Contacts', path: '/crm', icon: <Users className="w-4 h-4" /> },
+        { id: 'finance', label: 'Finance Overview', path: '/finance', icon: <BarChart3 className="w-4 h-4" /> },
+        { id: 'contribution-ledger', label: 'Earnings & Shares', path: '/finance/ledger', icon: <BarChart3 className="w-4 h-4" /> },
+        { id: 'rate-cards', label: 'Share Rates & Terms', path: '/finance/rate-cards', icon: <BarChart3 className="w-4 h-4" /> },
       );
     }
     if (isAdmin || isProduction || isCoordinator || isDesigner) {
@@ -167,9 +167,9 @@ export default function CommandPalette() {
       items.push({ id: 'appointments', label: 'Appointments', path: '/appointments', icon: <Calendar className="w-4 h-4" /> });
     }
     items.push(
-      { id: 'kanban', label: 'Kanban Board', path: '/kanban', icon: <LayoutGrid className="w-4 h-4" /> },
-      { id: 'assets', label: 'Global Assets', path: '/assets', icon: <FileText className="w-4 h-4" /> },
-      { id: 'submitted', label: 'Submitted Cases', path: '/submitted-cases', icon: <ClipboardList className="w-4 h-4" /> },
+      { id: 'kanban', label: 'Status Board', path: '/kanban', icon: <LayoutGrid className="w-4 h-4" /> },
+      { id: 'assets', label: 'All Files', path: '/assets', icon: <FileText className="w-4 h-4" /> },
+      { id: 'submitted', label: 'Case Requests', path: '/submitted-cases', icon: <ClipboardList className="w-4 h-4" /> },
       // The storefront is in the sidebar for the same roles, so quick-nav
       // offers it too; route-access filtering below keeps it honest.
       { id: 'shop', label: 'Shop', path: '/shop', icon: <ShoppingCart className="w-4 h-4" /> },
@@ -211,7 +211,7 @@ export default function CommandPalette() {
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
-      <CommandInput placeholder="Search projects, notes, findings, modules... (⌘K)" value={query} onValueChange={setQuery} />
+      <CommandInput placeholder="Search projects, notes, findings and more... (⌘K)" value={query} onValueChange={setQuery} />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
 

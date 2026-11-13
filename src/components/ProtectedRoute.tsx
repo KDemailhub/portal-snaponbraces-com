@@ -14,14 +14,14 @@ import { supabase } from '@/integrations/supabase/client';
 import NoAccessScreen from '@/components/NoAccessScreen';
 import { moduleLabel } from '@/lib/module-labels';
 
+import { decideAdminAal } from '@/lib/admin-aal';
+
 /** Plain verbs for permission actions shown on the no-access screen. */
 const ACTION_WORDS: Record<string, string> = {
   view: 'see', create: 'add to', edit: 'change', approve: 'approve', delete: 'delete from',
   export: 'download from', administer: 'manage', review: 'review', manage: 'manage',
   open: 'open', download: 'download from', assign: 'hand over', receive: 'receive into',
 };
-const requirement_action = (a: string) => a;
-import { decideAdminAal } from '@/lib/admin-aal';
 
 interface Props {
   children: ReactNode;
@@ -152,7 +152,7 @@ export default function ProtectedRoute({
     return (
       <NoAccessScreen
         area={moduleLabel(requirePermission.module)}
-        requirement={`needs permission to ${ACTION_WORDS[requirement_action(requirePermission.action)] ?? requirePermission.action} it`}
+        requirement={`needs permission to ${ACTION_WORDS[requirePermission.action] ?? requirePermission.action} it`}
       />
     );
   }

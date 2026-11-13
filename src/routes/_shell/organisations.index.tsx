@@ -6,9 +6,9 @@ export const Route = createFileRoute("/_shell/organisations/")({
   head: () => ({
     meta: [
       { title: "Organisations · Admin" },
-      { name: "description", content: "Every tenant in this deployment, with the modules each organisation has enabled." },
+      { name: "description", content: "Every clinic, lab and company, and the features each one uses." },
       { property: "og:title", content: "Organisations · Admin" },
-      { property: "og:description", content: "Read-only view of tenants and their enabled modules." },
+      { property: "og:description", content: "Organisations and the features each one has turned on." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

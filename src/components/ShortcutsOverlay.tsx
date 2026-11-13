@@ -8,10 +8,10 @@ const SHORTCUTS: { keys: string; desc: string }[] = [
   { keys: 'g  d', desc: 'Go to Dashboard' },
   { keys: 'g  p', desc: 'Go to Submitted Cases (Projects)' },
   { keys: 'g  b', desc: 'Go to Billing' },
-  { keys: 'g  k', desc: 'Go to Kanban Board' },
+  { keys: 'g  k', desc: 'Go to Status Board' },
   { keys: 'g  m', desc: 'Go to Messages' },
   { keys: 'g  n', desc: 'Go to Notifications' },
-  { keys: 'g  a', desc: 'Go to Global Assets' },
+  { keys: 'g  a', desc: 'Go to All Files' },
   { keys: 'n', desc: 'New Case Request' },
   { keys: 'Esc', desc: 'Close dialogs and overlays' },
 ];

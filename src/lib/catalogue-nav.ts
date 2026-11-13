@@ -111,7 +111,7 @@ export const CATALOG_NAV: Record<CatalogKind, KindNav> = {
     usedBy: ['Projects', 'Case requests', 'Appointments', 'Invoices', 'Direct messages', 'Vendor orders'],
     blurb: 'Clinics, doctors, labs, companies and vendors — with or without a login.',
     editorPath: '/crm',
-    editorLabel: 'Open CRM Hub',
+    editorLabel: 'Open Contacts',
   },
   circle: {
     usedBy: ['Project visibility', 'Team access', 'Workspace Network'],

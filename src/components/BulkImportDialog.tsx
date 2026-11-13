@@ -148,12 +148,12 @@ export default function BulkImportDialog({ onImported }: BulkImportDialogProps) 
     <Dialog open={open} onOpenChange={o => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
-          <Upload className="w-4 h-4" /> Bulk Import
+          <Upload className="w-4 h-4" /> Import Many
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Bulk Import Patients</DialogTitle>
+          <DialogTitle>Import Many Patients</DialogTitle>
           <DialogDescription>
             Upload a CSV file with columns: patient_name, patient_id_label, doctor_name, clinic_name, lab_name, country, contact_email, contact_phone, patient_age, patient_sex
           </DialogDescription>
