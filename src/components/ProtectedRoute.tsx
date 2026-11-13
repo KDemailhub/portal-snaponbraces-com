@@ -12,6 +12,15 @@ import { useOrgModules } from '@/hooks/useOrgModules';
 import { useOrgRole } from '@/hooks/useOrgRole';
 import { supabase } from '@/integrations/supabase/client';
 import NoAccessScreen from '@/components/NoAccessScreen';
+import { moduleLabel } from '@/lib/module-labels';
+
+/** Plain verbs for permission actions shown on the no-access screen. */
+const ACTION_WORDS: Record<string, string> = {
+  view: 'see', create: 'add to', edit: 'change', approve: 'approve', delete: 'delete from',
+  export: 'download from', administer: 'manage', review: 'review', manage: 'manage',
+  open: 'open', download: 'download from', assign: 'hand over', receive: 'receive into',
+};
+const requirement_action = (a: string) => a;
 import { decideAdminAal } from '@/lib/admin-aal';
 
 interface Props {
@@ -112,19 +121,16 @@ export default function ProtectedRoute({
   const gatedModule = requirePermission?.module ?? (module ? permModuleForNav(module) : null);
   if (gatedModule && !isModuleEnabled(gatedModule)) {
     return (
-      <NoAccessScreen
-        area={gatedModule.replace(/_/g, ' ')}
-        requirement="is not enabled for this organisation"
-      />
+      <NoAccessScreen area={moduleLabel(gatedModule)} orgOff />
     );
   }
 
-  if (requireAdmin && !isAdmin) return <NoAccessScreen area="this admin area" requirement="requires an administrator account" />;
+  if (requireAdmin && !isAdmin) return <NoAccessScreen area="this admin area" requirement="needs an administrator account" />;
   if (requireOrgLead && !isAdmin && !isAnyOrgLead)
     return (
       <NoAccessScreen
-        area="workspace setup"
-        requirement="requires being an owner or admin of an organisation"
+        area="organisation setup"
+        requirement="needs an organisation owner or admin"
       />
     );
   // Page access comes from the saved permissions grid. Every page the grid
@@ -138,15 +144,15 @@ export default function ProtectedRoute({
     if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin)
       return <NoAccessScreen area="this section" />;
     if (module && !canSee(role, module))
-      return <NoAccessScreen area={module.replace(/-/g, ' ')} />;
+      return <NoAccessScreen area={moduleLabel(permModuleForNav(module) ?? module)} />;
   }
 
   // Permission-driven gate (additive — admin auto-passes via can())
   if (requirePermission && !can(requirePermission.module, requirePermission.action)) {
     return (
       <NoAccessScreen
-        area={requirePermission.module.replace(/_/g, ' ')}
-        requirement={`requires the ${requirePermission.module} · ${requirePermission.action} permission`}
+        area={moduleLabel(requirePermission.module)}
+        requirement={`needs permission to ${ACTION_WORDS[requirement_action(requirePermission.action)] ?? requirePermission.action} it`}
       />
     );
   }
