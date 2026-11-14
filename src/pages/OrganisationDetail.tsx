@@ -573,7 +573,7 @@ export default function OrganisationDetail() {
           <OrgSetupToolsPanel orgId={orgId} onChanged={() => setPriceTick((t) => t + 1)} />
           <CreditLedgerPanel />
           <Card>
-            <CardHeader><CardTitle className="text-base">Rate cards</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">Share rates</CardTitle></CardHeader>
             <CardContent>
               {finance.rates.length === 0 ? <p className="text-sm text-muted-foreground">No rate cards for this organisation.</p> : (
                 <Table>

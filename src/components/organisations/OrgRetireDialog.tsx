@@ -45,7 +45,7 @@ const LINES: Array<[keyof Preview, string]> = [
   ['circles', 'Groups'],
   ['circle_members', 'Group members'],
   ['circle_resources', 'Group resources'],
-  ['rate_cards', 'Rate cards'],
+  ['rate_cards', 'Share rates'],
   ['settlement_terms', 'Settlement terms'],
   ['invites', 'Invites'],
   ['tools', 'Tools'],

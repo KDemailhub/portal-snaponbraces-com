@@ -76,7 +76,7 @@ export default function BrainQueryWidget({ entities }: WidgetProps) {
           Resources
         </div>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Search your uploaded knowledge & navigate.
+          Search your saved documents or jump to a page.
         </p>
       </div>
 

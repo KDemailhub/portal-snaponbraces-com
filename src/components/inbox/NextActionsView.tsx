@@ -17,13 +17,13 @@ import RelationalChip from '@/components/RelationalChip';
 import { useOpenLink } from '@/hooks/useOpenLink';
 
 const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; tint: string }> = {
-  journey_step:               { label: 'Journey',     icon: CheckCircle2,  tint: 'text-primary' },
+  journey_step:               { label: 'Care step',     icon: CheckCircle2,  tint: 'text-primary' },
   task:                       { label: 'Task',        icon: InboxIcon,     tint: 'text-foreground' },
   delegation:                 { label: 'Hand-over',   icon: Send,          tint: 'text-primary' },
-  agent_alert:                { label: 'Agent',       icon: Bot,           tint: 'text-accent-foreground' },
+  agent_alert:                { label: 'Alert',       icon: Bot,           tint: 'text-accent-foreground' },
   overdue_invoice:            { label: 'Invoice',     icon: Receipt,       tint: 'text-destructive' },
   overdue_aligner:            { label: 'Aligner',     icon: Clock,         tint: 'text-warning' },
-  appointment_change_request: { label: 'Appt change', icon: CalendarClock, tint: 'text-warning' },
+  appointment_change_request: { label: 'Appointment change', icon: CalendarClock, tint: 'text-warning' },
   booking_request:            { label: 'Booking',     icon: CalendarPlus,  tint: 'text-primary' },
 };
 
@@ -31,8 +31,8 @@ const FALLBACK_META = { label: 'Item', icon: InboxIcon, tint: 'text-muted-foregr
 
 /** Two sides of the same list: what I owe, and what I am waiting on. */
 const DIRECTION_META: Record<InboxDirection, { label: string }> = {
-  assigned:         { label: 'On my plate' },
-  delegated_by_me:  { label: 'Handed out by me' },
+  assigned:         { label: 'Given to me' },
+  delegated_by_me:  { label: 'I handed over' },
 };
 
 const SEVERITY_TINT: Record<string, string> = {

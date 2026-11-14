@@ -120,9 +120,9 @@ export const CATALOG_NAV: Record<CatalogKind, KindNav> = {
     editorLabel: 'Open Workspace Setup',
   },
   lexicon: {
-    usedBy: ['Dictation', 'Quick capture', 'Knowledge Engine search'],
+    usedBy: ['Dictation', 'Quick capture', 'Knowledge Base search'],
     blurb: 'Words the app should recognise, with how people say them.',
     editorPath: '/knowledge-engine',
-    editorLabel: 'Open Knowledge Engine',
+    editorLabel: 'Open Knowledge Base',
   },
 };

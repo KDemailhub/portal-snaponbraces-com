@@ -19,7 +19,7 @@ export default function InboxPreview({ limit = 5 }: { limit?: number }) {
     <Card>
       <CardHeader className="pb-2 flex-row items-center justify-between">
         <CardTitle className="text-sm flex items-center gap-2">
-          <InboxIcon className="w-4 h-4" /> Inbox
+          <InboxIcon className="w-4 h-4" /> My To-Do
           {items.length > 0 && <Badge variant="secondary" className="text-[10px]">{items.length}</Badge>}
         </CardTitle>
         <Button asChild variant="ghost" size="sm" className="text-xs">
@@ -49,7 +49,7 @@ export default function InboxPreview({ limit = 5 }: { limit?: number }) {
                         it.severity === 'warning' ? 'text-warning border-warning/30' : ''
                       }
                     >
-                      {it.severity}
+                      {it.severity === 'critical' ? 'urgent' : it.severity === 'warning' ? 'needs attention' : it.severity}
                     </Badge>
                   </div>
                   {it.detail && <p className="text-[11px] text-muted-foreground truncate">{it.detail}</p>}

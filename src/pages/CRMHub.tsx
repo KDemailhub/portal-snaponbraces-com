@@ -513,7 +513,7 @@ export default function CRMHub({ initialTypeFilter }: { initialTypeFilter?: stri
                       <TabsTrigger value="profile" className="text-xs h-7" title="Profile">Profile</TabsTrigger>
                       <TabsTrigger value="projects" className="text-xs h-7" title={`Projects (${linkedProjects.length})`}>Projects<span className="hidden min-[420px]:inline"> ({linkedProjects.length})</span></TabsTrigger>
                       <TabsTrigger value="billing" className="text-xs h-7" title={`Billing (${linkedInvoices.length})`}>Billing<span className="hidden min-[420px]:inline"> ({linkedInvoices.length})</span></TabsTrigger>
-                      <TabsTrigger value="ledger" className="text-xs h-7" title="Ledger">Ledger</TabsTrigger>
+                      <TabsTrigger value="ledger" className="text-xs h-7" title="Account">Account</TabsTrigger>
                       <TabsTrigger value="assignments" className="text-xs h-7" title={`Links (${linkedAssignments.length})`}>Links<span className="hidden min-[420px]:inline"> ({linkedAssignments.length})</span></TabsTrigger>
                       <TabsTrigger value="assets" className="text-xs h-7" title={`Assets (${linkedAssets.length})`}>Assets<span className="hidden min-[420px]:inline"> ({linkedAssets.length})</span></TabsTrigger>
                       <TabsTrigger value="activity" className="text-xs h-7" title="Activity">Activity</TabsTrigger>

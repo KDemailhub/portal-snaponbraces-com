@@ -6,7 +6,7 @@
 - [x] Page titles and descriptions: every page header in plain words.
 - [x] Jargon sweep: buttons, tabs, empty states, hints, dialogs — remove technical terms (module, entity, preset, lifecycle, CRM, Kanban, assets, ledger where unclear).
 - [x] Friendly error messages: raw database/permission errors shown as plain sentences with a next step.
-- [ ] Verify: build, tests, signed-in walk of main screens as admin and a clinic user.
+- [x] Verify: build, tests, signed-in walk of main screens as admin and a clinic user.
 
 ## Current request — mobile usability (31 Oct 2026)
 - [x] Long message bodies, addresses and filters constrained; website body capped with independent scrolling and reachable Reply. Browser-only long-body fixture; no records sent or saved.

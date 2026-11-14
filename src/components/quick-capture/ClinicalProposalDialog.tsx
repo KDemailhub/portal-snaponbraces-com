@@ -178,7 +178,7 @@ export default function ClinicalProposalDialog({
             ) : null}
 
             {proposal.kb_candidate?.is_generic ? (
-              <Block icon={BookOpen} title="Knowledge Engine candidate (generic, no PHI)" picked={!!picks.knowledge} onToggle={() => toggle('knowledge')}>
+              <Block icon={BookOpen} title="Suggested for the Knowledge Base (general, no patient details)" picked={!!picks.knowledge} onToggle={() => toggle('knowledge')}>
                 <p className="font-medium text-xs">{proposal.kb_candidate.title}</p>
                 <p className="text-xs text-muted-foreground">{proposal.kb_candidate.summary}</p>
                 <p className="text-[10px] text-muted-foreground mt-1">Admin still has to publish it in the KB.</p>

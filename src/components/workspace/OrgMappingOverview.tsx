@@ -73,7 +73,7 @@ export default function OrgMappingOverview() {
             <TableHead>Procedure prices</TableHead>
             <TableHead>Shop prices</TableHead>
             <TableHead>Doctor share terms</TableHead>
-            <TableHead>Rate cards</TableHead>
+            <TableHead>Share rates</TableHead>
             <TableHead>Own stock items</TableHead>
             <TableHead>Features on</TableHead>
             <TableHead />

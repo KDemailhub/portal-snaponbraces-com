@@ -219,7 +219,7 @@ export default function FinancialDashboard() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="aging">Payment Aging</TabsTrigger>
+            <TabsTrigger value="aging">Unpaid by Age</TabsTrigger>
             <TabsTrigger value="clients">Client Accounts</TabsTrigger>
             <TabsTrigger value="expenses">Expense Breakdown</TabsTrigger>
           </TabsList>

@@ -28,6 +28,14 @@ import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
 import { LoadMoreBar } from '@/components/ui/load-more';
 
+/**
+ * Display only: shows stored words like "on_hold" as "on hold". Email
+ * addresses and file names are left alone; the saved record never changes.
+ */
+const plainWords = (v: string | null | undefined) =>
+  (v ?? '').replace(/(^|[\s(:,])([a-z]+(?:_[a-z]+)+)(?=$|[\s),;:]|\.(?:\s|$))/g, (_m, lead: string, word: string) => lead + word.replace(/_/g, ' '));
+
+
 
 const TARGET_TYPES = [
   'all', 'invoice', 'receipt', 'expense', 'patient', 'treatment_plan', 'phase',
@@ -116,9 +124,9 @@ export default function AuditLogs() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {isCritical && <AlertTriangle className="w-3.5 h-3.5 text-destructive" />}
-            <Badge variant="outline" className="text-[10px] uppercase">{log.target_type}</Badge>
+            <Badge variant="outline" className="text-[10px] uppercase">{String(log.target_type ?? '').replace(/_/g, ' ')}</Badge>
             <span className="text-sm font-semibold">{log.action}</span>
-            {isCritical && <Badge variant="destructive" className="text-[9px]">CRITICAL</Badge>}
+            {isCritical && <Badge variant="destructive" className="text-[9px]">IMPORTANT</Badge>}
           </div>
           <span className="text-xs text-muted-foreground">{formatDateTime(log.created_at)}</span>
         </div>
@@ -139,12 +147,12 @@ export default function AuditLogs() {
           </div>
         </div>
         <div className="mt-2 text-xs bg-background/50 p-2 rounded border border-border/30">
-          <p className="text-muted-foreground">{log.details}</p>
+          <p className="text-muted-foreground">{plainWords(log.details)}</p>
           {(log.old_value || log.new_value) && (
             <div className="mt-1 flex items-center gap-2">
-              <span className="text-destructive line-through">{log.old_value}</span>
+              <span className="text-destructive line-through">{plainWords(log.old_value)}</span>
               <ChevronRight className="w-3 h-3" />
-              <span className="text-success font-medium">{log.new_value}</span>
+              <span className="text-success font-medium">{plainWords(log.new_value)}</span>
             </div>
           )}
         </div>
@@ -159,7 +167,7 @@ export default function AuditLogs() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <CardTitle className="flex items-center gap-2"><History className="w-5 h-5 text-primary" /> System Activity Logs</CardTitle>
+              <CardTitle className="flex items-center gap-2"><History className="w-5 h-5 text-primary" /> Activity History</CardTitle>
               <ExportMenu title="Activity History" rows={filteredLogs as any} columns={auditColumns as any} />
             </div>
           </CardHeader>
@@ -177,11 +185,11 @@ export default function AuditLogs() {
                 </SelectContent>
               </Select>
               <Select value={severityFilter} onValueChange={setSeverityFilter}>
-                <SelectTrigger className="w-32 h-9 text-xs"><SelectValue placeholder="Severity" /></SelectTrigger>
+                <SelectTrigger className="w-32 h-9 text-xs"><SelectValue placeholder="Level" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Severity</SelectItem>
+                  <SelectItem value="all">All levels</SelectItem>
                   <SelectItem value="normal">Normal</SelectItem>
-                  <SelectItem value="critical">Critical</SelectItem>
+                  <SelectItem value="critical">Important</SelectItem>
                 </SelectContent>
               </Select>
               <Input type="date" className="w-36 h-9 text-xs" value={dateFrom} onChange={e => setDateFrom(e.target.value)} placeholder="From" />

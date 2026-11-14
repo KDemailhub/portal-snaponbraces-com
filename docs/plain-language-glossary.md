@@ -77,3 +77,9 @@ Search keywords may keep old names so search still finds things.
 | Journey | Care steps |
 | Circle | Group / care team |
 | Intent | (do not show) |
+
+## Where shared names live
+
+- Names of app areas (Contacts, Status Board, Files, Billing and so on) come from `src/lib/module-labels.ts`; use `moduleLabel(key)` instead of showing a raw key.
+- Error messages go through `src/lib/friendly-error.ts`.
+- Stored words such as `on_hold` are shown with spaces on screen; the saved value never changes.

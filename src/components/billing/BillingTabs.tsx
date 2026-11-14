@@ -26,9 +26,9 @@ export default function BillingTabs() {
     { to: '/billing/estimates', label: 'Estimates', icon: FileSignature, show: isAdmin || isAccounts || isReceptionist || isSales },
     { to: '/billing/expenses', label: 'Expenses',  icon: DollarSign,  show: isAdmin || isAccounts || isCoordinator },
     { to: '/billing/receipts', label: 'Receipts',  icon: Receipt,     show: true },
-    { to: '/finance',          label: 'Ledger',    icon: BarChart3,   show: isAdmin || isAccounts || isCoordinator },
-    { to: '/finance/ledger',   label: 'Contribution', icon: BarChart3, show: isAdmin || isAccounts },
-    { to: '/finance/rate-cards', label: 'Rate cards', icon: Percent, show: isAdmin || isAccounts },
+    { to: '/finance',          label: 'Finance Overview', icon: BarChart3,   show: isAdmin || isAccounts || isCoordinator },
+    { to: '/finance/ledger',   label: 'Earnings & Shares', icon: BarChart3, show: isAdmin || isAccounts },
+    { to: '/finance/rate-cards', label: 'Share Rates & Terms', icon: Percent, show: isAdmin || isAccounts },
   ];
 
   return (

@@ -15,7 +15,7 @@ import {
   LayoutGrid, Columns3, FolderOpen, CreditCard, BarChart3,
   UserCog, Settings, Archive, History, FileText, Bell,
   User, Factory, Truck, Package, Contact, DollarSign, Receipt,
-  Calendar, ClipboardList, Sparkles, Brain, Inbox, Users, Wrench, MessageSquare,
+  Calendar, ClipboardList, Sparkles, Brain, Inbox, Users, Wrench, MessageSquare, ShoppingCart,
 } from 'lucide-react';
 import { Badge as BadgeUI } from '@/components/ui/badge';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
@@ -26,6 +26,9 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useRouteAccess } from '@/hooks/useRouteAccess';
 import ThemeToggle from './ThemeToggle';
 import { roleLabel } from '@/lib/role-vocabulary';
+import { canSee } from '@/lib/role-modules';
+import { permModuleForNav } from '@/lib/org-modules';
+import { useOrgModules } from '@/hooks/useOrgModules';
 
 interface MoreDrawerProps {
   open: boolean;
@@ -42,6 +45,9 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const { data: captureCount = 0 } = usePendingCaptureCount();
   const { messagesUnread } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
+  const { isModuleEnabled } = useOrgModules();
+  // Same Shop rule as the side menu: role sees Shop AND the organisation has it on.
+  const showShop = canSee(role, 'shop') && isModuleEnabled(permModuleForNav('shop'));
 
   const go = (route: string) => {
     onOpenChange(false);
@@ -97,6 +103,13 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         { route: '/production', icon: Factory, label: 'Production Board', show: showProduction && gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
         { route: '/dispatch', icon: Truck, label: 'Dispatch', show: showProduction && gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
         { route: '/inventory', icon: Package, label: 'Inventory', show: gate(true, 'inventory') },
+      ],
+    },
+    {
+      label: 'Shop',
+      items: [
+        { route: '/shop', icon: ShoppingCart, label: 'Shop', show: showShop },
+        { route: '/my-orders', icon: Receipt, label: 'My orders', show: showShop },
       ],
     },
     {

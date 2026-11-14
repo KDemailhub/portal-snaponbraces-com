@@ -103,9 +103,9 @@ export default function CommandCenter() {
     if (!p) return null;
     // Only ever recommend a page this person can actually open.
     const candidates: Array<{ when: boolean; title: string; to: string }> = [
-      { when: (p.open_alerts ?? 0) > 0, title: 'Review open agent alerts', to: '/notifications' },
+      { when: (p.open_alerts ?? 0) > 0, title: 'Review open alerts', to: '/notifications' },
       { when: (p.overdue_invoices ?? 0) > 0, title: `Chase ${p.overdue_invoices} overdue invoice(s)`, to: '/billing' },
-      { when: (p.overdue_jobs ?? 0) > 0, title: `${p.overdue_jobs} production job(s) past ETA`, to: '/production?view=kanban' },
+      { when: (p.overdue_jobs ?? 0) > 0, title: `${p.overdue_jobs} production job(s) past their due date`, to: '/production?view=kanban' },
       { when: (p.upcoming_appointments_24h ?? 0) > 0, title: `${p.upcoming_appointments_24h} appointment(s) in next 24h`, to: '/appointments' },
       { when: (p.pending_findings ?? 0) > 0, title: 'Review pending clinical findings', to: '/clinical-notes' },
     ];
@@ -155,7 +155,7 @@ export default function CommandCenter() {
       {/* Projection grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {projection.data?.pending_findings !== undefined && (
-          <Stat title="Active findings" value={projection.data.pending_findings} to="/clinical-notes" />
+          <Stat title="Findings to review" value={projection.data.pending_findings} to="/clinical-notes" />
         )}
         {projection.data?.upcoming_appointments_24h !== undefined && (
           <Stat title="Appointments next 24h" value={projection.data.upcoming_appointments_24h} to="/appointments" />
@@ -188,11 +188,11 @@ export default function CommandCenter() {
         {/* Brain widget */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2"><Sparkles className="h-4 w-4" /> Ask the Knowledge Engine</CardTitle>
+            <CardTitle className="text-base flex items-center gap-2"><Sparkles className="h-4 w-4" /> Ask the Knowledge Base</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex gap-2">
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask only what is in your uploaded knowledge…"
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question about your saved documents…"
                      onKeyDown={(e) => e.key === 'Enter' && ask()} />
               <Button onClick={ask} disabled={asking || q.trim().length < 3}>
                 {asking ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Ask'}
@@ -226,7 +226,7 @@ export default function CommandCenter() {
                 <PulseIndicator severity={a.severity === 'critical' ? 'critical' : a.severity === 'warning' ? 'warning' : 'info'} />
                 <div className="flex-1">
                   <p className="text-sm">{a.summary}</p>
-                  <p className="text-xs text-muted-foreground">{a.alert_type} · {formatProjectDateTime(a.created_at)}</p>
+                  <p className="text-xs text-muted-foreground">{String(a.alert_type ?? '').replace(/_/g, ' ')} · {formatProjectDateTime(a.created_at)}</p>
                 </div>
               </div>
             ))}
