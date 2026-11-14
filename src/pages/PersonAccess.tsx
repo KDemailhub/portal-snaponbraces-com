@@ -244,7 +244,7 @@ export default function PersonAccess() {
         <Card>
           <CardHeader><CardTitle className="text-base">Groups</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            {circles.length === 0 ? <p className="text-sm text-muted-foreground">Not in a Circle.</p> : circles.map((c) => <div key={c.circle_id} className="flex items-center gap-2 rounded-md border p-2.5 text-sm"><Users className="h-4 w-4" />{c.circles?.name ?? 'Group'}</div>)}
+            {circles.length === 0 ? <p className="text-sm text-muted-foreground">Not in a Group.</p> : circles.map((c) => <div key={c.circle_id} className="flex items-center gap-2 rounded-md border p-2.5 text-sm"><Users className="h-4 w-4" />{c.circles?.name ?? 'Group'}</div>)}
             <Button asChild size="sm" variant="ghost"><Link to="/workspace-setup?tab=advanced"><Link2 className="mr-2 h-4 w-4" />Manage Groups</Link></Button>
           </CardContent>
         </Card>

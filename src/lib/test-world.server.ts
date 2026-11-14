@@ -132,7 +132,7 @@ export async function seedTestWorld(admin: any, actorId: string) {
   await ensure(admin, counts, 'member_invites', { email: `test.pending@${TEST_EMAIL_DOMAIN}` }, { org_id: orgClinic.id, display_name: 'ZZ TEST Pending Invite', global_role: 'user', org_role: 'member', status: 'pending', invited_by: actorId });
 
   /* ---------- 5. circles + resources ---------- */
-  const circle = await ensure(admin, counts, 'circles', { name: `${TEST_TAG} Manual Group` }, { org_id: orgClinic.id, description: 'TEST DATA — manual circle for access testing', kind: 'custom', created_by: actorId });
+  const circle = await ensure(admin, counts, 'circles', { name: `${TEST_TAG} Manual Circle` }, { org_id: orgClinic.id, description: 'TEST DATA — manual circle for access testing', kind: 'custom', created_by: actorId });
   for (const key of ['doctor', 'coordinator', 'designer']) {
     await ensure(admin, counts, 'circle_members', { circle_id: circle.id, member_type: 'user', member_id: authUsers[key] }, { added_by: actorId });
   }

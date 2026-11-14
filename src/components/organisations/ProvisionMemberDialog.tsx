@@ -55,7 +55,7 @@ const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor', 'vendor'] as con
 const ORG_ROLE_RANK: Record<string, number> = { viewer: 1, member: 2, admin: 3, owner: 4 };
 
 type Entity = { id: string; entity_name: string; entity_type: string };
-type Group = { id: string; name: string };
+type Circle = { id: string; name: string };
 type CustomRole = { key: string; label: string; base_role: string };
 
 const NO_JOB_ROLE = '__none__';
@@ -607,7 +607,7 @@ export function ProvisionMemberDialog({
             </p>
             <p className="text-muted-foreground">
               {circleId
-                ? 'They also join the chosen Circle. Any projects shared with that Group count toward what they can see.'
+                ? 'They also join the chosen Group. Any projects shared with that Group count toward what they can see.'
                 : 'No Group chosen. You can add them to one later.'}
             </p>
           </div>

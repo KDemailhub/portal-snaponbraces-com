@@ -335,7 +335,7 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
     kind: 'circle', sheet: 'Groups', keyCol: 'name',
     cols: ['name','kind','description','active'],
     table: 'circles', readFilter: {}, writeDefaults: {},
-    summary: 'Groups group people and projects so a whole team sees the same work. Membership itself is managed in the app.',
+    summary: 'Groups bring people and projects together so a whole team sees the same work. Membership itself is managed in the app.',
     notes: 'New Groups are created under the default organisation. System Groups are exported for reference but should not be renamed.',
     toSheet: (c) => ({ name: c.name || '', kind: c.kind || 'custom', description: c.description || '', active: c.is_deleted !== true }),
     toPayload: (r) => ({

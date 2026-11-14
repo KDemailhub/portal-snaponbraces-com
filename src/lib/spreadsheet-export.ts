@@ -86,7 +86,7 @@ export const SHEETS: SheetSpec[] = [
   { table: 'entity_users', label: 'Record memberships', group: 'Access', importable: true, about: 'Which record each person is attached to — this is what makes projects visible.' },
   { table: 'user_assignments', label: 'Assignments', group: 'Access', importable: true, about: 'Direct grants of a clinic, doctor, lab, company or single project.' },
   { table: 'circles', label: 'Groups', group: 'Access', importable: true, about: 'Groups built around a record.' },
-  { table: 'circle_members', label: 'Group members', group: 'Access', importable: true, about: 'Who is in each Circle.' },
+  { table: 'circle_members', label: 'Group members', group: 'Access', importable: true, about: 'Who is in each Group.' },
   { table: 'circle_resources', label: 'Group resources', group: 'Access', importable: true, about: 'What each Group shares.' },
   { table: 'permissions', label: 'Permission catalogue', group: 'Access', importable: false, about: 'The list of possible permissions. Fixed by the app.' },
   { table: 'role_permissions', label: 'Role permissions', group: 'Access', importable: true, about: 'Which permissions each role gets by default.' },

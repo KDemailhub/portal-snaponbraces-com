@@ -1,11 +1,11 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — plain, simple wording everywhere (12 Nov 2026)
-- [ ] Menu refresh after sign-in: clinic's switched-off areas (e.g. Inventory for Bekals) apply immediately, no page refresh.
-- [ ] Navigation words: side menu, phone menu, More drawer, quick search — everyday words; old names kept as search keywords.
-- [ ] Page titles and descriptions: every page header in plain words.
-- [ ] Jargon sweep: buttons, tabs, empty states, hints, dialogs — remove technical terms (module, entity, preset, lifecycle, CRM, Kanban, assets, ledger where unclear).
-- [ ] Friendly error messages: raw database/permission errors shown as plain sentences with a next step.
+- [x] Menu refresh after sign-in: clinic's switched-off areas (e.g. Inventory for Bekals) apply immediately, no page refresh.
+- [x] Navigation words: side menu, phone menu, More drawer, quick search — everyday words; old names kept as search keywords.
+- [x] Page titles and descriptions: every page header in plain words.
+- [x] Jargon sweep: buttons, tabs, empty states, hints, dialogs — remove technical terms (module, entity, preset, lifecycle, CRM, Kanban, assets, ledger where unclear).
+- [x] Friendly error messages: raw database/permission errors shown as plain sentences with a next step.
 - [ ] Verify: build, tests, signed-in walk of main screens as admin and a clinic user.
 
 ## Current request — mobile usability (31 Oct 2026)

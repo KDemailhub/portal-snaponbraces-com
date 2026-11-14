@@ -46,7 +46,7 @@ Search keywords may keep old names so search still finds things.
 | Contribution ledger | Earnings & Shares |
 | Rate cards / settlement terms | Share rates & terms |
 | Financial ledger / dashboard | Finance Overview |
-| Presets / Preset forms | Forms & lists (or the thing itself: "Procedure list") |
+| Presets / Preset forms | Forms & lists (or the thing itself: "Procedure list"). "Plan presets" and "Work order presets" stay — admins use those words. |
 | Catalogue (Bulk I/O) | Import / export price lists |
 | Module / modules (area of the app) | Area / feature / "part of the app" |
 | Module switch / toggle | Turn on / turn off |
@@ -61,7 +61,7 @@ Search keywords may keep old names so search still finds things.
 | Execute / execution | Do / record |
 | Lot / lots | Batch / batches |
 | Vendor order | Outsourced order |
-| Refinement | Revision / changes |
+| Refinement (approved plan changes) | Revision / changes. Aligner "refinement" is a clinical term and stays. |
 | Snapshot / frozen | Saved at the time |
 | FX / FX rate | Exchange rate |
 | Reconcile | Match up / check |
