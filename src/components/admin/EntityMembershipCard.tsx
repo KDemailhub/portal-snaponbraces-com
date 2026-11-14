@@ -128,7 +128,7 @@ export default function EntityMembershipCard() {
           organisation&apos;s rate cards and settlement terms.
         </p>
         <p className="text-xs text-muted-foreground">
-          If the record has a Circle of its own, linking someone here also adds them to it, and unlinking removes them
+          If the record has a Group of its own, linking someone here also adds them to it, and unlinking removes them
           again. That affects shared tools and knowledge documents only — never projects, and never their login or role.
         </p>
       </CardHeader>

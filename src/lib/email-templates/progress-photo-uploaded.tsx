@@ -14,7 +14,7 @@ const Email = ({ patient_name, note_line, link }: Props) => (
         <Text style={badge}>progress upload</Text>
         <Heading style={h1}>{patient_name || 'A patient'} uploaded a progress photo</Heading>
         {note_line && <Text style={text}>{note_line}</Text>}
-        {link && <Text style={text}><a href={link} style={anchor}>Open patient workbench →</a></Text>}
+        {link && <Text style={text}><a href={link} style={anchor}>View patient overview →</a></Text>}
         <Hr style={hr} />
         <Text style={footer}>— {SITE_NAME}</Text>
       </Container>

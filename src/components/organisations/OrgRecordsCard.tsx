@@ -79,7 +79,7 @@ export default function OrgRecordsCard({ orgId, canManage }: { orgId: string; ca
         .insert({ id, entity_name: n, entity_type: type, org_id: orgId });
       if (error) { toast.error(error.message); return; }
       const { error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: id });
-      if (cErr) toast.error(`Record created, but its Circle was not set up: ${cErr.message}`);
+      if (cErr) toast.error(`Record created, but its Group was not set up: ${cErr.message}`);
       setName('');
       toast.success(`${type} "${n}" added. It has no projects yet, so it grants nobody access on its own.`);
       await load();
@@ -105,7 +105,7 @@ export default function OrgRecordsCard({ orgId, canManage }: { orgId: string; ca
         <CardTitle className="text-base">Records</CardTitle>
         <p className="text-sm text-muted-foreground">
           Clinics, labs, doctors, companies and vendors belonging to this organisation. Adding one creates its shared
-          Circle automatically. Removing a record is a platform-admin action because rate cards and settlement terms
+          Group automatically. Removing a record is a platform-admin action because rate cards and settlement terms
           hang off it.
         </p>
       </CardHeader>

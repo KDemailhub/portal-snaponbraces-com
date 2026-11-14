@@ -611,7 +611,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         // Section renames must reflect immediately in every open plan tab.
         clearPlanPresetCache();
-        toast.success('Preset updated');
+        toast.success('Saved');
         onSaved?.();
       } else {
         toast.error('Failed to update');
@@ -623,7 +623,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         resetForm();
         queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         clearPlanPresetCache();
-        toast.success('Preset added');
+        toast.success('Added');
         onSaved?.();
       }
     }
@@ -633,7 +633,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
     await supabase.from('presets').delete().eq('id', id);
     setPresets(prev => prev.filter(p => p.id !== id));
     if (editingPresetId === id) resetForm();
-    toast.success('Preset deleted');
+    toast.success('Deleted');
   };
 
   /** Save the current editor as a brand-new preset, leaving the original
@@ -822,7 +822,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
 
   return (
     <div className={embed ? '' : 'min-h-screen bg-background'}>
-      {!embed && <Header title="Preset Forms" />}
+      {!embed && <Header title="Forms & Lists" />}
       <main className={embed ? 'px-1 py-2' : 'container mx-auto px-4 py-6 max-w-5xl'}>
         {!embed && <div className="flex justify-end mb-3">
           <Button asChild size="sm" variant="outline" className="gap-1">
@@ -839,7 +839,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
             <TabsTrigger value="icd10" className="text-xs">Diagnoses (ICD-10)</TabsTrigger>
             <TabsTrigger value="fee" className="text-xs">Fees</TabsTrigger>
             <TabsTrigger value="item" className="text-xs">Items</TabsTrigger>
-            <TabsTrigger value="expense_item" className="text-xs">Expense Presets</TabsTrigger>
+            <TabsTrigger value="expense_item" className="text-xs">Expenses</TabsTrigger>
             <TabsTrigger value="tag" className="text-xs">Tags</TabsTrigger>
             <TabsTrigger value="discount" className="text-xs">Discounts</TabsTrigger>
             <TabsTrigger value="tax" className="text-xs">Taxes</TabsTrigger>
@@ -1138,7 +1138,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           {['fee', 'item'].map(tab => (
             <TabsContent key={tab} value={tab}>
               <Card>
-                <CardHeader><CardTitle className="text-base">{tab === 'fee' ? 'Fee' : 'Item'} Presets</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-base">{tab === 'fee' ? 'Fees' : 'Items'}</CardTitle></CardHeader>
                 <CardContent className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1"><Label className="text-xs">Name *</Label><Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Full Upper Aligner Package" /></div>
@@ -1159,7 +1159,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           {/* Discount Presets */}
           <TabsContent value="discount">
             <Card>
-              <CardHeader><CardTitle className="text-base">Discount Presets</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-base">Discounts</CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1"><Label className="text-xs">Name *</Label><Input value={newName} onChange={e => setNewName(e.target.value)} /></div>
@@ -1176,7 +1176,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           {/* Tax Presets */}
           <TabsContent value="tax">
             <Card>
-              <CardHeader><CardTitle className="text-base">Tax Presets</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-base">Taxes</CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 <Card className="bg-info/10 border-info/30">
                   <CardContent className="p-3 text-xs space-y-1">
@@ -1200,7 +1200,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           {/* Expense Item Presets */}
           <TabsContent value="expense_item">
             <Card>
-              <CardHeader><CardTitle className="text-base">Expense Presets</CardTitle>
+              <CardHeader><CardTitle className="text-base">Expenses</CardTitle>
                 <p className="text-xs text-muted-foreground">Create reusable expense templates with vendor, category, and default amounts.</p>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -1227,7 +1227,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                   </div>
                 </div>
                 <div className="space-y-1"><Label className="text-xs">Description</Label><Input value={newDescription} onChange={e => setNewDescription(e.target.value)} placeholder="Description..." /></div>
-                <Button onClick={addPreset} size="sm"><Plus className="w-3 h-3 mr-1" /> {editingPresetId ? 'Update' : 'Add Expense Preset'}</Button>
+                <Button onClick={addPreset} size="sm"><Plus className="w-3 h-3 mr-1" /> {editingPresetId ? 'Update' : 'Add Expense'}</Button>
                 {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
               </CardContent>
             </Card>
@@ -1236,7 +1236,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           {/* Tag Presets */}
           <TabsContent value="tag">
             <Card>
-              <CardHeader><CardTitle className="text-base">Tag Presets</CardTitle>
+              <CardHeader><CardTitle className="text-base">Tags</CardTitle>
                 <p className="text-xs text-muted-foreground">Add custom tags that appear alongside clinical tag presets in file tagging workflows.</p>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -1423,7 +1423,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         {activeTab !== 'email_templates' && !focused && (
           <div className="mt-6 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h3 className="text-sm font-semibold text-muted-foreground">Existing {activeTab.replace('_', ' ')} presets ({tabPresets.length}{currentSearch ? ` of ${baseTabPresets.length}` : ''})</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground">Saved items ({tabPresets.length}{currentSearch ? ` of ${baseTabPresets.length}` : ''})</h3>
               {baseTabPresets.length === 0 && (
                 <Button size="sm" variant="outline" onClick={seedDefaults} disabled={seeding} className="gap-1">
                   {seeding ? '⏳ Seeding...' : '🌱 Seed Industry Defaults'}

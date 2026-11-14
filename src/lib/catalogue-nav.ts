@@ -102,7 +102,7 @@ export const CATALOG_NAV: Record<CatalogKind, KindNav> = {
     editorLabel: 'Open Procedures tab',
   },
   organisation: {
-    usedBy: ['Records', 'Projects', 'Circles', 'Billing (credit expiry)'],
+    usedBy: ['Records', 'Projects', 'Groups', 'Billing (credit expiry)'],
     blurb: 'Organisations the workspace serves — clinic, lab or company.',
     editorPath: '/workspace-setup',
     editorLabel: 'Open Workspace Setup',

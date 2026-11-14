@@ -45,7 +45,7 @@ const TAB_LABELS: Record<CatalogKind, string> = {
   request_type: 'Request types', work_order: 'Work orders', plan_preset: 'Plan presets',
   expense_item: 'Expenses', tag: 'Tags', item: 'Inventory', consent: 'Consents',
   procedure_bom: 'Procedure BOM',
-  organisation: 'Organisations', record: 'Records', circle: 'Circles', lexicon: 'Lexicon',
+  organisation: 'Organisations', record: 'Records', circle: 'Groups', lexicon: 'Lexicon',
 };
 
 function Stat({ label, n }: { label: string; n: number }) {
@@ -377,7 +377,7 @@ export default function AdminCatalogIO() {
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">Bulk import / export</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-xs">
-          <p className="text-muted-foreground">One XLSX, every managed list — Findings, Procedures, Services, Fees, Inventory, Expense items, Request types, Tags, Consent templates, plus Organisations, Records, Circles and Lexicon. Sheets you do not touch are left alone. Linked codes (procedure ↔ service ↔ fee) are validated before write.</p>
+          <p className="text-muted-foreground">One XLSX, every managed list — Findings, Procedures, Services, Fees, Inventory, Expense items, Request types, Tags, Consent templates, plus Organisations, Records, Groups and Lexicon. Sheets you do not touch are left alone. Linked codes (procedure ↔ service ↔ fee) are validated before write.</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" className="gap-1" disabled={exporting}
               onClick={async () => { setExporting(true); try { await exportCatalog(); toast.success('Exported current catalog'); } catch (e: any) { toast.error(e?.message || 'Export failed'); } finally { setExporting(false); } }}>

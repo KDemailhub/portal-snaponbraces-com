@@ -105,7 +105,7 @@ export default function PersonAccess() {
         const label = e.route === 'owner'
           ? 'named on the project'
           : e.route === 'circle'
-            ? 'via Circle'
+            ? 'via Group'
             : `via ${e.route.replace('record:', '')} record`;
         if (!byRoute.has(label)) byRoute.set(label, new Set());
         byRoute.get(label)!.add(e.patient_id);
@@ -133,8 +133,8 @@ export default function PersonAccess() {
   const name = profile?.display_name || 'Unnamed person';
   const attached = assignments.length > 0 || circles.length > 0;
   const reason = !attached
-    ? 'No record or Circle is attached.'
-    : 'Their attached record or Circle has no projects they can see yet.';
+    ? 'No record or Group is attached.'
+    : 'Their attached record or Group has no projects they can see yet.';
   const firstOrgId = useMemo(
     () => memberships[0]?.org_id ?? assignments.find((a) => a.settings_entities?.org_id)?.settings_entities?.org_id ?? null,
     [memberships, assignments],
@@ -183,7 +183,7 @@ export default function PersonAccess() {
       </Card>
 
       <p className="rounded-md border bg-muted/40 p-3 text-sm">
-        What someone sees comes from the record attached to them, or a Circle they are in. Their role decides what they can do with it, not what they see.
+        What someone sees comes from the record attached to them, or a Group they are in. Their role decides what they can do with it, not what they see.
       </p>
 
       {userId && <EffectiveAccessCard key={`${userId}-${allRoles.join(',')}`} userId={userId} />}
@@ -242,10 +242,10 @@ export default function PersonAccess() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Circles</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Groups</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            {circles.length === 0 ? <p className="text-sm text-muted-foreground">Not in a Circle.</p> : circles.map((c) => <div key={c.circle_id} className="flex items-center gap-2 rounded-md border p-2.5 text-sm"><Users className="h-4 w-4" />{c.circles?.name ?? 'Circle'}</div>)}
-            <Button asChild size="sm" variant="ghost"><Link to="/workspace-setup?tab=advanced"><Link2 className="mr-2 h-4 w-4" />Manage Circles</Link></Button>
+            {circles.length === 0 ? <p className="text-sm text-muted-foreground">Not in a Circle.</p> : circles.map((c) => <div key={c.circle_id} className="flex items-center gap-2 rounded-md border p-2.5 text-sm"><Users className="h-4 w-4" />{c.circles?.name ?? 'Group'}</div>)}
+            <Button asChild size="sm" variant="ghost"><Link to="/workspace-setup?tab=advanced"><Link2 className="mr-2 h-4 w-4" />Manage Groups</Link></Button>
           </CardContent>
         </Card>
       </div>

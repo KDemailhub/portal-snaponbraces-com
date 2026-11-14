@@ -11,7 +11,7 @@ export interface ValidateLicenseInput {
 
 export function validateValidateLicense(data: unknown): ValidateLicenseInput {
   const d = (data ?? {}) as Partial<ValidateLicenseInput>;
-  if (!d.license_token) throw new Error('Missing license_token');
+  if (!d.license_token) throw new Error('Please enter your licence code.');
   return { license_token: d.license_token };
 }
 
@@ -30,15 +30,15 @@ export async function handleValidateLicense(
   try {
     parsed = JSON.parse(Buffer.from(body.license_token.trim(), 'base64').toString('utf-8'));
   } catch {
-    throw new Error('Invalid license token format');
+    throw new Error("We couldn't read this licence code. Please check it and try again.");
   }
 
   if (!parsed.email || !parsed.issued_at || !parsed.signature) {
-    throw new Error('Incomplete license token');
+    throw new Error('This licence code is incomplete. Please ask for a new code.');
   }
 
   if (parsed.email.toLowerCase() !== userEmail.toLowerCase()) {
-    throw new Error('Token email mismatch');
+    throw new Error('This licence code is for a different email address. Please sign in with that address.');
   }
 
   const encoder = new TextEncoder();
@@ -55,7 +55,7 @@ export async function handleValidateLicense(
     .join('');
 
   if (parsed.signature.toLowerCase() !== expectedSig.toLowerCase()) {
-    throw new Error('Invalid license token');
+    throw new Error('This licence code is not valid. Please ask for a new code.');
   }
 
   const admin = supabaseAdmin;

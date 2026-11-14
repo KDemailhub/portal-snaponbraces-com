@@ -42,9 +42,9 @@ type Preview = {
 const LINES: Array<[keyof Preview, string]> = [
   ['people', 'People'],
   ['entities', 'Records (clinics, labs, doctors, vendors)'],
-  ['circles', 'Circles'],
-  ['circle_members', 'Circle members'],
-  ['circle_resources', 'Circle resources'],
+  ['circles', 'Groups'],
+  ['circle_members', 'Group members'],
+  ['circle_resources', 'Group resources'],
   ['rate_cards', 'Rate cards'],
   ['settlement_terms', 'Settlement terms'],
   ['invites', 'Invites'],
@@ -126,7 +126,7 @@ export default function OrgRetireDialog({
               ))}
               {p.real_dependants === 0 && (
                 <div className="px-3 py-2 text-muted-foreground">
-                  No people, records, Circles, projects or money — only the settings created automatically when it was made.
+                  No people, records, Groups, projects or money — only the settings created automatically when it was made.
                 </div>
               )}
             </div>

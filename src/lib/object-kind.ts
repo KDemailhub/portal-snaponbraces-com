@@ -13,7 +13,7 @@ export const OBJECT_KIND_LABEL: Record<ObjectKind, string> = {
   organisation: 'Organisation',
   record: 'Record',
   person: 'Person',
-  circle: 'Circle',
+  circle: 'Group',
 };
 
 /** One plain sentence per kind — used in tooltips, never jargon. */

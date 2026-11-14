@@ -25,7 +25,7 @@ const Email = ({ patient_name, aligner_number, arch, date, note_line, link }: Pr
           <Text style={text}><strong>{patient_name || 'Patient'}</strong> confirmed aligner <strong>#{aligner_number}</strong> ({arch || 'arch'}) on <strong>{date || 'today'}</strong>.</Text>
           {note_line && <Text style={note}>{note_line}</Text>}
         </Section>
-        {link && <Text style={text}><a href={link} style={anchor}>Open the patient workbench →</a></Text>}
+        {link && <Text style={text}><a href={link} style={anchor}>View patient overview →</a></Text>}
         <Hr style={hr} />
         <Text style={footer}>— {SITE_NAME}</Text>
       </Container>

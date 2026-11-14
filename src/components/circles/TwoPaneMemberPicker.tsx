@@ -32,7 +32,7 @@ export const MEMBER_FILTERS: TypeFilter[] = [
   { key: 'all', label: 'All' },
   { key: 'user', label: 'People' },
   { key: 'entity', label: 'Entities' },
-  { key: 'patient', label: 'Patients', disabled: true, reason: 'Patients join Circles in a later turn.' },
+  { key: 'patient', label: 'Patients', disabled: true, reason: 'Patients join Groups in a later turn.' },
 ];
 
 export const RESOURCE_FILTERS: TypeFilter[] = [
@@ -67,7 +67,7 @@ export default function TwoPaneMemberPicker({
   notPermittedReason = 'You do not have permission to change this Circle.',
   filters = MEMBER_FILTERS,
   searchPlaceholder = 'Search people and entities…',
-  rightLabel = 'In this Circle',
+  rightLabel = 'In this Group',
   emptyRight = 'No members yet.',
 }: Props) {
   const [query, setQuery] = useState('');

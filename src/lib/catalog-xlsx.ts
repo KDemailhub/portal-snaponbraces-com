@@ -332,11 +332,11 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
     },
   },
   circle: {
-    kind: 'circle', sheet: 'Circles', keyCol: 'name',
+    kind: 'circle', sheet: 'Groups', keyCol: 'name',
     cols: ['name','kind','description','active'],
     table: 'circles', readFilter: {}, writeDefaults: {},
-    summary: 'Circles group people and projects so a whole team sees the same work. Membership itself is managed in the app.',
-    notes: 'New Circles are created under the default organisation. System Circles are exported for reference but should not be renamed.',
+    summary: 'Groups group people and projects so a whole team sees the same work. Membership itself is managed in the app.',
+    notes: 'New Groups are created under the default organisation. System Groups are exported for reference but should not be renamed.',
     toSheet: (c) => ({ name: c.name || '', kind: c.kind || 'custom', description: c.description || '', active: c.is_deleted !== true }),
     toPayload: (r) => ({
       name: txt(r.name).trim(),

@@ -55,7 +55,7 @@ const ASSIGNMENT_TYPES = ['clinic', 'lab', 'company', 'doctor', 'vendor'] as con
 const ORG_ROLE_RANK: Record<string, number> = { viewer: 1, member: 2, admin: 3, owner: 4 };
 
 type Entity = { id: string; entity_name: string; entity_type: string };
-type Circle = { id: string; name: string };
+type Group = { id: string; name: string };
 type CustomRole = { key: string; label: string; base_role: string };
 
 const NO_JOB_ROLE = '__none__';
@@ -232,7 +232,7 @@ export function ProvisionMemberDialog({
       if (error) { toast.error(error.message); return; }
       // Same auto-Circle every record gets, so shared tools/documents work at once.
       const { error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: id });
-      if (cErr) toast.error(`Record created, but its Circle was not set up: ${cErr.message}`);
+      if (cErr) toast.error(`Record created, but its Group was not set up: ${cErr.message}`);
       setEntities((prev) => [...prev, row]);
       setEntityId(id);
       setShowCreateRecord(false);
@@ -255,7 +255,7 @@ export function ProvisionMemberDialog({
     const { error } = await supabase
       .from('circle_members')
       .insert({ circle_id: circleId, member_type: 'user', member_id: userId });
-    if (error) toast.error(`Person added, but joining the Circle failed: ${error.message}`);
+    if (error) toast.error(`Person added, but joining the Group failed: ${error.message}`);
   };
 
   const submit = () => run(async (setStage) => {
@@ -281,7 +281,7 @@ export function ProvisionMemberDialog({
       if (res?.user_id) {
         setStage('Saving job role…');
         await assignJobRole(res.user_id as string);
-        setStage('Joining Circle…');
+        setStage('Joining Group…');
         await joinCircle(res.user_id as string);
       }
       toast.success(`${email} provisioned with ${res?.projects_visible ?? 0} projects visible.`);
@@ -328,7 +328,7 @@ export function ProvisionMemberDialog({
         <DialogHeader>
           <DialogTitle>Add a person to this organisation</DialogTitle>
           <DialogDescription>
-            Login, role, record assignment and Circle membership in one place. If the result would be an empty app, it is refused.
+            Login, role, record assignment and Group membership in one place. If the result would be an empty app, it is refused.
           </DialogDescription>
         </DialogHeader>
 
@@ -536,19 +536,19 @@ export function ProvisionMemberDialog({
 
           <Separator />
 
-          {/* 4 — Circle */}
+          {/* 4 — Group */}
           <div className="grid gap-1.5">
-            <div className="text-xs font-semibold uppercase text-muted-foreground">4 · Circle (optional)</div>
+            <div className="text-xs font-semibold uppercase text-muted-foreground">4 · Group (optional)</div>
             <SearchableSelect
               value={circleId}
               onValueChange={setCircleId}
               options={circles.map((c) => ({ value: c.id, label: c.name }))}
-              placeholder={circles.length ? 'Search Circles' : 'No Circles in this organisation'}
-              emptyText="No Circle matches that."
-              aria-label="Circle"
+              placeholder={circles.length ? 'Search Groups' : 'No Groups in this organisation'}
+              emptyText="No Group matches that."
+              aria-label="Group"
             />
             <p className="text-[11px] text-muted-foreground">
-              A Circle shares its tools, documents and projects with its members. The projects figure below is the final access check.
+              A Group shares its tools, documents and projects with its members. The projects figure below is the final access check.
             </p>
           </div>
 
@@ -607,8 +607,8 @@ export function ProvisionMemberDialog({
             </p>
             <p className="text-muted-foreground">
               {circleId
-                ? 'They also join the chosen Circle. Any projects shared with that Circle count toward what they can see.'
-                : 'No Circle chosen. You can add them to one later.'}
+                ? 'They also join the chosen Circle. Any projects shared with that Group count toward what they can see.'
+                : 'No Group chosen. You can add them to one later.'}
             </p>
           </div>
         </div>

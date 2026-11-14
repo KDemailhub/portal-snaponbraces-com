@@ -260,12 +260,12 @@ export default function CirclesTab() {
   const createCircle = () =>
     createGuard.run(async () => {
       const name = newName.trim();
-      if (!name) { toast.error('Give the Circle a name.'); return; }
+      if (!name) { toast.error('Give the Group a name.'); return; }
       if (!orgId || orgId === ALL_ORGS) { toast.error('Choose a single organisation first.'); return; }
       const { error } = await supabase.from('circles').insert({ org_id: orgId, name, kind: 'custom', created_by: user?.id ?? null });
       if (error) { toast.error(error.message); return; }
       setNewName('');
-      toast.success(`Circle "${name}" created.`);
+      toast.success(`Group "${name}" created.`);
       await loadCircles();
     });
 
@@ -277,7 +277,7 @@ export default function CirclesTab() {
       const { data, error } = await supabase.from('circles').update({ name }).eq('id', active.id).select('id');
       if (error) { toast.error(error.message); return; }
       if (!data?.length) { toast.error('Refused — you may not rename this Circle.'); return; }
-      toast.success('Circle renamed.');
+      toast.success('Group renamed.');
       await loadCircles();
     });
 
@@ -289,10 +289,10 @@ export default function CirclesTab() {
       if (active.source_entity_id) {
         const { error: rpcErr } = await supabase.rpc('retire_entity_circle', {
           p_entity_id: active.source_entity_id,
-          p_reason: 'Retired from the Circles screen',
+          p_reason: 'Retired from the Groups screen',
         });
         if (rpcErr) { toast.error(rpcErr.message); return; }
-        toast.success(`Circle "${active.name}" retired. It will not come back on the next edit of that record.`);
+        toast.success(`Group "${active.name}" retired. It will not come back on the next edit of that record.`);
         setActiveId(null);
         await loadCircles();
         return;
@@ -300,7 +300,7 @@ export default function CirclesTab() {
       const { data, error } = await supabase.from('circles').update({ is_deleted: true }).eq('id', active.id).select('id');
       if (error) { toast.error(error.message); return; }
       if (!data?.length) { toast.error('Refused — you may not retire this Circle.'); return; }
-      toast.success(`Circle "${active.name}" retired.`);
+      toast.success(`Group "${active.name}" retired.`);
       setActiveId(null);
       await loadCircles();
     });
@@ -310,7 +310,7 @@ export default function CirclesTab() {
   // access rule changes shape and nothing can loop.
   const copyMembers = () =>
     copyGuard.run(async () => {
-      if (!activeId || !copyFromId) { toast.error('Choose a Circle to copy from.'); return; }
+      if (!activeId || !copyFromId) { toast.error('Choose a Group to copy from.'); return; }
       const { data: src } = await supabase
         .from('circle_members')
         .select('member_type, member_id')
@@ -402,7 +402,7 @@ export default function CirclesTab() {
   };
 
   if (!orgLoading && orgs.length === 0) {
-    return <p className="text-sm text-muted-foreground">You do not administer any organisation, so there are no Circles to manage.</p>;
+    return <p className="text-sm text-muted-foreground">You do not administer any organisation, so there are no Groups to manage.</p>;
   }
 
   return (
@@ -426,7 +426,7 @@ export default function CirclesTab() {
           </Select>
         </div>
         <div className="min-w-[220px] flex-1">
-          <Label className="text-xs">New Circle</Label>
+          <Label className="text-xs">New Group</Label>
           <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Aligner Design Team" className="h-9" />
         </div>
         <SubmitButton
@@ -436,18 +436,18 @@ export default function CirclesTab() {
           disabled={!orgId || viewingAll}
           onClick={createCircle}
         >
-          Create Circle
+          Create Group
         </SubmitButton>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(240px_320px)_1fr]">
         <Card>
           <CardHeader className="pb-2 space-y-2">
-            <CardTitle className="text-sm">Circles {circles.length ? <span className="font-normal text-muted-foreground">({visibleCircles.length}/{circles.length})</span> : null}</CardTitle>
+            <CardTitle className="text-sm">Groups {circles.length ? <span className="font-normal text-muted-foreground">({visibleCircles.length}/{circles.length})</span> : null}</CardTitle>
             <Input
               value={circleQuery}
               onChange={(e) => setCircleQuery(e.target.value)}
-              placeholder="Search Circles…"
+              placeholder="Search Groups…"
               className="h-8 text-xs"
             />
           </CardHeader>
@@ -455,7 +455,7 @@ export default function CirclesTab() {
             {loading ? (
               <p className="text-xs text-muted-foreground">Loading…</p>
             ) : visibleCircles.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{circles.length ? 'No Circle matches that search.' : 'No Circles yet in this organisation.'}</p>
+              <p className="text-xs text-muted-foreground">{circles.length ? 'No Group matches that search.' : 'No Groups yet in this organisation.'}</p>
             ) : (
               visibleCircles.map((c) => (
                 <button
@@ -494,13 +494,13 @@ export default function CirclesTab() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">
-              {active ? active.name : 'Select a Circle'}
+              {active ? active.name : 'Select a Group'}
               {active && viewingAll && <span className="ml-2 text-xs font-normal text-muted-foreground">{orgName(active.org_id)}</span>}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {!active ? (
-              <p className="text-xs text-muted-foreground">Choose a Circle on the left, or create one above.</p>
+              <p className="text-xs text-muted-foreground">Choose a Group on the left, or create one above.</p>
             ) : (
               <>
                 <div className="flex flex-wrap items-end gap-2">
@@ -524,15 +524,15 @@ export default function CirclesTab() {
                     notPermittedReason={LEAD_ONLY}
                     onClick={() => setDeleteTarget({ kind: 'circle', id: active.id, label: active.name })}
                   >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete Circle
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete Group
                   </SubmitButton>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Deleting marks the Circle as deleted and hides it. Nothing is erased, so it can be brought back.
+                  Deleting marks the Group as deleted and hides it. Nothing is erased, so it can be brought back.
                 </p>
                 {active.is_system && (
                   <p className="text-[11px] text-muted-foreground">
-                    This Circle belongs to a clinic / doctor / lab / company record. Its people follow that record: link
+                    This Group belongs to a clinic / doctor / lab / company record. Its people follow that record: link
                     someone there and they appear here, unlink them and they go. Deleting it here is final — it will not
                     reappear the next time that record is edited.
                   </p>
@@ -540,9 +540,9 @@ export default function CirclesTab() {
 
                 <div className="flex flex-wrap items-end gap-2 rounded border p-3">
                   <div className="min-w-[220px] flex-1">
-                    <Label className="text-xs">Copy everyone from another Circle</Label>
+                    <Label className="text-xs">Copy everyone from another Group</Label>
                     <Select value={copyFromId} onValueChange={setCopyFromId}>
-                      <SelectTrigger className="h-9"><SelectValue placeholder="Choose a Circle" /></SelectTrigger>
+                      <SelectTrigger className="h-9"><SelectValue placeholder="Choose a Group" /></SelectTrigger>
                       <SelectContent>
                         {circles.filter((c) => c.id !== active.id).map((c) => (
                           <SelectItem key={c.id} value={c.id}>{c.name}{viewingAll ? ` — ${orgName(c.org_id)}` : ''}</SelectItem>
@@ -561,7 +561,7 @@ export default function CirclesTab() {
                     <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy members
                   </SubmitButton>
                   <p className="w-full text-[11px] text-muted-foreground">
-                    This copies the people and records across as ordinary members. Circles are never placed inside one
+                    This copies the people and records across as ordinary members. Groups are never placed inside one
                     another, so nothing changes about how access is worked out. Patients are never copied.
                   </p>
                 </div>
@@ -569,7 +569,7 @@ export default function CirclesTab() {
                 {pendingAdd && (
                   <div className="rounded border border-warning/50 bg-warning/10 p-3 text-xs space-y-2">
                     <div>
-                      <strong>Add {pendingAdd.member.label} to this Circle?</strong> {pendingAdd.note}
+                      <strong>Add {pendingAdd.member.label} to this Group?</strong> {pendingAdd.note}
                     </div>
                     <div className="flex gap-2">
                       <Button size="sm" onClick={() => void addMember(pendingAdd.member)}>Add them</Button>
@@ -587,14 +587,14 @@ export default function CirclesTab() {
                   notPermittedReason="Only an owner, admin or manager of this organisation can change its Circles."
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Membership of a Circle never grants access to clinical records — only to the things listed below.
+                  Membership of a Group never grants access to clinical records — only to the things listed below.
                 </p>
 
                 <div className="rounded border p-3 space-y-2">
-                  <div className="text-xs font-medium">What this Circle hands out</div>
+                  <div className="text-xs font-medium">What this Group hands out</div>
                   <p className="text-[11px] text-muted-foreground">
-                    Everyone in this Circle can use the tools and read the knowledge documents listed here. A company
-                    or clinic in the Circle passes the access on to its own people.
+                    Everyone in this Group can use the tools and read the knowledge documents listed here. A company
+                    or clinic in the Group passes the access on to its own people.
                   </p>
                   <TwoPaneMemberPicker
                     available={resourcePool}
@@ -604,9 +604,9 @@ export default function CirclesTab() {
                     canEdit={canEditMembers}
                     filters={RESOURCE_FILTERS}
                     searchPlaceholder="Search tools and knowledge documents…"
-                    rightLabel="Handed out by this Circle"
+                    rightLabel="Handed out by this Group"
                     emptyRight="Nothing handed out yet."
-                    notPermittedReason="Only an owner, admin or manager of this organisation can change what a Circle hands out."
+                    notPermittedReason="Only an owner, admin or manager of this organisation can change what a Group hands out."
                   />
                 </div>
               </>

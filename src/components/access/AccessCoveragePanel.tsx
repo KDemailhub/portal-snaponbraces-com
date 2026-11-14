@@ -41,7 +41,7 @@ const KIND_LABEL: Record<string, string> = {
   project_admin_only: 'Only an administrator can see it',
   record_without_login: 'Record with projects but nobody attached',
   project_unlinked_name: 'Written as a name, not linked to a record',
-  circle_without_members: 'Circle with no members',
+  circle_without_members: 'Group with no members',
 };
 
 export default function AccessCoveragePanel() {
@@ -118,7 +118,7 @@ export default function AccessCoveragePanel() {
       >
         {zeroReach.length > 0 && (
           <Notice tone="warning" title={`${zeroReach.length} record(s) hold work nobody can see`} className="mb-3">
-            Attach a person to the record, or add them to its Circle, and the projects under it become visible.
+            Attach a person to the record, or add them to its Group, and the projects under it become visible.
           </Notice>
         )}
         <ul className="divide-y">
@@ -147,7 +147,7 @@ export default function AccessCoveragePanel() {
 
       <ContentCard
         title="Things that quietly hide work"
-        subtitle="Every row here is a project, record or Circle that looks set up but grants nobody anything."
+        subtitle="Every row here is a project, record or Group that looks set up but grants nobody anything."
       >
         {(integrity ?? []).length === 0 ? (
           <p className="text-xs text-muted-foreground">Nothing found — every project reaches at least one person.</p>

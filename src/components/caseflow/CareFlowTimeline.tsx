@@ -28,7 +28,7 @@ export default function CareFlowTimeline({ stages, currentStageId, selectedStage
         {stages.map((s) => {
           const isSelected = s.id === selectedStageId;
           const isCurrent = s.id === currentStageId;
-          const Icon = s.status === 'done' ? Check : s.status === 'blocked' ? AlertTriangle : isCurrent ? Clock : Circle;
+          const Icon = s.status === 'done' ? Check : s.status === 'blocked' ? AlertTriangle : isCurrent ? Clock : Group;
           const slaWarn = s.daysInStage !== undefined && s.slaTarget && s.daysInStage > s.slaTarget && s.status !== 'done';
           return (
             <li key={s.id} className="ml-4">

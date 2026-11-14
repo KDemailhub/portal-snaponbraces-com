@@ -19,7 +19,7 @@ type Edge = { patient_id: string; user_id: string; route: string };
 
 const ROUTE_LABEL = (route: string) => {
   if (route === 'owner') return 'named on the project';
-  if (route === 'circle') return 'via Circle';
+  if (route === 'circle') return 'via Group';
   if (route.startsWith('record:')) return `via ${route.slice(7)} record`;
   return route;
 };
@@ -88,7 +88,7 @@ export default function WhoCanSeeThis({ patientId }: { patientId: string }) {
         <>
           {nonAdmin.length === 0 && (
             <Notice tone="warning" title="Only an administrator can see this project" className="mb-3">
-              Attach a person to the clinic, doctor or lab record on this case, or add them to its Circle,
+              Attach a person to the clinic, doctor or lab record on this case, or add them to its Group,
               and they will see it immediately.
             </Notice>
           )}

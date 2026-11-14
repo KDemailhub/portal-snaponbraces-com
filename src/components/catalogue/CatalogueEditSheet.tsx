@@ -45,7 +45,7 @@ const KIND_LABELS: Record<CatalogKind, string> = {
   procedure_bom: 'Procedure materials',
   organisation: 'Organisation',
   record: 'Record',
-  circle: 'Circle',
+  circle: 'Group',
   lexicon: 'Lexicon term',
 };
 

@@ -38,7 +38,7 @@ const MODULES: NavEntry[] = [
     route: '/command', group: 'module', icon: 'module' },
   { id: 'm.dashboard', label: 'Dashboard', keywords: ['dashboard', 'overview', 'home'],
     route: '/dashboard', group: 'module', icon: 'module' },
-  { id: 'm.analytics', label: 'Analytics', keywords: ['analytics', 'insights', 'metrics', 'kpi', 'stats', 'reports dashboard'],
+  { id: 'm.analytics', label: 'Business Overview', keywords: ['analytics', 'business overview', 'insights', 'metrics', 'kpi', 'stats', 'reports dashboard'],
     route: '/analytics', group: 'module', icon: 'analytics',
     suggests: ['r.financial', 'r.aligner-adherence', 'r.production-throughput'] },
   { id: 'm.vendor-performance', label: 'Vendor Reports', keywords: ['vendor reports', 'vendor', 'vendors', 'supplier', 'suppliers', 'vendor performance', 'lab performance'],

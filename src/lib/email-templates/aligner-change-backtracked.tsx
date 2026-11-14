@@ -14,7 +14,7 @@ const Email = ({ patient_name, aligner_number, arch, date, note_line, link }: Pr
         <Text style={badge}>backtrack</Text>
         <Heading style={h1}>Aligner #{aligner_number} backtracked</Heading>
         <Section>
-          <Text style={text}><strong>{patient_name || 'Patient'}</strong> backtracked to aligner <strong>#{aligner_number}</strong> ({arch || 'arch'}) on <strong>{date || 'today'}</strong>. Future stages have been re-baselined.</Text>
+          <Text style={text}><strong>{patient_name || 'Patient'}</strong> backtracked to aligner <strong>#{aligner_number}</strong> ({arch || 'arch'}) on <strong>{date || 'today'}</strong>. The dates for the next stages have been updated.</Text>
           {note_line && <Text style={note}>{note_line}</Text>}
         </Section>
         {link && <Text style={text}><a href={link} style={anchor}>Review schedule →</a></Text>}

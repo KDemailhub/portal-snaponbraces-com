@@ -20,7 +20,7 @@ export function validateGetSharedReport(data: unknown): GetSharedReportInput {
   const d = (data ?? {}) as Partial<GetSharedReportInput>;
   const token = d.token;
   const type = d.type;
-  if (!token || !type) throw new Error('Missing token or type');
+  if (!token || !type) throw new Error('This report link is incomplete. Please ask for a new link.');
   if (type !== 'report' && type !== 'phase' && type !== 'journey') throw new Error('Invalid type');
   const pin = typeof d.pin === 'string' ? d.pin.trim().slice(0, 32) : null;
   return { token, type, pin };

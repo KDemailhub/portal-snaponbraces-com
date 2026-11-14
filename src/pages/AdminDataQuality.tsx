@@ -346,7 +346,7 @@ checks.push({
   key: 'circle_orphans',
   title: 'Groups linked to something deleted',
   description:
-    'Circle members and Circle resources reference their target by id without a database foreign key (the same row can point at a user, an entity or a project). This check reports any row whose target no longer exists, so a stale reference is visible rather than silent.',
+    'Group members and Group resources reference their target by id without a database foreign key (the same row can point at a user, an entity or a project). This check reports any row whose target no longer exists, so a stale reference is visible rather than silent.',
   severity: 'warning',
   icon: FileWarning,
   run: async () => {
@@ -391,7 +391,7 @@ checks.push({
   key: 'assignments_zero_projects',
   title: 'People whose access grants zero projects',
   description:
-    'Every signed-in account whose access resolves to zero projects, counted with user_visible_project_count — the one definition also used by the zero-access panel and by the Access step of Workspace Setup. It counts access arriving through a Circle as well as through an assignment, so an account listed here really does sign in to an empty application. Either attach projects to the record it is linked to, change what it is linked to, or add it to a Circle that reaches projects.',
+    'Every signed-in account whose access resolves to zero projects, counted with user_visible_project_count — the one definition also used by the zero-access panel and by the Access step of Workspace Setup. It counts access arriving through a Group as well as through an assignment, so an account listed here really does sign in to an empty application. Either attach projects to the record it is linked to, change what it is linked to, or add it to a Group that reaches projects.',
   severity: 'warning',
   icon: UserMinus,
   run: async () => {

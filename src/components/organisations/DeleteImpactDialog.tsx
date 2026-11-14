@@ -100,7 +100,7 @@ export default function DeleteImpactDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <TriangleAlert className="h-4 w-4 text-destructive" />
-            Delete {target?.kind === 'circle' ? 'Circle' : 'record'} "{target?.label}"?
+            Delete {target?.kind === 'circle' ? 'Group' : 'record'} "{target?.label}"?
           </DialogTitle>
           <DialogDescription>
             This is what goes with it. Nothing happens until you confirm below.

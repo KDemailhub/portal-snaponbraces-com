@@ -28,14 +28,14 @@ type PreviewRow = {
 };
 
 const SECTIONS: { key: PreviewRow['section']; title: string; icon: typeof CircleDot; blurb: string }[] = [
-  { key: 'circle_to_create', title: 'Circles that would be created', icon: CircleDot, blurb: 'One per record that does not have one yet.' },
+  { key: 'circle_to_create', title: 'Groups that would be created', icon: CircleDot, blurb: 'One per record that does not have one yet.' },
   { key: 'member_to_add', title: 'People that would be added', icon: UserPlus, blurb: 'Taken from who is linked to the record today.' },
   {
     key: 'zero_project_assignment',
     title: 'People who can see zero projects',
     icon: AlertTriangle,
     blurb:
-      'Their link to the record is fine — the record simply has no projects attached. A Circle does NOT fix this: a Circle hands out tools and knowledge documents, not projects. They will still see zero projects after this run. Listed here for you to decide.',
+      'Their link to the record is fine — the record simply has no projects attached. A Group does NOT fix this: a Group hands out tools and knowledge documents, not projects. They will still see zero projects after this run. Listed here for you to decide.',
   },
 ];
 
@@ -69,7 +69,7 @@ export default function EntityCircleBackfillPanel({ onApplied }: { onApplied?: (
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium">Catch-up for existing records</div>
           <p className="text-[11px] text-muted-foreground">
-            Gives records that predate this feature a Circle of their own. Preview first — nothing is written until you
+            Gives records that predate this feature a Group of their own. Preview first — nothing is written until you
             apply, and applying does exactly what the preview lists.
           </p>
         </div>

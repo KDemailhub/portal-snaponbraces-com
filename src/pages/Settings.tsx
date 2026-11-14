@@ -163,9 +163,9 @@ export default function Settings() {
       if (created?.id) {
         if (autoCircle) {
           const { data: circleId, error: cErr } = await supabase.rpc('ensure_entity_circle', { p_entity_id: created.id });
-          if (cErr) toast.error(`Record saved, but its Circle was not created: ${cErr.message}`);
-          else if (!circleId) toast.info('Record saved. No Circle was created — this record has no organisation yet.');
-          else toast.success('Circle created for this record.');
+          if (cErr) toast.error(`Record saved, but its Group was not created: ${cErr.message}`);
+          else if (!circleId) toast.info('Record saved. No Group was created — this record has no organisation yet.');
+          else toast.success('Group created for this record.');
         } else {
           // Record the refusal in the database so it is never quietly undone later.
           await supabase.rpc('retire_entity_circle', { p_entity_id: created.id, p_reason: 'Declined at creation' });
@@ -264,10 +264,10 @@ export default function Settings() {
         <div className="flex items-start gap-2 rounded border p-3">
           <Checkbox id="auto-circle" checked={autoCircle} onCheckedChange={(v) => setAutoCircle(v === true)} className="mt-0.5" />
           <div className="space-y-0.5">
-            <Label htmlFor="auto-circle" className="text-xs">Also create a Circle for this record</Label>
+            <Label htmlFor="auto-circle" className="text-xs">Also create a Group for this record</Label>
             <p className="text-[11px] text-muted-foreground">
-              Anyone linked to this record joins its Circle automatically, which is how they receive shared tools and
-              knowledge documents. It grants no access to projects or clinical records. You can delete the Circle later
+              Anyone linked to this record joins its Group automatically, which is how they receive shared tools and
+              knowledge documents. It grants no access to projects or clinical records. You can delete the Group later
               and it will not come back.
             </p>
           </div>

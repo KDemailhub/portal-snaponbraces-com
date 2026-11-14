@@ -18,19 +18,19 @@ interface Props {
 const LotStatusUpdateEmail = ({ title, body, event_type, patient_name, lot_label, link }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>{title || 'Lot status update'}</Preview>
+    <Preview>{title || 'Batch status update'}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Text style={badge}>{event_type ? event_type.replace(/[._]/g, ' ') : 'lot update'}</Text>
-        <Heading style={h1}>{title || 'Lot status update'}</Heading>
+        <Text style={badge}>{event_type ? event_type.replace(/[._]/g, ' ') : 'batch update'}</Text>
+        <Heading style={h1}>{title || 'Batch status update'}</Heading>
         {patient_name || lot_label ? (
           <Text style={subtle}>
             {patient_name ? <>Project: <strong>{patient_name}</strong></> : null}
             {patient_name && lot_label ? ' · ' : ''}
-            {lot_label ? <>Lot: <strong>{lot_label}</strong></> : null}
+            {lot_label ? <>Batch: <strong>{lot_label}</strong></> : null}
           </Text>
         ) : null}
-        <Text style={text}>{body || 'A device lot has changed status.'}</Text>
+        <Text style={text}>{body || 'A batch has changed status.'}</Text>
         {link ? <Text style={text}><Link href={link} style={linkStyle}>Open in portal →</Link></Text> : null}
         <Hr style={hr} />
         <Text style={footer}>{SITE_NAME}</Text>
@@ -41,7 +41,7 @@ const LotStatusUpdateEmail = ({ title, body, event_type, patient_name, lot_label
 
 export const template = {
   component: LotStatusUpdateEmail,
-  subject: (d: Record<string, any>) => d?.title || 'Lot status update',
+  subject: (d: Record<string, any>) => d?.title || 'Batch status update',
   displayName: 'Lot status update',
   previewData: { title: 'Lot shipped', body: 'Lot #A7 has been shipped to the clinic.', event_type: 'aligner_lot.shipped', patient_name: 'Rahul Sharma', lot_label: 'A7' },
 } satisfies TemplateEntry

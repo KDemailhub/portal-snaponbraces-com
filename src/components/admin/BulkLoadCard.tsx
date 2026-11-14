@@ -92,7 +92,7 @@ export default function BulkLoadCard() {
         </CardTitle>
         <CardDescription>
           Load edited spreadsheets back in: catalogue and presets, inventory, fee schedules and terms,
-          records, organisations, projects, and people with their roles, attachments and Circles
+          records, organisations, projects, and people with their roles, attachments and Groups
           ({LOADABLE_SHEETS.length} sheets). A row with an existing <code>id</code> is updated, a row with a
           blank <code>id</code> is created, and nothing is ever deleted. Money and clinical history is
           export-only — restore that from the backup ZIP.
