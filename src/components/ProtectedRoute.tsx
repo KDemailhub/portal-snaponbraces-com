@@ -6,7 +6,7 @@ import { ModuleAccessContext, ModuleAccess } from '@/hooks/useModuleAccess';
 import { usePermissions, PermModule, PermAction } from '@/hooks/usePermissions';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { canSee, ModuleKey } from '@/lib/role-modules';
-import { routeKeyFor } from '@/lib/route-access';
+import { routeKeyFor, routeModule } from '@/lib/route-access';
 import { permModuleForNav } from '@/lib/org-modules';
 import { useOrgModules } from '@/hooks/useOrgModules';
 import { useOrgRole } from '@/hooks/useOrgRole';
@@ -139,7 +139,13 @@ export default function ProtectedRoute({
   // role lists below stay only for pages the grid does not describe yet.
   const routeKey = isAdmin ? null : routeKeyFor(location.pathname);
   if (routeKey) {
-    if (!can('route', 'open', routeKey)) return <NoAccessScreen area="this section" />;
+    if (!can('route', 'open', routeKey)) {
+      // Same decision as before; only the wording differs when the page's
+      // area is switched off for the person's organisation.
+      const owner = routeModule(routeKey);
+      if (owner && !isModuleEnabled(owner)) return <NoAccessScreen area={moduleLabel(owner)} orgOff />;
+      return <NoAccessScreen area="this section" />;
+    }
   } else {
     if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin)
       return <NoAccessScreen area="this section" />;
