@@ -7,6 +7,8 @@
 - [x] Jargon sweep: buttons, tabs, empty states, hints, dialogs — remove technical terms (module, entity, preset, lifecycle, CRM, Kanban, assets, ledger where unclear).
 - [x] Friendly error messages: raw database/permission errors shown as plain sentences with a next step.
 - [x] Verify: build, tests, signed-in walk of main screens as admin and a clinic user.
+- [ ] Next wording pass (ready): deep admin screens (Data Checks, System Health, AI Settings, Knowledge Base review) still use some technical words; reword display text only.
+- [ ] Next wording pass (ready): stored status words shown raw in a few less-used lists (for example production job history); show them with spaces like Activity History now does.
 
 ## Current request — mobile usability (31 Oct 2026)
 - [x] Long message bodies, addresses and filters constrained; website body capped with independent scrolling and reachable Reply. Browser-only long-body fixture; no records sent or saved.
