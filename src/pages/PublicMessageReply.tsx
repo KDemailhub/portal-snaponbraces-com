@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/card';
 import { Loader2, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { resolveMessageReplyThread, submitMessageReply } from '@/lib/message-reply.functions';
+import PendingFilePreview from '@/components/PendingFilePreview';
 
 interface ThreadMessage {
   id: string;
@@ -180,7 +181,7 @@ export default function PublicMessageReply() {
               <div className="flex flex-wrap gap-2">
                 {files.map((f, i) => (
                   <span key={i} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs">
-                    {f.name}
+                    <PendingFilePreview file={f} />
                     <button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>
                       <X className="h-3 w-3" />
                     </button>

@@ -33,7 +33,8 @@ export default function DownloadAllButton({
       let skipped = 0;
       for (const f of files) {
         try {
-          const url = (await getAssetUrl(f.url)) || f.url;
+          const url = await getAssetUrl(f.url);
+          if (!url) { skipped += 1; continue; }
           const res = await fetch(url);
           if (!res.ok) { skipped += 1; continue; }
           const blob = await res.blob();

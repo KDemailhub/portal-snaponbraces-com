@@ -5,7 +5,7 @@
  * Pass either a storage path (`userId/planId/foo.jpg`) or any URL string.
  * External URLs and already-signed URLs pass through unchanged.
  */
-import { ImgHTMLAttributes, useState } from 'react';
+import { ImgHTMLAttributes, useEffect, useState } from 'react';
 import { useResolvedAssetUrl, useAssetUrl } from '@/hooks/useAssetUrl';
 import { cn } from '@/lib/utils';
 import { FileWarning } from 'lucide-react';
@@ -18,6 +18,7 @@ interface Props extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
 export function SignedImage({ src, fallback, className, alt = '', loading = 'lazy', ...rest }: Props) {
   const { url, loading: resolving } = useResolvedAssetUrl(src);
   const [errored, setErrored] = useState(false);
+  useEffect(() => { setErrored(false); }, [src]);
   if (resolving && !fallback) {
     return <div className={cn('bg-muted animate-pulse', className)} aria-label={alt} />;
   }

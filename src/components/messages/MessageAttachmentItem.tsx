@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { FileText, ExternalLink, AlertCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { useResolvedAssetUrl } from '@/hooks/useAssetUrl';
 import { NormalisedAttachment, attachmentKind } from '@/lib/message-attachment-view';
 import type { PreviewFile } from '@/components/FilePreviewModal';
 import { Button } from '@/components/ui/button';
@@ -40,10 +40,11 @@ export default function MessageAttachmentItem({ attachment, onPreview }: Props) 
 
   // Resolve every stored reference, including old signed URLs and bare paths.
   // A fresh asset-row path wins when an old URL has expired.
-  const url = useAssetUrl(attachment.path || fromAsset || attachment.url);
+  const resolved = useResolvedAssetUrl(attachment.path || fromAsset || attachment.url);
+  const url = resolved.url;
   const kind = attachmentKind(attachment.type);
 
-  if (attachment.unavailable || assetMissing) {
+  if (attachment.unavailable || assetMissing || resolved.error) {
     return (
       <div className="mt-1 min-w-0 flex items-center gap-1.5 px-2 py-1 rounded bg-background/50 border border-border/50 text-xs w-full max-w-[220px]">
         <AlertCircle className="w-3 h-3 shrink-0 text-muted-foreground" />
@@ -56,7 +57,7 @@ export default function MessageAttachmentItem({ attachment, onPreview }: Props) 
   if (!url) {
     return (
       <div className="mt-1 text-xs opacity-70 truncate max-w-[220px]" title={attachment.name}>
-        {attachment.name} — loading…
+        {attachment.name} — {resolved.loading ? 'loading…' : 'unavailable'}
       </div>
     );
   }

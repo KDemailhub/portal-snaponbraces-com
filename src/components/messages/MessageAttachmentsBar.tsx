@@ -12,6 +12,7 @@ import { uploadMessageAttachment, MessageAttachment } from '@/lib/message-attach
 import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { undoToast } from '@/lib/undo-toast';
 import AssetLibraryPicker from './AssetLibraryPicker';
+import { SignedLink } from '@/components/SignedImage';
 
 interface Props {
   caseId: string | null;
@@ -74,7 +75,7 @@ export default function MessageAttachmentsBar({ caseId, tags, value, onChange, d
         <div className="flex flex-wrap gap-2">
           {value.map(att => (
             <div key={att.asset_id} className="flex items-center gap-2 px-2 py-1 rounded-md bg-muted/40 border border-border/50 text-xs">
-              <span className="truncate max-w-[14rem]" title={att.name}>{att.name}</span>
+              <SignedLink href={att.storage_path} className="truncate max-w-[14rem]" title={att.name}>{att.name}</SignedLink>
               <button type="button" disabled={disabled} onClick={() => {
                 const idx = value.findIndex(a => a.asset_id === att.asset_id);
                 onChange(value.filter(a => a.asset_id !== att.asset_id));

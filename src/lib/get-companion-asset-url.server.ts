@@ -46,12 +46,7 @@ export async function handleGetCompanionAssetUrl(body: z.infer<typeof BodySchema
   if (!rec || rec.patient_id !== patient.id || rec.revoked_at) throw new Error('not_found');
 
   const path = rec.storage_path || pathFromUrl(rec.file_url);
-  if (!path) {
-    if (rec.file_url && /[?&]token=/.test(rec.file_url)) {
-      return { url: rec.file_url, kind: rec.kind, mime_type: rec.mime_type };
-    }
-    throw new Error('no_path');
-  }
+  if (!path) throw new Error('no_path');
   const { data: signed, error: sErr } = await admin.storage.from('case-files').createSignedUrl(path, 3600);
   if (sErr || !signed?.signedUrl) throw new Error(sErr?.message || 'sign_failed');
 

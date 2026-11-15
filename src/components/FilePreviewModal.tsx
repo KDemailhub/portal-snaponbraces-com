@@ -11,6 +11,8 @@ import {
 import { toast } from 'sonner';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useResolvedAssetUrl } from '@/hooks/useAssetUrl';
+import { getAssetUrl } from '@/lib/asset-url';
+import { downloadAttachment, openAttachment } from '@/lib/attachment-download';
 import { loadBranding, type BrandingSettings } from '@/components/WatermarkedImage';
 import { formatProjectDate } from '@/lib/format';
 
@@ -178,6 +180,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
   // Self-correct obvious type mismatches stored in `assets.file_type`
   // (e.g. audio recordings saved as `video/webm`, images saved as octet-stream).
+  const lowerFileName = (file?.name || '').toLowerCase();
   const lowerName = `${file?.name || ''} ${file?.url || ''}`.toLowerCase();
   const lowerType = (file?.type || '').toLowerCase();
   const looksAudio = /^audio_|\.(mp3|m4a|wav|ogg|aac)(\?|#|$)/.test(lowerName)
@@ -185,11 +188,11 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
   const looksImage = /\.(jpe?g|png|gif|webp|heic|bmp|svg)(\?|#|$)/.test(lowerName);
   const looksVideo = /\.(mp4|mov|webm|m4v|avi)(\?|#|$)/.test(lowerName) && !looksAudio;
 
-  const isImage = lowerType.startsWith('image/') || (!lowerType && looksImage);
+  const isImage = lowerType.startsWith('image/') || ((!lowerType || lowerType === 'application/octet-stream') && looksImage);
   const isPdf = lowerType === 'application/pdf' || /\.pdf(\?|#|$)/.test(lowerName);
   const isAudio = lowerType.startsWith('audio/') || looksAudio;
   const isVideo = (lowerType.startsWith('video/') && !isAudio) || (!isAudio && looksVideo);
-  const isStl = lowerName.endsWith('.stl');
+  const isStl = lowerFileName.endsWith('.stl') || lowerType === 'model/stl';
 
   const imageFiles = allFiles?.filter(f => f.type?.startsWith('image/'));
   const currentIndex = imageFiles && file ? imageFiles.findIndex(f => f.url === file.url) : -1;
@@ -206,6 +209,21 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
   }, [imageFiles, currentIndex]);
 
   if (!file) return null;
+
+  const openCurrent = async () => { await openAttachment(file.url); };
+  const downloadCurrent = async () => {
+    if (isImage) {
+      const fresh = await getAssetUrl(file.url);
+      if (!fresh) { toast.error('This file could not be downloaded. You may not have access to it.'); return; }
+      await downloadWithWatermark(fresh, file.name);
+    } else await downloadAttachment(file.url, file.name);
+  };
+  const copyCurrentLink = async () => {
+    const fresh = await getAssetUrl(file.url);
+    if (!fresh) { toast.error('This file link could not be created.'); return; }
+    await navigator.clipboard.writeText(fresh);
+    toast.success('Temporary link copied');
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) { resetTransform(); onClose(); } }}>
@@ -337,9 +355,11 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <Box className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">3D File — STL format</p>
                 <p className="text-sm text-muted-foreground">Cannot preview in browser</p>
-                <Button onClick={() => window.open(displayUrl, '_blank')}>
-                  <ExternalLink className="h-4 w-4 mr-2" /> Open in New Tab
-                </Button>
+                {allowDownload && (
+                  <Button onClick={openCurrent}>
+                    <ExternalLink className="h-4 w-4 mr-2" /> Open in New Tab
+                  </Button>
+                )}
               </div>
             )}
 
@@ -349,7 +369,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <p className="font-medium">{file.name}</p>
                 <p className="text-sm text-muted-foreground">{formatFileSize(file.size)} · {file.type}</p>
                 {allowDownload && (
-                  <Button onClick={() => isImage ? downloadWithWatermark(displayUrl, file.name) : window.open(displayUrl)}>
+                  <Button onClick={downloadCurrent}>
                     <Download className="h-4 w-4 mr-2" /> Download File
                   </Button>
                 )}
@@ -447,17 +467,14 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
             {allowDownload ? (
               <div className="border-t pt-3 space-y-2">
-                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => isImage ? downloadWithWatermark(displayUrl, file.name) : window.open(displayUrl)}>
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={downloadCurrent}>
                   <Download className="h-3 w-3 mr-2" /> Download
                 </Button>
 
-                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => {
-                  navigator.clipboard.writeText(displayUrl);
-                  toast.success('Link copied');
-                }}>
-                  <Link2 className="h-3 w-3 mr-2" /> Copy Link
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={copyCurrentLink}>
+                  <Link2 className="h-3 w-3 mr-2" /> Copy temporary link
                 </Button>
-                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl, '_blank')}>
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={openCurrent}>
                   <ExternalLink className="h-3 w-3 mr-2" /> Open in New Tab
                 </Button>
               </div>

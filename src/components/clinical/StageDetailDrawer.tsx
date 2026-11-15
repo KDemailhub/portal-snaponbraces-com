@@ -13,6 +13,7 @@ import type { StageId } from '@/lib/careflow-stages';
 import { format } from 'date-fns';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { readErrorMessage } from '@/lib/read-error';
+import { openAttachment } from '@/lib/attachment-download';
 
 interface Props {
   patientId: string;
@@ -245,11 +246,15 @@ export default function StageDetailDrawer({ patientId, stage, onClose }: Props) 
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     {r.status && <Badge variant="secondary" className="text-[10px] capitalize">{r.status}</Badge>}
-                    {r.href && (
+                    {r.href && (r.href.startsWith('/') ? (
                       <Button asChild size="icon" variant="ghost" className="h-7 w-7">
                         <Link to={r.href} onClick={onClose}><ExternalLink className="w-3.5 h-3.5" /></Link>
                       </Button>
-                    )}
+                    ) : (
+                      <Button size="icon" variant="ghost" className="h-7 w-7" title="Open file" onClick={() => void openAttachment(r.href!)}>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Button>
+                    ))}
                   </div>
                 </div>
               ))}

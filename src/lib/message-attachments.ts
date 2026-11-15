@@ -81,17 +81,14 @@ export async function uploadMessageAttachment(
   // the bytes transfer, and a dropped connection resumes.
   await uploadFile('case-files', path, file, { upsert: true, contentType: file.type || undefined });
 
-  // Build a signed URL just so the assets row has a working file_url; consumers
-  // re-sign on demand via useAssetUrl.
-  const { data: signed } = await supabase.storage.from('case-files').createSignedUrl(path, 60 * 60 * 24 * 7);
-  const fileUrl = signed?.signedUrl ?? path;
-
+  // Persist the durable private path. Every viewer signs it on demand; storing
+  // a seven-day URL here only created expired references in otherwise valid rows.
   const tags = Array.from(new Set([...(opts.tags || []), 'message', `sha:${sha}`]));
   const { data: asset, error: insErr } = await supabase
     .from('assets')
     .insert({
       case_id: opts.caseId,
-      file_url: fileUrl,
+      file_url: path,
       file_type: file.type || 'application/octet-stream',
       file_size: file.size,
       original_name: file.name,

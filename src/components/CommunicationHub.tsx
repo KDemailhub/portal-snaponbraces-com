@@ -22,10 +22,16 @@ import { commKey, markRead } from '@/lib/comm-read-state';
 import RichTextView from '@/components/RichTextView';
 import MessageAttachmentItem from '@/components/messages/MessageAttachmentItem';
 import { normaliseAttachments, NormalisedAttachment } from '@/lib/message-attachment-view';
+import PendingFilePreview from '@/components/PendingFilePreview';
+import { SignedLink } from '@/components/SignedImage';
+import { extractAssetRef } from '@/lib/asset-url';
+import { friendlyUploadError } from '@/lib/upload-errors';
 
 interface Attachment {
   name: string;
   url: string;
+  storage_path?: string;
+  asset_id?: string;
   type: string;
   size: number;
 }
@@ -64,6 +70,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const [loadError, setLoadError] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [pendingLibraryAttachments, setPendingLibraryAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const sendGuard = useSubmitGuard();
   const [showMentions, setShowMentions] = useState(false);
@@ -190,16 +197,20 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           size: att.size,
           asset_id: att.asset_id as any,
         } as any);
-      } catch (e) { console.warn('attach failed', e); }
+      } catch (e) {
+        console.warn('attach failed', e);
+        throw new Error(friendlyUploadError(e, file.name));
+      }
     }
     return attachments;
   };
 
   const sendMessage = async () => {
-    if (!newMessage.trim() && pendingFiles.length === 0 || !user) return;
+    if ((!newMessage.trim() && pendingFiles.length === 0 && pendingLibraryAttachments.length === 0) || !user) return;
     setUploading(true);
     try {
-      const attachments = pendingFiles.length > 0 ? await uploadFiles() : [];
+      const uploaded = pendingFiles.length > 0 ? await uploadFiles() : [];
+      const attachments = [...uploaded, ...pendingLibraryAttachments];
       // A reply keeps the thread's recipients so everyone on it — logins and
       // records with only an email address — receives it again.
       let threadRecipients: any = null;
@@ -275,7 +286,9 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         }
       }
 
-      setNewMessage('');setPendingFiles([]);setShowMentions(false);
+      setNewMessage('');setPendingFiles([]);setPendingLibraryAttachments([]);setShowMentions(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Message could not be sent. Please try again.');
     } finally {setUploading(false);}
   };
 
@@ -463,10 +476,20 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         <div className="flex flex-wrap gap-1">
             {pendingFiles.map((f, i) =>
           <div key={i} className="flex min-w-0 max-w-full items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs">
-                <span className="min-w-0 truncate">{f.name}</span>
-                <button onClick={() => setPendingFiles((prev) => prev.filter((_, j) => j !== i))} className="hover:text-destructive"><X className="w-3 h-3" /></button>
+                <PendingFilePreview file={f} className="min-w-0 truncate" />
+                <button onClick={() => setPendingFiles((prev) => prev.filter((_, j) => j !== i))} className="hover:text-destructive" aria-label={`Remove ${f.name}`}><X className="w-3 h-3" /></button>
               </div>
           )}
+          </div>
+        }
+        {pendingLibraryAttachments.length > 0 &&
+          <div className="flex flex-wrap gap-1">
+            {pendingLibraryAttachments.map((a, i) => (
+              <div key={`${a.url}-${i}`} className="flex min-w-0 max-w-full items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs">
+                <SignedLink href={a.storage_path || a.url} className="min-w-0 truncate">{a.name}</SignedLink>
+                <button onClick={() => setPendingLibraryAttachments(prev => prev.filter((_, j) => j !== i))} className="hover:text-destructive" aria-label={`Remove ${a.name}`}><X className="w-3 h-3" /></button>
+              </div>
+            ))}
           </div>
         }
         {/* @Mention dropdown */}
@@ -494,7 +517,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => {if (e.target.files) setPendingFiles((prev) => [...prev, ...Array.from(e.target.files!)]);e.target.value = '';}} />
           <Input value={newMessage} onChange={(e) => handleMessageInput(e.target.value)} placeholder="Type a message... use @ to mention" className="col-span-2 row-start-1 min-w-0 h-11 text-base sm:h-9 sm:text-sm"
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()} />
-          <SubmitButton size="icon" className="col-start-2 row-start-2 shrink-0 h-11 w-11 sm:h-9 sm:w-9" aria-label="Send message" title="Send message" busy={sendGuard.busy || uploading} stage={null} busyLabel=" " onClick={() => sendGuard.run(async () => { await sendMessage(); })} disabled={!newMessage.trim() && pendingFiles.length === 0}>
+          <SubmitButton size="icon" className="col-start-2 row-start-2 shrink-0 h-11 w-11 sm:h-9 sm:w-9" aria-label="Send message" title="Send message" busy={sendGuard.busy || uploading} stage={null} busyLabel=" " onClick={() => sendGuard.run(async () => { await sendMessage(); })} disabled={!newMessage.trim() && pendingFiles.length === 0 && pendingLibraryAttachments.length === 0}>
             <Send className="w-4 h-4" />
           </SubmitButton>
         </div>
@@ -513,39 +536,23 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         onClose={() => setAssetPickerOpen(false)}
         multiSelect
         onSelect={(picked) => {
-          // Add picked assets as pending "already-uploaded" attachments in the message
-          const attachmentData = picked.map(p => ({
-            name: p.name,
-            url: p.url,
-            storage_path: p.url,
-            type: p.type,
-            size: p.size || 0,
-          }));
-          // We'll store these as already-uploaded URLs; send them directly with the message
-          if (attachmentData.length > 0) {
-            // Create synthetic File objects that won't need re-upload
-            // Instead, store the URLs directly and skip re-upload for them
-            setPendingFiles(prev => [...prev]); // keep existing
-            // Send message with these attachments directly
-            const sendWithLibraryAttachments = async () => {
-              if (!user) return;
-              setUploading(true);
-              try {
-                const existingAttachments = pendingFiles.length > 0 ? await uploadFiles() : [];
-                const allAttachments = [...existingAttachments, ...attachmentData];
-                await supabase.from('communications').insert({
-                  case_id: caseId, sender_id: user.id,
-                  content: newMessage.trim() || `Shared ${attachmentData.length} file(s) from library`,
-                  type: isInternal ? 'internal' : 'external',
-                  related_type: relatedType || 'case', related_id: relatedId || caseId,
-                  attachments: allAttachments as any,
-                });
-                setNewMessage(''); setPendingFiles([]);
-                toast.success(`${attachmentData.length} file(s) shared from library`);
-              } finally { setUploading(false); }
+          const attachmentData = picked.map(p => {
+            const ref = extractAssetRef(p.url);
+            return {
+              name: p.name,
+              url: p.url,
+              storage_path: ref?.bucket === 'case-files' ? ref.path : (!/^https?:\/\//i.test(p.url) ? p.url : undefined),
+              type: p.type,
+              size: p.size || 0,
             };
-            sendWithLibraryAttachments();
-          }
+          });
+          // Library choices join the same staged message as local files. Nothing
+          // is sent until the user reviews the attachments and presses Send.
+          setPendingLibraryAttachments(prev => {
+            const seen = new Set(prev.map(a => a.url));
+            return [...prev, ...attachmentData.filter(a => !seen.has(a.url))];
+          });
+          setAssetPickerOpen(false);
         }}
       />
       

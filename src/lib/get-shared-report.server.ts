@@ -123,7 +123,6 @@ async function resolveMediaUrlFromSection(
       const signed = await signPath(supabase, path);
       if (signed) return signed;
     }
-    if (/[?&]token=/.test(rawUrl)) return rawUrl;
   }
   const mediaKey = section.data_json?.media_key;
   if (mediaKey && typeof mediaKey === 'string' && assetByMediaKey) {
@@ -134,7 +133,6 @@ async function resolveMediaUrlFromSection(
         const signed = await signPath(supabase, path);
         if (signed) return signed;
       }
-      if (/[?&]token=/.test(assetUrl)) return assetUrl;
     }
   }
   return null;
@@ -188,7 +186,7 @@ async function legacyResolveMediaUrls(
     const planId = getPlanId(section);
     if (!planId) return section;
     const resolvedUrl = mediaMaps.get(planId)?.get(`${section.section_type}:${section.sort_order}`);
-    return resolvedUrl ? { ...section, file_url: resolvedUrl } : section;
+    return resolvedUrl ? { ...section, file_url: resolvedUrl, _resolved: true } : section;
   });
 }
 
@@ -225,6 +223,14 @@ async function resolveSectionMediaUrls(
   const finalSections = await legacyResolveMediaUrls(supabase, resolved, getPlanId);
   return finalSections.map((s: any) => {
     const { _resolved, ...rest } = s;
+    // Never expose a raw private path or an expired signed URL when fresh
+    // signing failed. External non-storage URLs remain supported.
+    if (!_resolved && MEDIA_SECTION_TYPES.has(s.section_type) && s.file_url) {
+      const raw = String(s.file_url);
+      if (!/^https?:\/\//i.test(raw) || PUBLIC_PATH_RE.test(raw)) {
+        return { ...rest, file_url: null };
+      }
+    }
     return rest;
   });
 }
