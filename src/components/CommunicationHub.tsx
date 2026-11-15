@@ -181,10 +181,11 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     for (const file of pendingFiles) {
       try {
         const att = await uploadMessageAttachment(file, { caseId: caseId || null, tags: ['communication'] });
-        const { data: signed } = await supabase.storage.from('case-files').createSignedUrl(att.storage_path, 60 * 60 * 24);
         attachments.push({
           name: att.name,
-          url: signed?.signedUrl || att.storage_path,
+          // Store the stable private path, never a signed URL that expires.
+          url: att.storage_path,
+          storage_path: att.storage_path,
           type: att.mime,
           size: att.size,
           asset_id: att.asset_id as any,
@@ -516,6 +517,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           const attachmentData = picked.map(p => ({
             name: p.name,
             url: p.url,
+            storage_path: p.url,
             type: p.type,
             size: p.size || 0,
           }));

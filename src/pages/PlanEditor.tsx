@@ -47,8 +47,9 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
-import { SignedImage } from '@/components/SignedImage';
-import { SignedVideo } from '@/components/SignedVideo';
+import { SignedImage, SignedLink } from '@/components/SignedImage';
+import { SignedAudio, SignedVideo } from '@/components/SignedVideo';
+import { clearSectionFile, isModelAnalysisPdf, selectSectionFile } from '@/lib/plan-media';
 import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
 import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
@@ -1137,6 +1138,25 @@ export default function PlanEditor() {
     setAudioSections(prev => [...prev, { section_type: 'audio', data_json: null, file_url: URL.createObjectURL(file), caption: `Audio ${prev.length + 1}`, sort_order: prev.length, file }]);
   };
 
+  const updateMediaSection = (type: string, index: number, update: (section: SectionItem) => SectionItem) => {
+    const apply = (prev: SectionItem[]) => prev.map((section, i) => i === index ? update(section) : section);
+    switch (type) {
+      case 'image': setImageSections(apply); break;
+      case 'video': setVideoSections(apply); break;
+      case 'audio': setAudioSections(apply); break;
+      case 'model_analysis': setModelSections(apply); break;
+    }
+  };
+
+  const chooseSectionFile = (type: string, index: number, file: File) => {
+    const previewUrl = URL.createObjectURL(file);
+    updateMediaSection(type, index, section => selectSectionFile(section, file, previewUrl));
+  };
+
+  const clearChosenSectionFile = (type: string, index: number) => {
+    updateMediaSection(type, index, clearSectionFile);
+  };
+
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -2221,7 +2241,7 @@ export default function PlanEditor() {
               <CardContent className="pt-0 space-y-4">
                 {modelSections.map((ms, idx) => {
                   const data = ms.data_json || {};
-                  const isPdf = !!ms.file_url && (data.embedded_pdf || /\.pdf(\?|$)/i.test(ms.file_url));
+                  const isPdf = isModelAnalysisPdf(ms);
                   return (
                     <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-4">
                       <div className="flex items-center justify-between">
@@ -2240,6 +2260,31 @@ export default function PlanEditor() {
                           {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>}
                         </div>
                       </div>
+                      {isEditing && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="cursor-pointer">
+                            <Button type="button" variant="outline" size="sm" className="h-7 text-[10px]" asChild>
+                              <span><Upload className="w-3 h-3 mr-1" />{isPdf ? 'Replace PDF' : 'Upload PDF'}</span>
+                            </Button>
+                            <input
+                              type="file"
+                              accept="application/pdf,.pdf"
+                              className="hidden"
+                              onChange={e => {
+                                const file = e.target.files?.[0];
+                                if (file) chooseSectionFile('model_analysis', idx, file);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          {ms.file_url && (
+                            <Button type="button" variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => clearChosenSectionFile('model_analysis', idx)}>
+                              {isPdf ? 'Use manual table' : 'Remove file'}
+                            </Button>
+                          )}
+                          {ms.data_json?.file_name && <span className="text-[11px] text-muted-foreground truncate max-w-[260px]">{ms.data_json.file_name}</span>}
+                        </div>
+                      )}
                       {isPdf && (
                         <PdfEmbed src={ms.file_url} title={ms.caption || 'Model Analysis'} height={640} />
                       )}
@@ -2412,7 +2457,17 @@ export default function PlanEditor() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {imageSections.map((img, i) => (
                       <div key={i} className="relative group">
-                        {img.file_url && <SignedImage src={img.file_url} alt={img.caption || ''} className="w-full rounded-lg border border-border object-cover aspect-square" />}
+                        {img.file_url ? (
+                          <SignedImage src={img.file_url} alt={img.caption || ''} className="w-full rounded-lg border border-border object-cover aspect-square" />
+                        ) : isEditing ? (
+                          <label className="w-full aspect-square rounded-lg border border-dashed border-border flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground cursor-pointer hover:bg-accent/40">
+                            <Upload className="w-5 h-5" />
+                            <span>Upload image</span>
+                            <input type="file" accept="image/*" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) chooseSectionFile('image', i, file); e.target.value = ''; }} />
+                          </label>
+                        ) : (
+                          <div className="w-full aspect-square rounded-lg border border-dashed border-border flex items-center justify-center text-xs text-muted-foreground">No image</div>
+                        )}
                         {isEditing && (
                           <div className="absolute top-1 right-1 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                             {imageSections.length > 1 && (
@@ -2425,6 +2480,12 @@ export default function PlanEditor() {
                           </div>
                         )}
                         <Input readOnly={!isEditing} value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
+                        {isEditing && img.file_url && (
+                          <label className="inline-flex cursor-pointer mt-1">
+                            <span className="text-[11px] text-primary underline">Replace image</span>
+                            <input type="file" accept="image/*" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) chooseSectionFile('image', i, file); e.target.value = ''; }} />
+                          </label>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -2482,11 +2543,21 @@ export default function PlanEditor() {
                         </span>
                       )}
                       <div className="flex items-center gap-0.5">
+                        {isEditing && (
+                          <label className="cursor-pointer mr-1">
+                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />{v.file_url ? 'Replace' : 'Upload'}</Badge>
+                            <input type="file" accept="video/*" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) chooseSectionFile('video', i, file); e.target.value = ''; }} />
+                          </label>
+                        )}
                         {reorderCtrls('video', i, videoSections.length)}
                         {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>}
                       </div>
                     </div>
-                    {v.file_url && <SignedVideo src={v.file_url} controls className="w-full rounded-lg border border-border" />}
+                    {v.file_url ? (
+                      <SignedVideo src={v.file_url} controls className="w-full rounded-lg border border-border" />
+                    ) : (
+                      <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No video uploaded yet. Use Upload above.</div>
+                    )}
                   </div>
                 ))}
                 {videoSections.length === 0 && (
@@ -2544,11 +2615,21 @@ export default function PlanEditor() {
                         </span>
                       )}
                       <div className="flex items-center gap-0.5">
+                        {isEditing && (
+                          <label className="cursor-pointer mr-1">
+                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />{a.file_url ? 'Replace' : 'Upload'}</Badge>
+                            <input type="file" accept="audio/*" className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) chooseSectionFile('audio', i, file); e.target.value = ''; }} />
+                          </label>
+                        )}
                         {reorderCtrls('audio', i, audioSections.length)}
                         {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>}
                       </div>
                     </div>
-                    {a.file_url && <audio src={a.file_url} controls className="w-full" />}
+                    {a.file_url ? (
+                      <SignedAudio src={a.file_url} controls className="w-full" />
+                    ) : (
+                      <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">No audio uploaded yet. Use Upload above or record a note.</div>
+                    )}
                     {a.data_json?.transcription && (
                       <div className="p-2 bg-muted/50 rounded-lg text-xs">{a.data_json.transcription}</div>
                     )}

@@ -16,10 +16,10 @@ interface Props {
  * desktop browsers; mobile Safari & Chrome render via the same path.
  */
 export default function PdfEmbed({ src, title = 'Document', height = 720, allowDownload = true }: Props) {
-  // Strip legacy blob:/data: values that were saved into plan rows before the
-  // asset-url signing fix — treating them as empty makes the "no PDF" state
-  // render instead of a broken fetch.
-  const cleanSrc = typeof src === 'string' && /^(blob:|data:)/i.test(src) ? null : src;
+  // Newly selected files use a session-only blob: URL and must preview before
+  // Save. Legacy data: URLs remain excluded; saved media resolves through the
+  // normal private-file signing path.
+  const cleanSrc = typeof src === 'string' && /^data:/i.test(src) ? null : src;
   const resolvedSrc = useAssetUrl(cleanSrc);
   // Fetch the PDF and render via a same-origin blob URL. This bypasses
   // Chrome's PDF viewer restrictions inside nested iframes (e.g. the Lovable

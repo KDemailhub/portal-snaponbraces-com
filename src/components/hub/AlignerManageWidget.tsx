@@ -41,6 +41,7 @@ import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import type { WidgetProps } from '@/lib/intent-registry';
 import AlignerOverdueBadge from '@/components/aligner/AlignerOverdueBadge';
 import PhotoLink from '@/components/aligner/PhotoLink';
+import { SignedLink } from '@/components/SignedImage';
 
 type ActionKind = 'confirm' | 'back' | 'forward' | 'adjust';
 const ARCH_LABEL: Record<string, string> = { upper: 'Upper arch', lower: 'Lower arch', both: 'Both arches' };
@@ -914,10 +915,10 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                         {new Date(a.created_at).toISOString().slice(0, 10)} · {(a.tags || []).join(', ')}
                       </p>
                     </div>
-                    <a href={a.file_url} target="_blank" rel="noopener noreferrer"
+                    <SignedLink href={a.file_url}
                       className="text-xs underline inline-flex items-center gap-1">
                       Open <ExternalLink className="h-3 w-3" />
-                    </a>
+                    </SignedLink>
                   </li>
                 ))}
               </ul>

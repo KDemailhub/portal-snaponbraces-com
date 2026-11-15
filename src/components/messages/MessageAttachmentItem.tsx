@@ -24,22 +24,23 @@ export default function MessageAttachmentItem({ attachment, onPreview }: Props) 
   // stored location up, then sign it like any other path.
   const [fromAsset, setFromAsset] = useState<string | null>(null);
   const [assetMissing, setAssetMissing] = useState(false);
-  const needsLookup = !attachment.url && !attachment.path && !!attachment.assetId;
+  const needsLookup = !attachment.path && !!attachment.assetId;
   useEffect(() => {
     if (!needsLookup) return;
     let alive = true;
     supabase.from('assets').select('file_url').eq('id', attachment.assetId!).maybeSingle()
       .then(({ data, error }) => {
         if (!alive) return;
-        if (error || !data?.file_url) setAssetMissing(true);
-        else setFromAsset(data.file_url);
+        if (error || !data?.file_url) {
+          if (!attachment.url) setAssetMissing(true);
+        } else setFromAsset(data.file_url);
       });
     return () => { alive = false; };
-  }, [needsLookup, attachment.assetId]);
+  }, [needsLookup, attachment.assetId, attachment.url]);
 
-  // Only sign when we have a path; a stored URL is used as-is.
-  const signed = useAssetUrl(attachment.url ? null : (attachment.path || fromAsset));
-  const url = attachment.url ?? signed;
+  // Resolve every stored reference, including old signed URLs and bare paths.
+  // A fresh asset-row path wins when an old URL has expired.
+  const url = useAssetUrl(attachment.path || fromAsset || attachment.url);
   const kind = attachmentKind(attachment.type);
 
   if (attachment.unavailable || assetMissing) {

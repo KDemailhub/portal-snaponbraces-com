@@ -1,5 +1,11 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — reliable media uploads everywhere (15 Nov 2026)
+- [ ] Plan PDFs: allow immediate local previews and add upload/replace controls inside Model Analysis sections.
+- [ ] Plan media: empty preset image, gallery, video and audio sections must accept uploads directly; custom form media elements need real uploaders.
+- [ ] Audit remarks, shared links, patient uploads, aligner tracking, messages and reusable file preview/download paths for the same failures; fix confirmed issues without changing access rules.
+- [ ] Add focused failing-first regression checks, run the relevant test suites, and walk the main upload flows on desktop and phone.
+
 ## Current request — plain, simple wording everywhere (12 Nov 2026)
 - [x] Menu refresh after sign-in: clinic's switched-off areas (e.g. Inventory for Bekals) apply immediately, no page refresh.
 - [x] Navigation words: side menu, phone menu, More drawer, quick search — everyday words; old names kept as search keywords.
