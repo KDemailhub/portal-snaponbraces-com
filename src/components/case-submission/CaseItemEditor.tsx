@@ -28,6 +28,7 @@ import { deriveQty, getFieldsForTab, getItemSpec, tabLabel } from '@/lib/item-sp
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { SignedImage, SignedLink } from '@/components/SignedImage';
 
 export interface CaseItemDraft {
   id: string;            // local row id
@@ -370,12 +371,14 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                                   const isImg = (a.file_type || '').startsWith('image/');
                                   return (
                                     <div key={a.id} className="relative group border rounded overflow-hidden" style={{ width: 64, height: 64 }}>
-                                      {isImg && a.file_url ? (
-                                        <img src={a.file_url} alt={a.file_name || ''} className="w-full h-full object-cover" />
+                                      {isImg && (a.storage_path || a.file_url) ? (
+                                        <SignedLink href={a.storage_path || a.file_url} className="block w-full h-full">
+                                          <SignedImage src={a.storage_path || a.file_url} alt={a.file_name || ''} className="w-full h-full object-cover" />
+                                        </SignedLink>
                                       ) : (
-                                        <a href={a.file_url || '#'} target="_blank" rel="noreferrer" className="w-full h-full flex items-center justify-center text-[9px] text-center p-1 break-words bg-muted">
+                                        <SignedLink href={a.storage_path || a.file_url} className="w-full h-full flex items-center justify-center text-[9px] text-center p-1 break-words bg-muted">
                                           {a.file_name?.slice(0, 20) || 'file'}
-                                        </a>
+                                        </SignedLink>
                                       )}
                                       {!readOnly && (
                                         <button type="button" onClick={() => removeAttachment(a)} className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl px-1 opacity-80 hover:opacity-100 transition-opacity" title="Remove">

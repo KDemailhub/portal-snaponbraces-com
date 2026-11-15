@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clearSectionFile, isModelAnalysisPdf, selectSectionFile } from './plan-media';
+import { clearSectionFile, isModelAnalysisPdf, selectSectionFile, type PlanMediaSectionLike } from './plan-media';
 
 const file = new File(['video'], 'smile.mp4', { type: 'video/mp4' });
 
 describe('plan media section updates', () => {
   it('fills an existing empty preset section instead of requiring a new section', () => {
-    const empty = {
+    const empty: PlanMediaSectionLike = {
       section_type: 'video',
       data_json: { _builder: { section_title: 'Simulation' } },
       file_url: null,
@@ -25,7 +25,7 @@ describe('plan media section updates', () => {
 
   it('attaches a PDF to Model Analysis without discarding manual table data', () => {
     const pdf = new File(['%PDF'], 'analysis.pdf', { type: 'application/pdf' });
-    const manual = {
+    const manual: PlanMediaSectionLike = {
       section_type: 'model_analysis',
       data_json: { discrepancies: [{ description: 'Space', value: '2' }] },
       file_url: null,
@@ -41,7 +41,7 @@ describe('plan media section updates', () => {
   });
 
   it('can remove a PDF and return to the preserved manual table', () => {
-    const section = {
+    const section: PlanMediaSectionLike = {
       section_type: 'model_analysis',
       data_json: {
         embedded_pdf: true,

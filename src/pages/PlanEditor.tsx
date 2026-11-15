@@ -1129,6 +1129,7 @@ export default function PlanEditor() {
       sort_order: prev.length,
       file,
     }]);
+    setOpenSections(prev => ({ ...prev, audio: true }));
   };
 
   const handleAudioFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1136,6 +1137,7 @@ export default function PlanEditor() {
     e.target.value = '';
     if (!file) return;
     setAudioSections(prev => [...prev, { section_type: 'audio', data_json: null, file_url: URL.createObjectURL(file), caption: `Audio ${prev.length + 1}`, sort_order: prev.length, file }]);
+    setOpenSections(prev => ({ ...prev, audio: true }));
   };
 
   const updateMediaSection = (type: string, index: number, update: (section: SectionItem) => SectionItem) => {
@@ -2990,6 +2992,38 @@ export default function PlanEditor() {
                                     </div>
                                   );
                                 }
+                                case 'image':
+                                case 'gallery':
+                                case 'video':
+                                case 'audio': {
+                                  const attachment = typeof val === 'object' && val ? val : null;
+                                  const src = attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
+                                  const accept = el.type === 'video' ? 'video/*' : el.type === 'audio' ? 'audio/*' : 'image/*';
+                                  const noun = el.type === 'video' ? 'video' : el.type === 'audio' ? 'audio' : 'image';
+                                  return (
+                                    <div className="rounded-md border border-dashed border-border p-3 space-y-2">
+                                      {src ? (
+                                        el.type === 'video'
+                                          ? <SignedVideo src={src} controls className="w-full max-h-96 rounded-md" />
+                                          : el.type === 'audio'
+                                            ? <SignedAudio src={src} controls />
+                                            : <SignedImage src={src} alt={attachment?.name || el.label || 'Image'} className="w-full max-h-96 object-contain rounded-md" />
+                                      ) : (
+                                        <p className="text-xs text-muted-foreground">No {noun} uploaded yet</p>
+                                      )}
+                                      {isEditing && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <label className="cursor-pointer">
+                                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />{src ? `Replace ${noun}` : `Upload ${noun}`}</Badge>
+                                            <input type="file" accept={accept} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setAttachment(file); e.target.value = ''; }} />
+                                          </label>
+                                          {attachment?.name && <span className="text-[11px] text-muted-foreground truncate max-w-[260px]">{attachment.name}</span>}
+                                          {src && <Button type="button" variant="ghost" size="sm" className="h-7 text-[10px] text-destructive" onClick={clearAttachment}>Remove</Button>}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                }
                                 case 'pdf_doc': {
                                   const attachment = typeof val === 'object' && val ? val : null;
                                   const src = attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
@@ -3017,7 +3051,7 @@ export default function PlanEditor() {
                                     <div className="rounded-md border border-dashed border-border p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-3">
                                         <span className="text-xs text-muted-foreground truncate">{attachment?.name || (src ? 'Attached file' : 'No file uploaded yet')}</span>
-                                        {src && <Button asChild type="button" variant="outline" size="sm" className="h-7 text-[10px]"><a href={src} target="_blank" rel="noopener noreferrer">Open</a></Button>}
+                                        {src && <Button asChild type="button" variant="outline" size="sm" className="h-7 text-[10px]"><SignedLink href={src}>Open</SignedLink></Button>}
                                       </div>
                                       {isEditing && (
                                         <div className="flex flex-wrap items-center gap-2">

@@ -1,10 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — reliable media uploads everywhere (15 Nov 2026)
-- [ ] Plan PDFs: allow immediate local previews and add upload/replace controls inside Model Analysis sections.
-- [ ] Plan media: empty preset image, gallery, video and audio sections must accept uploads directly; custom form media elements need real uploaders.
-- [ ] Audit remarks, shared links, patient uploads, aligner tracking, messages and reusable file preview/download paths for the same failures; fix confirmed issues without changing access rules.
-- [ ] Add focused failing-first regression checks, run the relevant test suites, and walk the main upload flows on desktop and phone.
+- [x] Plan PDFs: immediate local previews work; Model Analysis sections have in-card upload/replace/remove controls and retain manual table data.
+- [x] Plan media: empty preset image, gallery, video and audio sections accept uploads directly; custom form media elements have real uploaders and signed/public rendering; audio uploads open their section.
+- [x] Audited shared links, patient/case uploads, Quick Capture, aligner tracking, messages, file library, work orders and reusable preview/download paths. Fixed confirmed unsigned/expired references and legacy public-reply paths without changing access rules.
+- [x] Failing-first PDF and plan-media checks added; message-resolution regression added. Desktop and 390px phone uploads verified for PDF/image/video/audio with no overflow; signed-in and signed-out saved-plan PDF/video rendering verified. No test plan was saved.
 
 ## Current request — plain, simple wording everywhere (12 Nov 2026)
 - [x] Menu refresh after sign-in: clinic's switched-off areas (e.g. Inventory for Bekals) apply immediately, no page refresh.

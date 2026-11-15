@@ -240,11 +240,8 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <p className="text-xs text-muted-foreground">
                   It may have been removed, or you may not have permission to view it.
                 </p>
-                {file.url && (
-                  <Button variant="outline" size="sm" onClick={() => window.open(file.url, '_blank')}>
-                    <ExternalLink className="h-4 w-4 mr-2" /> Try opening original
-                  </Button>
-                )}
+                {/* A raw private-storage path cannot work as a fallback. External
+                    URLs already pass through the resolver without an error. */}
               </div>
             )}
             {!signing && !signError && isImage && (

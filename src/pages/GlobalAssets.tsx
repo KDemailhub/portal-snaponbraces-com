@@ -33,6 +33,7 @@ import { resolveAssetAccess } from '@/lib/asset-access';
 import { resolveMediaUrl } from '@/lib/media-utils';
 import { Lock } from 'lucide-react';
 import { getAssetUrl } from '@/lib/asset-url';
+import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { prefixDownloadName } from '@/lib/capture-naming';
 import JSZip from 'jszip';
 
@@ -56,6 +57,16 @@ interface AssetRow {
 }
 
 const CATEGORIES = ['All', 'Photo', 'X-Ray', 'STL', 'Video', 'Document', 'Audio', 'Other', 'Plan Section', 'Case Attachment'];
+
+function AssetPdfTile({ src }: { src: string }) {
+  const url = useAssetUrl(src);
+  if (!url) return <FileText className="w-10 h-10 text-muted-foreground" />;
+  return (
+    <object data={`${url}#toolbar=0&navpanes=0&view=FitH`} type="application/pdf" className="w-full h-full pointer-events-none">
+      <FileText className="w-10 h-10 text-muted-foreground" />
+    </object>
+  );
+}
 
 function inferAssetFileType(fileType: string | null | undefined, fileUrl: string | null | undefined, name?: string, tags?: string[], category?: string): string {
   const current = (fileType || '').toLowerCase();
@@ -672,9 +683,7 @@ export default function GlobalAssets() {
                       </div>
                     </div>
                   ) : asset.file_type === 'application/pdf' || (asset.original_name || '').toLowerCase().endsWith('.pdf') ? (
-                    <object data={asset.file_url + '#toolbar=0&navpanes=0&view=FitH'} type="application/pdf" className="w-full h-full pointer-events-none">
-                      <FileText className="w-10 h-10 text-muted-foreground" />
-                    </object>
+                    <AssetPdfTile src={asset.file_url} />
                   ) : (
                     <FileText className="w-10 h-10 text-muted-foreground" />
                   )}

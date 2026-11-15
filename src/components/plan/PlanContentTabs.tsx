@@ -13,7 +13,7 @@ import RichTextView from '@/components/RichTextView';
 import TableSectionView from '@/components/TableSectionView';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import WatermarkedImage from '@/components/WatermarkedImage';
-import { SignedImage } from '@/components/SignedImage';
+import { SignedImage, SignedLink } from '@/components/SignedImage';
 import { SignedAudio, SignedVideo } from '@/components/SignedVideo';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { sanitizeSvg } from '@/lib/sanitize';
@@ -314,8 +314,26 @@ export default function PlanContentTabs({
         {element.description && <p className="text-[10px] text-muted-foreground">{element.description}</p>}
         {element.type === 'pdf_doc' ? (
           attachmentUrl ? <PdfEmbed src={attachmentUrl} title={attachment?.name || label || 'PDF document'} height={520} allowDownload={allowDownload} /> : <p className="text-sm text-muted-foreground">No PDF uploaded yet</p>
+        ) : element.type === 'image' || element.type === 'gallery' ? (
+          attachmentUrl ? (
+            mediaMode === 'signed'
+              ? <SignedImage src={attachmentUrl} alt={attachment?.name || label || 'Image'} className="w-full max-h-[32rem] object-contain rounded-md" />
+              : <WatermarkedImage src={attachmentUrl} alt={attachment?.name || label || 'Image'} allowDownload={allowDownload} className="w-full" />
+          ) : <p className="text-sm text-muted-foreground">No image uploaded yet</p>
+        ) : element.type === 'video' ? (
+          attachmentUrl ? (
+            mediaMode === 'signed'
+              ? <SignedVideo src={attachmentUrl} controls controlsList="nodownload" playsInline className="w-full rounded-lg" />
+              : <video src={attachmentUrl} controls controlsList="nodownload" playsInline className="w-full rounded-lg">Your browser does not support video playback.</video>
+          ) : <p className="text-sm text-muted-foreground">No video uploaded yet</p>
+        ) : element.type === 'audio' ? (
+          attachmentUrl ? (
+            mediaMode === 'signed'
+              ? <SignedAudio src={attachmentUrl} controlsList="nodownload" />
+              : <audio src={attachmentUrl} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>
+          ) : <p className="text-sm text-muted-foreground">No audio uploaded yet</p>
         ) : element.type === 'file' || element.type === 'html_doc' ? (
-          attachmentUrl ? <Button asChild variant="outline" size="sm" className="h-7 text-xs"><a href={attachmentUrl} target="_blank" rel="noopener noreferrer">Open {attachment?.name || label || 'file'}</a></Button> : <p className="text-sm text-muted-foreground">No file uploaded yet</p>
+          attachmentUrl ? <Button asChild variant="outline" size="sm" className="h-7 text-xs"><SignedLink href={attachmentUrl}>Open {attachment?.name || label || 'file'}</SignedLink></Button> : <p className="text-sm text-muted-foreground">No file uploaded yet</p>
         ) : element.type === 'wysiwyg' ? (
           value ? <RichTextView html={value} className="text-sm" /> : <p className="text-sm text-muted-foreground">—</p>
         ) : (

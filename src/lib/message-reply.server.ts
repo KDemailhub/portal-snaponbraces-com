@@ -146,8 +146,22 @@ async function signAttachments(raw: unknown): Promise<Array<{ name: string; url:
   const out: Array<{ name: string; url: string }> = [];
   for (const att of list) {
     const name = typeof att.name === 'string' ? att.name : 'Attachment';
-    const path = typeof att.storage_path === 'string' ? att.storage_path : null;
-    let url = typeof att.url === 'string' ? att.url : '';
+    const rawUrl = typeof att.url === 'string' ? att.url : '';
+    let path = typeof att.storage_path === 'string' && att.storage_path
+      ? att.storage_path
+      : null;
+    // Older messages stored only a bare path or a case-files URL in `url`.
+    // Re-sign both instead of sending the recipient a dead relative link.
+    if (!path && rawUrl && !/^(?:blob|data):/i.test(rawUrl)) {
+      if (!/^https?:\/\//i.test(rawUrl)) path = rawUrl.replace(/^\/+/, '');
+      else {
+        const match = rawUrl.match(/\/object\/(?:public|sign)\/case-files\/([^?]+)/i);
+        if (match) {
+          try { path = decodeURIComponent(match[1]); } catch { path = match[1]; }
+        }
+      }
+    }
+    let url = path ? '' : rawUrl;
     if (path) {
       const { data } = await supabaseAdmin.storage
         .from('case-files')

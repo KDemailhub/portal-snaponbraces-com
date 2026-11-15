@@ -7,8 +7,8 @@ const RealURL = globalThis.URL;
 
 beforeEach(() => {
   class TestURL extends RealURL {
-    static createObjectURL() { return 'blob:rendered-pdf'; }
-    static revokeObjectURL() {}
+    static override createObjectURL() { return 'blob:rendered-pdf'; }
+    static override revokeObjectURL() {}
   }
   vi.stubGlobal('URL', TestURL);
   vi.stubGlobal('fetch', vi.fn(async () => ({

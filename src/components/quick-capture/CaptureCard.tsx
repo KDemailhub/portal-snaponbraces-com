@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { formatDate } from '@/lib/utils';
+import { SignedImage, SignedLink } from '@/components/SignedImage';
 
 const AICaptureReviewDialog = lazy(() => import('./AICaptureReviewDialog'));
 
@@ -58,19 +59,19 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
                 {atts.slice(0, 4).map((a) => {
                   const isImg = (a.file_type ?? '').startsWith('image/');
                   return (
-                    <a
-                      key={a.id} href={a.file_url} target="_blank" rel="noreferrer"
+                    <SignedLink
+                      key={a.id} href={a.file_url}
                       className="block rounded border overflow-hidden bg-muted/40 h-16"
                       title={a.file_name ?? 'attachment'}
                     >
                       {isImg ? (
-                        <img src={a.file_url} alt={a.file_name ?? 'attachment'} loading="lazy" className="w-full h-full object-cover" />
+                        <SignedImage src={a.file_url} alt={a.file_name ?? 'attachment'} loading="lazy" className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-[9px] text-muted-foreground p-1 text-center break-all">
                           {a.file_name ?? a.file_type ?? 'file'}
                         </div>
                       )}
-                    </a>
+                    </SignedLink>
                   );
                 })}
                 {atts.length > 4 && (

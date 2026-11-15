@@ -115,7 +115,9 @@ async function resolveMediaUrlFromSection(
     ? section.data_json.value
     : section.data_json?.value?.file_url || section.data_json?.value?.url;
   const rawUrl = section.file_url || valueUrl;
-  if (rawUrl && /^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('blob:')) {
+  if (rawUrl && !/^(?:blob|data):/i.test(rawUrl)) {
+    // Current uploads store a bare private-storage path in file_url. Older
+    // rows may hold a public or signed URL; both resolve to the same object.
     const path = pathFromUrl(rawUrl);
     if (path) {
       const signed = await signPath(supabase, path);

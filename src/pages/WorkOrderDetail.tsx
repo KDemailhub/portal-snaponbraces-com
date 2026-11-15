@@ -23,6 +23,7 @@ import { ArrowLeft, User, Receipt, FileText, Clock, AlertTriangle, Image, Film, 
 import { CaseRequest, FileAttachment } from '@/types';
 import Can from '@/components/Can';
 import EntityRail from '@/components/EntityRail';
+import { SignedImage } from '@/components/SignedImage';
 
 export default function WorkOrderDetail() {
   const { id } = useParams();
@@ -293,7 +294,7 @@ export default function WorkOrderDetail() {
                         <div key={i} className="group border rounded-lg overflow-hidden cursor-pointer hover:shadow-md transition-all" onClick={() => setPreviewFile(att)}>
                           {att.type?.startsWith('image/') ? (
                             <div className="relative h-28 bg-muted">
-                              <img src={att.url} alt={att.name} className="w-full h-full object-cover" />
+                              <SignedImage src={att.url} alt={att.name} className="w-full h-full object-cover" />
                               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                                 <ExternalLink className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                               </div>
