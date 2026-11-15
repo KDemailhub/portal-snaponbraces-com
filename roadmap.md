@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current flow sweep — one reliable file rule everywhere (15 Nov 2026)
+- [ ] Inventory every file selection, preview, download, shared view, background signer and storage reference; read each implementation.
+- [ ] Rule: a chosen file must preview before save, and a saved authorized file must open with a fresh accessible URL everywhere, including public token-checked shares.
+- [ ] Fix every confirmed violation without changing settled records, permissions, settings or unrelated example data; verify the complete inventory.
+
 ## Current request — reliable media uploads everywhere (15 Nov 2026)
 - [x] Plan PDFs: immediate local previews work; Model Analysis sections have in-card upload/replace/remove controls and retain manual table data.
 - [x] Plan media: empty preset image, gallery, video and audio sections accept uploads directly; custom form media elements have real uploaders and signed/public rendering; audio uploads open their section.
