@@ -308,7 +308,8 @@ export async function handleKbSourceLink(docId: string, userId: string, supabase
     .maybeSingle();
   if (error || !doc) throw new Error('That source is not available to you.');
   if (!doc.storage_path) {
-    return { url: doc.file_url ?? null, needs_reupload: !doc.file_url };
+    // Legacy file_url values may be expired signed links or raw private paths.
+    return { url: null, needs_reupload: true };
   }
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { data: signed, error: signErr } = await supabaseAdmin

@@ -18,6 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { Badge } from '@/components/ui/badge';
 import { THUMBNAIL_FALLBACK_TAGS } from '@/lib/tag-presets';
+import PendingFilePreview from '@/components/PendingFilePreview';
 
 type MediaRow = { id: string; file_url: string; file_name?: string | null; tags?: string[] | null };
 
@@ -87,6 +88,7 @@ export default function ThumbnailPickerSheet({
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<'upload' | 'media'>('upload');
   const [busy, setBusy] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [mediaList, setMediaList] = useState<MediaRow[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
 
@@ -129,8 +131,10 @@ export default function ThumbnailPickerSheet({
       queryClient.invalidateQueries({ queryKey: ['entity-thumbnails'] });
       onSaved?.(url);
       onOpenChange(false);
+      return true;
     } catch (err: any) {
       toast.error(err.message || 'Failed to update thumbnail');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -140,20 +144,28 @@ export default function ThumbnailPickerSheet({
     if (!file) return;
     setBusy(true);
     try {
-      // Copy the bytes before uploading — a picked photo's reference can go
-      // stale on mobile Safari between the pick and the upload.
       const safe = await snapshotPickedFile(file);
-      const up = await uploadAsset(safe, {
+      setPendingFile(safe);
+    } catch (err: any) {
+      toast.error(friendlyUploadError(err, file.name));
+    } finally { setBusy(false); }
+  };
+
+  const uploadPending = async () => {
+    if (!pendingFile) return;
+    setBusy(true);
+    try {
+      const up = await uploadAsset(pendingFile, {
         context: table === 'patients' ? 'patient' : 'generic',
         caseId: patientId || (table === 'patients' ? entityId : null),
         folder: `thumbnails/${table}/${entityId}`,
         tags: ['thumbnail', `${table}:${entityId}`],
       });
-      await persist(up.file_url);
+      const saved = await persist(up.file_url);
+      if (saved) setPendingFile(null);
     } catch (err: any) {
-      toast.error(friendlyUploadError(err, file.name));
-      setBusy(false);
-    }
+      toast.error(friendlyUploadError(err, pendingFile.name));
+    } finally { setBusy(false); }
   };
 
   return (
@@ -186,8 +198,15 @@ export default function ThumbnailPickerSheet({
                 <div className="border-2 border-dashed border-border rounded-lg p-6 text-center text-sm text-muted-foreground hover:bg-muted/40 cursor-pointer">
                   {busy ? <Loader2 className="w-5 h-5 mx-auto animate-spin" /> : <><Upload className="w-5 h-5 mx-auto mb-2" />Click to choose an image</>}
                 </div>
-                <input type="file" accept="image/*" className="hidden" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
+                <input type="file" accept="image/*" className="hidden" disabled={busy} onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
+              {pendingFile && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border p-2">
+                  <PendingFilePreview file={pendingFile} className="max-w-[14rem] text-xs" />
+                  <Button size="sm" className="ml-auto" onClick={uploadPending} disabled={busy}>Save thumbnail</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setPendingFile(null)} disabled={busy}>Remove</Button>
+                </div>
+              )}
             </TabsContent>
 
             <TabsContent value="media" className="mt-3">

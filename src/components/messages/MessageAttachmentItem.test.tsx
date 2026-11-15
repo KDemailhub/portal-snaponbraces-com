@@ -7,7 +7,7 @@ import { normaliseAttachment } from '@/lib/message-attachment-view';
 const resolve = vi.hoisted(() => vi.fn((input: string | null | undefined) => input ? 'https://files.example/signed-image' : null));
 
 vi.mock('@/hooks/useAssetUrl', () => ({
-  useAssetUrl: (input: string | null | undefined) => resolve(input),
+  useResolvedAssetUrl: (input: string | null | undefined) => ({ url: resolve(input), loading: false, error: false }),
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({

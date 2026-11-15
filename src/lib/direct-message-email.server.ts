@@ -9,7 +9,7 @@
  *        to that record when it has any (preferredEntityEmailRoute).
  *
  * The email carries the message body as readable paragraphs and every
- * attachment as a time-limited download link. Files are never attached to the
+ * attachment as a token-checked link that signs afresh when opened. Files are never attached to the
  * mail itself — managed sending does not support attachments.
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
@@ -38,8 +38,6 @@ export function validateDirectMessageEmail(data: unknown): DirectMessageEmailInp
   return { communicationId };
 }
 
-const LINK_TTL_SECONDS = 60 * 60 * 24 * 30; // thirty days
-
 /** Turn stored rich text into plain paragraphs an email client can render. */
 export function htmlToParagraphs(html: string | null | undefined): string[] {
   if (!html) return [];
@@ -60,64 +58,25 @@ export function htmlToParagraphs(html: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
-interface StoredAttachment {
-  name?: string;
-  url?: string;
-  type?: string;
-  mime?: string;
-  size?: number;
-  asset_id?: string;
-  storage_path?: string;
-}
-
-function pathFromUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const marker = '/case-files/';
-  const i = url.indexOf(marker);
-  if (i >= 0) return url.slice(i + marker.length).split('?')[0];
-  // Already a bare storage path.
-  return url.startsWith('http') ? null : url.split('?')[0];
-}
-
-/** Build fresh, time-limited download links for the message's attachments. */
-async function resolveAttachmentLinks(
+/** Durable email links resolve and sign one authorized file on every click. */
+export function buildReplyAttachmentLinks(
   raw: unknown,
-): Promise<Array<{ name: string; url: string; size_label: string }>> {
-  const list: StoredAttachment[] = Array.isArray(raw) ? (raw as StoredAttachment[]) : [];
-  if (list.length === 0) return [];
-
-  // Fill in missing storage paths from the assets table.
-  const needsLookup = list.filter((a) => !a.storage_path && a.asset_id).map((a) => a.asset_id!);
-  const pathByAsset = new Map<string, string>();
-  if (needsLookup.length > 0) {
-    const { data } = await supabaseAdmin
-      .from('assets')
-      .select('id, file_url')
-      .in('id', needsLookup);
-    for (const row of data ?? []) {
-      const p = pathFromUrl((row as { file_url: string | null }).file_url);
-      if (p) pathByAsset.set((row as { id: string }).id, p);
-    }
-  }
-
-  const out: Array<{ name: string; url: string; size_label: string }> = [];
-  for (const att of list) {
-    const path = att.storage_path || (att.asset_id ? pathByAsset.get(att.asset_id) : null) || pathFromUrl(att.url);
-    let url = '';
-    if (path) {
-      const { data } = await supabaseAdmin.storage
-        .from('case-files')
-        .createSignedUrl(path, LINK_TTL_SECONDS);
-      url = data?.signedUrl ?? '';
-    }
-    if (!url && att.url && att.url.startsWith('http')) url = att.url;
-    if (!url) continue;
+  token: string,
+  messageId: string,
+  origin = SITE_URL,
+): Array<{ name: string; url: string; size_label: string }> {
+  const list = Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : [];
+  if (!token) return [];
+  return list.map((att, index) => {
     const size = typeof att.size === 'number' && att.size > 0
       ? `${(att.size / (1024 * 1024)).toFixed(att.size < 1024 * 1024 ? 2 : 1)} MB`
       : '';
-    out.push({ name: att.name || 'Attachment', url, size_label: size });
-  }
-  return out;
+    return {
+      name: typeof att.name === 'string' ? att.name : 'Attachment',
+      url: `${origin}/api/public/message-reply-attachment?token=${encodeURIComponent(token)}&messageId=${encodeURIComponent(messageId)}&index=${index}`,
+      size_label: size,
+    };
+  });
 }
 
 interface ResolvedRecipient {
@@ -272,7 +231,6 @@ export async function handleSendDirectMessageEmails(
   }
 
   const paragraphs = htmlToParagraphs(row.content || row.message);
-  const attachments = await resolveAttachmentLinks(row.attachments);
   const link = row.case_id ? `${SITE_URL}/patient/${row.case_id}` : `${SITE_URL}/messages`;
 
   for (const recipient of recipients) {
@@ -281,6 +239,7 @@ export async function handleSendDirectMessageEmails(
       // A private reply code for this thread and this address only, so the
       // recipient can answer without signing in.
       let replyLink = '';
+      let replyToken = '';
       try {
         const raw = await mintReplyToken({
           communicationId: row.id,
@@ -289,8 +248,9 @@ export async function handleSendDirectMessageEmails(
           recipientEmail: recipient.email,
           recipientName: recipient.name,
         });
-        if (raw) replyLink = replyLinkFor(raw);
+        if (raw) { replyToken = raw; replyLink = replyLinkFor(raw); }
       } catch { /* the message email still goes out without a reply link */ }
+      const attachments = buildReplyAttachmentLinks(row.attachments, replyToken, row.id);
 
       // Routed through the shared sender so every attempt lands in the app's
       // own delivery history alongside every other app email.

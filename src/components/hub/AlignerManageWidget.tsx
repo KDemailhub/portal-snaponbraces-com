@@ -42,6 +42,7 @@ import type { WidgetProps } from '@/lib/intent-registry';
 import AlignerOverdueBadge from '@/components/aligner/AlignerOverdueBadge';
 import PhotoLink from '@/components/aligner/PhotoLink';
 import { SignedLink } from '@/components/SignedImage';
+import PendingFilePreview from '@/components/PendingFilePreview';
 
 type ActionKind = 'confirm' | 'back' | 'forward' | 'adjust';
 const ARCH_LABEL: Record<string, string> = { upper: 'Upper arch', lower: 'Lower arch', both: 'Both arches' };
@@ -720,6 +721,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                                     try { setActionFile(await snapshotPickedFile(picked)); }
                                     catch (err) { setActionFile(null); toast.error(friendlyUploadError(err, picked.name)); }
                                   }} />
+                                {actionFile && (
+                                  <PendingFilePreview file={actionFile} label="Preview" className="shrink-0 text-xs" />
+                                )}
                                 {actionFile && (
                                   <button type="button" onClick={() => setActionFile(null)}
                                     className="text-muted-foreground hover:text-foreground" aria-label="Remove file">

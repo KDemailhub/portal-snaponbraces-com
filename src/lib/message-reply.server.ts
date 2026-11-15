@@ -34,28 +34,20 @@ export interface MintReplyTokenArgs {
   recipientName?: string | null;
 }
 
-/**
- * Issue a reply code for one recipient of one thread. Reuses a live code for
- * the same thread + address so a person who receives several messages in a
- * thread does not collect a new link each time.
- */
+/** Issue a working reply code for one recipient of one root conversation. */
 export async function mintReplyToken(args: MintReplyTokenArgs): Promise<string | null> {
   const email = args.recipientEmail.trim().toLowerCase();
   if (!email) return null;
 
-  // A live code for the same thread and address is reused, so someone who gets
-  // several messages in one thread keeps a single working link. The raw code is
-  // not recoverable, so reuse means "do not issue a second one" — the recipient
-  // still has the first email.
-  const { data: live } = await supabaseAdmin
-    .from('message_reply_tokens')
-    .select('id')
-    .eq('subject', args.subject ?? '')
-    .eq('recipient_email', email)
-    .is('revoked_at', null)
-    .gt('expires_at', new Date().toISOString())
-    .limit(1);
-  if (live && live.length > 0) return null;
+  // Every email gets its own working link. Older links remain valid until their
+  // normal expiry, and every token points at the root conversation, not a subject.
+  const { data: source } = await supabaseAdmin
+    .from('communications')
+    .select('id, related_id')
+    .eq('id', args.communicationId)
+    .maybeSingle();
+  if (!source) return null;
+  const rootId = (source as { related_id: string | null }).related_id || args.communicationId;
 
   // When the address belongs to a login, the reply is recorded against it.
   const { data: prof } = await supabaseAdmin
@@ -67,7 +59,7 @@ export async function mintReplyToken(args: MintReplyTokenArgs): Promise<string |
   const raw = randomBytes(24).toString('base64url');
   const expires = new Date(Date.now() + REPLY_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
   const { error } = await supabaseAdmin.from('message_reply_tokens').insert({
-    communication_id: args.communicationId,
+    communication_id: rootId,
     subject: args.subject,
     case_id: args.caseId,
     recipient_email: email,
@@ -141,36 +133,75 @@ const stripHtml = (v: string | null | undefined) =>
     .replace(/&amp;/gi, '&')
     .trim();
 
-async function signAttachments(raw: unknown): Promise<Array<{ name: string; url: string }>> {
+export function isInReplyThread(row: { id: string; related_id?: string | null }, rootId: string): boolean {
+  return row.id === rootId || row.related_id === rootId;
+}
+
+interface SignedReplyAttachment { name: string; url: string; type: string; size: number }
+
+async function signAttachment(att: Record<string, unknown>): Promise<SignedReplyAttachment | null> {
+  const name = typeof att.name === 'string' ? att.name : 'Attachment';
+  const type = typeof att.type === 'string' ? att.type : 'application/octet-stream';
+  const size = typeof att.size === 'number' ? att.size : 0;
+  const rawUrl = typeof att.url === 'string' ? att.url : '';
+  const assetId = typeof att.asset_id === 'string' ? att.asset_id : null;
+  let path = typeof att.storage_path === 'string' && att.storage_path ? att.storage_path : null;
+
+  if (!path && assetId) {
+    const { data: asset } = await supabaseAdmin.from('assets').select('file_url').eq('id', assetId).maybeSingle();
+    const assetUrl = (asset as { file_url: string | null } | null)?.file_url || '';
+    if (assetUrl && !/^https?:\/\//i.test(assetUrl)) path = assetUrl.replace(/^\/+/, '');
+    else {
+      const match = assetUrl.match(/\/object\/(?:public|sign)\/case-files\/([^?]+)/i);
+      if (match) { try { path = decodeURIComponent(match[1]); } catch { path = match[1]; } }
+    }
+  }
+  if (!path && rawUrl && !/^(?:blob|data):/i.test(rawUrl)) {
+    if (!/^https?:\/\//i.test(rawUrl)) path = rawUrl.replace(/^\/+/, '');
+    else {
+      const match = rawUrl.match(/\/object\/(?:public|sign)\/case-files\/([^?]+)/i);
+      if (match) { try { path = decodeURIComponent(match[1]); } catch { path = match[1]; } }
+    }
+  }
+  if (path) {
+    const { data } = await supabaseAdmin.storage.from('case-files').createSignedUrl(path, 60 * 60);
+    return data?.signedUrl ? { name, url: data.signedUrl, type, size } : null;
+  }
+  // Only non-storage external links may pass through; expired case-files URLs
+  // and bare paths never do.
+  if (rawUrl && /^https?:\/\//i.test(rawUrl) && !/\/object\/(?:public|sign)\/case-files\//i.test(rawUrl)) {
+    return { name, url: rawUrl, type, size };
+  }
+  return null;
+}
+
+async function signAttachments(raw: unknown): Promise<SignedReplyAttachment[]> {
   const list = Array.isArray(raw) ? (raw as Array<Record<string, unknown>>) : [];
-  const out: Array<{ name: string; url: string }> = [];
+  const out: SignedReplyAttachment[] = [];
   for (const att of list) {
-    const name = typeof att.name === 'string' ? att.name : 'Attachment';
-    const rawUrl = typeof att.url === 'string' ? att.url : '';
-    let path = typeof att.storage_path === 'string' && att.storage_path
-      ? att.storage_path
-      : null;
-    // Older messages stored only a bare path or a case-files URL in `url`.
-    // Re-sign both instead of sending the recipient a dead relative link.
-    if (!path && rawUrl && !/^(?:blob|data):/i.test(rawUrl)) {
-      if (!/^https?:\/\//i.test(rawUrl)) path = rawUrl.replace(/^\/+/, '');
-      else {
-        const match = rawUrl.match(/\/object\/(?:public|sign)\/case-files\/([^?]+)/i);
-        if (match) {
-          try { path = decodeURIComponent(match[1]); } catch { path = match[1]; }
-        }
-      }
-    }
-    let url = path ? '' : rawUrl;
-    if (path) {
-      const { data } = await supabaseAdmin.storage
-        .from('case-files')
-        .createSignedUrl(path, 60 * 60 * 24);
-      if (data?.signedUrl) url = data.signedUrl;
-    }
-    if (url) out.push({ name, url });
+    const signed = await signAttachment(att);
+    if (signed) out.push(signed);
   }
   return out;
+}
+
+/** Resolve one attachment only after proving its message belongs to the token's root thread. */
+export async function handleResolveReplyAttachment(rawToken: string, messageId: string, index: number) {
+  const token = await loadToken(rawToken);
+  if (!token) throw new Error('not_found');
+  const { data: row } = await supabaseAdmin
+    .from('communications')
+    .select('id, related_id, related_type, is_deleted, attachments')
+    .eq('id', messageId)
+    .maybeSingle();
+  if (!row || (row as any).related_type !== 'direct' || (row as any).is_deleted === true || !isInReplyThread(row as any, token.communication_id)) {
+    throw new Error('not_found');
+  }
+  const list = Array.isArray((row as any).attachments) ? (row as any).attachments : [];
+  if (!Number.isInteger(index) || index < 0 || index >= list.length) throw new Error('not_found');
+  const signed = await signAttachment(list[index] as Record<string, unknown>);
+  if (!signed) throw new Error('not_found');
+  return signed;
 }
 
 /** Read the one thread this code belongs to. Never any other data. */
@@ -179,25 +210,25 @@ export async function resolveReplyThread(rawToken: string): Promise<ReplyThreadR
   const denied: ReplyThreadResult = { ok: false, subject: null, messages: [], can_reply: false };
   if (!token) return denied;
 
-  let query = supabaseAdmin
-    .from('communications')
-    .select('id, sender_id, sender_name, external_sender_email, content, message, created_at, attachments, subject, related_type, is_deleted')
-    .eq('related_type', 'direct')
-    .order('created_at', { ascending: true })
-    .limit(200);
-  // Direct threads are keyed by subject; a subject-less thread falls back to
-  // the single message the code was issued for.
-  if (token.subject) query = query.eq('subject', token.subject);
-  else query = query.eq('id', token.communication_id);
-
-  const { data, error } = await query;
-  if (error) throw error;
+  const columns = 'id, related_id, sender_id, sender_name, external_sender_email, content, message, created_at, attachments, subject, related_type, is_deleted';
+  // Two explicit reads avoid grouped-query parser differences and make the
+  // root boundary unambiguous: the root itself plus rows pointing to that root.
+  const [rootResult, repliesResult] = await Promise.all([
+    supabaseAdmin.from('communications').select(columns).eq('related_type', 'direct').eq('id', token.communication_id).maybeSingle(),
+    supabaseAdmin.from('communications').select(columns).eq('related_type', 'direct').eq('related_id', token.communication_id).order('created_at', { ascending: true }).limit(199),
+  ]);
+  if (rootResult.error) throw rootResult.error;
+  if (repliesResult.error) throw repliesResult.error;
+  const data = [
+    ...(rootResult.data ? [rootResult.data] : []),
+    ...(repliesResult.data ?? []),
+  ].sort((a: any, b: any) => String(a.created_at).localeCompare(String(b.created_at)));
   const rows = ((data ?? []) as Array<{
     id: string; sender_id: string | null; sender_name: string | null;
     external_sender_email: string | null;
     content: string | null; message: string | null; created_at: string;
-    attachments: unknown; is_deleted: boolean | null;
-  }>).filter((r) => r.is_deleted !== true);
+    attachments: unknown; is_deleted: boolean | null; related_id: string | null;
+  }>).filter((r) => r.is_deleted !== true && isInReplyThread(r, token.communication_id));
 
   const senderIds = [...new Set(rows.map((r) => r.sender_id).filter(Boolean))] as string[];
   const nameById = new Map<string, string>();
@@ -290,7 +321,10 @@ export async function handleSubmitReply(input: SubmitReplyInput): Promise<Submit
     const { error: upErr } = await supabaseAdmin.storage
       .from('case-files')
       .upload(path, bytes, { contentType: f.mime, upsert: false });
-    if (upErr) { console.error('Reply upload failed', upErr.message); continue; }
+    if (upErr) {
+      console.error('Reply upload failed', upErr.message);
+      throw new Error('One or more files could not be uploaded. The reply was not sent.');
+    }
     attachments.push({ name: f.name, storage_path: path, type: f.mime, size: bytes.byteLength, url: path });
   }
 
@@ -329,7 +363,7 @@ export async function handleSubmitReply(input: SubmitReplyInput): Promise<Submit
       content: body,
       type: 'external',
       related_type: 'direct',
-      related_id: null,
+      related_id: token.communication_id,
       subject: token.subject ?? first?.subject ?? null,
       attachments: attachments as never,
       recipient_ids: recipients as never,
@@ -358,10 +392,11 @@ export async function handleSubmitReply(input: SubmitReplyInput): Promise<Submit
 }
 
 /** Revoke every reply link for a thread. */
-export async function revokeThreadReplyLinks(subject: string | null, communicationId: string) {
+export async function revokeThreadReplyLinks(_subject: string | null, communicationId: string) {
+  const { data: source } = await supabaseAdmin.from('communications').select('id, related_id').eq('id', communicationId).maybeSingle();
+  const rootId = (source as { related_id: string | null } | null)?.related_id || communicationId;
   const now = new Date().toISOString();
-  let q = supabaseAdmin.from('message_reply_tokens').update({ revoked_at: now }).is('revoked_at', null);
-  q = subject ? q.eq('subject', subject) : q.eq('communication_id', communicationId);
+  const q = supabaseAdmin.from('message_reply_tokens').update({ revoked_at: now }).is('revoked_at', null).eq('communication_id', rootId);
   const { error } = await q;
   if (error) throw error;
   return { ok: true };

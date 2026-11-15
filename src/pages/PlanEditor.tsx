@@ -46,6 +46,7 @@ import IPRQuadrantDiagram, { getAllContactKeys, ToothAnnotationType, ToothAnnota
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
+import { getAssetUrl } from '@/lib/asset-url';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
 import { SignedImage, SignedLink } from '@/components/SignedImage';
 import { SignedAudio, SignedVideo } from '@/components/SignedVideo';
@@ -1208,9 +1209,11 @@ export default function PlanEditor() {
         folder: `plans/ai-parse/${user.id}`,
         tags: ['plan', 'ai-parse'],
       });
-      const fileUrl = up.file_url;
+      // The parser service cannot open a bare private path. Sign through the
+      // caller's authorized client immediately before sending it to the AI.
+      const fileUrl = await getAssetUrl(up.storage_path || up.file_url, 600);
+      if (!fileUrl) throw new Error('The selected file could not be opened for analysis.');
 
-      // Call parse-document edge function
       const result = await callParseDocument({
         data: { fileUrl, context: `${file.name} (${file.type})` },
       });

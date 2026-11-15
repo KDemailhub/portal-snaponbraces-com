@@ -14,6 +14,7 @@ import { Search, ImageIcon, Film, FileText, Music, LayoutGrid, List, Check } fro
 import { SignedImage } from '@/components/SignedImage';
 
 interface PickedAsset {
+  id: string;
   url: string;
   name: string;
   type: string;
@@ -148,7 +149,7 @@ export default function AssetPickerDialog({ open, onClose, onSelect, multiSelect
     const picked: PickedAsset[] = [];
     selectedIds.forEach(id => {
       const asset = assets.find(a => a.id === id);
-      if (asset) picked.push({ url: asset.file_url, name: asset.original_name, type: asset.file_type, size: asset.file_size });
+      if (asset) picked.push({ id: asset.id, url: asset.file_url, name: asset.original_name, type: asset.file_type, size: asset.file_size });
     });
     onSelect(picked);
     onClose();

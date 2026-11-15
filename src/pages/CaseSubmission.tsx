@@ -31,6 +31,7 @@ import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import { FileAttachment, Preset, CaseRequest } from '@/types';
 import FilePreviewModal from '@/components/FilePreviewModal';
+import PendingFilePreview from '@/components/PendingFilePreview';
 import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 import { resolveAssetAccess } from '@/lib/asset-access';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
@@ -1678,7 +1679,7 @@ export default function CaseSubmission() {
                     return (
                       <div key={`existing-${i}`} className="relative group border rounded-lg overflow-hidden bg-muted/20">
                         <div className="h-20 w-full bg-muted/30 flex items-center justify-center cursor-pointer" onClick={() => setPreviewFile(f)}>
-                          {isImg ? <img src={f.url} alt={f.name} className="w-full h-full object-cover" loading="lazy" /> : getFileIcon(f.type)}
+                          {isImg ? <SignedImage src={f.url} alt={f.name} className="w-full h-full object-cover" loading="lazy" /> : getFileIcon(f.type)}
                         </div>
                         <div className="p-1.5 space-y-1">
                           <p className="text-[10px] font-medium truncate" title={f.name}>{f.name}</p>
@@ -1710,6 +1711,7 @@ export default function CaseSubmission() {
                         </div>
                         <div className="p-1.5 space-y-1">
                           <p className="text-[10px] font-medium truncate" title={f.name}>{f.name}</p>
+                          <PendingFilePreview file={f} label="Preview / open" className="text-[10px]" />
                           {fileErrors[i] && (
                             <p className="text-[9px] text-destructive leading-snug">{fileErrors[i]}</p>
                           )}

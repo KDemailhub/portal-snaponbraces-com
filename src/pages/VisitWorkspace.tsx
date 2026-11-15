@@ -37,6 +37,7 @@ import RelationalChip from '@/components/RelationalChip';
 import QuickProcedureDialog from '@/components/clinical/QuickProcedureDialog';
 import VisitCloseoutDialog from '@/components/visit/VisitCloseoutDialog';
 import { toast } from 'sonner';
+import { SignedLink } from '@/components/SignedImage';
 
 const ClinicalWorkflowPanel = lazy(() => import('@/components/clinical/ClinicalWorkflowPanel'));
 
@@ -97,6 +98,7 @@ interface AssetRow {
   original_name: string | null;
   category: string | null;
   file_type: string | null;
+  file_url: string;
   created_at: string;
 }
 
@@ -150,7 +152,7 @@ export default function VisitWorkspace() {
           .order('created_at', { ascending: false })
           .limit(200),
         supabase.from('assets')
-          .select('id, original_name, category, file_type, created_at')
+          .select('id, original_name, category, file_type, file_url, created_at')
           .eq('case_id', apptRow.patient_id)
           .eq('is_deleted', false)
           .order('created_at', { ascending: false })
@@ -370,7 +372,7 @@ export default function VisitWorkspace() {
                   <div key={a.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs">
                     <span className="inline-flex items-center gap-1.5 min-w-0">
                       <Paperclip className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{a.original_name || a.category || 'File'}</span>
+                      <SignedLink href={a.file_url} className="truncate">{a.original_name || a.category || 'File'}</SignedLink>
                     </span>
                     <span className="text-[10px] text-muted-foreground shrink-0">
                       {format(new Date(a.created_at), 'dd/MM/yyyy')}

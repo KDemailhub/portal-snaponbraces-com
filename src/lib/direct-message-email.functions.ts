@@ -12,4 +12,13 @@ import {
 export const sendDirectMessageEmails = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => validateDirectMessageEmail(d))
-  .handler(({ data }) => handleSendDirectMessageEmails(data));
+  .handler(async ({ data, context }) => {
+    // The privileged sender may act only on a message the caller can read under RLS.
+    const { data: visible, error } = await context.supabase
+      .from('communications')
+      .select('id')
+      .eq('id', data.communicationId)
+      .maybeSingle();
+    if (error || !visible) throw new Error('You do not have access to this message.');
+    return handleSendDirectMessageEmails(data);
+  });

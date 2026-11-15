@@ -254,10 +254,23 @@ export default function PatientPortalPublic() {
     ].filter(Boolean) as string[];
     if (!token || !raw.length) return;
     let alive = true;
-    portalSignPaths({ data: { token, pin: cachedPin() || null, paths: raw.slice(0, 24) } })
-      .then((res) => { if (alive) setSignedMedia((prev) => ({ ...prev, ...(res?.urls || {}) })); })
-      .catch(() => { /* leave unresolved; the tile simply shows nothing */ });
-    return () => { alive = false; };
+    const sign = async () => {
+      try {
+        const res = await portalSignPaths({ data: { token, pin: cachedPin() || null, paths: raw.slice(0, 24) } });
+        if (alive) setSignedMedia((prev) => ({ ...prev, ...(res?.urls || {}) }));
+      } catch {
+        if (alive) setSignedMedia((prev) => {
+          const next = { ...prev };
+          raw.forEach((path) => { delete next[path]; });
+          return next;
+        });
+      }
+    };
+    void sign();
+    const timer = setInterval(() => { void sign(); }, 12 * 60 * 1000);
+    const onFocus = () => { void sign(); };
+    window.addEventListener('focus', onFocus);
+    return () => { alive = false; clearInterval(timer); window.removeEventListener('focus', onFocus); };
   }, [token, data?.aligner_photos, data?.photos]);
 
   const submitAction = async (
@@ -826,10 +839,14 @@ export default function PatientPortalPublic() {
           {((data.aligner_photos?.length || 0) + (data.photos?.length || 0)) > 0 && (
             <div className="grid grid-cols-3 gap-2 pt-1">
               {(data.aligner_photos || []).slice(0, 6).map((p) => (
-                <WatermarkedImage key={`ap-${p.id}`} src={signedMedia[p.url] || p.url} alt={`Aligner #${p.stage_no ?? '?'} ${p.arch ?? ''}`} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+                signedMedia[p.url]
+                  ? <WatermarkedImage key={`ap-${p.id}`} src={signedMedia[p.url]} alt={`Aligner #${p.stage_no ?? '?'} ${p.arch ?? ''}`} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+                  : <div key={`ap-${p.id}`} className="aspect-square rounded-md border bg-muted animate-pulse" aria-label="Loading photo" />
               ))}
               {(data.photos || []).slice(0, 6).map((p) => (
-                <WatermarkedImage key={`p-${p.id}`} src={signedMedia[p.url] || p.url} alt={p.note || 'Progress photo'} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+                signedMedia[p.url]
+                  ? <WatermarkedImage key={`p-${p.id}`} src={signedMedia[p.url]} alt={p.note || 'Progress photo'} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+                  : <div key={`p-${p.id}`} className="aspect-square rounded-md border bg-muted animate-pulse" aria-label="Loading photo" />
               ))}
             </div>
           )}

@@ -63,16 +63,15 @@ export function useResolvedAssetUrl(input: string | null | undefined, ttl = 300)
       return;
     }
     setState({ url: null, loading: true, error: false });
-    const resolve = async (initial = false) => {
+    const resolve = async () => {
       try {
         const next = await getAssetUrl(input, ttl);
         if (alive) setState({ url: next, loading: false, error: !next });
       } catch {
         if (alive) setState({ url: null, loading: false, error: true });
       }
-      if (initial && !alive) return;
     };
-    void resolve(true);
+    void resolve();
     const onFocus = () => { void resolve(); };
     timer = setInterval(() => { void resolve(); }, renewalDelay(ttl));
     window.addEventListener('focus', onFocus);

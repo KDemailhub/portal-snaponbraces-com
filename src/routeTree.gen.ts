@@ -123,6 +123,7 @@ import { Route as ShellVisitAppointmentIdRouteImport } from './routes/_shell/vis
 import { Route as ShellWorkOrderIdRouteImport } from './routes/_shell/work-order.$id'
 import { Route as ApiPublicContactRouteImport } from './routes/api/public/contact'
 import { Route as ApiPublicContactVerifyRouteImport } from './routes/api/public/contact-verify'
+import { Route as ApiPublicMessageReplyAttachmentRouteImport } from './routes/api/public/message-reply-attachment'
 import { Route as ApiPublicPingRouteImport } from './routes/api/public/ping'
 import { Route as ContactVerifyTokenRouteImport } from './routes/contact.verify.$token'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
@@ -715,6 +716,12 @@ const ApiPublicContactVerifyRoute = ApiPublicContactVerifyRouteImport.update({
   path: '/api/public/contact-verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMessageReplyAttachmentRoute =
+  ApiPublicMessageReplyAttachmentRouteImport.update({
+    id: '/api/public/message-reply-attachment',
+    path: '/api/public/message-reply-attachment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPingRoute = ApiPublicPingRouteImport.update({
   id: '/api/public/ping',
   path: '/api/public/ping',
@@ -876,6 +883,7 @@ export interface FileRoutesByFullPath {
   '/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/contact-verify': typeof ApiPublicContactVerifyRoute
+  '/api/public/message-reply-attachment': typeof ApiPublicMessageReplyAttachmentRoute
   '/api/public/ping': typeof ApiPublicPingRoute
   '/contact/verify/$token': typeof ContactVerifyTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
@@ -1002,6 +1010,7 @@ export interface FileRoutesByTo {
   '/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/contact-verify': typeof ApiPublicContactVerifyRoute
+  '/api/public/message-reply-attachment': typeof ApiPublicMessageReplyAttachmentRoute
   '/api/public/ping': typeof ApiPublicPingRoute
   '/contact/verify/$token': typeof ContactVerifyTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
@@ -1130,6 +1139,7 @@ export interface FileRoutesById {
   '/_shell/work-order/$id': typeof ShellWorkOrderIdRoute
   '/api/public/contact': typeof ApiPublicContactRoute
   '/api/public/contact-verify': typeof ApiPublicContactVerifyRoute
+  '/api/public/message-reply-attachment': typeof ApiPublicMessageReplyAttachmentRoute
   '/api/public/ping': typeof ApiPublicPingRoute
   '/contact/verify/$token': typeof ContactVerifyTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
@@ -1258,6 +1268,7 @@ export interface FileRouteTypes {
     | '/work-order/$id'
     | '/api/public/contact'
     | '/api/public/contact-verify'
+    | '/api/public/message-reply-attachment'
     | '/api/public/ping'
     | '/contact/verify/$token'
     | '/lovable/email/events'
@@ -1384,6 +1395,7 @@ export interface FileRouteTypes {
     | '/work-order/$id'
     | '/api/public/contact'
     | '/api/public/contact-verify'
+    | '/api/public/message-reply-attachment'
     | '/api/public/ping'
     | '/contact/verify/$token'
     | '/lovable/email/events'
@@ -1511,6 +1523,7 @@ export interface FileRouteTypes {
     | '/_shell/work-order/$id'
     | '/api/public/contact'
     | '/api/public/contact-verify'
+    | '/api/public/message-reply-attachment'
     | '/api/public/ping'
     | '/contact/verify/$token'
     | '/lovable/email/events'
@@ -1565,6 +1578,7 @@ export interface RootRouteChildren {
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicContactRoute: typeof ApiPublicContactRoute
   ApiPublicContactVerifyRoute: typeof ApiPublicContactVerifyRoute
+  ApiPublicMessageReplyAttachmentRoute: typeof ApiPublicMessageReplyAttachmentRoute
   ApiPublicPingRoute: typeof ApiPublicPingRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   ApiPublicTasksAgentPulseRoute: typeof ApiPublicTasksAgentPulseRoute
@@ -2374,6 +2388,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicContactVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/message-reply-attachment': {
+      id: '/api/public/message-reply-attachment'
+      path: '/api/public/message-reply-attachment'
+      fullPath: '/api/public/message-reply-attachment'
+      preLoaderRoute: typeof ApiPublicMessageReplyAttachmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ping': {
       id: '/api/public/ping'
       path: '/api/public/ping'
@@ -2682,6 +2703,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicContactRoute: ApiPublicContactRoute,
   ApiPublicContactVerifyRoute: ApiPublicContactVerifyRoute,
+  ApiPublicMessageReplyAttachmentRoute: ApiPublicMessageReplyAttachmentRoute,
   ApiPublicPingRoute: ApiPublicPingRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   ApiPublicTasksAgentPulseRoute: ApiPublicTasksAgentPulseRoute,

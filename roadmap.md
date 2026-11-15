@@ -1,9 +1,13 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — sender email setup (15 Nov 2026)
+- [x] Checked info.portal.snaponbraces.com: setup already exists and is verifying DNS; no duplicate provisioning or third-party change made. Live sending waits on DNS verification (external dependency, up to 72 hours).
+
 ## Current flow sweep — one reliable file rule everywhere (15 Nov 2026)
-- [ ] Inventory every file selection, preview, download, shared view, background signer and storage reference; read each implementation.
-- [ ] Rule: a chosen file must preview before save, and a saved authorized file must open with a fresh accessible URL everywhere, including public token-checked shares.
-- [ ] Fix every confirmed violation without changing settled records, permissions, settings or unrelated example data; verify the complete inventory.
+- [x] Inventoried file selection, preview, download, shared view, background signers and storage references across plans, messages, public replies, cases, patient portals, clinical visits, aligner tracking, Quick Capture, tools, Shop requests, knowledge sources and the media library.
+- [x] Applied the rule: chosen files preview before save; saved authorized files resolve fresh, including token-checked public shares. Added staged previews/uploads, renewing signed links, stable storage paths and fail-closed legacy handling.
+- [x] Fixed confirmed violations without changing settled records or unrelated data. Scoped public replies by root conversation instead of subject (before/after snapshot: 24 tokens, 30 old candidate rows, 24 root-scoped rows, 6 same-subject rows excluded); added caller-read checks and fresh attachment redirects. 294 tests pass; build OK. Real signed-out desktop/390px reply rendered with no overflow, attachment returned 200 image/png, wrong message returned 404, and the temporary token was deleted.
+- [ ] Signed-in visual recheck of the newly staged patient/case/thumbnail/Shop screens remains blocked: the workspace owner has no matching auth account and explicit administrator minting approval is unavailable. These paths have code/regression/build verification, not a fresh signed-in visual certification in this pass.
 
 ## Current request — reliable media uploads everywhere (15 Nov 2026)
 - [x] Plan PDFs: immediate local previews work; Model Analysis sections have in-card upload/replace/remove controls and retain manual table data.

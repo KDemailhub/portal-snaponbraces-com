@@ -33,6 +33,7 @@ import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
 import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-naming';
 import { enqueueCapture } from '@/lib/capture-offline';
 import BurstCameraDialog from './BurstCameraDialog';
+import PendingFilePreview from '@/components/PendingFilePreview';
 
 const AICaptureReviewDialog = lazy(() => import('./AICaptureReviewDialog'));
 
@@ -517,7 +518,7 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
                 {pf.previewUrl ? (
                   <img src={pf.previewUrl} alt={pf.file.name} className="w-full h-20 object-cover" loading="lazy" />
                 ) : (
-                  <div className="h-20 flex items-center justify-center bg-muted text-muted-foreground p-2 text-center break-all">{pf.file.name}</div>
+                  <PendingFilePreview file={pf.file} className="h-20 w-full flex items-center justify-center bg-muted text-muted-foreground p-2 text-center break-all" />
                 )}
                 <button onClick={() => removeFile(i)} className="absolute top-1 right-1 rounded-full bg-background/80 p-0.5 hover:bg-background" aria-label="Remove">
                   <X className="h-3 w-3" />

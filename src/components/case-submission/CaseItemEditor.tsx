@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { SignedImage, SignedLink } from '@/components/SignedImage';
+import PendingFilePreview from '@/components/PendingFilePreview';
 
 export interface CaseItemDraft {
   id: string;            // local row id
@@ -88,6 +89,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
   const [openTab, setOpenTab] = useState<string>(visibleTabs[0] || 'clinical');
   const [open, setOpen] = useState(true);
   const [atts, setAtts] = useState<ServiceAtt[]>([]);
+  const [pendingServiceFiles, setPendingServiceFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
@@ -118,24 +120,31 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
     return () => { cancelled = true; supabase.removeChannel(ch); };
   }, [caseRequestId, index]);
 
-  const uploadServiceFiles = async (files: FileList | null) => {
+  const stageServiceFiles = async (files: FileList | null) => {
     if (!files) return;
     if (!caseRequestId) {
       toast.error('Save the draft first — service files need a saved case to attach to.');
       return;
     }
+    const staged: File[] = [];
+    for (const file of Array.from(files)) {
+      try { staged.push(await snapshotPickedFile(file)); }
+      catch (e) { toast.error(friendlyUploadError(e, file.name)); }
+    }
+    if (staged.length) setPendingServiceFiles(prev => [...prev, ...staged]);
+  };
+
+  const uploadServiceFiles = async () => {
+    if (!caseRequestId || pendingServiceFiles.length === 0) return;
     setUploading(true);
     let ok = 0;
-    let failed = 0;
+    const remaining: File[] = [];
     try {
       const { data: u } = await supabase.auth.getUser();
       const uid = u.user?.id;
-      for (const file of Array.from(files)) {
+      for (const file of pendingServiceFiles) {
         try {
-          // Copy the bytes now: a phone can release its reference to a photo
-          // between picking and uploading.
-          const safe = await snapshotPickedFile(file);
-          const up = await uploadAsset(safe, {
+          const up = await uploadAsset(file, {
             context: 'case_request',
             caseId: null,
             folder: `case-requests/${caseRequestId}/svc-${index}`,
@@ -151,20 +160,16 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
             file_type: up.mime,
             uploaded_by: uid,
           });
-          if (insErr) {
-            failed++;
-            console.error('[service attachment insert failed]', file.name, insErr);
-            toast.error(`Save failed: ${file.name} — ${insErr.message}`);
-          } else {
-            ok++;
-          }
+          if (insErr) throw insErr;
+          ok++;
         } catch (e: any) {
-          failed++;
+          remaining.push(file);
           console.error('[service attachment upload failed]', file.name, e);
           toast.error(friendlyUploadError(e, file.name));
         }
       }
-      if (ok > 0) toast.success(`${ok} file${ok === 1 ? '' : 's'} attached to service${failed ? ` · ${failed} failed` : ''}`);
+      setPendingServiceFiles(remaining);
+      if (ok > 0) toast.success(`${ok} file${ok === 1 ? '' : 's'} attached to service${remaining.length ? ` · ${remaining.length} not saved` : ''}`);
     } finally {
       setUploading(false);
     }
@@ -358,11 +363,22 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                               {!readOnly && (
                                 <label className="inline-flex items-center gap-1 text-[11px] cursor-pointer px-2 py-1 border rounded hover:bg-accent">
                                   <Upload className="h-3 w-3" />
-                                  {uploading ? 'Uploading…' : 'Upload'}
-                                  <input type="file" multiple className="hidden" disabled={uploading} onChange={(e) => { uploadServiceFiles(e.target.files); e.target.value = ''; }} />
+                                  {uploading ? 'Saving…' : 'Choose files'}
+                                  <input type="file" multiple className="hidden" disabled={uploading} onChange={(e) => { void stageServiceFiles(e.target.files); e.target.value = ''; }} />
                                 </label>
                               )}
                             </div>
+                            {pendingServiceFiles.length > 0 && (
+                              <div className="space-y-1 rounded-md border border-dashed p-2">
+                                {pendingServiceFiles.map((file, i) => (
+                                  <div key={`${file.name}-${i}`} className="flex items-center gap-2 text-[11px]">
+                                    <PendingFilePreview file={file} className="max-w-[12rem]" />
+                                    <button type="button" className="ml-auto text-muted-foreground hover:text-destructive" onClick={() => setPendingServiceFiles(prev => prev.filter((_, j) => j !== i))} aria-label={`Remove ${file.name}`}><X className="h-3 w-3" /></button>
+                                  </div>
+                                ))}
+                                <Button type="button" size="sm" className="h-7 text-xs" onClick={uploadServiceFiles} disabled={uploading}>Save files to this service</Button>
+                              </div>
+                            )}
                             {atts.length === 0 ? (
                               <p className="text-[10px] text-muted-foreground italic">No files attached to this service yet.</p>
                             ) : (

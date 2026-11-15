@@ -35,6 +35,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { kbSave, kbDecide, kbDelete, kbSourceLink } from '@/lib/kb-admin.functions';
 import { kbIngest } from '@/lib/kb-ingest.functions';
 import KbLexiconManager from '@/components/knowledge/KbLexiconManager';
+import PendingFilePreview from '@/components/PendingFilePreview';
 import { formatProjectDateTime } from '@/lib/format';
 import {
   KB_CONTENT_TYPES, KB_REGIONS, KB_SCOPES, KB_SOURCE_BUCKET, KB_USES,
@@ -546,7 +547,7 @@ export default function KnowledgeBase() {
                          onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                   {file && (
                     <p className="text-xs text-muted-foreground flex items-center gap-1">
-                      <FileText className="h-3 w-3" /> {file.name} — stored privately; links are issued only when an
+                      <FileText className="h-3 w-3" /> <PendingFilePreview file={file} /> — stored privately; links are issued only when an
                       authorised person opens it.
                     </p>
                   )}

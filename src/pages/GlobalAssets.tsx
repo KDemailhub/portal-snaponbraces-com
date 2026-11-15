@@ -32,7 +32,7 @@ import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 import { resolveAssetAccess } from '@/lib/asset-access';
 import { resolveMediaUrl } from '@/lib/media-utils';
 import { Lock } from 'lucide-react';
-import { getAssetUrl } from '@/lib/asset-url';
+import { getAssetUrl, extractAssetRef } from '@/lib/asset-url';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { prefixDownloadName } from '@/lib/capture-naming';
 import JSZip from 'jszip';
@@ -131,13 +131,8 @@ export default function GlobalAssets() {
 
   const permanentDeleteOne = async (asset: AssetRow) => {
     if (!isDeletable(asset.id)) return;
-    try {
-      const url = new URL(asset.file_url);
-      const pathMatch = url.pathname.match(/\/object\/public\/case-files\/(.+)/);
-      if (pathMatch) {
-        await supabase.storage.from('case-files').remove([decodeURIComponent(pathMatch[1])]);
-      }
-    } catch { /* URL parse error */ }
+    const ref = extractAssetRef(asset.file_url);
+    if (ref) await supabase.storage.from(ref.bucket).remove([ref.path]);
     await supabase.from('assets').delete().eq('id', asset.id);
   };
 
@@ -176,14 +171,18 @@ export default function GlobalAssets() {
       /\.(mp4|mov|webm|m4v|avi)(\?|$)/.test(lower) ? 'video' :
       /\.(mp3|m4a|wav|ogg|aac)(\?|$)/.test(lower) ? 'audio' :
       /\.(pdf)(\?|$)/.test(lower) ? 'pdf' : 'other';
-    // Extract a clean storage path so the portal edge function can mint a signed URL.
-    const m = (asset.file_url || '').match(/\/object\/(?:public|sign)\/case-files\/([^?]+)/i);
-    const storage_path = m ? decodeURIComponent(m[1]) : (asset.file_url || null);
+    // Store only a stable case-files path; the companion signer refreshes it.
+    const ref = extractAssetRef(asset.file_url);
+    if (!ref || ref.bucket !== 'case-files') {
+      toast.error('This file cannot be shared to the companion portal yet.');
+      return;
+    }
+    const storage_path = ref.path;
     const { error } = await supabase.from('patient_companion_records').insert({
       patient_id: asset.patient_id,
       title: asset.original_name || asset.category,
       description: `${asset.source}${asset.source_detail ? ` · ${asset.source_detail}` : ''}`,
-      file_url: asset.file_url,
+      file_url: storage_path,
       storage_path,
       kind,
       mime_type: null,

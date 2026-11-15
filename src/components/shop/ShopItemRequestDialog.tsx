@@ -2,7 +2,7 @@
  * ShopItemRequestDialog — ask for one or more items that are not in the Shop.
  * Requests stay private to the asker and shop managers until approved.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +12,7 @@ import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { submitShopItemRequest, uploadShopRequestImage } from '@/lib/shop-item-request.functions';
+import { submitShopItemRequest, uploadShopRequestImage, signShopRequestImages } from '@/lib/shop-item-request.functions';
 import type { ProductCategory } from '@/services/storefront';
 
 const CURRENCIES = ['USD', 'UGX', 'KES', 'TZS', 'INR', 'EUR', 'GBP'];
@@ -38,6 +38,26 @@ const blank = (): Line => ({
   quantity: '1', expected_price: '', currency: 'USD', links: '', images: [], uploading: false,
 });
 
+function RequestImage({ path }: { path: string }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const res = await signShopRequestImages({ data: { paths: [path] } });
+        if (active) setUrl(res.urls[path] || '');
+      } catch { if (active) setUrl(''); }
+    };
+    void load();
+    const timer = window.setInterval(() => { void load(); }, 50 * 60 * 1000);
+    const onFocus = () => { void load(); };
+    window.addEventListener('focus', onFocus);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, [path]);
+  if (!url) return <span className="h-full w-full grid place-items-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>;
+  return <img src={url} alt="Request preview" className="h-full w-full object-cover" />;
+}
+
 function toBase64(f: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -56,9 +76,6 @@ export default function ShopItemRequestDialog({ open, onOpenChange, categories, 
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
-  // Photos are private: we keep the stored path plus a short-lived preview link.
-  const [previews, setPreviews] = useState<Record<string, string>>({});
-
   const patch = (key: string, p: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)));
 
   const upload = async (key: string, files: FileList | null) => {
@@ -71,7 +88,6 @@ export default function ShopItemRequestDialog({ open, onOpenChange, categories, 
       try {
         const res = await uploadShopRequestImage({ data: { name: f.name, type: f.type, base64: await toBase64(f) } });
         urls.push(res.path);
-        setPreviews((pv) => ({ ...pv, [res.path]: res.url }));
       } catch { toast.error(`Could not add ${f.name}`); }
     }
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, uploading: false, images: [...l.images, ...urls].slice(0, 8) } : l)));
@@ -187,7 +203,7 @@ export default function ShopItemRequestDialog({ open, onOpenChange, categories, 
                 <div className="flex flex-wrap gap-2 mt-1">
                   {l.images.map((src) => (
                     <div key={src} className="relative h-14 w-14 rounded border overflow-hidden">
-                      <img src={previews[src] ?? ''} alt="" className="h-full w-full object-cover" />
+                      <RequestImage path={src} />
                       <button type="button" aria-label="Remove photo" className="absolute top-0 right-0 bg-background/80 rounded-bl p-0.5"
                         onClick={() => patch(l.key, { images: l.images.filter((x) => x !== src) })}>
                         <Trash2 className="h-3 w-3 text-destructive" />

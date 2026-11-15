@@ -66,7 +66,8 @@ async function readSource(doc: {
   mime_type: string | null;
   file_url: string | null;
 }): Promise<{ text?: string; signedUrl?: string }> {
-  if (!doc.storage_path) return doc.file_url ? { signedUrl: doc.file_url } : {};
+  // Never ingest through a persisted signed URL or raw private path.
+  if (!doc.storage_path) return {};
   const bucket = doc.storage_bucket || KB_SOURCE_BUCKET;
   const isTextish = !doc.mime_type
     || doc.mime_type.startsWith('text/')

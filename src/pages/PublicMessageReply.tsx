@@ -159,7 +159,7 @@ export default function PublicMessageReply() {
               {m.attachments.length > 0 && (
                 <div className="mt-2 space-y-1">
                   {m.attachments.map((a, i) => (
-                    <a key={i} href={a.url} target="_blank" rel="noreferrer" className="block text-xs text-primary underline">
+                    <a key={i} href={`/api/public/message-reply-attachment?token=${encodeURIComponent(token || '')}&messageId=${encodeURIComponent(m.id)}&index=${i}`} target="_blank" rel="noreferrer" className="block text-xs text-primary underline">
                       {a.name}
                     </a>
                   ))}

@@ -1,6 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
-import { friendlyUploadError } from '@/lib/upload-errors';
+import { friendlyUploadError, snapshotPickedFile } from '@/lib/upload-errors';
+import PendingFilePreview from '@/components/PendingFilePreview';
 import { ReadFailure } from '@/components/ui/read-failure';
 import { firstReadError } from '@/lib/read-error';
 import { Card, CardContent } from '@/components/ui/card';
@@ -58,6 +59,7 @@ export default function PatientPortal() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [pendingProgressFile, setPendingProgressFile] = useState<File | null>(null);
   const [activeTab, setActiveTab] = useState('today');
   const [alignerDue, setAlignerDue] = useState<{ treatment_id: string; aligner_number: number; due_date: string } | null>(null);
   const [rescheduleAppt, setRescheduleAppt] = useState<any | null>(null);
@@ -254,8 +256,16 @@ export default function PatientPortal() {
     toast.success(`Plan ${action}`); loadData();
   };
 
-  const handleProgressUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const chooseProgressFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try { setPendingProgressFile(await snapshotPickedFile(file)); }
+    catch (err) { toast.error(friendlyUploadError(err, file.name)); }
+  };
+
+  const handleProgressUpload = async () => {
+    const file = pendingProgressFile;
     if (!file || !user || patients.length === 0) return;
     setUploading(true);
     try {
@@ -276,7 +286,7 @@ export default function PatientPortal() {
       });
 
       toast.success('Photo uploaded — your care team has been notified');
-      e.target.value = '';
+      setPendingProgressFile(null);
       loadData();
     } catch (err: any) {
       toast.error(friendlyUploadError(err, file?.name));
@@ -708,17 +718,28 @@ export default function PatientPortal() {
         {/* Progress photos */}
         <TabsContent value="progress" className="space-y-3">
           <Card>
-            <CardContent className="p-4 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium">Share progress photos</p>
-                <p className="text-xs text-muted-foreground">Upload pictures for your care team to review.</p>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">Share progress photos</p>
+                  <p className="text-xs text-muted-foreground">Choose and preview a picture, then share it with your care team.</p>
+                </div>
+                <label className="cursor-pointer shrink-0">
+                  <input type="file" accept="image/*" className="hidden" onChange={chooseProgressFile} disabled={uploading || patients.length === 0} />
+                  <span className="inline-flex items-center gap-1 px-3 h-9 text-xs rounded-md border hover:bg-accent">
+                    <Upload className="w-3 h-3" /> Choose photo
+                  </span>
+                </label>
               </div>
-              <label className="cursor-pointer">
-                <input type="file" accept="image/*" className="hidden" onChange={handleProgressUpload} disabled={uploading || patients.length === 0} />
-                <span className="inline-flex items-center gap-1 px-3 h-9 text-xs rounded-md bg-primary text-primary-foreground hover:opacity-90">
-                  <Upload className="w-3 h-3" /> {uploading ? 'Uploading…' : 'Upload photo'}
-                </span>
-              </label>
+              {pendingProgressFile && (
+                <div className="flex flex-wrap items-center gap-2 rounded-md border p-2">
+                  <PendingFilePreview file={pendingProgressFile} className="max-w-[16rem] text-xs" />
+                  <Button size="sm" className="ml-auto" onClick={handleProgressUpload} disabled={uploading}>
+                    {uploading ? 'Sharing…' : 'Share photo'}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setPendingProgressFile(null)} disabled={uploading}>Remove</Button>
+                </div>
+              )}
             </CardContent>
           </Card>
           {progressAssets.length === 0 ? (

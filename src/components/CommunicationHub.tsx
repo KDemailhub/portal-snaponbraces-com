@@ -214,16 +214,18 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       // A reply keeps the thread's recipients so everyone on it — logins and
       // records with only an email address — receives it again.
       let threadRecipients: any = null;
+      let directThreadRootId: string | null = null;
       if (relatedType === 'direct' && subject) {
         const { data: first } = await supabase
           .from('communications')
-          .select('recipient_ids, sender_id')
+          .select('id, related_id, recipient_ids, sender_id')
           .eq('related_type', 'direct')
           .eq('subject', subject)
           .order('created_at', { ascending: true })
           .limit(1)
           .maybeSingle();
         if (first) {
+          directThreadRootId = (first as any).related_id || first.id;
           const existing = Array.isArray(first.recipient_ids) ? first.recipient_ids : [];
           const withSender = first.sender_id && first.sender_id !== user.id
             ? [...existing, first.sender_id]
@@ -235,8 +237,8 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         case_id: caseId || null, sender_id: user.id,
         content: newMessage.trim(), type: isInternal ? 'internal' : 'external',
         related_type: relatedType || 'case',
-        // Direct threads are keyed by subject; never store a synthetic id.
-        related_id: relatedType === 'direct' ? null : (relatedId || caseId || null),
+        // Public reply links use this root id, never the subject, to isolate threads.
+        related_id: relatedType === 'direct' ? directThreadRootId : (relatedId || caseId || null),
         attachments: attachments as any,
         subject: subject || null,
         ...(threadRecipients ? { recipient_ids: threadRecipients as any } : {}),
@@ -541,6 +543,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
             return {
               name: p.name,
               url: p.url,
+              asset_id: p.id,
               storage_path: ref?.bucket === 'case-files' ? ref.path : (!/^https?:\/\//i.test(p.url) ? p.url : undefined),
               type: p.type,
               size: p.size || 0,

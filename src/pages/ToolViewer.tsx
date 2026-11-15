@@ -146,6 +146,34 @@ export default function ToolViewer() {
     return () => { cancelled = true; };
   }, [slug]);
 
+  const openFreshAsset = async () => {
+    if (!meta) return;
+    const opened = window.open('', '_blank');
+    try {
+      const sign = await getToolAsset({ data: { toolId: meta.id, ttl: 600 } });
+      if (opened) opened.location.href = sign.url;
+      else window.open(sign.url, '_blank', 'noopener,noreferrer');
+    } catch (e: any) {
+      opened?.close();
+      toast.error(e?.message || 'This tool file could not be opened.');
+    }
+  };
+
+  useEffect(() => {
+    if (!meta || meta.kind === 'app') return;
+    let active = true;
+    const renew = async () => {
+      try {
+        const sign = await getToolAsset({ data: { toolId: meta.id, ttl: 600 } });
+        if (active) setSignedUrl(sign.url);
+      } catch { /* Keep the current frame; explicit Open retries on demand. */ }
+    };
+    const timer = window.setInterval(() => { void renew(); }, 8 * 60 * 1000);
+    const onFocus = () => { void renew(); };
+    window.addEventListener('focus', onFocus);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
+  }, [meta?.id, meta?.kind]);
+
   // Apps are meant to be used at full size — open immersive as soon as ready.
   useEffect(() => {
     if (!loading && !err && meta?.kind === 'app' && appHtml) setImmersive(true);
@@ -195,7 +223,7 @@ export default function ToolViewer() {
         >
           <span className="text-xs font-medium truncate flex-1">{meta?.title}</span>
           {signedUrl && (
-            <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => window.open(signedUrl, '_blank')}>
+            <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => { void openFreshAsset(); }}>
               <ExternalLink className="w-3.5 h-3.5" />
             </Button>
           )}
@@ -228,7 +256,7 @@ export default function ToolViewer() {
           </Button>
         )}
         {signedUrl && (
-          <Button variant="outline" size="sm" onClick={() => window.open(signedUrl, '_blank')}>
+          <Button variant="outline" size="sm" onClick={() => { void openFreshAsset(); }}>
             <ExternalLink className="w-3.5 h-3.5 mr-1" /> Open in new tab
           </Button>
         )}
