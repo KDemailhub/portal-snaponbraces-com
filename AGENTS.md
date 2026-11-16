@@ -32,6 +32,7 @@
 - Patient prices: org_procedure_prices overrides presets.unit_price per organisation (project's clinic org); all price pickers go through src/lib/org-prices.ts; commissions stay shares of billed amounts, never a second price list — so one price has one home.
 - Bill numbers use next_document_number with frozen issuer prefix, preventing collisions.
 - Receipt posting uses invoker-RLS record_invoice_receipt with invoice locks, receipt/credit-derived balances and frozen FX; drafts stay drafts and DB events avoid partial saves or duplicate alerts.
+- Draft invoice issuance is validated by invoices_enforce_draft_leave with optional tax location and safe array_append errors; live regression writes use isolated rollback fixtures, so existing financial records are never issued for testing.
 - Production never auto-bills: conversion owns charges; standalone Billing is explicit. Delivery uses invoker-RLS deliver_shipment atomically for all jobs; DB events cover each project, never an arbitrary first.
 - Test-record review is admin-verified, read-only, RLS-scoped; markers only nominate.
 - Shop prices per organisation live in org_product_prices (variant > product > catalogue) resolved by src/lib/shop-org-prices.ts on both server and Shop screen; only catalogue managers write them, and shoppers in several organisations pay catalogue prices unless the order names one they belong to.

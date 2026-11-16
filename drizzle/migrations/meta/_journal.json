@@ -512,6 +512,20 @@
       "when": 1793354433894,
       "tag": "0072_inbound_contact_quarantine",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1794809321351,
+      "tag": "0073_invoice_issue_regression_probe",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1794809362893,
+      "tag": "0074_invoice_optional_tax_location",
+      "breakpoints": true
     }
   ]
 }

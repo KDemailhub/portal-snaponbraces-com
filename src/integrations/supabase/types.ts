@@ -9723,6 +9723,7 @@ export type Database = {
         Args: { _allow_writes?: boolean; _target_user_id: string }
         Returns: Json
       }
+      invoice_draft_leave_selftest: { Args: never; Returns: Json }
       invoice_overpayment_report: {
         Args: never
         Returns: {

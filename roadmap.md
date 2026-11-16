@@ -1,5 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — issue draft invoices (16 Nov 2026)
+- [x] Removed the obsolete mandatory tax-location country check; retained issuer name/address and invoice-item validation with safe, clear errors (0074).
+- [x] Live regression probe (0073) performs actual INSERT/UPDATE statements against an isolated temporary invoice-shaped table running the production trigger: eight checks failed before, all nine passed after, fixtures rolled back. Fourteen related application tests pass; build OK. Existing invoices unchanged; signed-in Issue Invoice button not rechecked in this pass.
+
 ## Current request — sender email setup (15 Nov 2026)
 - [x] Checked info.portal.snaponbraces.com: setup already exists and is verifying DNS; no duplicate provisioning or third-party change made. Live sending waits on DNS verification (external dependency, up to 72 hours).
 
