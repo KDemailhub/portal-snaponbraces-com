@@ -56,7 +56,7 @@ interface CommunicationHubProps {
   subject?: string;
 }
 
-export default function CommunicationHub({ caseId, relatedType, relatedId, subject }: CommunicationHubProps) {
+export default function CommunicationHub({ caseId, relatedType, relatedId, subject, fill }: CommunicationHubProps & { fill?: boolean }) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const { can } = usePermissions();
@@ -119,7 +119,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   }, [caseId, relatedType, relatedId, subject]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    { const end = messagesEndRef.current; const box = end?.parentElement; if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }); }
     // Mark this conversation as read whenever new messages arrive while open.
     if (user && messages.length > 0) {
       const key = commKey({
@@ -360,7 +360,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   );
 
   return (
-    <div className="flex min-w-0 flex-col h-[500px]">
+    <div className={`flex min-w-0 flex-col ${fill ? 'min-h-0 flex-1' : 'h-[500px]'}`}>
       <div className="p-3 border-b border-border/50">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -397,7 +397,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                   }
                     {hasContext &&
                   <Badge variant="secondary" className="text-[9px] h-4 capitalize">
-                        📌 {msg.related_type}
+                        {msg.related_type}
                       </Badge>
                   }
                   </div>

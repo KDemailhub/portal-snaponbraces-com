@@ -510,8 +510,8 @@ export default function Messages() {
         </div>
 
         {activeTab === 'external' && <ExternalInbox onReply={(email, subject) => { setRecipientSearch(email); setNewMsgSubject(subject.startsWith('Re:') ? subject : `Re: ${subject}`); setNewMsgOpen(true); }} />}
-        <div className={`grid min-w-0 grid-cols-1 md:grid-cols-3 gap-4 md:h-[calc(100dvh-14rem)] md:min-h-[28rem] ${activeTab === 'external' ? 'hidden' : ''}`}>
-          <div className={`min-w-0 space-y-2 md:overflow-y-auto md:overscroll-contain md:pr-1 ${selected ? 'hidden md:block md:col-span-1' : 'md:col-span-3'}`}>
+        <div className={`grid min-w-0 grid-cols-1 md:grid-cols-3 md:grid-rows-[minmax(0,1fr)] gap-4 md:h-[calc(100dvh-14rem)] md:min-h-[28rem] md:overflow-hidden ${activeTab === 'external' ? 'hidden' : ''}`}>
+          <div className={`min-w-0 md:min-h-0 md:h-full space-y-2 md:overflow-y-auto md:overscroll-contain md:pr-1 ${selected ? 'hidden md:block md:col-span-1' : 'md:col-span-3'}`}>
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-10">Loading...</p>
             ) : loadError ? (
@@ -541,7 +541,7 @@ export default function Messages() {
                           <Badge variant="outline" className="text-[9px] shrink-0">{conv.isDirect ? 'Direct' : conv.related_type}</Badge>
                           {conv.unread_count > 0 && <Badge className="shrink-0 gap-1 text-[10px] px-1.5 py-0"><Mail className="h-3 w-3" />{conv.unread_count === 1 ? 'New message' : `${conv.unread_count} new`}</Badge>}
                         </div>
-                        {conv.subject && <p className="text-[10px] text-muted-foreground truncate">📌 {conv.subject}</p>}
+                        {conv.subject && !conv.isDirect && <p className="text-[10px] text-muted-foreground truncate">{conv.subject}</p>}
                         {conv.isDirect && (conv.participants?.length ?? 0) > 0 && (
                           <div className="flex flex-wrap gap-1 mt-0.5">
                             {conv.participants?.slice(0, 3).map(p => (
@@ -565,9 +565,9 @@ export default function Messages() {
           </div>
 
           {selected && (
-            <div className="min-w-0 md:col-span-2 md:h-full md:overflow-y-auto md:overscroll-contain">
-              <Card><CardContent className="p-0">
-                <div className="p-3 border-b border-border/50 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
+            <div className="min-w-0 md:col-span-2 md:min-h-0 md:h-full">
+              <Card className="flex h-[calc(100dvh-13rem)] min-h-[24rem] flex-col overflow-hidden md:h-full md:min-h-0"><CardContent className="flex min-h-0 flex-1 flex-col p-0">
+                <div className="shrink-0 p-3 border-b border-border/50 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
                   <Button size="sm" variant="ghost" className="shrink-0 gap-1" onClick={() => setSelected(null)}>
                     <ArrowLeft className="h-4 w-4" /> All conversations
                   </Button>
@@ -579,7 +579,7 @@ export default function Messages() {
                     />
                   ) : (
                     <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1 min-w-0 sm:flex-1">
-                      <Badge variant="secondary" className="max-w-full whitespace-normal [overflow-wrap:anywhere]">📌 {selected.subject || 'Direct Message'}</Badge>
+                      <Badge variant="secondary" className="max-w-full whitespace-normal [overflow-wrap:anywhere]">{selected.subject || 'Direct Message'}</Badge>
                       {(selected.participants || []).map(p => (
                         <Badge key={p} variant="outline" className="max-w-full whitespace-normal [overflow-wrap:anywhere] text-[10px] font-normal">{p}</Badge>
                       ))}
@@ -590,9 +590,9 @@ export default function Messages() {
                   </Button>
                 </div>
                 {selected.case_id ? (
-                  <CommunicationHub caseId={selected.case_id} relatedType={selected.related_type as any} relatedId={selected.related_id} />
+                  <CommunicationHub caseId={selected.case_id} relatedType={selected.related_type as any} relatedId={selected.related_id} fill />
                 ) : (
-                  <CommunicationHub caseId="" relatedType="direct" relatedId={selected.related_id} subject={selected.subject} />
+                  <CommunicationHub caseId="" relatedType="direct" relatedId={selected.related_id} subject={selected.subject} fill />
                 )}
               </CardContent></Card>
             </div>
