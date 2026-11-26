@@ -27,7 +27,7 @@ import { MessageAttachment, linkAssetToMessage } from '@/lib/message-attachments
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import { formatDistanceToNow } from 'date-fns';
-import { ArrowLeft, MessageSquare, Search, Plus, X } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Search, Plus, X, Mail } from 'lucide-react';
 import { commKey, getAllReadMap, markRead } from '@/lib/comm-read-state';
 import { sendDirectMessageEmails } from '@/lib/direct-message-email.functions';
 import { findOrCreateMessageContact } from '@/lib/message-contact.functions';
@@ -47,6 +47,8 @@ interface ConversationItem {
   last_at: string;
   unread: boolean;
   unread_count: number;
+  /** Who wrote the latest message (null for outside email replies). */
+  last_sender_id?: string | null;
   subject?: string;
   isDirect?: boolean;
   /** Direct threads: who is on the thread (login name, record name or email). */
@@ -229,7 +231,7 @@ export default function Messages() {
           messageIds: [],
           case_id: c.case_id, patient_name: patientMap[c.case_id!] || 'Unknown',
           related_type: c.related_type || 'case', related_id: c.related_id || c.case_id!,
-          last_message: c.content || '', last_at: c.created_at, unread: false, unread_count: 0,
+          last_message: c.content || '', last_at: c.created_at, unread: false, unread_count: 0, last_sender_id: c.sender_id,
         });
       }
       convMap.get(key)?.messageIds.push(c.id);
@@ -262,7 +264,7 @@ export default function Messages() {
           case_id: null, patient_name: c.subject || 'Direct Message',
           related_type: 'direct', related_id: key,
           last_message: c.content || '', last_at: c.created_at,
-          unread: false, unread_count: 0, subject: c.subject || '', isDirect: true,
+          unread: false, unread_count: 0, subject: c.subject || '', isDirect: true, last_sender_id: c.sender_id,
         });
       }
       directMap.get(key)?.messageIds.push(c.id);
@@ -297,9 +299,11 @@ export default function Messages() {
           relatedId: conv.related_id,
         });
         const readAt = readMap[key];
+        // Your own messages are never "unread" for you.
+        const fromOthers = comms.filter(c => c.sender_id !== user.id);
         const unreadMsgs = readAt
-          ? comms.filter(c => new Date(c.created_at) > new Date(readAt))
-          : comms;
+          ? fromOthers.filter(c => new Date(c.created_at) > new Date(readAt))
+          : fromOthers;
         conv.unread = unreadMsgs.length > 0;
         conv.unread_count = unreadMsgs.length;
       };
@@ -506,8 +510,8 @@ export default function Messages() {
         </div>
 
         {activeTab === 'external' && <ExternalInbox onReply={(email, subject) => { setRecipientSearch(email); setNewMsgSubject(subject.startsWith('Re:') ? subject : `Re: ${subject}`); setNewMsgOpen(true); }} />}
-        <div className={`grid min-w-0 grid-cols-1 md:grid-cols-3 gap-4 ${activeTab === 'external' ? 'hidden' : ''}`}>
-          <div className={`min-w-0 space-y-2 ${selected ? 'hidden md:block md:col-span-1' : 'md:col-span-3'}`}>
+        <div className={`grid min-w-0 grid-cols-1 md:grid-cols-3 gap-4 md:h-[calc(100dvh-14rem)] md:min-h-[28rem] ${activeTab === 'external' ? 'hidden' : ''}`}>
+          <div className={`min-w-0 space-y-2 md:overflow-y-auto md:overscroll-contain md:pr-1 ${selected ? 'hidden md:block md:col-span-1' : 'md:col-span-3'}`}>
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-10">Loading...</p>
             ) : loadError ? (
@@ -533,10 +537,9 @@ export default function Messages() {
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          {conv.unread && <span className="w-2 h-2 rounded-full bg-primary shrink-0" />}
-                          <span className={`text-sm truncate ${conv.unread ? 'font-bold' : 'font-medium'}`}>{conv.patient_name}</span>
+                                                    <span className={`text-sm truncate ${conv.unread ? 'font-bold' : 'font-medium'}`}>{conv.patient_name}</span>
                           <Badge variant="outline" className="text-[9px] shrink-0">{conv.isDirect ? 'Direct' : conv.related_type}</Badge>
-                          {conv.unread_count > 0 && <span className="bg-destructive text-destructive-foreground text-[9px] rounded-full px-1.5 shrink-0">{conv.unread_count}</span>}
+                          {conv.unread_count > 0 && <Badge className="shrink-0 gap-1 text-[10px] px-1.5 py-0"><Mail className="h-3 w-3" />{conv.unread_count === 1 ? 'New message' : `${conv.unread_count} new`}</Badge>}
                         </div>
                         {conv.subject && <p className="text-[10px] text-muted-foreground truncate">📌 {conv.subject}</p>}
                         {conv.isDirect && (conv.participants?.length ?? 0) > 0 && (
@@ -549,7 +552,7 @@ export default function Messages() {
                             )}
                           </div>
                         )}
-                        <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}>{conv.last_message.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}</p>
+                        <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}><span className="font-semibold">{conv.last_sender_id === user?.id ? 'You: ' : 'Reply: '}</span>{conv.last_message.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}</p>
                       </div>
                       <span className="max-w-20 text-right text-[10px] text-muted-foreground shrink-0">
                         {formatDistanceToNow(new Date(conv.last_at), { addSuffix: true })}
@@ -562,7 +565,7 @@ export default function Messages() {
           </div>
 
           {selected && (
-            <div className="min-w-0 md:col-span-2">
+            <div className="min-w-0 md:col-span-2 md:h-full md:overflow-y-auto md:overscroll-contain">
               <Card><CardContent className="p-0">
                 <div className="p-3 border-b border-border/50 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
                   <Button size="sm" variant="ghost" className="shrink-0 gap-1" onClick={() => setSelected(null)}>
