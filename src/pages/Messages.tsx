@@ -28,7 +28,7 @@ import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import { formatDistanceToNow } from 'date-fns';
 import { ArrowLeft, MessageSquare, Search, Plus, X, Mail } from 'lucide-react';
-import { commKey, getAllReadMap, markRead } from '@/lib/comm-read-state';
+import { commKey, getAllReadMap, markRead, subscribeReadChanges } from '@/lib/comm-read-state';
 import { sendDirectMessageEmails } from '@/lib/direct-message-email.functions';
 import { findOrCreateMessageContact } from '@/lib/message-contact.functions';
 import { updateMessageInbox } from '@/lib/message-inbox';
@@ -138,6 +138,32 @@ export default function Messages() {
       loadProfiles();
     }
   }, [scopeLoading, inboxOrg]);
+
+  // Keep the list live: new messages, read changes elsewhere, tab return, and a slow heartbeat.
+  const refreshRef = useRef<() => void>(() => {});
+  refreshRef.current = () => { if (!scopeLoading) fetchConversations(); };
+  useEffect(() => {
+    if (scopeLoading || !user) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const soon = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => refreshRef.current(), 600); };
+    const channel = supabase
+      .channel(`messages-list-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'communications' }, soon)
+      .subscribe();
+    const unsubRead = subscribeReadChanges(soon);
+    const onVisible = () => { if (document.visibilityState === 'visible') soon(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    const beat = setInterval(() => { if (document.visibilityState === 'visible') refreshRef.current(); }, 30000);
+    return () => {
+      if (timer) clearTimeout(timer);
+      clearInterval(beat);
+      supabase.removeChannel(channel);
+      if (typeof unsubRead === 'function') unsubRead();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [scopeLoading, user?.id, inboxOrg]);
 
   const loadProfiles = async () => {
     const [{ data: profiles }, { data: assignments }, { data: entities }] = await Promise.all([
