@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /**
- * Get company peers for a user based on the SuiteDash "Company First" principle.
+ * Get company peers for a user based on the "Company First" principle.
  * Returns user IDs that share at least one assignment_value with the given user,
  * plus all admin user IDs (the "bridge").
  */

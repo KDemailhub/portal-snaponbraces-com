@@ -82,7 +82,7 @@ the change and true after; parity `pre_turn3`/`post_turn3` byte-identical
 (permission 199/1152, project 48/352).*
 
 **Turn 4 · Auto-Circle from entity**
-When a clinic/lab/company entity is created, optionally auto-create a matching Circle, as SuiteDash does. Adding a person to the entity adds them to the Circle. Retroactive backfill button for existing entities.
+When a clinic/lab/company entity is created, optionally auto-create a matching Circle, as old portal does. Adding a person to the entity adds them to the Circle. Retroactive backfill button for existing entities.
 *This is what replaces manual assignment — the source of the four dead assignments in live data.*
 
 ### Phase B — the risky one (turn 5)
