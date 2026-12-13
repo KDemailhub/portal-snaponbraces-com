@@ -3,7 +3,34 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: db }));
 vi.mock('@/lib/fx-rates.functions', () => ({ getLiveFxRates: vi.fn() }));
-import { recordReceipt } from './billing';
+import { recordReceipt, issueDraftInvoice } from './billing';
+
+describe('draft invoice issuance', () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+  it('changes only the status of an active draft and uses database events once', async () => {
+    const query = { eq: vi.fn(), select: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'draft-1', status: 'sent' }, error: null }) };
+    query.eq.mockReturnValue(query); query.select.mockReturnValue(query);
+    const update = vi.fn().mockReturnValue(query);
+    db.from.mockReturnValue({ update });
+    expect(await issueDraftInvoice('draft-1')).toMatchObject({ saved: true });
+    expect(update).toHaveBeenCalledWith({ status: 'sent' });
+    expect(query.eq).toHaveBeenCalledWith('status', 'draft');
+    expect(query.eq).toHaveBeenCalledWith('is_deleted', false);
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+  it('does not report success for stale or inaccessible drafts', async () => {
+    const query = { eq: vi.fn(), select: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }) };
+    query.eq.mockReturnValue(query); query.select.mockReturnValue(query);
+    db.from.mockReturnValue({ update: () => query });
+    expect(await issueDraftInvoice('stale')).toMatchObject({ saved: false });
+  });
+  it('preserves issuer and line-item validation failures', async () => {
+    const query = { eq: vi.fn(), select: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { message: 'Cannot issue invoice — please add: issuer address.' } }) };
+    query.eq.mockReturnValue(query); query.select.mockReturnValue(query);
+    db.from.mockReturnValue({ update: () => query });
+    expect(await issueDraftInvoice('incomplete')).toMatchObject({ saved: false, error: 'Cannot issue invoice — please add: issuer address.' });
+  });
+});
 
 describe('receipt posting', () => {
   beforeEach(() => { vi.clearAllMocks(); });

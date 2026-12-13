@@ -31,6 +31,7 @@ import { Search, CreditCard, ArrowUpDown, Plus, TrendingUp, CheckCircle, Clock, 
 import { MoreVertical, Eye, Pencil, Receipt as ReceiptIcon } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import RecordPaymentDialog from '@/components/billing/RecordPaymentDialog';
+import IssueInvoiceMenuItem from '@/components/billing/IssueInvoiceMenuItem';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { RelationalChip } from '@/components/RelationalChip';
 import SavedViewsBar from '@/components/SavedViewsBar';
@@ -580,6 +581,7 @@ export default function BillingList() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" onClick={e => e.stopPropagation()}>
                         <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?view=true`)}><Eye className="w-3 h-3 mr-2" /> View</DropdownMenuItem>
+                        {allowEdit && inv.status === 'draft' && <IssueInvoiceMenuItem invoiceId={inv.id} onIssued={() => setReloadKey(key => key + 1)} />}
                         {allowEdit && <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}`)}><Pencil className="w-3 h-3 mr-2" /> Edit</DropdownMenuItem>}
                         {allowPayment && inv.status !== 'paid' && inv.status !== 'cancelled' && (
                           <DropdownMenuItem onClick={() => setPaymentDialogInvoice(inv)}>
@@ -624,6 +626,7 @@ export default function BillingList() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?view=true`)}><Eye className="w-3 h-3 mr-2" /> View</DropdownMenuItem>
+                        {allowEdit && inv.status === 'draft' && <IssueInvoiceMenuItem invoiceId={inv.id} onIssued={() => setReloadKey(key => key + 1)} />}
                         {allowEdit && <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}`)}><Pencil className="w-3 h-3 mr-2" /> Edit</DropdownMenuItem>}
                         {allowPayment && inv.status !== 'paid' && inv.status !== 'cancelled' && (
                           <DropdownMenuItem onClick={() => setPaymentDialogInvoice(inv)}>

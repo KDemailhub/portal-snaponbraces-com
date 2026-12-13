@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — historical client invoices and direct issue action (13 Dec 2026)
+- [ ] Reconcile only Pan Dental, Empire Dental and Apeksha non-void bills/receipts; preserve existing numbers, frozen currency and project links; keep historical alerts silent.
+- [ ] Reconcile generator items without duplicate charges; hold ambiguous settlements for confirmation.
+- [ ] Add draft-only Issue Invoice to project and billing menus; verify tests and desktop/mobile flow without issuing existing real drafts for testing.
+
 ## Current request — issue draft invoices (16 Nov 2026)
 - [x] Removed the obsolete mandatory tax-location country check; retained issuer name/address and invoice-item validation with safe, clear errors (0074).
 - [x] Live regression probe (0073) performs actual INSERT/UPDATE statements against an isolated temporary invoice-shaped table running the production trigger: eight checks failed before, all nine passed after, fixtures rolled back. Fourteen related application tests pass; build OK. Existing invoices unchanged; signed-in Issue Invoice button not rechecked in this pass.

@@ -117,6 +117,7 @@ import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
 import { ImagePlus } from 'lucide-react';
 import RecordPaymentDialog from '@/components/billing/RecordPaymentDialog';
+import IssueInvoiceMenuItem from '@/components/billing/IssueInvoiceMenuItem';
 import { canRecordPayment, canEditInvoice, canDeleteInvoice, canViewInvoice } from '@/lib/billing-permissions';
 import { MoreVertical, Eye, Pencil, Settings as SettingsIcon } from 'lucide-react';
 import SendToProductionDialog from '@/components/production/SendToProductionDialog';
@@ -1969,6 +1970,9 @@ export default function PatientDetail() {
                                 <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
                                   <Eye className="w-3 h-3 mr-2" /> View
                                 </DropdownMenuItem>
+                                {canEditInvoice(role) && inv.status === 'draft' && (
+                                  <IssueInvoiceMenuItem invoiceId={inv.id} onIssued={() => setInvoices(prev => prev.map(row => row.id === inv.id ? { ...row, status: 'sent' } : row))} />
+                                )}
                                 {canEditInvoice(role) && (
                                   <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?edit=true`)}>
                                     <Pencil className="w-3 h-3 mr-2" /> Edit

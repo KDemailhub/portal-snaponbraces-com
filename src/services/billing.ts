@@ -93,6 +93,17 @@ export async function createInvoice(
   return { saved: true as const, data, conflicts: [] };
 }
 
+/** Issue only a still-draft bill; database validation/events remain authoritative. */
+export async function issueDraftInvoice(invoiceId: string) {
+  const { data, error } = await supabase.from('invoices')
+    .update({ status: 'sent' })
+    .eq('id', invoiceId).eq('status', 'draft').eq('is_deleted', false)
+    .select('id, status').maybeSingle();
+  if (error) return { saved: false as const, error: error.message };
+  if (!data) return { saved: false as const, error: 'This invoice is no longer a draft, or you cannot issue it.' };
+  return { saved: true as const, data };
+}
+
 export async function updateInvoice(
   invoiceId: string,
   payload: Record<string, unknown>,

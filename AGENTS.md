@@ -1,5 +1,7 @@
 # Project rules
 
+- List-level draft issuance uses issueDraftInvoice with a draft-only conditional update and returned row; database validation and events stay authoritative, preventing stale success and duplicate alerts.
+
 - All new monetary records resolve and freeze FX at save time; authorised manual rates win, otherwise live then workspace fallback, because historical USD roll-ups must never drift.
 
 - Read src/lib/AGENTS.md before library edits; direct SQL notes live in docs/db-direct/.
