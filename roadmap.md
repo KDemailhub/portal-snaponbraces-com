@@ -1,11 +1,11 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — historical client invoices and direct issue action (13 Dec 2026)
-- [ ] Reconcile only Pan Dental, Empire Dental and Apeksha non-void bills/receipts; preserve existing numbers, frozen currency and project links; keep historical alerts silent.
-- [ ] Reconcile generator items without duplicate charges; hold ambiguous settlements for confirmation.
-- [ ] Apply confirmed duplicate replacements with preserved history and provide the old-to-combined invoice list; keep Philip/Livy issued unless a duplicate is proved, and leave the unidentified $10 receipt out.
-- [ ] Correct only the three approved generator drafts from INR to USD with old values retained; Linda Isaka’s two drafts remain separate until the matching item is confirmed.
-- [ ] Add draft-only Issue Invoice to project and billing menus; verify tests and desktop/mobile flow without issuing existing real drafts for testing.
+- [x] Imported 39 missing non-void bills and 39 receipts silently; 5 Empire bills already existed; inv_2024105 settled as confirmed.
+- [x] 8 proven duplicates cancelled into inv_2024142/inv_2024143 with history; list in Files. Philip/Livy kept issued; $10 PayPal left out.
+- [x] 3 generator drafts corrected to USD with old values retained.
+- [ ] Linda Isaka's generator item: waits on which of two drafts (INV-2026-0030 / INV-2026-0002) matches.
+- [x] Issue Invoice in draft three-dot menus; temporary draft issued once with one event and audit entry; tests pass.
 
 ## Current request — issue draft invoices (16 Nov 2026)
 - [x] Removed the obsolete mandatory tax-location country check; retained issuer name/address and invoice-item validation with safe, clear errors (0074).
