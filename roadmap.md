@@ -3,6 +3,7 @@
 ## Current request — historical client invoices and direct issue action (13 Dec 2026)
 - [ ] Reconcile only Pan Dental, Empire Dental and Apeksha non-void bills/receipts; preserve existing numbers, frozen currency and project links; keep historical alerts silent.
 - [ ] Reconcile generator items without duplicate charges; hold ambiguous settlements for confirmation.
+- [ ] Apply confirmed duplicate replacements with preserved history and provide the old-to-combined invoice list; keep Philip/Livy issued unless a duplicate is proved, and leave the unidentified $10 receipt out.
 - [ ] Add draft-only Issue Invoice to project and billing menus; verify tests and desktop/mobile flow without issuing existing real drafts for testing.
 
 ## Current request — issue draft invoices (16 Nov 2026)
