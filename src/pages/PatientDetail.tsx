@@ -11,6 +11,7 @@ import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { formatMoney, formatBase, convertToBase } from '@/lib/money';
+import { projectInvoiceAmounts, projectInvoiceFilter } from '@/lib/project-invoice';
 import { estimateStage } from '@/services/estimates';
 import { RelationalChip } from '@/components/RelationalChip';
 import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
@@ -201,6 +202,8 @@ interface ProfileItem {
 
 interface InvoiceRow {
   id: string;
+  patient_id?: string | null;
+  items?: unknown;
   amount_usd: number;
   status: string;
   created_at: string;
@@ -527,7 +530,7 @@ export default function PatientDetail() {
       { data: caseReqData },
     ] = await Promise.all([
       fetchProjectClinicalBundle(patientId),
-      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, exchange_rate, type, parent_invoice_id, share_expires_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('invoices').select('id, patient_id, items, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, exchange_rate, type, parent_invoice_id, share_expires_at').or(projectInvoiceFilter(patientId)).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('expenses').select('id, invoice_id, patient_id, vendor_name, description, amount, currency, category, is_billable, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
@@ -883,7 +886,7 @@ export default function PatientDetail() {
   const visibleInvoices = invoices.filter(inv => (isAdmin || inv.status !== 'draft') && canViewInvoice(role));
   const unpaidBase = visibleInvoices.reduce((s, i) => {
     if (['paid', 'void', 'cancelled'].includes(i.status)) return s;
-    return s + convertToBase(Number(i.balance_due ?? i.amount_usd ?? 0), Number(i.exchange_rate ?? 1) || 1);
+    return s + convertToBase(projectInvoiceAmounts(i, id || '').balance, Number(i.exchange_rate ?? 1) || 1);
   }, 0);
 
   if (loading) return (
@@ -1953,10 +1956,11 @@ export default function PatientDetail() {
                       {visibleInvoices.map((inv) => (
                     <div key={inv.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 text-sm">
                           <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
-                            <span className="font-medium">{formatMoney(inv.amount_usd, inv.currency_local || 'USD')}</span>
+                            <span className="font-medium">{formatMoney(projectInvoiceAmounts(inv, id || '').total, inv.currency_local || 'USD')}</span>
+                            {projectInvoiceAmounts(inv, id || '').combined && <span className="text-xs text-muted-foreground ml-2">Combined invoice · total {formatMoney(inv.amount_usd, inv.currency_local || 'USD')}</span>}
                             {(inv.invoice_number || inv.display_id) && <span className="text-[10px] text-muted-foreground ml-1 font-mono">{inv.invoice_number || inv.display_id}</span>}
                             <span className="text-xs text-muted-foreground ml-2">{formatDate(inv.created_at)}</span>
-                            {(inv.balance_due || 0) > 0 && <span className="text-[10px] text-destructive ml-2">Due {formatMoney(inv.balance_due, inv.currency_local || 'USD')}</span>}
+                            {projectInvoiceAmounts(inv, id || '').balance > 0 && <span className="text-[10px] text-destructive ml-2">Due {formatMoney(projectInvoiceAmounts(inv, id || '').balance, inv.currency_local || 'USD')}</span>}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-xs capitalize">{String(inv.status ?? '').replace(/_/g, ' ')}</Badge>

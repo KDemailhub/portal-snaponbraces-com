@@ -1,6 +1,7 @@
 # Project rules
 
 - List-level draft issuance uses issueDraftInvoice with a draft-only conditional update and returned row; database validation and events stay authoritative, preventing stale success and duplicate alerts.
+- Combined project invoices use explicit item patient_id links and project-invoice.ts for project shares; never assign a whole combined balance to every linked project.
 
 - All new monetary records resolve and freeze FX at save time; authorised manual rates win, otherwise live then workspace fallback, because historical USD roll-ups must never drift.
 

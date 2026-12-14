@@ -98,7 +98,7 @@ export async function issueDraftInvoice(invoiceId: string) {
   const { data, error } = await supabase.from('invoices')
     .update({ status: 'sent' })
     .eq('id', invoiceId).eq('status', 'draft').eq('is_deleted', false)
-    .select('id, status').maybeSingle();
+    .select('id, status, invoice_number, patient_name').maybeSingle();
   if (error) return { saved: false as const, error: error.message };
   if (!data) return { saved: false as const, error: 'This invoice is no longer a draft, or you cannot issue it.' };
   return { saved: true as const, data };

@@ -4,6 +4,7 @@
 - [ ] Reconcile only Pan Dental, Empire Dental and Apeksha non-void bills/receipts; preserve existing numbers, frozen currency and project links; keep historical alerts silent.
 - [ ] Reconcile generator items without duplicate charges; hold ambiguous settlements for confirmation.
 - [ ] Apply confirmed duplicate replacements with preserved history and provide the old-to-combined invoice list; keep Philip/Livy issued unless a duplicate is proved, and leave the unidentified $10 receipt out.
+- [ ] Correct only the three approved generator drafts from INR to USD with old values retained; Linda Isaka’s two drafts remain separate until the matching item is confirmed.
 - [ ] Add draft-only Issue Invoice to project and billing menus; verify tests and desktop/mobile flow without issuing existing real drafts for testing.
 
 ## Current request — issue draft invoices (16 Nov 2026)
