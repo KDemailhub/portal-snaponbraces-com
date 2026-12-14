@@ -4,7 +4,7 @@
 - [x] Imported 39 missing non-void bills and 39 receipts silently; 5 Empire bills already existed; inv_2024105 settled as confirmed.
 - [x] 8 proven duplicates cancelled into inv_2024142/inv_2024143 with history; list in Files. Philip/Livy kept issued; $10 PayPal left out.
 - [x] 3 generator drafts corrected to USD with old values retained.
-- [ ] Linda Isaka's generator item: waits on which of two drafts (INV-2026-0030 / INV-2026-0002) matches.
+- [ ] Linda Isaka's generator item: waits on which of two drafts (INV-2026-0030 / INV-2026-0002) matches. (done: INV-2026-0002 confirmed)
 - [x] Issue Invoice in draft three-dot menus; temporary draft issued once with one event and audit entry; tests pass.
 
 ## Current request — issue draft invoices (16 Nov 2026)
