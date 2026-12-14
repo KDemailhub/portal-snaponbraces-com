@@ -530,7 +530,7 @@ export default function PatientDetail() {
       { data: caseReqData },
     ] = await Promise.all([
       fetchProjectClinicalBundle(patientId),
-      supabase.from('invoices').select('id, patient_id, items, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, exchange_rate, type, parent_invoice_id, share_expires_at').or(projectInvoiceFilter(patientId)).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('invoices').select('id, patient_id, items, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, exchange_rate, type, parent_invoice_id, share_expires_at').or(projectInvoiceFilter(patientId)).eq('is_deleted', false).order('created_at', { ascending: false }).limit(1000),
       supabase.from('expenses').select('id, invoice_id, patient_id, vendor_name, description, amount, currency, category, is_billable, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
