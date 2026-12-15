@@ -256,6 +256,7 @@ export async function handleSendDirectMessageEmails(
       // own delivery history alongside every other app email.
       const res = await handleSendTransactionalEmail({
         templateName: 'new-message',
+        communicationId: row.id,
         recipientEmail: recipient.email,
         idempotencyKey: `direct-message-${row.id}-${recipient.email}`,
         templateData: {
@@ -275,7 +276,7 @@ export async function handleSendDirectMessageEmails(
         // No verified sending address in this workspace — the message itself
         // still delivered in the app. Report it, never fail the send.
         result.not_configured = true;
-        break;
+        continue;
       } else result.suppressed++;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

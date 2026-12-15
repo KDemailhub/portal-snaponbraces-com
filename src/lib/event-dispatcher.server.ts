@@ -643,7 +643,7 @@ async function fanoutEmail(
   let failed = 0;
   for (const address of addresses) {
     try {
-      await handleSendTransactionalEmail({
+      const emailOutcome = await handleSendTransactionalEmail({
         templateName,
         recipientEmail: address,
         idempotencyKey: `evt-${ev.id}-${address}`,
@@ -657,7 +657,8 @@ async function fanoutEmail(
           ...((ev.payload || {}) as Record<string, unknown>),
         },
       });
-      emailed += 1;
+      if (emailOutcome.success) emailed += 1;
+      else failed += 1;
     } catch (error) {
       failed += 1;
       console.error("fanoutEmail failed", { event: ev.id, address, error });

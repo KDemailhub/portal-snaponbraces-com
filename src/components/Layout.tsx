@@ -7,6 +7,7 @@ import TabBar from '@/components/TabBar';
 import RecentlyViewedStrip from '@/components/RecentlyViewedStrip';
 import CaptureQueueBadge from '@/components/quick-capture/CaptureQueueBadge';
 import RouteProgressBar from '@/components/RouteProgressBar';
+import EmailFailureBanner from '@/components/EmailFailureBanner';
 import { useAuth } from '@/hooks/useAuth';
 
 // Heavy chrome: lazy-mount on first interaction.
@@ -25,6 +26,8 @@ export default function Layout() {
         <Sidebar />
       </div>
 
+      <div className="min-w-0 flex-1 flex flex-col overflow-hidden">
+      <EmailFailureBanner />
       <main className="min-w-0 flex-1 overflow-auto w-full relative pb-[calc(7rem+env(safe-area-inset-bottom)+var(--tabbar-h,0px))] md:pb-[calc(3rem+var(--tabbar-h,0px))]">
         <ModuleAccentStrip />
         {/* Recents pill row scrolls inline with content (was previously a top-level
@@ -32,6 +35,7 @@ export default function Layout() {
         <RecentlyViewedStrip />
         <Outlet />
       </main>
+      </div>
       <TabBar />
 
       {/* Mobile bottom nav */}

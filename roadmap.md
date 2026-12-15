@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — notification email safeguards (15 Dec 2026)
+- [ ] Shared send tracking and safe manual retry/dismiss on existing logs; no background email queue.
+- [ ] Admin warning and recovery panel within Email & Alert Templates; sender-only message status.
+- [ ] Tests, signed-in/mobile checks and build verification.
+
 ## Current request — historical client invoices and direct issue action (13 Dec 2026)
 - [x] Imported 39 missing non-void bills and 39 receipts silently; 5 Empire bills already existed; inv_2024105 settled as confirmed.
 - [x] 8 proven duplicates cancelled into inv_2024142/inv_2024143 with history; list in Files. Philip/Livy kept issued; $10 PayPal left out.

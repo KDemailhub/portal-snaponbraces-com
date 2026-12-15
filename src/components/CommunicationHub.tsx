@@ -20,6 +20,7 @@ import { resolveAssetAccess } from '@/lib/asset-access';
 import { notify } from '@/lib/notify';
 import { commKey, markRead } from '@/lib/comm-read-state';
 import RichTextView from '@/components/RichTextView';
+import MessageEmailStatus from '@/components/messages/MessageEmailStatus';
 import MessageAttachmentItem from '@/components/messages/MessageAttachmentItem';
 import { normaliseAttachments, NormalisedAttachment } from '@/lib/message-attachment-view';
 import PendingFilePreview from '@/components/PendingFilePreview';
@@ -433,6 +434,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                   {msg.attachments && msg.attachments.length > 0 &&
                 <div className="space-y-1">{msg.attachments.map((a) => renderAttachment(a, msg.sender_id))}</div>
                 }
+                  {isOwn && msg.type !== 'internal' && <MessageEmailStatus id={msg.id} />}
                   <div className="grid grid-cols-1 gap-1 sm:flex sm:flex-wrap sm:items-center sm:justify-between mt-1">
                     <p className="text-[10px] opacity-60">{format(new Date(msg.created_at), 'MMM d, h:mm a')}</p>
                     <div className="flex items-center gap-0.5">

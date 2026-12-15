@@ -1,7 +1,9 @@
+import { getRouteApi, Link } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { supabase } from '@/integrations/supabase/client';
 import { sendTransactionalEmail } from '@/lib/send-transactional-email.functions';
+import EmailRecoveryPanel from '@/components/EmailRecoveryPanel';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -245,6 +247,7 @@ const PLACEHOLDER_MAP: Record<string, string[]> = {
 };
 
 export default function NotificationSettings() {
+  const { tab } = getRouteApi('/_shell/notification-settings').useSearch();
   const sendTransactionalEmailFn = useServerFn(sendTransactionalEmail);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [newTemplate, setNewTemplate] = useState({ event_type: '', title_template: '', body_template: '', is_email_enabled: true });
@@ -354,7 +357,7 @@ export default function NotificationSettings() {
 
       // Send via transactional email server function
       try {
-        await sendTransactionalEmailFn({
+        const outcome = await sendTransactionalEmailFn({
           data: {
             templateName: 'notification-test',
             recipientEmail: testEmailTarget,
@@ -362,7 +365,8 @@ export default function NotificationSettings() {
             templateData: { title, body, event_type: template.event_type },
           },
         });
-        toast.success(`Test email sent to ${testEmailTarget}`);
+        if (outcome.success) toast.success(`Test email accepted for sending to ${testEmailTarget}`);
+        else toast.error('The test email was not sent. Review Undelivered emails for details.');
       } catch {
         toast.error('Failed to send test email (email service may not be configured yet)');
       }
@@ -419,6 +423,11 @@ export default function NotificationSettings() {
     <div className="min-h-screen bg-background">
       <Header title="Email & Alert Templates" />
       <main className="container mx-auto px-4 py-6 max-w-2xl space-y-6">
+        <nav aria-label="Email settings sections" className="flex flex-wrap gap-2">
+          <Link to="/notification-settings" className={`rounded-md border px-3 py-2 text-sm ${tab !== 'undelivered' ? 'bg-primary text-primary-foreground' : ''}`}>Email & Alert Templates</Link>
+          <Link to="/notification-settings" search={{ tab: 'undelivered' }} className={`rounded-md border px-3 py-2 text-sm ${tab === 'undelivered' ? 'bg-primary text-primary-foreground' : ''}`}>Undelivered emails</Link>
+        </nav>
+        {tab === 'undelivered' ? <EmailRecoveryPanel /> : <>
         {/* Test email target - prominent */}
         <Card className="border-primary/30 bg-primary/5">
           <CardContent className="p-3 flex items-center gap-3">
@@ -661,6 +670,7 @@ export default function NotificationSettings() {
             </Card>
           );
         })}
+        </>}
       </main>
     </div>
   );

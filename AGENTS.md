@@ -47,3 +47,5 @@
 - Organisation message cleanup uses communication_inbox_state via scoped RPCs, never communications deletion; membership and existing message-read rights are both required, so archiving cannot grant access or erase clinical history.
 - Mobile message surfaces constrain rich content inside shrinkable columns and keep fixed navigation safe-area clearance; navigation links retain canOpen checks so presentation fixes never grant access.
 - On-screen wording follows docs/plain-language-glossary.md and error text goes through src/lib/friendly-error.ts; rewording never changes keys, stored or compared values, routes or permissions, so simpler words cannot change behaviour.
+
+- Notification recovery uses existing email_send_log history, never an app-side email queue; admin actions verify the live admin role, use conditional claims and original recipient/key, and refuse uncertain or suppressed sends. Sender status requires own-message RLS read and returns counts only. Accepted sends are not labelled delivered.
