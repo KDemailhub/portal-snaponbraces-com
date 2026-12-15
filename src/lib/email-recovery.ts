@@ -6,6 +6,7 @@ export interface EmailRecoveryMeta {
   templateData?: Record<string, Json | undefined>;
   communicationId?: string;
   retrySafe?: boolean;
+  recoveryState?: string;
   retryAfter?: string;
   attempts: number;
   lastAttemptAt: string;
@@ -51,4 +52,18 @@ export function isSafeEmailRejection(error: unknown): boolean {
   const e = error as { status?: number; code?: string; message?: string };
   return (typeof e?.status === 'number' && e.status >= 400 && e.status < 500) ||
     /LOVABLE_API_KEY is not configured|not registered for this project|domain_not_verified|emails_disabled|no_matching_sender/.test(e?.message || '');
+}
+
+export function canDismissEmail(row: EmailRecoveryRow, now = Date.now()): boolean {
+  if (!['sending','retrying','pending'].includes(row.status)) return row.status !== 'sent' && row.status !== 'dismissed';
+  const started = Date.parse(recoveryMeta(row.metadata)?.lastAttemptAt || row.created_at);
+  // An abandoned unknown outcome can be dismissed, never retried.
+  return Number.isFinite(started) && now - started >= 10 * 60 * 1000;
+}
+
+export function recoveryRow(row: EmailRecoveryRow): EmailRecoveryRow {
+  const state = recoveryMeta(row.metadata)?.recoveryState ||
+    (row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata) ? row.metadata['recoveryState'] : null);
+  return { ...row, status: typeof state === 'string' && state === 'dismissed' ? state :
+    row.status === 'pending' && typeof state === 'string' ? state : row.status };
 }

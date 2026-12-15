@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canRetryEmail, emailFailureReason, isSafeEmailRejection, type EmailRecoveryRow } from './email-recovery';
+import { canDismissEmail, canRetryEmail, emailFailureReason, isSafeEmailRejection, type EmailRecoveryRow } from './email-recovery';
 const row: EmailRecoveryRow = { id: 'x', template_name: 'new-message', recipient_email: 'a@example.com', status: 'failed', error_message: '403', created_at: '2026-12-15T00:00:00Z', metadata: { version: 1, key: 'event-123', templateData: { subject: 'Hello' }, attempts: 1, lastAttemptAt: '2026-12-15T00:00:00Z', retrySafe: true } };
 describe('notification recovery safety', () => {
   it('allows a tracked, definitively rejected recipient', () => expect(canRetryEmail(row)).toBe(true));
@@ -15,6 +15,12 @@ describe('notification recovery safety', () => {
     expect(isSafeEmailRejection(new Error('network timeout'))).toBe(false);
     expect(isSafeEmailRejection({ status: 500 })).toBe(false);
     expect(isSafeEmailRejection({ status: 403 })).toBe(true);
+  });
+  it('allows dismissing an abandoned unknown send but never retrying it', () => {
+    const stale = { ...row, status: 'sending' };
+    expect(canDismissEmail(stale, Date.parse('2026-12-15T00:01:00Z'))).toBe(false);
+    expect(canDismissEmail(stale, Date.parse('2026-12-15T00:10:00Z'))).toBe(true);
+    expect(canRetryEmail(stale)).toBe(false);
   });
   it('gives admins a useful explanation for the reported key issue', () => expect(emailFailureReason('LOVABLE_API_KEY is not registered')).toContain('sending access'));
 });

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listEmailRecovery, actOnEmailRecovery } from '@/lib/email-recovery.functions';
-import { canRetryEmail, emailFailureReason, recoveryMeta, retryBlockedReason } from '@/lib/email-recovery';
+import { canDismissEmail, canRetryEmail, emailFailureReason, recoveryMeta, retryBlockedReason } from '@/lib/email-recovery';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -44,7 +44,7 @@ export default function EmailRecoveryPanel() {
         <Button variant="outline" disabled={mutation.isPending || !selected.length} onClick={() => run(selected, 'resend')}>Resend selected</Button>
         <Button variant="outline" disabled={mutation.isPending || !selected.length} onClick={() => run(selected, 'dismiss')}>Dismiss selected</Button>
         <Button variant="outline" disabled={mutation.isPending || !rows.some(r => canRetryEmail(r))} onClick={() => run(rows.filter(r => canRetryEmail(r)).map(r => r.id), 'resend')}>Resend eligible on this page</Button>
-        <Button variant="outline" disabled={mutation.isPending || !rows.length} onClick={() => run(rows.map(r => r.id), 'dismiss')}>Dismiss this page</Button>
+        <Button variant="outline" disabled={mutation.isPending || !rows.some(r => canDismissEmail(r))} onClick={() => run(rows.filter(r => canDismissEmail(r)).map(r => r.id), 'dismiss')}>Dismiss this page</Button>
       </div>
       <p className="text-xs text-muted-foreground">{query.data?.count || 0} unresolved emails. Bulk actions cover up to 50 displayed records, not hidden pages.</p>
       {rows.map(row => <div key={row.id} className="border rounded-md p-3 space-y-2 min-w-0">
@@ -54,7 +54,7 @@ export default function EmailRecoveryPanel() {
         <p className="text-sm">{emailFailureReason(row.error_message)}</p>
         <p className="text-xs text-muted-foreground">{format(new Date(row.created_at), 'dd/MM/yyyy HH:mm')} · {recoveryMeta(row.metadata)?.attempts || 1} attempt(s)</p>
         {row.error_message && <details><summary className="cursor-pointer text-sm">Technical details</summary><p className="text-xs whitespace-pre-wrap break-all mt-2">{row.error_message}</p></details>}
-        <div className="flex flex-wrap gap-2"><Button size="sm" disabled={mutation.isPending || !canRetryEmail(row)} onClick={() => run([row.id], 'resend')}>Resend email</Button><Button size="sm" variant="outline" disabled={mutation.isPending || ['sending','retrying'].includes(row.status)} onClick={() => run([row.id], 'dismiss')}>Dismiss</Button></div>
+        <div className="flex flex-wrap gap-2"><Button size="sm" disabled={mutation.isPending || !canRetryEmail(row)} onClick={() => run([row.id], 'resend')}>Resend email</Button><Button size="sm" variant="outline" disabled={mutation.isPending || !canDismissEmail(row)} onClick={() => run([row.id], 'dismiss')}>Dismiss</Button></div>
         {!canRetryEmail(row) && <p className="text-xs text-muted-foreground">{retryBlockedReason(row)}</p>}
       </div>)}
       {!query.isPending && !query.isError && !rows.length && <p>No unresolved email failures on this page.</p>}

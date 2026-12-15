@@ -33,23 +33,10 @@ async function record(reason: Reason, event: { event_id: string; data: { recipie
     throw new Error('Failed to write suppression')
   }
 
-  const { error: logError } = await supabaseAdmin.from('email_send_log').insert({
-    message_id: event.data.message_id ?? null,
-    template_name: 'system',
-    recipient_email: email,
-    status: STATUS_BY_REASON[reason],
-    error_message: MESSAGE_BY_REASON[reason],
-    metadata: null,
-  })
+  const { recordEmailDeliveryOutcome } = await import('@/lib/email-recovery.server')
+  await recordEmailDeliveryOutcome(event.event_id, email, event.data.message_id,
+    STATUS_BY_REASON[reason], MESSAGE_BY_REASON[reason])
 
-  if (logError) {
-    console.error('Failed to insert email_send_log row', {
-      event_id: event.event_id,
-      code: logError.code,
-      message: logError.message,
-    })
-    throw new Error('Failed to write email log')
-  }
 }
 
 export const Route = createFileRoute("/lovable/email/events")({

@@ -44,18 +44,20 @@ export async function handleSendTransactionalEmail(input: SendTransactionalEmail
   // Do not store passwords, OTPs or access tokens for later replay.
   const accessEmail = /otp|welcome|signup|contact-verify/.test(templateName);
   const meta = {
-    version: 1, key, attempts: 1, lastAttemptAt: new Date().toISOString(),
+    version: 1, key, recoveryState: 'sending', attempts: 1, lastAttemptAt: new Date().toISOString(),
     ...(!accessEmail ? { templateData } : {}),
     ...(input.communicationId ? { communicationId: input.communicationId } : {}),
   };
   const { data: logged, error: logError } = await supabaseAdmin.from('email_send_log').insert({
-    template_name: templateName, recipient_email: address, status: 'sending', metadata: meta,
+    template_name: templateName, recipient_email: address, status: 'pending', metadata: meta,
   }).select('id').single();
   if (logError || !logged) throw new Error('Cannot record email sending safely.');
   try {
     const result = await sendTemplateEmail(templateName, address, { templateData, idempotencyKey: key });
     const { error } = await supabaseAdmin.from('email_send_log').update({
       status: result.sent ? 'sent' : 'suppressed',
+      metadata: { ...meta, recoveryState: result.sent ? 'sent' : 'suppressed' },
+      ...(result.sent && result.messageId ? { message_id: result.messageId } : {}),
     }).eq('id', logged.id);
     if (error) console.error('Cannot record email outcome', { id: logged.id, code: error.code });
     return result.sent ? { success: true, sent: true } : { success: false, reason: 'email_suppressed' };
@@ -64,7 +66,7 @@ export async function handleSendTransactionalEmail(input: SendTransactionalEmail
     const seconds = (error as { retryAfterSeconds?: number })?.retryAfterSeconds;
     const { error: updateError } = await supabaseAdmin.from('email_send_log').update({
       status: 'failed', error_message: message.slice(0, 500), metadata: {
-        ...meta, retrySafe: !accessEmail && isSafeEmailRejection(error),
+        ...meta, recoveryState: 'failed', retrySafe: !accessEmail && isSafeEmailRejection(error),
         ...(typeof seconds === 'number' || (error as { status?: number })?.status === 429
           ? { retryAfter: new Date(Date.now() + (seconds || 60) * 1000).toISOString() } : {}),
       },

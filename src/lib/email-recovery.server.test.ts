@@ -14,7 +14,7 @@ class Query {
     return Promise.resolve(resolve({ data: this.one ? rows[0] || null : rows, error: null }));
   }
 }
-import { actOnRecovery, requireEmailAdmin, messageEmailStatus } from './email-recovery.server';
+import { actOnRecovery, requireEmailAdmin, messageEmailStatus, recordEmailDeliveryOutcome } from './email-recovery.server';
 const failed = () => ({ id: 'one', template_name: 'new-message', recipient_email: 'a@example.com', status: 'failed', error_message: '403', created_at: '', metadata: { version: 1, key: 'original-event-key', templateData: { subject: 'hello' }, communicationId: 'message', retrySafe: true, attempts: 1, lastAttemptAt: '' } });
 beforeEach(() => { state.rows = [failed()]; state.send.mockReset().mockResolvedValue({ sent: true }); });
 describe('manual recovery actions', () => {
@@ -37,7 +37,7 @@ describe('manual recovery actions', () => {
   it('dismisses without sending or deleting history', async () => {
     await actOnRecovery(['one'], 'dismiss', 'admin');
     expect(state.send).not.toHaveBeenCalled(); expect(state.rows).toHaveLength(1);
-    expect(state.rows[0].status).toBe('dismissed'); expect(state.rows[0].metadata.dismissedBy).toBe('admin');
+    expect(state.rows[0].metadata.recoveryState).toBe('dismissed'); expect(state.rows[0].metadata.dismissedBy).toBe('admin');
   });
   it('preserves uncertain failures as non-retryable', async () => {
     state.send.mockRejectedValue(new Error('network timeout'));
@@ -46,6 +46,13 @@ describe('manual recovery actions', () => {
   });
   it('returns counts without recipient data for sender status', async () => {
     expect(await messageEmailStatus('message')).toEqual({ total: 1, accepted: 0, failed: 1, dismissed: 0, pending: 0 });
+  });
+  it('links a bounce to the exact accepted message and deduplicates webhook redelivery', async () => {
+    state.rows[0].message_id = 'provider-id'; state.rows[0].status = 'sent';
+    await recordEmailDeliveryOutcome('event-id', 'a@example.com', 'provider-id', 'bounced', 'Address rejected');
+    await recordEmailDeliveryOutcome('event-id', 'a@example.com', 'provider-id', 'bounced', 'Address rejected');
+    expect(state.rows).toHaveLength(1); expect(state.rows[0].status).toBe('bounced');
+    expect((await messageEmailStatus('message')).failed).toBe(1);
   });
   it('refuses non-admins and failed role checks', async () => {
     const client = { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }) }) };

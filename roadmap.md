@@ -1,9 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — notification email safeguards (15 Dec 2026)
-- [ ] Shared send tracking and safe manual retry/dismiss on existing logs; no background email queue.
-- [ ] Admin warning and recovery panel within Email & Alert Templates; sender-only message status.
-- [ ] Tests, signed-in/mobile checks and build verification.
+- [x] Shared send tracking and guarded manual retry/dismiss on existing logs; no background email queue.
+- [x] Admin warning and recovery tab within Email & Alert Templates; sender-only message status.
+- [x] Admin desktop/390px list, paging/reload and fixture single/bulk dismiss verified. Safe retry/concurrency and sender counts tested without sending real emails. Sender-status visual walk and live resend remain unverified; tests/build checks recorded below.
 
 ## Current request — historical client invoices and direct issue action (13 Dec 2026)
 - [x] Imported 39 missing non-void bills and 39 receipts silently; 5 Empire bills already existed; inv_2024105 settled as confirmed.

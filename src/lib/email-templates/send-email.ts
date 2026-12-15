@@ -15,7 +15,7 @@ const SENDER_DOMAIN = "info.portal.snaponbraces.com"
 const FROM_DOMAIN = "info.portal.snaponbraces.com"
 
 export type SendTemplateEmailResult =
-  | { sent: true }
+  | { sent: true; messageId?: string }
   | { sent: false; reason: 'recipient_suppressed' }
 
 export interface SendTemplateEmailOptions {
@@ -66,7 +66,7 @@ export async function sendTemplateEmail(
       : template.subject
 
   try {
-    await sendLovableEmail(
+    const response = await sendLovableEmail(
       {
         to: recipient,
         from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
@@ -81,6 +81,7 @@ export async function sendTemplateEmail(
       },
       { apiKey, sendUrl: process.env['LOVABLE_SEND_URL'] }
     )
+    return { sent: true, ...(response.message_id ? { messageId: response.message_id } : {}) }
   } catch (error) {
     if (error instanceof EmailAPIError && error.code === 'recipient_suppressed') {
       return { sent: false, reason: 'recipient_suppressed' }
@@ -88,5 +89,5 @@ export async function sendTemplateEmail(
     throw error
   }
 
-  return { sent: true }
 }
+
