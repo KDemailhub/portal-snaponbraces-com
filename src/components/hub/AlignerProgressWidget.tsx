@@ -68,7 +68,7 @@ export default function AlignerProgressWidget({ entities = {}, onDone }: WidgetP
       const recipients = [
         treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
       ].filter((x): x is string => !!x);
-      const { error } = await supabase.from('communications').insert({
+      const { data: inserted, error } = await supabase.from('communications').insert({
         sender_id: user?.id ?? '', sender_name: user?.email ?? 'Patient',
         case_id: treatment.patient_id,
         subject: `Aligner #${next.aligner_number} — patient message`,
@@ -76,8 +76,14 @@ export default function AlignerProgressWidget({ entities = {}, onDone }: WidgetP
         recipient_ids: recipients,
         related_id: treatment.id, related_type: 'aligner_treatment',
         type: 'external',
-      } as never);
+      } as never).select('id').single();
       if (error) throw error;
+      if (inserted?.id) {
+        try {
+          const { notifyCommunicationActivity } = await import('@/lib/communication-activity.functions');
+          await notifyCommunicationActivity({ data: { communicationId: inserted.id } });
+        } catch { toast.info('Message saved, but some alerts could not be sent.'); }
+      }
       toast.success('Message sent to your doctor');
       setBody(''); setShowMsg(false);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not send'); }

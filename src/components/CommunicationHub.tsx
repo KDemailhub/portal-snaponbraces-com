@@ -256,8 +256,25 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           .map((aid: string) => linkAssetToMessage(aid, inserted.id)));
       }
 
-      // Email the reply to the thread's recipients (never internal notes).
-      if (inserted?.id && threadRecipients && threadRecipients.length > 0 && !isInternal) {
+      // Check for @mentions first. The general chat alert excludes these
+      // people so they receive one Mention alert, not two copies.
+      const mentionedUserIds: string[] = [];
+      const mentionRegex = /@(\w[\w\s]*?)(?=\s|$|@)/g;
+      let match;
+      while ((match = mentionRegex.exec(newMessage)) !== null) {
+        const mentionedName = match[1].trim();
+        const mentionedProfile = mentionProfiles.find((p) =>
+          p.display_name?.toLowerCase() === mentionedName.toLowerCase()
+        );
+        if (mentionedProfile?.user_id && mentionedProfile.user_id !== user.id && !mentionedUserIds.includes(mentionedProfile.user_id)) {
+          mentionedUserIds.push(mentionedProfile.user_id);
+        }
+      }
+
+      // Direct replies keep their private reply-link email path. Every other
+      // project-chat post — text, files, or both — uses the shared tracked
+      // alert path. The saved message never depends on email succeeding.
+      if (inserted?.id && relatedType === 'direct' && threadRecipients && threadRecipients.length > 0 && !isInternal) {
         try {
           const { sendDirectMessageEmails } = await import('@/lib/direct-message-email.functions');
           const res = await sendDirectMessageEmails({ data: { communicationId: inserted.id } });
@@ -265,28 +282,26 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         } catch {
           toast.info('Reply posted, but the email copy could not be sent.');
         }
+      } else if (inserted?.id && relatedType !== 'direct' && caseId) {
+        try {
+          const { notifyCommunicationActivity } = await import('@/lib/communication-activity.functions');
+          const outcome = await notifyCommunicationActivity({ data: { communicationId: inserted.id, skipUserIds: mentionedUserIds } });
+          if (outcome.failed > 0) toast.info('Message saved. Some email copies need admin review.');
+        } catch {
+          toast.info('Message saved, but some alerts could not be sent. Admins can review email delivery.');
+        }
       }
 
-
-      // Check for @mentions and send notifications
-      const mentionRegex = /@(\w[\w\s]*?)(?=\s|$|@)/g;
-      let match;
-      while ((match = mentionRegex.exec(newMessage)) !== null) {
-        const mentionedName = match[1].trim();
-        const mentionedProfile = mentionProfiles.find((p) =>
-        p.display_name?.toLowerCase() === mentionedName.toLowerCase()
-        );
-        if (mentionedProfile && mentionedProfile.user_id !== user.id) {
-          await notify({
-            eventType: 'mention',
-            placeholders: {
-              sender_name: profiles[user.id] || user.email || '',
-              message_text: newMessage.trim(),
-            },
-            link: `/patient/${caseId}`,
-            to: { userIds: [mentionedProfile.user_id as string] },
-          });
-        }
+      for (const mentionedUserId of mentionedUserIds) {
+        await notify({
+          eventType: 'mention',
+          placeholders: {
+            sender_name: profiles[user.id] || user.email || '',
+            message_text: newMessage.trim() || `${attachments.length} ${attachments.length === 1 ? 'file' : 'files'} shared`,
+          },
+          link: caseId ? `/patient/${caseId}` : '/messages',
+          to: { userIds: [mentionedUserId] },
+        });
       }
 
       setNewMessage('');setPendingFiles([]);setPendingLibraryAttachments([]);setShowMentions(false);

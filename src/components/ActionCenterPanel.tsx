@@ -144,7 +144,7 @@ export default function ActionCenterPanel() {
         });
         if (remarkError) throw new Error(remarkError.message);
       } else {
-        await supabase.from('communications').insert({
+        const { data: inserted, error } = await supabase.from('communications').insert({
           sender_id: user.id,
           sender_name: user.email || 'User',
           subject: `Re: ${commentItem.title}`,
@@ -154,7 +154,14 @@ export default function ActionCenterPanel() {
           related_type: commentItem.entityType,
           case_id: commentItem.patientId || null,
           type: 'comment',
-        });
+        }).select('id').single();
+        if (error) throw error;
+        if (inserted?.id && commentItem.patientId) {
+          try {
+            const { notifyCommunicationActivity } = await import('@/lib/communication-activity.functions');
+            await notifyCommunicationActivity({ data: { communicationId: inserted.id } });
+          } catch { toast.info('Comment saved, but some alerts could not be sent.'); }
+        }
       }
       await logAction({
         action: 'Comment Added (Inbox)',

@@ -17,6 +17,7 @@ import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.ser
 import { preferredEntityEmailRoute } from '@/lib/recipient-resolution';
 import { SITE_URL } from '@/lib/email-templates/brand';
 import { mintReplyToken, replyLinkFor } from '@/lib/message-reply.server';
+import { htmlToParagraphs } from '@/lib/communication-activity';
 
 
 export interface DirectMessageEmailInput {
@@ -36,26 +37,6 @@ export function validateDirectMessageEmail(data: unknown): DirectMessageEmailInp
   const communicationId = typeof d.communicationId === 'string' ? d.communicationId : '';
   if (!communicationId) throw new Error('communicationId is required');
   return { communicationId };
-}
-
-/** Turn stored rich text into plain paragraphs an email client can render. */
-export function htmlToParagraphs(html: string | null | undefined): string[] {
-  if (!html) return [];
-  const withBreaks = String(html)
-    .replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\s*\/?>/gi, '\n')
-    .replace(/<\s*li[^>]*>/gi, '• ')
-    .replace(/<[^>]*>/g, '');
-  const decoded = withBreaks
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'");
-  return decoded
-    .split('\n')
-    .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
 }
 
 /** Durable email links resolve and sign one authorized file on every click. */

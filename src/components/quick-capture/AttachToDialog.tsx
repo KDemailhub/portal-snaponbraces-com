@@ -395,7 +395,7 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
       if (dest.kind === 'phase_note') {
         const text = aggregateText() || 'Quick capture attached';
         const attList = aggregateAttachments();
-        const { error } = await supabase.from('communications').insert({
+        const { data: comm, error } = await supabase.from('communications').insert({
           sender_id: user.id, sender_name: user.email ?? null,
           case_id: dest.patient_id,
           subject: `Phase note · ${dest.phase_name}`,
@@ -403,8 +403,14 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
           attachments: attList as never,
           related_id: dest.phase_id, related_type: 'phase',
           type: 'note',
-        } as never);
+        } as never).select('id').single();
         if (error) throw error;
+        if (comm?.id) {
+          try {
+            const { notifyCommunicationActivity } = await import('@/lib/communication-activity.functions');
+            await notifyCommunicationActivity({ data: { communicationId: comm.id } });
+          } catch { toast.info('Note saved, but some alerts could not be sent.'); }
+        }
         await flipToAttached({ type: 'phase_note', id: dest.phase_id, label: dest.phase_name });
         toast.success(`Note added to "${dest.phase_name}"`);
         onAttached(); onOpenChange(false);
@@ -425,6 +431,12 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
           type: 'note',
         } as never).select('id').single();
         if (error) throw error;
+        if (comm?.id) {
+          try {
+            const { notifyCommunicationActivity } = await import('@/lib/communication-activity.functions');
+            await notifyCommunicationActivity({ data: { communicationId: comm.id } });
+          } catch { toast.info('Post saved, but some alerts could not be sent.'); }
+        }
         await flipToAttached({ type: 'communication', id: (comm as { id: string }).id, label: dest.patient_name });
         toast.success(`Posted to ${dest.patient_name}'s timeline`);
         onAttached(); onOpenChange(false);

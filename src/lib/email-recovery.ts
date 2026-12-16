@@ -61,6 +61,24 @@ export function canDismissEmail(row: EmailRecoveryRow, now = Date.now()): boolea
   return Number.isFinite(started) && now - started >= 10 * 60 * 1000;
 }
 
+export function updateEmailSelection(
+  selected: string[],
+  pageIds: string[],
+  anchorId: string | null,
+  targetId: string | null,
+  checked: boolean,
+): string[] {
+  if (!targetId) return checked ? [...pageIds] : [];
+  const next = new Set(selected);
+  const anchorIndex = anchorId ? pageIds.indexOf(anchorId) : -1;
+  const targetIndex = pageIds.indexOf(targetId);
+  const ids = anchorIndex >= 0 && targetIndex >= 0
+    ? pageIds.slice(Math.min(anchorIndex, targetIndex), Math.max(anchorIndex, targetIndex) + 1)
+    : [targetId];
+  ids.forEach((id) => { if (checked) next.add(id); else next.delete(id); });
+  return pageIds.filter((id) => next.has(id));
+}
+
 export function recoveryRow(row: EmailRecoveryRow): EmailRecoveryRow {
   const state = recoveryMeta(row.metadata)?.recoveryState ||
     (row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata) ? row.metadata['recoveryState'] : null);
