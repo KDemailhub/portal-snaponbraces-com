@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — restrict direct backup execution (17 Dec 2026)
+- [ ] Revoke direct client calls on only the two backup functions, retaining the privileged server path.
+- [ ] Verify denied client calls, allowed server dry run, unchanged function bodies and unrelated access/data.
+- [ ] Run regression checks and mark only the two approved security findings fixed.
+
 ## Current request — notification email safeguards (15 Dec 2026)
 - [x] Shared send tracking and guarded manual retry/dismiss on existing logs; no background email queue.
 - [x] Admin warning and recovery tab within Email & Alert Templates; sender-only message status.

@@ -526,6 +526,13 @@
       "when": 1794809362893,
       "tag": "0074_invoice_optional_tax_location",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797494394949,
+      "tag": "0075_restrict_backup_client_execution",
+      "breakpoints": true
     }
   ]
 }
