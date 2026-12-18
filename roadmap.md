@@ -1,9 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — restrict direct backup execution (17 Dec 2026)
-- [ ] Revoke direct client calls on only the two backup functions, retaining the privileged server path.
-- [ ] Verify denied client calls, allowed server dry run, unchanged function bodies and unrelated access/data.
-- [ ] Run regression checks and mark only the two approved security findings fixed.
+- [x] Revoked direct client calls on only the two backup functions, retaining the privileged server path (0075).
+- [x] Four client calls denied; server empty-manifest and restore dry-run probes passed; function bodies and unrelated function access/policies unchanged. Project/invoice count and content hashes unchanged.
+- [x] 341 regression tests pass, latest build OK; basic security recheck no longer reports the two findings; management tool confirms both already resolved.
+- [ ] Separate existing defect: patient-data backup manifest has too few format arguments. Unchanged by this permission fix; correction awaits separate approval. Signed-in full export/restore drill not performed (no matching account for the requester); no real records restored for testing.
 
 ## Current request — notification email safeguards (15 Dec 2026)
 - [x] Shared send tracking and guarded manual retry/dismiss on existing logs; no background email queue.
