@@ -3,7 +3,7 @@ import { Bell, FilePlus, RefreshCw, MessageSquare, AtSign, Receipt, AlertCircle,
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { formatDistanceToNow } from 'date-fns';
+import { formatProjectDateTime } from '@/lib/format';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { useOpenLink } from '@/hooks/useOpenLink';
@@ -71,7 +71,7 @@ export default function NotificationBell() {
                   <p className="text-sm font-medium leading-tight">{n.title}</p>
                   <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{n.body}</p>
                   <p className="text-[10px] text-muted-foreground mt-1">
-                    {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
+                    {formatProjectDateTime(n.created_at)}
                   </p>
                 </div>
                 {!n.is_read && <div className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />}

@@ -1,5 +1,11 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — notification search and dates
+- [x] Live search queries saved notification titles/body, retains search/tab in URL and keeps existing access filtering; safe literal-search tests pass.
+- [x] List and bell show DD/MM/YYYY HH:mm. Desktop/390px browser check passed using a temporary account and stubbed notification responses; no real notifications or emails created.
+- [x] Live new_remark enables email/in-app/admin/actor/related parties; 34 accepted sends recorded, with older 12 failed/9 dlq records. Domain active; inbox delivery and a fresh real remark were not tested. Public-link guest remarks only save (no trigger or sender); reported as a gap, not changed in this UI request.
+- [x] 344 tests pass, latest build OK; independent review reports no defects.
+
 ## Current request — restrict direct backup execution (17 Dec 2026)
 - [x] Revoked direct client calls on only the two backup functions, retaining the privileged server path (0075).
 - [x] Four client calls denied; server empty-manifest and restore dry-run probes passed; function bodies and unrelated function access/policies unchanged. Project/invoice count and content hashes unchanged.
