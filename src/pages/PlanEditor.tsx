@@ -43,6 +43,7 @@ import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, createBlankIPRFromMovement, IPRData, ToothMovementData } from '@/lib/csv-parser';
 import IPRQuadrantDiagram, { getAllContactKeys, ToothAnnotationType, ToothAnnotations } from '@/components/clinical/IPRQuadrantDiagram';
+import { blankManualIPR, setManualContact, toggleMarking } from '@/lib/manual-ipr';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
@@ -379,7 +380,7 @@ export default function PlanEditor() {
 
   const withBuilderMeta = (data: any, f: any) => ({ ...(data || {}), _builder: builderMetaFor(f), section_title: f.section_title });
 
-  const emptyIprDataFor = (f: any) => withBuilderMeta({ maxilla: { headers: [], steps: [] }, mandible: { headers: [], steps: [] } }, f);
+  const emptyIprDataFor = (f: any) => withBuilderMeta(blankManualIPR(), f);
   const emptyMovementDataFor = (f: any) => withBuilderMeta({ maxilla: { teeth: [], parameters: {} }, mandible: { teeth: [], parameters: {} }, extractions: { maxilla: [], mandible: [] } }, f);
 
   const preserveSectionMeta = (data: any, existing?: SectionItem) => {
@@ -390,7 +391,7 @@ export default function PlanEditor() {
 
   const isEmptyIPRSection = (section: SectionItem) => {
     const data = section.data_json as IPRData | null;
-    return !data || ((data.maxilla?.steps?.length || 0) === 0 && (data.mandible?.steps?.length || 0) === 0);
+    return !data || (['maxilla', 'mandible'] as const).every(arch => (data[arch]?.steps || []).every(step => step.step.toLowerCase() === 'total' && Object.values(step.values).every(value => value == null || value === 0))) && !Object.keys((data as any).toothAnnotations || {}).length;
   };
 
   const isEmptyMovementSection = (section: SectionItem) => {
@@ -1671,7 +1672,8 @@ export default function PlanEditor() {
     }));
   }, []);
 
-  const activeIpr = iprSections[activeIprIndex]?.data_json as IPRData | null;
+  const storedIpr = iprSections[activeIprIndex]?.data_json as IPRData | null;
+  const activeIpr = { ...blankManualIPR(), ...(storedIpr || {}), maxilla: storedIpr?.maxilla?.steps?.length ? storedIpr.maxilla : blankManualIPR().maxilla, mandible: storedIpr?.mandible?.steps?.length ? storedIpr.mandible : blankManualIPR().mandible };
   const activeMovement = movementSections[activeMovementIndex]?.data_json as ToothMovementData | null;
 
   const goBack = () => {
@@ -2084,19 +2086,27 @@ export default function PlanEditor() {
                   <>
                     <IPRQuadrantDiagram
                       iprData={activeIpr}
-                      editable={isEditing && iprSelectMode}
+                      editable={isEditing}
+                      onContactEdit={isEditing && !iprSelectMode ? (arch, stage, left, right, a, b) => {
+                        setIprSections(prev => {
+                          const next = [...prev];
+                          const section = next[activeIprIndex] || { section_type: 'ipr', data_json: activeIpr, file_url: null, caption: 'IPR 1', sort_order: 0 };
+                          next[activeIprIndex] = { ...section, data_json: setManualContact(activeIpr, arch, stage, left, right, a, b) };
+                          return next;
+                        });
+                      } : undefined}
                       selectedContacts={selectedIPRContacts}
-                      onContactToggle={handleContactToggle}
+                      onContactToggle={iprSelectMode ? handleContactToggle : undefined}
                       extractions={(iprSections[activeIprIndex]?.data_json as any)?.extractions}
                       toothAnnotations={(iprSections[activeIprIndex]?.data_json as any)?.toothAnnotations}
                       onToothAnnotate={(arch, tooth, type) => {
                         if (!isEditing) { toast.error('Click "Edit" to make changes.'); return; }
                         const updated = [...iprSections];
-                        const section = { ...updated[activeIprIndex] };
-                        const data: any = JSON.parse(JSON.stringify(section.data_json || {}));
+                        const section = { ...(updated[activeIprIndex] || { section_type: 'ipr', file_url: null, caption: 'IPR 1', sort_order: 0 }) };
+                        const data: any = JSON.parse(JSON.stringify(activeIpr));
                         const ann: ToothAnnotations = { ...(data.toothAnnotations || {}) };
                         const k = `${arch}:${tooth}`;
-                        if (type) ann[k] = type; else delete ann[k];
+                        if (type) { const markings = toggleMarking(ann[k], type); if (markings.length) ann[k] = markings; else delete ann[k]; } else delete ann[k];
                         data.toothAnnotations = ann;
                         section.data_json = data;
                         updated[activeIprIndex] = section;
@@ -2173,7 +2183,7 @@ export default function PlanEditor() {
                   </>
                 )}
                 {iprSections.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-4">Upload a PDF report or IPR CSV to populate this section</p>
+                  <p className="text-sm text-muted-foreground text-center py-4">Click Edit to enter IPR values or mark teeth. You can also upload an IPR CSV.</p>
                 )}
               </CardContent>
             </CollapsibleContent>

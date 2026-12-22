@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — manual IPR and multiple tooth markings
+- [x] Full-tooth blank grid, common or separate-surface entry, and independent multiple markings with legacy compatibility. CSV parser unchanged.
+- [ ] Verify desktop/phone interactions and CSV regression; no real plans saved during checks.
+- [ ] Run regression tests, confirm application checks and commit.
+
 ## Current request — notification search and dates
 - [x] Live search queries saved notification titles/body, retains search/tab in URL and keeps existing access filtering; safe literal-search tests pass.
 - [x] List and bell show DD/MM/YYYY HH:mm. Desktop/390px browser check passed using a temporary account and stubbed notification responses; no real notifications or emails created.
