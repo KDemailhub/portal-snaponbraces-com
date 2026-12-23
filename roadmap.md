@@ -2,8 +2,8 @@
 
 ## Current request — manual IPR and multiple tooth markings
 - [x] Full-tooth blank grid, common or separate-surface entry, and independent multiple markings with legacy compatibility. CSV parser unchanged.
-- [ ] Verify desktop/phone interactions and CSV regression; no real plans saved during checks.
-- [ ] Run regression tests, confirm application checks and commit.
+- [x] Desktop/390px browser checks passed with a temporary account and browser-only responses: common/separate values, independent multi-marking, full arches, no phone overflow. No real plan saved; real save/reopen remains unverified.
+- [x] CSV regression coverage added; independent review clean, application checks OK. Full regression suite checked before final commit.
 
 ## Current request — notification search and dates
 - [x] Live search queries saved notification titles/body, retains search/tab in URL and keeps existing access filtering; safe literal-search tests pass.
