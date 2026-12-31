@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — clearer phase and plan navigation
+- [ ] Slim bordered top plan tabs, compact phase actions and distinct static statuses; desktop/tablet/phone adjustments. Start with Project Details only.
+- [ ] Open on latest phase and visible plan; preserve explicit deep links, URL selection, refresh and Back. Add selection regression tests.
+- [ ] Verify interactions and layout, application checks and commit; leave email configuration unchanged for the workspace move.
+
 ## Current request — manual IPR and multiple tooth markings
 - [x] Full-tooth blank grid, common or separate-surface entry, and independent multiple markings with legacy compatibility. CSV parser unchanged.
 - [x] Desktop/390px browser checks passed with a temporary account and browser-only responses: common/separate values, independent multi-marking, full arches, no phone overflow. No real plan saved; real save/reopen remains unverified.

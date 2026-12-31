@@ -1,3 +1,5 @@
+import { resolveProjectPlanSelection } from '@/lib/project-plan-selection';
+import { getRouteApi } from '@tanstack/react-router';
 import BackButton from '@/components/BackButton';
 import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import PatientQRSticker from '@/components/PatientQRSticker';
@@ -15,7 +17,7 @@ import { projectInvoiceAmounts, projectInvoiceFilter } from '@/lib/project-invoi
 import { estimateStage } from '@/services/estimates';
 import { RelationalChip } from '@/components/RelationalChip';
 import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
-import { useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
+import { useNavigate, useParams, useSearchParams, useLocation } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -345,12 +347,20 @@ export default function PatientDetail() {
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [editPhaseName, setEditPhaseName] = useState('');
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const updateNavigation = getRouteApi('/_shell/patient/$id').useNavigate();
   const rawTab = searchParams.get('tab');
   const initialTab = (rawTab === 'timeline' || rawTab === 'execution') ? 'lifecycle' : (rawTab || (isDoctor ? 'procedures' : 'workbench'));
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [activePhaseId, setActivePhaseId] = useState<string>('');
-  const [activePlanId, setActivePlanId] = useState<string>('');
-  const [planSubTab, setPlanSubTab] = useState<string>('details');
+  const visiblePlans = isAdmin ? plans : plans.filter(pl => ['published', 'ongoing', 'approved', 'hold', 'rejected'].includes(pl.status));
+  const hashPhaseId = location.hash.replace(/^#/, '').match(/^phase-([0-9a-f-]+)$/i)?.[1];
+  const selection = resolveProjectPlanSelection(phases, visiblePlans, searchParams.get('phase') || hashPhaseId, searchParams.get('plan'));
+  const activePhaseId = selection.phaseId;
+  const activePlanId = selection.planId;
+  const planSubTab = ['details', 'files', 'chat'].includes(searchParams.get('planTab') || '') ? searchParams.get('planTab')! : 'details';
+  const setActivePhaseId = (phase: string) => { void updateNavigation({ to: '.', search: prev => ({ ...prev, phase, plan: undefined, planTab: undefined }), hash: '', resetScroll: false }); };
+  const setActivePlanId = (plan: string) => { void updateNavigation({ to: '.', search: prev => ({ ...prev, phase: activePhaseId, plan, planTab: undefined }), hash: '', resetScroll: false }); };
+  const setPlanSubTab = (planTab: string) => { void updateNavigation({ to: '.', search: prev => ({ ...prev, phase: activePhaseId, plan: activePlanId, planTab }), hash: '', resetScroll: false }); };
   // Findings → Plan workflow state (now managed inside ClinicalWorkflowPanel)
   // Pending unbilled procedures for billing tab
   const [unbilledProcedures, setUnbilledProcedures] = useState<any[]>([]);
@@ -543,9 +553,6 @@ export default function PatientDetail() {
     const fetchedRemarkData = bundle.remarks;
 
     setPhases(phaseData || []);
-    if (phaseData && phaseData.length > 0 && !activePhaseId) {
-      setActivePhaseId(phaseData[0].id);
-    }
     // Estimates live in the same table (type = 'estimate') but are a pre-sale
     // artefact — they must never be counted as invoices or as revenue.
     setInvoices((invData || []).filter(i => i.type !== 'estimate'));
@@ -815,26 +822,16 @@ export default function PatientDetail() {
     setNewRemarkText((prev) => ({ ...prev, [planId]: '' }));
   };
 
-  // Activate phase from URL hash (e.g. #phase-<id>) for cross-module deep links
+  // Preserve explicit phase links while opening unlinked projects latest-first.
   useEffect(() => {
-    const hash = window.location.hash;
-    if (!hash || phases.length === 0) return;
-    const m = hash.match(/^#phase-([0-9a-f-]+)/i);
-    if (!m) return;
-    const target = phases.find((p) => p.id === m[1]);
-    if (target && target.id !== activePhaseId) {
-      setActivePhaseId(target.id);
-      setActiveTab('workbench');
-      setTimeout(() => {
-        document.getElementById(`phase-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 200);
-    }
-  }, [phases, activePhaseId]);
-
-  // Get plans for active phase
-  const activePhase = phases.find((ph) => ph.id === activePhaseId);
-  const activePhasePlans = plans.filter((pl) => pl.phase_id === activePhaseId);
-  const visibleActivePhasePlans = isAdmin ? activePhasePlans : activePhasePlans.filter((pl) => ['published', 'ongoing', 'approved', 'hold', 'rejected'].includes(pl.status));
+    if (hashPhaseId && phases.some(p => p.id === hashPhaseId)) setActiveTab('workbench');
+  }, [hashPhaseId, phases]);
+  useEffect(() => {
+    document.getElementById(`phase-${activePhaseId}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    document.getElementById(`plan-tab-${activePlanId}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activePhaseId, activePlanId]);
+  const activePhase = phases.find(ph => ph.id === activePhaseId);
+  const visibleActivePhasePlans = visiblePlans.filter(pl => pl.phase_id === activePhaseId);
 
   const doctorEntitiesAll = settingsEntities.filter((e) => e.entity_type === 'doctor');
   const clinicEntitiesAll = settingsEntities.filter((e) => e.entity_type === 'clinic');
@@ -1271,25 +1268,21 @@ export default function PatientDetail() {
             <Card className="p-8 text-center"><p className="text-muted-foreground">No phases yet. Add a phase to start.</p></Card> :
 
             <>
-                {/* Phase horizontal tabs */}
-                <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">
+                <Tabs value={activePhaseId} onValueChange={setActivePhaseId} className="min-w-0">
+                <div className="mb-3 min-w-0 overflow-x-auto rounded-lg border bg-muted/30 p-1">
+                <TabsList aria-label="Treatment phases" className="h-auto w-max justify-start gap-1 bg-transparent p-0">
                   {phases.map((phase, i) =>
-                <Button
-                  key={phase.id}
-                  id={`phase-${phase.id}`}
-                  variant={activePhaseId === phase.id ? 'default' : 'outline'}
-                  size="sm"
-                  className="shrink-0 text-xs gap-1.5"
-                  onClick={() => {setActivePhaseId(phase.id);setActivePlanId('');setPlanSubTab('details');}}>
-                  
+                <TabsTrigger key={phase.id} id={`phase-${phase.id}`} value={phase.id}
+                  className="shrink-0 gap-2 border border-transparent px-3 py-2 text-xs data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                       <span className="w-5 h-5 rounded-full bg-primary-foreground/20 flex items-center justify-center text-[10px] font-bold">{i + 1}</span>
                       {phase.phase_name}
-                    </Button>
+                    </TabsTrigger>
                 )}
-                </div>
+                </TabsList></div>
 
                 {activePhase &&
-              <div className="space-y-4">
+              <TabsContent value={activePhase.id} className="mt-0 min-w-0 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2">
                     {/* Phase actions */}
                     {/* Who this phase is currently with, and hand-over */}
                     {patient && (
@@ -1303,34 +1296,25 @@ export default function PatientDetail() {
                     {/* Phase share link - visible to all users */}
                     {activePhase.share_token && canManageShareLinks &&
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => copyShareLink(activePhase.share_token!, 'phase')}>
-                          <Share2 className="w-3 h-3 mr-1" /> Phase Link
+                          <Share2 className="w-3 h-3 mr-1" /> Share phase
                         </Button>
                 }
-                    {activePhase.share_token && canManageShareLinks &&
-                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => { setShareSettingsTarget({ target: 'phase', id: activePhase.id, label: activePhase.phase_name }); setShareSettingsOpen(true); }}>
-                          <SettingsIcon className="w-3 h-3 mr-1" /> Link settings
-                        </Button>
-                }
-                    {/* Admin-only phase actions */}
-                    {isAdmin &&
-                <div className="flex items-center gap-2">
-                        {editingPhase === activePhase.id ?
-                  <div className="flex items-center gap-2">
-                            <Input value={editPhaseName} onChange={(e) => setEditPhaseName(e.target.value)} className="h-7 w-48 text-sm" autoFocus onKeyDown={(e) => e.key === 'Enter' && updatePhaseName(activePhase.id)} />
-                            <Button size="sm" variant="ghost" className="h-7" onClick={() => updatePhaseName(activePhase.id)}><Save className="w-3 h-3" /></Button>
-                          </div> :
-
-                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => {setEditingPhase(activePhase.id);setEditPhaseName(activePhase.phase_name);}}>
-                            <Edit className="w-3 h-3 mr-1" /> Rename
-                          </Button>
-                  }
-                        {phases.length > 1 &&
-                  <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive" onClick={() => confirmDeletePhase(activePhase.id, activePhase.phase_name)}>
-                            <Trash2 className="w-3 h-3 mr-1" /> Delete Phase
-                          </Button>
-                  }
-                      </div>
-                }
+                    {(isAdmin || (activePhase.share_token && canManageShareLinks)) && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-8 w-8 sm:ml-auto" aria-label="Phase actions"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {activePhase.share_token && canManageShareLinks && <DropdownMenuItem onSelect={() => { setShareSettingsTarget({ target: 'phase', id: activePhase.id, label: activePhase.phase_name }); setShareSettingsOpen(true); }}><SettingsIcon className="mr-2 h-4 w-4" />Link settings</DropdownMenuItem>}
+                          {isAdmin && <DropdownMenuItem onSelect={() => { setEditingPhase(activePhase.id); setEditPhaseName(activePhase.phase_name); }}><Edit className="mr-2 h-4 w-4" />Rename phase</DropdownMenuItem>}
+                          {isAdmin && phases.length > 1 && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onSelect={() => confirmDeletePhase(activePhase.id, activePhase.phase_name)}><Trash2 className="mr-2 h-4 w-4" />Delete Phase</DropdownMenuItem></>}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                    </div>
+                    {isAdmin && editingPhase === activePhase.id && <div className="flex items-center gap-2">
+                      <Input aria-label="Phase name" value={editPhaseName} onChange={e => setEditPhaseName(e.target.value)} className="min-w-0 max-w-sm" autoFocus onKeyDown={e => e.key === 'Enter' && updatePhaseName(activePhase.id)} />
+                      <Button size="sm" onClick={() => updatePhaseName(activePhase.id)}>Save</Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditingPhase(null)}>Cancel</Button>
+                    </div>}
 
                     {/* Plan horizontal tabs */}
                     {visibleActivePhasePlans.length === 0 ?
@@ -1344,21 +1328,20 @@ export default function PatientDetail() {
                       </Card> :
 
                 <>
-                        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                        <Tabs value={activePlanId} onValueChange={setActivePlanId} className="min-w-0">
+                        <div className="flex min-w-0 items-center rounded-t-lg border border-b-0 bg-muted/40 px-2 pt-2">
+                        <div className="min-w-0 flex-1 overflow-x-auto">
+                        <TabsList aria-label="Treatment plans" className="h-auto w-max justify-start gap-1 rounded-none bg-transparent p-0">
                           {visibleActivePhasePlans.map((plan) =>
-                    <Button
-                      key={plan.id}
-                      variant={activePlanId === plan.id ? 'secondary' : 'ghost'}
-                      size="sm"
-                      className="shrink-0 text-xs"
-                      onClick={() => {setActivePlanId(plan.id);setPlanSubTab('details');}}>
-                      
-                              {plan.plan_name}
-                              <Badge variant="outline" className="ml-1.5 text-[9px] h-4">{plan.status}</Badge>
-                            </Button>
+                    <TabsTrigger key={plan.id} id={`plan-tab-${plan.id}`} value={plan.id} title={plan.plan_name}
+                      className="max-w-64 shrink-0 gap-2 rounded-b-none rounded-t-md border border-border border-b-2 px-3 py-2 text-xs hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none sm:max-w-80">
+                              <span className="truncate">{plan.plan_name}</span>
+                              <Badge variant="outline" className="shrink-0 text-[9px] h-4 font-normal text-muted-foreground">{plan.status}</Badge>
+                            </TabsTrigger>
                     )}
+                        </TabsList></div>
                           {isAdmin &&
-                    <Button size="sm" variant="ghost" className="shrink-0 text-xs" onClick={() => navigate(`/plan/new?phaseId=${activePhase.id}`)}>
+                    <Button aria-label="Add plan" size="sm" variant="outline" className="mb-1 ml-2 shrink-0 text-xs" onClick={() => navigate(`/plan/new?phaseId=${activePhase.id}`)}>
                               <Plus className="w-3 h-3" />
                             </Button>
                     }
@@ -1368,10 +1351,6 @@ export default function PatientDetail() {
                         {(() => {
                     const plan = visibleActivePhasePlans.find((p) => p.id === activePlanId) || visibleActivePhasePlans[0];
                     if (!plan) return null;
-                    // Auto-select first plan if none selected
-                    if (activePlanId !== plan.id) {
-                      setTimeout(() => setActivePlanId(plan.id), 0);
-                    }
                     const planSections = sections.filter((s) => s.plan_id === plan.id);
                     const planRemarks = remarks.filter((r) => r.plan_id === plan.id);
                     const feasSecs = planSections.filter((s) => s.section_type === 'feasibility');
@@ -1386,7 +1365,8 @@ export default function PatientDetail() {
                     const planFiles = planSections.filter((s) => s.file_url);
 
                     return (
-                      <Card className="overflow-hidden">
+                      <TabsContent value={plan.id} className="mt-0">
+                      <Card className="overflow-hidden rounded-t-none">
                               {/* Plan header */}
                               <div className="px-4 py-3 border-b border-border/50 space-y-2">
                                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
@@ -1477,9 +1457,9 @@ export default function PatientDetail() {
                               )}
                               {plan.share_token && plan.status === 'published' && (
                                 <div className="flex items-center gap-2">
-                                  <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
-                                    <ExternalLink className="w-2.5 h-2.5" /> Published Report
-                                  </Badge>
+                                  <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
+                                    <ExternalLink className="w-3 h-3" /> Open published report
+                                  </Button>
                                 </div>
                               )}
                               <ProductionStatusStrip planId={plan.id} />
@@ -1584,14 +1564,14 @@ export default function PatientDetail() {
                                   )}
                                 </TabsContent>
                               </Tabs>
-                            </Card>);
+                            </Card></TabsContent>);
 
                   })()}
-                      </>
+                      </Tabs></>
                 }
-                  </div>
+                  </TabsContent>
               }
-              </>
+              </Tabs></>
             }
           </TabsContent>
 
