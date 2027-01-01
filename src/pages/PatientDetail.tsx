@@ -1,4 +1,4 @@
-import { resolveProjectPlanSelection } from '@/lib/project-plan-selection';
+import { latestCreated, resolveProjectPlanSelection } from '@/lib/project-plan-selection';
 import { getRouteApi } from '@tanstack/react-router';
 import BackButton from '@/components/BackButton';
 import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
@@ -353,10 +353,12 @@ export default function PatientDetail() {
   const initialTab = (rawTab === 'timeline' || rawTab === 'execution') ? 'lifecycle' : (rawTab || (isDoctor ? 'procedures' : 'workbench'));
   const [activeTab, setActiveTab] = useState(initialTab);
   const visiblePlans = isAdmin ? plans : plans.filter(pl => ['published', 'ongoing', 'approved', 'hold', 'rejected'].includes(pl.status));
+  const latestPhaseId = latestCreated(phases)?.id;
   const hashPhaseId = location.hash.replace(/^#/, '').match(/^phase-([0-9a-f-]+)$/i)?.[1];
   const selection = resolveProjectPlanSelection(phases, visiblePlans, searchParams.get('phase') || hashPhaseId, searchParams.get('plan'));
   const activePhaseId = selection.phaseId;
   const activePlanId = selection.planId;
+  const latestPlanId = latestCreated(visiblePlans.filter(plan => plan.phase_id === activePhaseId))?.id;
   const planSubTab = ['details', 'files', 'chat'].includes(searchParams.get('planTab') || '') ? searchParams.get('planTab')! : 'details';
   const setActivePhaseId = (phase: string) => { void updateNavigation({ to: '.', search: prev => ({ ...prev, phase, plan: undefined, planTab: undefined }), hash: '', resetScroll: false }); };
   const setActivePlanId = (plan: string) => { void updateNavigation({ to: '.', search: prev => ({ ...prev, phase: activePhaseId, plan, planTab: undefined }), hash: '', resetScroll: false }); };
@@ -1284,6 +1286,8 @@ export default function PatientDetail() {
                   className="shrink-0 gap-2 border border-transparent px-3 py-2 text-xs data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                       <span className="w-5 h-5 rounded-full bg-primary-foreground/20 flex items-center justify-center text-[10px] font-bold">{i + 1}</span>
                       {phase.phase_name}
+                      <span className="shrink-0 text-[10px] font-normal">{formatDate(phase.created_at)}</span>
+                      {phase.id === latestPhaseId && <span className="shrink-0 rounded border border-current/30 px-1 text-[9px]">Latest</span>}
                     </TabsTrigger>
                 )}
                 </TabsList></div>
@@ -1344,7 +1348,8 @@ export default function PatientDetail() {
                     <TabsTrigger key={plan.id} id={`plan-tab-${plan.id}`} value={plan.id} title={plan.plan_name}
                       className="max-w-64 shrink-0 gap-2 rounded-b-none rounded-t-md border border-border border-b-2 px-3 py-2 text-xs hover:bg-accent data-[state=active]:border-primary data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-none sm:max-w-80">
                               <span className="truncate">{plan.plan_name}</span>
-                              <Badge variant="outline" className="shrink-0 text-[9px] h-4 font-normal text-muted-foreground">{plan.status}</Badge>
+                              <Badge variant="outline" className="shrink-0 text-[9px] h-4 font-normal text-muted-foreground">{plan.status === 'draft' ? 'Draft' : formatDate(plan.plan_date || plan.created_at)}</Badge>
+                              {plan.id === latestPlanId && <span className="shrink-0 rounded border border-current/30 px-1 text-[9px]">Latest</span>}
                             </TabsTrigger>
                     )}
                         </TabsList></div>
