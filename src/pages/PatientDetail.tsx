@@ -827,8 +827,16 @@ export default function PatientDetail() {
     if (hashPhaseId && phases.some(p => p.id === hashPhaseId)) setActiveTab('workbench');
   }, [hashPhaseId, phases]);
   useEffect(() => {
-    document.getElementById(`phase-${activePhaseId}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    document.getElementById(`plan-tab-${activePlanId}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // Reveal the selected tab horizontally without moving the whole page.
+    for (const tabId of [`phase-${activePhaseId}`, `plan-tab-${activePlanId}`]) {
+      const tab = document.getElementById(tabId);
+      const track = tab?.parentElement?.parentElement;
+      if (!tab || !track) continue;
+      const bounds = tab.getBoundingClientRect();
+      const viewport = track.getBoundingClientRect();
+      if (bounds.left < viewport.left) track.scrollLeft += bounds.left - viewport.left;
+      else if (bounds.right > viewport.right) track.scrollLeft += bounds.right - viewport.right;
+    }
   }, [activePhaseId, activePlanId]);
   const activePhase = phases.find(ph => ph.id === activePhaseId);
   const visibleActivePhasePlans = visiblePlans.filter(pl => pl.phase_id === activePhaseId);

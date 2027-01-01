@@ -1,9 +1,9 @@
 # Roadmap — clean rebuild for production readiness
 
 ## Current request — clearer phase and plan navigation
-- [ ] Slim bordered top plan tabs, compact phase actions and distinct static statuses; desktop/tablet/phone adjustments. Start with Project Details only.
-- [ ] Open on latest phase and visible plan; preserve explicit deep links, URL selection, refresh and Back. Add selection regression tests.
-- [ ] Verify interactions and layout, application checks and commit; leave email configuration unchanged for the workspace move.
+- [x] Slim bordered top plan tabs, compact phase actions and distinct static statuses; desktop/tablet/phone adjustments. Project Details only; wider rollout intentionally deferred.
+- [x] Latest creation-time phase/visible plan opening; explicit phase/plan links and URL selection preserved. Six regression tests pass.
+- [x] Temporary-user/browser-only fixture checks pass on desktop, tablet and phone: latest-first, keyboard tabs, reload/Back, hash links, menu and rename reachability, no overflow. No real clinical records changed; saving/actions not exercised. 358 tests pass, application checks OK. Email configuration unchanged.
 
 ## Current request — manual IPR and multiple tooth markings
 - [x] Full-tooth blank grid, common or separate-surface entry, and independent multiple markings with legacy compatibility. CSV parser unchanged.
