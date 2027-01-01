@@ -1,5 +1,10 @@
 # Roadmap — clean rebuild for production readiness
 
+## Current request — draft plans admin-only (1 Jan 2027)
+- [x] Draft treatment plans are readable by administrators only, now enforced in the database (0076) as well as on the project screen; published, approved, completed, on-hold and rejected plans keep their existing visibility.
+- [x] Verified with simulated reads: a clinic user sees 125 plans and 0 drafts; the administrator sees 143 plans and 1 draft. Access parity checksums byte-identical before/after. 358 tests pass.
+- [ ] Revisit if a non-admin is ever given plan-authoring rights: new plans start as draft and the table has no author column, so an author-owned draft rule would be needed. Not needed today — the only design.edit holder is the administrator.
+
 ## Current request — clearer phase and plan navigation
 - [x] Slim bordered top plan tabs, compact phase actions and distinct static statuses; desktop/tablet/phone adjustments. Project Details only; wider rollout intentionally deferred.
 - [x] Latest creation-time phase/visible plan opening; explicit phase/plan links and URL selection preserved. Six regression tests pass.
